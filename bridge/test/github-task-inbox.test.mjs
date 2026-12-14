@@ -29,6 +29,17 @@ function taskBody(overrides = {}) {
   });
 }
 
+function makeIssue(number, body, userId = actorId, titleOverride) {
+  let id = "invalid";
+  try { id = JSON.parse(body)?.id || id; } catch {}
+  return {
+    number,
+    user: { id: userId },
+    title: titleOverride || `AûXQént Task ${id}`,
+    body,
+  };
+}
+
 function fakeJournal() {
   const entries = new Map();
   return {
@@ -92,7 +103,7 @@ test("decrypts an allowlisted encrypted issue and acknowledges only after durabl
   assert.equal(body.includes("private plan objective"), false);
   assert.equal(body.includes("do not expose this task prompt"), false);
   const { inbox, created, taskStore } = setup({
-    issues: [{ number: 42, user: { id: actorId }, body }],
+    issues: [makeIssue(42, body)],
   });
   const result = await inbox.pollOnce();
   assert.equal(result[0].status, "received");
@@ -106,7 +117,7 @@ test("decrypts an allowlisted encrypted issue and acknowledges only after durabl
 
 test("rejects issue authors outside the numeric actor allowlist before decryption", async () => {
   const { inbox, created } = setup({
-    issues: [{ number: 43, user: { id: 999999 }, body: taskBody() }],
+    issues: [makeIssue(43, taskBody(), 999999)],
   });
   const result = await inbox.pollOnce();
   assert.equal(result[0].reason, "actor_not_allowlisted");
@@ -116,8 +127,8 @@ test("rejects issue authors outside the numeric actor allowlist before decryptio
 test("rejects malformed and plaintext task issue bodies", async () => {
   const { inbox } = setup({
     issues: [
-      { number: 44, user: { id: actorId }, body: "not-json" },
-      { number: 45, user: { id: actorId }, body: JSON.stringify({ schema: "auxqent.task.v1", id: "task_1234567890" }) },
+      makeIssue(44, "not-json"),
+      makeIssue(45, JSON.stringify({ schema: "auxqent.task.v1", id: "task_1234567890" })),
     ],
   });
   const result = await inbox.pollOnce();
@@ -127,7 +138,7 @@ test("rejects malformed and plaintext task issue bodies", async () => {
 
 test("rejects encrypted task metadata for another repository", async () => {
   const { inbox, created } = setup({
-    issues: [{ number: 46, user: { id: actorId }, body: taskBody({ repository: "someone-else/other-repo" }) }],
+    issues: [makeIssue(46, taskBody({ repository: "someone-else/other-repo" }))],
   });
   const result = await inbox.pollOnce();
   assert.equal(result[0].reason, "repository_not_allowlisted");
@@ -135,7 +146,7 @@ test("rejects encrypted task metadata for another repository", async () => {
 });
 
 test("does not duplicate acknowledgements when an encrypted task is polled again", async () => {
-  const issue = { number: 47, user: { id: actorId }, body: taskBody() };
+  const issue = makeIssue(47, taskBody());
   const { inbox, created } = setup({ issues: [issue] });
   assert.equal((await inbox.pollOnce())[0].status, "received");
   assert.equal((await inbox.pollOnce())[0].status, "already_received");
@@ -144,7 +155,7 @@ test("does not duplicate acknowledgements when an encrypted task is polled again
 
 test("reports execution actions as disabled by default", async () => {
   const { inbox } = setup({
-    issues: [{ number: 48, user: { id: actorId }, body: taskBody({ action: "task.execute" }) }],
+    issues: [makeIssue(48, taskBody({ action: "task.execute" }))],
   });
   const result = await inbox.pollOnce();
   assert.equal(result[0].status, "received");
@@ -156,8 +167,8 @@ test("rejects unsupported task actions and unsupported encrypted schema", async 
   unsupported.action = "shell.exec";
   const { inbox } = setup({
     issues: [
-      { number: 49, user: { id: actorId }, body: JSON.stringify(unsupported) },
-      { number: 50, user: { id: actorId }, body: taskBody({ schema: "unknown.v9" }) },
+      makeIssue(49, JSON.stringify(unsupported)),
+      makeIssue(50, taskBody({ schema: "unknown.v9" })),
     ],
   });
   const results = await inbox.pollOnce();
@@ -166,7 +177,7 @@ test("rejects unsupported task actions and unsupported encrypted schema", async 
 });
 
 test("does not acknowledge when comment write fails; retry remains idempotent", async () => {
-  const issue = { number: 51, user: { id: actorId }, body: taskBody() };
+  const issue = makeIssue(51, taskBody());
   let fail = true;
   const journal = fakeJournal();
   const apiClient = {
@@ -191,7 +202,7 @@ test("persists and finalizes decrypted payload before posting acknowledgement", 
   const events = [];
   const taskStore = fakeTaskStore(events);
   const apiClient = {
-    async listTaskIssues() { return [{ number: 52, user: { id: actorId }, body: taskBody() }]; },
+    async listTaskIssues() { return [makeIssue(52, taskBody())]; },
     async listIssueComments() { events.push("read_comments"); return []; },
     async createIssueComment() { events.push("ack"); return { id: 1 }; },
   };
@@ -214,4 +225,12 @@ test("requires an encrypted task store and a local private decryption key", () =
     apiClient, journal: fakeJournal(), taskStore: fakeTaskStore(),
     repository, allowedActorIds: [actorId],
   }), /task_inbox_private_key_required/);
+});
+
+test("rejects plaintext task objectives in public issue titles", async () => {
+  const { inbox } = setup({
+    issues: [makeIssue(53, taskBody(), actorId, "Please implement my private feature request")],
+  });
+  const result = await inbox.pollOnce();
+  assert.equal(result[0].reason, "task_title_not_generic_or_mismatched");
 });
