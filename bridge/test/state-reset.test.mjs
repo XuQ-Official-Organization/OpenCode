@@ -55,7 +55,9 @@ test("resets only encrypted state and preserves config outside the state directo
     });
     await assert.rejects(() => lstat(paths.credentialFile), { code: "ENOENT" });
     await assert.rejects(() => lstat(paths.taskFile), { code: "ENOENT" });
-    await assert.rejects(() => lstat(paths.replayDirectory), { code: "ENOENT" });
+    assert.equal(await lstat(paths.replayDirectory).then((info) => info.isDirectory()), true);
+    await assert.rejects(() => lstat(join(paths.replayDirectory, "replay-journal.json")), { code: "ENOENT" });
+    await assert.rejects(() => lstat(join(paths.replayDirectory, "replay-journal.lock")), { code: "ENOENT" });
     assert.equal(await readFile(configPath, "utf8"), '{"keep":true}');
     assert.equal(await lstat(state).then((info) => info.isDirectory()), true);
   });
