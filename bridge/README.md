@@ -71,6 +71,16 @@ The official Android app v0.9.2 source supports the OpenCode V2 pending-input in
 
 Use manual server entry rather than a loopback pairing QR/link; the app rejects loopback pairing links by design. The app and bridge must point to the same running server and workspace. This is a setup instruction based on the app's v0.9.2 source; the actual phone connection still requires live verification. See [Android companion compatibility evidence](../docs/integration/OPENCODE_V2_ADAPTER.md).
 
+## Lost-passphrase recovery
+
+The bridge deliberately never stores its passphrase, so a forgotten passphrase cannot be recovered or changed in place. Stop the foreground poller first, then run:
+
+```sh
+node ~/.local/share/auxqent-bridge/src/cli.mjs reset-state
+```
+
+The command requires the exact confirmation phrase `RESET ENCRYPTED BRIDGE STATE`. It removes only encrypted credentials, queued task data, the private task key, and replay history; it preserves the non-secret bridge config. It refuses to run while the poller owns the replay lock. After reset, reconnect, publish/share the new public key, and enable polling only after verification. Previously encrypted tasks for the old key cannot be recovered. GitHub App authorization is not revoked by the local reset; revoke it separately in GitHub Settings if needed.
+
 ## Runtime behavior and limits
 
 - Polling runs in the foreground in Termux. Keep Termux running; Android may suspend or terminate background processes, so continuous availability is not guaranteed.
