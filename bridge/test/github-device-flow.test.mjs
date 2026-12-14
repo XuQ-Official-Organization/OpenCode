@@ -48,7 +48,7 @@ test("adds five seconds after slow_down", async () => {
     nowImpl: () => 1000, sleepImpl: async (ms) => waits.push(ms),
     fetchImpl: async () => ++calls === 1
       ? json({ error: "slow_down" })
-      : json({ access_token: "access-value", refresh_token: "refresh-value", expires_in: 28800, refresh_token_expires_in: 15897600 }),
+      : json({ access_token: "access-value", refresh_token: "refresh-value", expires_in: 28800, refresh_token_expires_in: 15897600, token_type: "bearer" }),
   });
   assert.deepEqual(waits, [5000, 10000]);
 });
