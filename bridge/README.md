@@ -36,7 +36,7 @@ The installer is designed for one initial user action. It requires Node.js 20+, 
 The install script is [scripts/install-termux.sh](scripts/install-termux.sh). From Termux, the one-time install command is:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/XuQ-Official-Organization/OpenCode/e4b67f421cc484825dcc40abf84f891fd5f558b9/bridge/scripts/install-termux.sh | sh
+curl -fsSL https://raw.githubusercontent.com/XuQ-Official-Organization/OpenCode/d9b7220b6e60a56a8e1a826432e3a9b5d4e1c96f/bridge/scripts/install-termux.sh | sh
 ```
 
 After installation and read-only preflight, the installer offers to launch the guided connection immediately; choose `y` to complete setup in the same session, or `N` to connect later with the command below.
