@@ -60,6 +60,15 @@ It guides the user through:
 
 The bridge does not silently enable polling or queueing. The user must type `ENABLE CONNECT` to enable both. Otherwise authorization is saved while both capabilities remain disabled.
 
+## Connect the Android companion app to the same Termux server
+
+The official Android app v0.9.2 source supports the OpenCode V2 pending-input inbox used by this bridge. For a same-phone Termux server listening on loopback, use the app's manual server connection with:
+- Server URL: `http://127.0.0.1:4096` (replace the port if your server uses another one).
+- Username: `opencode`.
+- Password: the existing OpenCode server password, if enabled.
+
+Use manual server entry rather than a loopback pairing QR/link; the app rejects loopback pairing links by design. The app and bridge must point to the same running server and workspace. This is a setup instruction based on the app's v0.9.2 source; the actual phone connection still requires live verification. See [Android companion compatibility evidence](../docs/integration/OPENCODE_V2_ADAPTER.md).
+
 ## Runtime behavior and limits
 
 - Polling runs in the foreground in Termux. Keep Termux running; Android may suspend or terminate background processes, so continuous availability is not guaranteed.
