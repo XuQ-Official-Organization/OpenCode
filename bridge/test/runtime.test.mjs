@@ -191,3 +191,20 @@ test("completes GitHub App device enrollment and verifies repository identity", 
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test("publishes only the public task encryption key after explicit approval", async () => {
+  await withRuntime(structuredClone(DEFAULT_CONFIG), async () => { throw new Error("network not expected"); }, async (runtime) => {
+    let created;
+    runtime.apiClient.createIssue = async (repository, title, body) => {
+      created = { repository, title, body };
+      return { number: 91, url: "https://github.com/XuQ-Official-Organization/OpenCode/issues/91" };
+    };
+    await assert.rejects(() => runtime.publishTaskEncryptionKey(), /public_key_publish_approval_required/);
+    const result = await runtime.publishTaskEncryptionKey({ approved: true });
+    assert.equal(result.number, 91);
+    assert.equal(created.repository, DEFAULT_CONFIG.github.repository);
+    assert.match(created.body, /BEGIN PUBLIC KEY/);
+    assert.equal(created.body.includes("BEGIN PRIVATE KEY"), false);
+    assert.equal(created.body.includes("PRIVATE KEY-----"), false);
+  });
+});
