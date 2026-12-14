@@ -87,7 +87,12 @@ export function encryptTaskPayload(metadata, payload, recipientPublicKey) {
     throw new Error("task_payload_invalid_or_too_large");
   }
 
-  const recipient = createPublicKey(recipientPublicKey);
+  let recipient;
+  try {
+    recipient = createPublicKey(recipientPublicKey);
+  } catch {
+    throw new Error("task_payload_recipient_key_invalid");
+  }
   if (recipient.asymmetricKeyType !== "x25519") throw new Error("task_payload_recipient_key_invalid");
   const ephemeral = generateKeyPairSync("x25519");
   const ephemeralPublicKey = ephemeral.publicKey.export({ type: "spki", format: "pem" });
