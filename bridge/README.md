@@ -24,7 +24,7 @@ The bridge is the local, user-controlled connection between GitHub task intake a
 - Repository permissions: Metadata read-only and Issues read/write.
 - Repository label named exactly `auxqent-task`.
 
-See [GitHub App setup](../docs/integration/GITHUB_APP_SETUP.md), [task inbox protocol](../docs/integration/GITHUB_TASK_INBOX_PROTOCOL.md), and [OpenCode V2 adapter](../docs/integration/OPENCODE_V2_ADAPTER.md).
+See [GitHub App setup](../docs/integration/GITHUB_APP_SETUP.md), [task inbox protocol](../docs/integration/GITHUB_TASK_INBOX_PROTOCOL.md), [Python task encryption sender contract](../docs/integration/TASK_ENCRYPTION_INTEROP.md), and [OpenCode V2 adapter](../docs/integration/OPENCODE_V2_ADAPTER.md).
 
 ## One-time installation
 
