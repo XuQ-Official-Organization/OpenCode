@@ -4,7 +4,7 @@
 
 The repository `XuQ-Official-Organization/OpenCode` is public. Task descriptions, acceptance criteria, source snippets, credentials, and other sensitive context must never be placed in plaintext GitHub issue bodies, titles, or comments.
 
-The bridge therefore accepts only encrypted task payloads. Issue metadata remains public (task ID, action, repository, timestamps, and nonce), but the task payload is encrypted to the bridge's X25519 public key. Use a generic issue title such as `AûXQént Task <task-id>`; never put the objective in the title.
+The bridge therefore accepts only encrypted task payloads. Issue metadata remains public (task ID, action, repository, timestamps, and nonce), but the task payload is encrypted to the bridge's X25519 public key. Use the exact generic issue title `AûXQént Task <task-id>`; the bridge rejects other titles to prevent accidental plaintext leakage.
 
 Sender-side Python encryption instructions and the exact JSON contract are in [Task Encryption Interoperability](TASK_ENCRYPTION_INTEROP.md).
 
