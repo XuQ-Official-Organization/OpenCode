@@ -72,8 +72,13 @@ export async function loadBridgeConfig(filePath) {
   const target = resolve(filePath);
   let parsed;
   try {
+    const info = await lstat(target);
+    if (!info.isFile() || info.isSymbolicLink() || info.size > 64 * 1024) {
+      throw new Error("bridge_config_file_unsafe");
+    }
     parsed = JSON.parse(await readFile(target, "utf8"));
-  } catch {
+  } catch (error) {
+    if (error?.message === "bridge_config_file_unsafe") throw error;
     throw new Error("bridge_config_missing_or_invalid");
   }
   const validation = validateBridgeConfig(parsed);
