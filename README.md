@@ -14,6 +14,10 @@ Nothing in these documents should be interpreted as an implemented, tested, depl
 
 ### Start here
 
+- [Master strategy and complete execution plan](docs/MASTER-STRATEGY-AND-EXECUTION-PLAN.md)
+- [Competitive performance plan: Fable 5.2 and Astra 6.3](docs/COMPETITIVE-PERFORMANCE-PLAN.md)
+- [Pre-coding research and decision gates](docs/PRE-CODING-RESEARCH-AND-DECISION-GATES.md)
+
 - [Product vision](docs/product/PRODUCT_VISION.md)
 - [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md)
 - [OpenCode integration strategy](docs/integration/OPENCODE_INTEGRATION.md)
