@@ -8,6 +8,7 @@ import { GitHubTaskPoller } from "./github-task-poller.mjs";
 import { OpenCodeV2Client } from "./opencode-v2-client.mjs";
 import { validateBridgeConfig } from "./config.mjs";
 import { resolve, isAbsolute } from "node:path";
+import { createHash } from "node:crypto";
 
 export function defaultBridgePaths(homeDirectory) {
   if (typeof homeDirectory !== "string" || !isAbsolute(homeDirectory)) {
@@ -236,7 +237,7 @@ export class BridgeRuntime {
       taskPollingEnabled: this.config.policy.allowTaskPolling,
       taskQueueEnabled: this.config.policy.allowQueueing,
       taskExecutionEnabled: false,
-      pendingTaskCount: this.taskStore.listPending().length,
+      pendingTaskCount: this.taskStore.listPending().length,\n      taskEncryptionKeyFingerprint: this.getTaskEncryptionPublicKey().fingerprint,
     };
   }
 
