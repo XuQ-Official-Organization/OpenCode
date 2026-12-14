@@ -63,8 +63,9 @@ test("queues a task into the configured workspace without starting the agent", a
     allowedRepository: "XuQ-Official-Organization/OpenCode",
     fetchImpl: async (url, options) => {
       requests.push({ url: new URL(url), options });
-      if (requests.length === 1) return json({ directory: workspace, project: { id: "project_1", directory: workspace, canonical: workspace } });
-      if (requests.length === 2) return json({ data: { id: "ses_1234567890abcdef" } });
+      if (requests.length === 1) return json({ version: "2.1.0" });
+      if (requests.length === 2) return json({ directory: workspace, project: { id: "project_1", directory: workspace, canonical: workspace } });
+      if (requests.length === 3) return json({ data: { id: "ses_1234567890abcdef" } });
       return json({ data: { id: "msg_1234567890abcdef" } });
     },
   });
@@ -72,12 +73,13 @@ test("queues a task into the configured workspace without starting the agent", a
   assert.equal(result.queued, true);
   assert.equal(result.started, false);
   assert.equal(result.executionAllowed, false);
-  assert.equal(requests[0].url.pathname, "/api/location");
-  assert.equal(requests[0].url.searchParams.get("location[directory]"), workspace);
-  assert.equal(requests[1].url.pathname, "/api/session");
-  assert.equal(JSON.parse(requests[1].options.body).location.directory, workspace);
-  assert.equal(requests[2].url.pathname, "/api/session/ses_1234567890abcdef/prompt");
-  const body = JSON.parse(requests[2].options.body);
+  assert.equal(requests[0].url.pathname, "/api/info");
+  assert.equal(requests[1].url.pathname, "/api/location");
+  assert.equal(requests[1].url.searchParams.get("location[directory]"), workspace);
+  assert.equal(requests[2].url.pathname, "/api/session");
+  assert.equal(JSON.parse(requests[2].options.body).location.directory, workspace);
+  assert.equal(requests[3].url.pathname, "/api/session/ses_1234567890abcdef/prompt");
+  const body = JSON.parse(requests[3].options.body);
   assert.equal(body.text, "Prepare a plan only");
   assert.equal(body.resume, false);
   assert.equal(body.delivery, "queue");
@@ -155,11 +157,11 @@ test("refuses a workspace location mismatch before creating a session", async ()
     allowQueueing: true,
     allowedDirectory: workspace,
     allowedRepository: "XuQ-Official-Organization/OpenCode",
-    fetchImpl: async () => { calls += 1; return json({ directory: "/different/workspace", project: {} }); },
+    fetchImpl: async () => { calls += 1; return calls === 1 ? json({ version: "2.0.0" }) : json({ directory: "/different/workspace", project: {} }); },
   });
   await assert.rejects(() => client.queueTask(task, { approved: true }),
     (error) => error.code === "opencode_workspace_location_mismatch");
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
 });
 
 test("reads the OpenCode default location without exposing it in diagnostics", async () => {
@@ -198,4 +200,17 @@ test("requires a repository allowlist before queueing", async () => {
   await assert.rejects(() => client.queueTask(task, { approved: true }),
     (error) => error.code === "opencode_repository_not_configured");
   assert.equal(calls, 0);
+});
+
+test("refuses non-V2 servers before creating or queuing a session", async () => {
+  let calls = 0;
+  const client = new OpenCodeV2Client({
+    allowQueueing: true,
+    allowedDirectory: workspace,
+    allowedRepository: "XuQ-Official-Organization/OpenCode",
+    fetchImpl: async () => { calls += 1; return json({ version: "1.9.0" }); },
+  });
+  await assert.rejects(() => client.queueTask(task, { approved: true }),
+    (error) => error.code === "opencode_v2_required");
+  assert.equal(calls, 1);
 });
