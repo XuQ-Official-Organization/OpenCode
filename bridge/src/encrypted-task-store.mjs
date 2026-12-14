@@ -7,7 +7,8 @@ const scrypt = promisify(scryptCallback);
 const STORE_VERSION = 1;
 const AAD = Buffer.from("auxqent-bridge-task-store-v1", "utf8");
 const MAX_TASKS = 100;
-const MAX_STORE_BYTES = 2 * 1024 * 1024;
+const MAX_PLAINTEXT_BYTES = 2 * 1024 * 1024;
+const MAX_STORE_FILE_BYTES = 3 * 1024 * 1024;
 const STATES = new Set(["staged", "received", "queued", "completed", "failed", "cancelled", "rejected"]);
 const TRANSITIONS = {
   staged: new Set(["received", "failed", "rejected"]),
@@ -83,7 +84,7 @@ export class EncryptedTaskStore {
     try {
       const info = await lstat(target);
       if (!info.isFile() || info.isSymbolicLink()) throw new Error("task_store_file_unsafe");
-      if (info.size > MAX_STORE_BYTES) throw new Error("task_store_file_too_large");
+      if (info.size > MAX_STORE_FILE_BYTES) throw new Error("task_store_file_too_large");
       const record = JSON.parse(await readFile(target, "utf8"));
       if (record?.version !== STORE_VERSION || record?.kdf !== "scrypt-16384-8-1" ||
           record?.cipher !== "aes-256-gcm") throw new Error("task_store_unsupported_format");
@@ -91,7 +92,7 @@ export class EncryptedTaskStore {
       const iv = Buffer.from(record.iv, "base64");
       const tag = Buffer.from(record.tag, "base64");
       const ciphertext = Buffer.from(record.ciphertext, "base64");
-      if (salt.length !== 16 || iv.length !== 12 || tag.length !== 16 || ciphertext.length > MAX_STORE_BYTES) {
+      if (salt.length !== 16 || iv.length !== 12 || tag.length !== 16 || ciphertext.length > MAX_PLAINTEXT_BYTES) {
         throw new Error("task_store_corrupt");
       }
 
@@ -214,7 +215,7 @@ export class EncryptedTaskStore {
 
   async #persist() {
     const plaintext = JSON.stringify(this.state);
-    if (Buffer.byteLength(plaintext, "utf8") > MAX_STORE_BYTES) {
+    if (Buffer.byteLength(plaintext, "utf8") > MAX_PLAINTEXT_BYTES) {
       throw new Error("task_store_capacity_reached");
     }
     const iv = randomBytes(12);
