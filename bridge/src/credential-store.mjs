@@ -84,14 +84,19 @@ export class EncryptedCredentialStore {
     });
 
     const temporary = `${this.filePath}.${randomBytes(8).toString("hex")}.tmp`;
-    const handle = await open(temporary, "wx", 0o600);
+    let handle;
     try {
+      handle = await open(temporary, "wx", 0o600);
       await handle.writeFile(serialized, "utf8");
       await handle.sync();
-    } finally {
       await handle.close();
+      handle = null;
+      await rename(temporary, this.filePath);
+    } catch (error) {
+      if (handle) await handle.close().catch(() => {});
+      await unlink(temporary).catch(() => {});
+      throw error;
     }
-    await rename(temporary, this.filePath);
     const directoryHandle = await open(directory, "r");
     try {
       await directoryHandle.sync();
@@ -110,6 +115,7 @@ export class EncryptedCredentialStore {
       throw error;
     }
     if (!info.isFile() || info.isSymbolicLink()) throw new Error("credential_store_file_unsafe");
+    if (info.size > 128 * 1024) throw new Error("credential_store_file_too_large");
 
     let record;
     try {
