@@ -6,7 +6,7 @@ Status rule: source code and mocked tests are not device verification. A capabil
 
 - [x] Read-only OpenCode `GET /api/info` diagnostic.
 - [x] V2 / non-V2 / unknown version classification.
-- [x] Loopback HTTP and remote HTTPS endpoint policy.
+- [x] Same-device loopback-only HTTP/HTTPS endpoint policy.
 - [x] Optional OpenCode Basic-auth probe without credential mutation.
 - [x] Read-only Termux preflight for platform, architecture, Node.js, npm, Git, OpenCode CLI, and server.
 - [x] Inspect official Android companion v0.9.2 source for V2 session, pending-input queue, and cancellation compatibility.
