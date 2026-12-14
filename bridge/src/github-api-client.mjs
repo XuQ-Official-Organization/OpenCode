@@ -128,6 +128,17 @@ export class GitHubApiClient {
     return { id: result.id, login: result.login };
   }
 
+  async getLabel(repository, label) {
+    this.#assertAllowed(repository);
+    if (typeof label !== "string" || !/^[A-Za-z0-9_.-]{1,50}$/.test(label)) {
+      throw new GitHubApiError("invalid_label_name");
+    }
+    const path = `/repos/${repository}/labels/${encodeURIComponent(label)}`;
+    const result = await this.#request(repository, path);
+    if (!result || result.name !== label) throw new GitHubApiError("github_label_not_found");
+    return { name: result.name };
+  }
+
   async listTaskIssues(repository, page = 1) {
     this.#assertAllowed(repository);
     validatePage(page);
