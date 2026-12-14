@@ -6,7 +6,7 @@ import { dirname, resolve } from "node:path";
 const scrypt = promisify(scryptCallback);
 const STORE_VERSION = 1;
 const AAD = Buffer.from("auxqent-bridge-task-store-v1", "utf8");
-const MAX_TASKS = 5000;
+const MAX_TASKS = 100;
 const MAX_STORE_BYTES = 2 * 1024 * 1024;
 const STATES = new Set(["staged", "received", "queued", "completed", "failed", "cancelled", "rejected"]);
 const TRANSITIONS = {
@@ -33,7 +33,7 @@ function validateTask(task) {
     Number.isSafeInteger(task.issuedAt) &&
     Number.isSafeInteger(task.expiresAt) &&
     task.expiresAt > task.issuedAt &&
-    task.payload && typeof task.payload === "object" && !Array.isArray(task.payload);
+    task.payload && typeof task.payload === "object" && !Array.isArray(task.payload) &&\n    Buffer.byteLength(JSON.stringify(task), "utf8") <= 32 * 1024;
 }
 
 function validateState(state) {
@@ -102,7 +102,7 @@ export class EncryptedTaskStore {
       const decipher = createDecipheriv("aes-256-gcm", key, iv);
       decipher.setAAD(AAD);
       decipher.setAuthTag(tag);
-      const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+      let plaintext;\n      try {\n        plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);\n      } catch {\n        throw new Error("task_store_unlock_failed");\n      }
       try {
         state = JSON.parse(plaintext.toString("utf8"));
       } finally {
@@ -212,7 +212,7 @@ export class EncryptedTaskStore {
     const cipher = createCipheriv("aes-256-gcm", this.key, iv);
     cipher.setAAD(AAD);
     const ciphertext = Buffer.concat([
-      cipher.update(JSON.stringify(this.state), "utf8"),
+      cipher.update(plaintext, "utf8"),
       cipher.final(),
     ]);
     const record = JSON.stringify({
