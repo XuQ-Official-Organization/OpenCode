@@ -125,3 +125,36 @@ test("rejects invalid session and message IDs before network access", async () =
   await assert.rejects(() => client.cancelPendingPrompt("ses_1234567890", "../bad"), (error) => error.code === "invalid_message_id");
   assert.equal(calls, 0);
 });
+
+test("refuses task queueing until a workspace directory is configured", async () => {
+  let calls = 0;
+  const client = new OpenCodeV2Client({ allowQueueing: true, fetchImpl: async () => { calls += 1; return json({}); } });
+  await assert.rejects(() => client.queueTask(task, { approved: true }),
+    (error) => error.code === "opencode_workspace_not_configured");
+  assert.equal(calls, 0);
+});
+
+test("refuses a workspace location mismatch before creating a session", async () => {
+  let calls = 0;
+  const client = new OpenCodeV2Client({
+    allowQueueing: true,
+    allowedDirectory: "/data/data/com.termux/files/home/OpenCode",
+    fetchImpl: async () => { calls += 1; return json({ directory: "/different/workspace", project: {} }); },
+  });
+  await assert.rejects(() => client.queueTask(task, { approved: true }),
+    (error) => error.code === "opencode_workspace_location_mismatch");
+  assert.equal(calls, 1);
+});
+
+test("reads the OpenCode default location without exposing it in diagnostics", async () => {
+  let url;
+  const client = new OpenCodeV2Client({
+    fetchImpl: async (value) => {
+      url = new URL(value);
+      return json({ directory: "/data/data/com.termux/files/home/OpenCode", project: {} });
+    },
+  });
+  const result = await client.getLocation();
+  assert.equal(url.pathname, "/api/location");
+  assert.equal(result.directory, "/data/data/com.termux/files/home/OpenCode");
+});
