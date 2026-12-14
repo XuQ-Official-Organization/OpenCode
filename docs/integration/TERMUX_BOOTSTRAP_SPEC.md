@@ -28,7 +28,7 @@ The installer must report, without modifying the system:
 
 The read-only preflight is implemented at bridge/scripts/termux-preflight.sh. Discovery must not print secrets, full environment variables, private paths, or provider configuration.
 
-## Installation behavior
+## Installation behavior\n\nA pinned-commit installer now exists at bridge/scripts/install-termux.sh. It requires Node.js 20+, curl, and tar; downloads the pinned source archive over HTTPS; installs only to $HOME/.local/share/auxqent-bridge; runs the bundled automated tests; and then runs the read-only preflight. It refuses to overwrite an existing bridge directory. The installer does not install/upgrade packages, modify OpenCode configuration, enroll GitHub, or start a background process.\n\nA confirmation-gated removal script exists at bridge/scripts/uninstall-termux.sh. It removes only the bridge-owned directory; GitHub authorization must be revoked separately in GitHub Settings.
 
 - No system-wide package upgrades, no package replacement, no global npm install, no changes to OpenCode configuration.
 - Prefer a self-contained, pinned bridge release with integrity verification.
