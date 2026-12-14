@@ -1,0 +1,222 @@
+import { EncryptedCredentialStore } from "./credential-store.mjs";
+import { EncryptedTaskStore } from "./encrypted-task-store.mjs";
+import { ReplayJournal } from "./replay-journal.mjs";
+import { GitHubAuthManager } from "./github-auth-manager.mjs";
+import { GitHubApiClient } from "./github-api-client.mjs";
+import { GitHubTaskInbox } from "./github-task-inbox.mjs";
+import { GitHubTaskPoller } from "./github-task-poller.mjs";
+import { OpenCodeV2Client } from "./opencode-v2-client.mjs";
+import { validateBridgeConfig } from "./config.mjs";
+import { resolve, isAbsolute } from "node:path";
+
+export function defaultBridgePaths(homeDirectory) {
+  if (typeof homeDirectory !== "string" || !isAbsolute(homeDirectory)) {
+    throw new Error("bridge_home_directory_invalid");
+  }
+  const stateDirectory = resolve(homeDirectory, ".local", "state", "auxqent-bridge");
+  return {
+    credentialFile: resolve(stateDirectory, "credentials.enc"),
+    taskFile: resolve(stateDirectory, "tasks.enc"),
+    replayDirectory: resolve(stateDirectory, "replay"),
+  };
+}
+
+export class BridgeRuntime {
+  constructor({
+    config,
+    passphrase,
+    credentialStore,
+    taskStore,
+    journal,
+    authManager,
+    apiClient,
+    openCodeClient,
+    paths,
+    pollerOptions = {},
+  }) {
+    this.config = config;
+    this.passphrase = passphrase;
+    this.credentialStore = credentialStore;
+    this.taskStore = taskStore;
+    this.journal = journal;
+    this.authManager = authManager;
+    this.apiClient = apiClient;
+    this.openCodeClient = openCodeClient;
+    this.paths = paths;
+    this.pollerOptions = pollerOptions;
+    this.closed = false;
+  }
+
+  static async open({
+    config,
+    passphrase,
+    paths,
+    homeDirectory,
+    fetchImpl = fetch,
+    passwordProvider = async () => process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD || "",
+    nowImpl = () => Date.now(),
+    sleepImpl,
+    onError,
+    onCycle,
+  }) {
+    const validation = validateBridgeConfig(config);
+    if (!validation.ok) throw new Error(validation.reason);
+    if (typeof passphrase !== "string" || Buffer.byteLength(passphrase, "utf8") < 12) {
+      throw new Error("bridge_passphrase_required");
+    }
+    const resolvedPaths = paths || defaultBridgePaths(homeDirectory);
+    for (const path of Object.values(resolvedPaths)) {
+      if (typeof path !== "string" || !isAbsolute(path)) throw new Error("bridge_state_path_invalid");
+    }
+
+    const credentialStore = new EncryptedCredentialStore(resolvedPaths.credentialFile);
+    const taskStore = await EncryptedTaskStore.open(resolvedPaths.taskFile, passphrase);
+    let journal;
+    try {
+      journal = await ReplayJournal.open(resolvedPaths.replayDirectory);
+    } catch (error) {
+      taskStore.close();
+      throw error;
+    }
+
+    const authManager = new GitHubAuthManager({
+      clientId: config.github.clientId,
+      repositoryId: config.github.repositoryId,
+      credentialStore,
+      fetchImpl,
+      nowImpl,
+      sleepImpl,
+    });
+    const tokenProvider = () => authManager.getAccessToken(passphrase);
+    const apiClient = new GitHubApiClient({
+      tokenProvider,
+      allowedRepositories: [config.github.repository],
+      fetchImpl,
+    });
+    const openCodeClient = new OpenCodeV2Client({
+      baseUrl: config.opencode.baseUrl,
+      passwordProvider,
+      fetchImpl,
+      allowQueueing: config.policy.allowQueueing,
+      allowedDirectory: config.opencode.workspaceDirectory || undefined,
+      allowedRepository: config.github.repository,
+    });
+
+    return new BridgeRuntime({
+      config,
+      passphrase,
+      credentialStore,
+      taskStore,
+      journal,
+      authManager,
+      apiClient,
+      openCodeClient,
+      paths: resolvedPaths,
+      pollerOptions: { nowImpl, sleepImpl, onError, onCycle },
+    });
+  }
+
+  async enrollGitHub({ onDeviceCode, signal }) {
+    this.#assertOpen();
+    if (!this.config.github.clientId) throw new Error("github_app_client_id_not_configured");
+    const result = await this.authManager.enroll({
+      passphrase: this.passphrase,
+      onDeviceCode,
+      signal,
+    });
+    const actor = await this.apiClient.getAuthenticatedUser();
+    return { ...result, actor };
+  }
+
+  async startPolling({ signal } = {}) {
+    this.#assertOpen();
+    if (!this.config.policy.allowTaskPolling) throw new Error("task_polling_capability_disabled");
+    if (this.config.github.allowedActorIds.length === 0) throw new Error("github_actor_allowlist_empty");
+
+    const actor = await this.apiClient.getAuthenticatedUser();
+    if (!this.config.github.allowedActorIds.includes(actor.id)) {
+      throw new Error("github_authenticated_actor_not_allowlisted");
+    }
+
+    const inbox = new GitHubTaskInbox({
+      apiClient: this.apiClient,
+      journal: this.journal,
+      taskStore: this.taskStore,
+      repository: this.config.github.repository,
+      allowedActorIds: this.config.github.allowedActorIds,
+      nowImpl: this.pollerOptions.nowImpl,
+    });
+    const poller = new GitHubTaskPoller({
+      inbox,
+      baseIntervalMs: this.config.polling.intervalMs,
+      maxBackoffMs: this.config.polling.maxBackoffMs,
+      sleepImpl: this.pollerOptions.sleepImpl,
+      onError: this.pollerOptions.onError,
+      onCycle: this.pollerOptions.onCycle,
+    });
+    await this.authManager.getAccessToken(this.passphrase);
+    return poller.run({ signal });
+  }
+
+  async queueTask(taskId, { approved = false } = {}) {
+    this.#assertOpen();
+    if (!this.config.policy.allowQueueing) throw new Error("task_queue_capability_disabled");
+    if (approved !== true) throw new Error("task_queue_approval_required");
+    const entry = this.taskStore.get(taskId);
+    if (!entry || entry.state !== "received") throw new Error("task_not_pending");
+    const queued = await this.openCodeClient.queueTask(entry.task, { approved: true });
+    await this.taskStore.transition(taskId, "queued", {
+      sessionId: queued.sessionId,
+      messageId: queued.messageId,
+    });
+    return { ...queued, taskId, state: "queued" };
+  }
+
+  async cancelQueuedTask(taskId) {
+    this.#assertOpen();
+    const entry = this.taskStore.get(taskId);
+    if (!entry || entry.state !== "queued") throw new Error("task_not_queued");
+    await this.openCodeClient.cancelPendingPrompt(entry.sessionId, entry.messageId);
+    await this.taskStore.transition(taskId, "cancelled");
+    return { taskId, state: "cancelled" };
+  }
+
+  listPendingTasks(now = Date.now()) {
+    this.#assertOpen();
+    return this.taskStore.listPending(now).map((entry) => ({
+      id: entry.task.id,
+      action: entry.task.action,
+      repository: entry.task.repository,
+      expiresAt: entry.task.expiresAt,
+      state: entry.state,
+    }));
+  }
+
+  status() {
+    this.#assertOpen();
+    return {
+      githubClientConfigured: Boolean(this.config.github.clientId),
+      githubActorAllowlistCount: this.config.github.allowedActorIds.length,
+      opencodeEndpointConfigured: Boolean(this.config.opencode.baseUrl),
+      workspaceConfigured: Boolean(this.config.opencode.workspaceDirectory),
+      taskPollingEnabled: this.config.policy.allowTaskPolling,
+      taskQueueEnabled: this.config.policy.allowQueueing,
+      taskExecutionEnabled: false,
+      pendingTaskCount: this.taskStore.listPending().length,
+    };
+  }
+
+  async close() {
+    if (this.closed) return;
+    this.closed = true;
+    this.authManager.dispose();
+    this.apiClient.tokenProvider = async () => { throw new Error("bridge_runtime_closed"); };
+    this.taskStore.close();
+    await this.journal.close();
+    this.passphrase = null;
+  }
+
+  #assertOpen() {
+    if (this.closed) throw new Error("bridge_runtime_closed");
+  }
+}
