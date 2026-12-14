@@ -49,7 +49,7 @@ Trust boundaries:
 - Public GitHub issue metadata, timing, task IDs, and ciphertext remain visible even though task content is encrypted.
 - GitHub App authorization and local state are separate; resetting local state does not revoke the authorization at GitHub.
 - The task-authoring connector must create issues as the same numeric actor configured by Device Flow; this is not verified until a live issue round trip.
-- The bridge is a foreground process. Android may suspend or kill Termux; there is no guarantee of always-on polling.
+- The bridge accepts only same-device loopback OpenCode URLs, reducing the chance of sending server credentials to a remote host. The bridge is a foreground process. Android may suspend or kill Termux; there is no guarantee of always-on polling.
 - Only one local runtime is supported; no multi-device claim/lease protocol exists.
 - Queueing is not execution. The user must review and manually resume each task in the OpenCode app.
 - No automatic backup, in-place passphrase change, or passphrase recovery exists. Lost-passphrase recovery requires a confirmed local state reset and re-enrollment; previously encrypted tasks cannot be recovered.
