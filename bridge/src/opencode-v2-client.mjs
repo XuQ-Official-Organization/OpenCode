@@ -74,7 +74,7 @@ export class OpenCodeV2Client {
     this.passwordProvider = passwordProvider;
     this.fetchImpl = fetchImpl;
     this.allowQueueing = allowQueueing === true;
-    this.allowedDirectory = allowedDirectory;
+    this.allowedDirectory = allowedDirectory;\n    this.allowedRepository = allowedRepository;
   }
 
   async #request(path, { method = "GET", body } = {}) {
