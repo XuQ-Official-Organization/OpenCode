@@ -139,6 +139,24 @@ export class GitHubApiClient {
     return { name: result.name };
   }
 
+  async createLabel(repository, label) {
+    this.#assertAllowed(repository);
+    if (typeof label !== "string" || !/^[A-Za-z0-9_.-]{1,50}$/.test(label)) {
+      throw new GitHubApiError("invalid_label_name");
+    }
+    const path = `/repos/${repository}/labels`;
+    const result = await this.#request(repository, path, {
+      method: "POST",
+      body: {
+        name: label,
+        color: "1D76DB",
+        description: "Encrypted AûXQént bridge task inbox; task content must remain encrypted.",
+      },
+    });
+    if (!result || result.name !== label) throw new GitHubApiError("github_invalid_label_response");
+    return { name: result.name };
+  }
+
   async listTaskIssues(repository, page = 1) {
     this.#assertAllowed(repository);
     validatePage(page);
