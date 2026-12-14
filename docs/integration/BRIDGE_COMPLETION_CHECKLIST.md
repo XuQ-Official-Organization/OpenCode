@@ -24,6 +24,8 @@ Status rule: source code and mocked tests are not device verification. A capabil
 - [x] Numeric GitHub actor ID discovery and local allowlisting.
 - [x] Encrypted local credential store; no plaintext fallback.
 - [x] Encrypted task payload store using AES-256-GCM and scrypt-derived key.
+- [x] Persistent X25519 private key stored inside the encrypted task store.
+- [x] User-approved public-key issue publishing or manual public-key copy.
 - [ ] Register the GitHub App, enable Device Flow, install it only on this repository, and authorize the device.
 - [ ] Verify the GitHub App's Issues read/write permission on the real installation.
 - [ ] Verify local passphrase recovery/change workflow.
@@ -31,7 +33,10 @@ Status rule: source code and mocked tests are not device verification. A capabil
 
 ## C. GitHub task transport and durable intake
 
-- [x] Strict task envelope schema and local Ed25519 admission attestation.
+- [x] Strict encrypted task envelope schema and local Ed25519 admission attestation.
+- [x] End-to-end task payload encryption to the bridge public key (X25519 + HKDF-SHA256 + AES-256-GCM).
+- [x] Plaintext legacy task issue bodies rejected.
+- [x] Public task payload confidentiality verified by Node unit tests; Python-to-Node interoperability vector included.
 - [x] Exact repository allowlist and numeric actor allowlist.
 - [x] Expiry, maximum TTL, and timestamp validation.
 - [x] Explicit action allowlist; arbitrary shell/MCP/tool actions are rejected.
@@ -42,7 +47,9 @@ Status rule: source code and mocked tests are not device verification. A capabil
 - [x] Idempotent receipt acknowledgement comments.
 - [x] Task issue body size limits and bounded API response sizes.
 - [ ] Create the `auxqent-task` label in the real repository.
+- [ ] Publish the live device public key or supply it directly to ChatGPT; verify the public-key issue is visible.
 - [ ] Verify issue polling and acknowledgement comment writes against the live GitHub App installation.
+- [ ] Verify ChatGPT-created encrypted task issues decrypt successfully on the actual device.
 - [ ] Multi-device lease/claim protocol (single local runtime is the current design).
 
 ## D. OpenCode V2 integration
