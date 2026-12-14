@@ -152,10 +152,38 @@ export class BridgeRuntime {
       maxBackoffMs: this.config.polling.maxBackoffMs,
       sleepImpl: this.pollerOptions.sleepImpl,
       onError: this.pollerOptions.onError,
-      onCycle: this.pollerOptions.onCycle,
+      onCycle: async (event) => {
+        const handoff = await this.queuePendingTasks();
+        await this.pollerOptions.onCycle?.({ ...event, ...handoff });
+      },
     });
     await this.authManager.getAccessToken(this.passphrase);
     return poller.run({ signal });
+  }
+
+  async queuePendingTasks() {
+    this.#assertOpen();
+    if (!this.config.policy.allowQueueing) return { queued: 0, skipped: 0 };
+    const pending = this.taskStore.listPending(this.pollerOptions.nowImpl?.() ?? Date.now());
+    let queued = 0;
+    let skipped = 0;
+    for (const entry of pending) {
+      if (entry.task.action !== "task.plan") {
+        skipped += 1;
+        continue;
+      }
+      try {
+        await this.queueTask(entry.task.id, { approved: true });
+        queued += 1;
+      } catch (error) {
+        skipped += 1;
+        await this.pollerOptions.onError?.({
+          code: typeof error?.message === "string" ? error.message : "opencode_queue_failed",
+          retryInMs: this.config.polling.intervalMs,
+        });
+      }
+    }
+    return { queued, skipped };
   }
 
   async queueTask(taskId, { approved = false } = {}) {
