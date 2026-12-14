@@ -41,6 +41,9 @@ export async function admitTaskEnvelope(envelope, {
     replay.reason === "replay_detected" &&
     journal.hasTaskId(verified.task.id, now);
   if (!replay.accepted && !alreadyRecorded) {
+    if (typeof taskStore.removeStaged === "function") {
+      try { await taskStore.removeStaged(verified.task.id); } catch {}
+    }
     return { accepted: false, reason: replay.reason || "replay_journal_rejected" };
   }
 
