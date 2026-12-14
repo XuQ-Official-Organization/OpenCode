@@ -101,6 +101,11 @@ export class GitHubAuthManager {
     return next.accessToken;
   }
 
+  dispose() {
+    this.cachedAccessToken = null;
+    this.cachedAccessTokenExpiresAt = 0;
+  }
+
   async clearLocalAuthorization() {
     if (typeof this.credentialStore.clear !== "function") {
       throw new Error("github_auth_credential_store_clear_unsupported");
