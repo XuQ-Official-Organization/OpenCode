@@ -3,6 +3,7 @@ import process from "node:process";
 import { homedir } from "node:os";
 import { lstat } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
+import { StringDecoder } from "node:string_decoder";
 import { stdin, stdout, stderr } from "node:process";
 import { EncryptedCredentialStore } from "./credential-store.mjs";
 import { inspectOpenCode } from "./doctor.mjs";
@@ -28,32 +29,30 @@ async function secret(prompt) {
   stdin.setRawMode(true);
   stdin.resume();
   return new Promise((resolve, reject) => {
-    const bytes = [];
+    const chars = [];
+    const decoder = new StringDecoder("utf8");
     const cleanup = () => {
       stdin.removeListener("data", onData);
       stdin.setRawMode(false);
       stdin.pause();
-      stderr.write("\n");
+      stderr.write("\\n");
     };
     const onData = (chunk) => {
-      for (const byte of chunk) {
-        if (byte === 3) {
+      for (const char of decoder.write(chunk)) {
+        if (char === "\\u0003") {
           cleanup();
           reject(new Error("cancelled"));
           return;
         }
-        if (byte === 10 || byte === 13) {
+        if (char === "\\r" || char === "\\n") {
           cleanup();
-          resolve(Buffer.from(bytes).toString("utf8"));
+          resolve(chars.join(""));
           return;
         }
-        if (byte === 8 || byte === 127) {
-          if (bytes.length > 0) {
-            bytes.pop();
-            while (bytes.length > 0 && (bytes[bytes.length - 1] & 0xc0) === 0x80) bytes.pop();
-          }
-        } else if (byte >= 32) {
-          bytes.push(byte);
+        if (char === "\\u007f" || char === "\\b") {
+          chars.pop();
+        } else if (char >= " ") {
+          chars.push(char);
         }
       }
     };
