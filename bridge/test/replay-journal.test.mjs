@@ -122,3 +122,18 @@ test("rejects replay journal state with more than the maximum entry count", asyn
     await assert.rejects(() => ReplayJournal.open(directory), /invalid/);
   });
 });
+
+test("repairs permissive replay state file permissions on reopen", async () => {
+  await withDirectory(async (directory) => {
+    let journal = await ReplayJournal.open(directory);
+    await journal.consume({ id: "task_000000000009", nonce: "nonce_0000000000000009", expiresAt: 5000 }, 1000);
+    await journal.close();
+    const statePath = join(directory, "replay-journal.json");
+    const { chmod, stat } = await import("node:fs/promises");
+    await chmod(statePath, 0o644);
+    journal = await ReplayJournal.open(directory);
+    const info = await stat(statePath);
+    assert.equal(info.mode & 0o077, 0);
+    await journal.close();
+  });
+});
