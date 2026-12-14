@@ -25,6 +25,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Validate bootstrap script syntax
+        run: sh -n bridge/scripts/install-termux.sh
       - name: Run bridge tests
         working-directory: bridge
         run: npm test
