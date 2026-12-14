@@ -2,7 +2,7 @@
 set -eu
 umask 077
 
-RELEASE_COMMIT="f3de9207eb4882cdb52442c6fec033d345db0149"
+RELEASE_COMMIT="7a12f4ec35f45eb69083d38e3f5d29dfd3b53fcf"
 ARCHIVE_URL="https://github.com/XuQ-Official-Organization/OpenCode/archive/${RELEASE_COMMIT}.tar.gz"
 
 if [ -z "${HOME:-}" ]; then
