@@ -1,5 +1,4 @@
 import { generateKeyPairSync, sign } from "node:crypto";
-import { TextDecoder } from "node:util";
 import { canonicalTaskBytes } from "./task-envelope.mjs";
 import { admitTaskEnvelope } from "./task-admission.mjs";
 import { authorizeTaskAction } from "./task-envelope.mjs";
