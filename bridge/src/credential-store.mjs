@@ -1,6 +1,6 @@
 import { randomBytes, createCipheriv, createDecipheriv, scrypt as scryptCallback } from "node:crypto";
 import { promisify } from "node:util";
-import { mkdir, open, readFile, lstat, rename, unlink } from "node:fs/promises";
+import { mkdir, open, readFile, lstat, rename, unlink, chmod } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 const scrypt = promisify(scryptCallback);
