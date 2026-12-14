@@ -66,7 +66,7 @@ test("refuses to reset while the foreground poller owns the replay lock", async 
     const journal = await ReplayJournal.open(paths.replayDirectory);
     await assert.rejects(
       () => resetBridgeState(paths, { homeDirectory, confirmation }),
-      /already active|lock/i,
+      /already in use|lock/i,
     );
     await journal.close();
   });
