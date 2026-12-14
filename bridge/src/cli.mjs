@@ -229,6 +229,17 @@ async function commandConnect() {
     await saveBridgeConfig(CONFIG_PATH, config);
     stdout.write(`Verified GitHub @${enrollment.actor.login} and repository ${enrollment.repository.fullName}.\n`);
 
+    const publish = await line("Type PUBLISH KEY to publish only the encryption public key in a public GitHub issue, or press Enter to copy it manually: ");
+    if (publish === "PUBLISH KEY") {
+      const published = await runtime.publishTaskEncryptionKey({ approved: true });
+      stdout.write(`Public encryption key published: ${published.url}\n`);
+    } else {
+      const publicKey = runtime.getTaskEncryptionPublicKey();
+      stdout.write(`Task encryption key fingerprint: ${publicKey.fingerprint}\n`);
+      stdout.write("Copy this public key to ChatGPT for encrypting future task payloads:\n");
+      stdout.write(publicKey.publicKey + "\n");
+    }
+
     const enable = await line("Type ENABLE CONNECT to start polling and queue-only handoff, or press Enter to finish setup: ");
     if (enable !== "ENABLE CONNECT") {
       stdout.write("Connection authorized. Polling and queueing remain disabled.\n");
