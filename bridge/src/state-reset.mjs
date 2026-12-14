@@ -1,6 +1,7 @@
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import { lstat, unlink, rm, realpath } from "node:fs/promises";
+import { lstat, unlink, realpath } from "node:fs/promises";
 import { ReplayJournal } from "./replay-journal.mjs";
+import { join } from "node:path";
 
 const CONFIRMATION = "RESET ENCRYPTED BRIDGE STATE";
 
@@ -54,26 +55,29 @@ export async function resetBridgeState(paths, {
     if (error?.code !== "ENOENT") throw error;
   }
   const journal = await ReplayJournal.open(paths.replayDirectory);
-  await journal.close();
-  const realReplay = await realpath(paths.replayDirectory);
-  if (!isInside(realState, realReplay)) throw new Error("bridge_state_reset_replay_path_outside_state");
+  try {
+    for (const file of [paths.credentialFile, paths.taskFile]) {
+      try {
+        const info = await lstat(file);
+        if (info.isDirectory() || info.isSymbolicLink()) throw new Error("bridge_state_reset_file_unsafe");
+        await unlink(file);
+      } catch (error) {
+        if (error?.code !== "ENOENT") throw error;
+      }
+    }
 
-  for (const file of [paths.credentialFile, paths.taskFile]) {
+    const journalStatePath = join(paths.replayDirectory, "replay-journal.json");
     try {
-      const info = await lstat(file);
-      if (info.isDirectory() || info.isSymbolicLink()) throw new Error("bridge_state_reset_file_unsafe");
-      await unlink(file);
+      const info = await lstat(journalStatePath);
+      if (!info.isFile() || info.isSymbolicLink()) throw new Error("bridge_state_reset_replay_file_unsafe");
+      await unlink(journalStatePath);
     } catch (error) {
       if (error?.code !== "ENOENT") throw error;
     }
-  }
-
-  try {
-    const info = await lstat(paths.replayDirectory);
-    if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("bridge_state_reset_replay_directory_unsafe");
-    await rm(paths.replayDirectory, { recursive: true, force: false });
-  } catch (error) {
-    if (error?.code !== "ENOENT") throw error;
+  } finally {
+    // Keep the replay lock until all state files are gone. Leave the empty directory in place
+    // so a new poller can safely create a fresh lock after close without a directory-removal race.
+    await journal.close();
   }
 
   return { reset: true, configPreserved: true, githubAuthorizationRevoked: false };
