@@ -163,3 +163,17 @@ test("removes only staged tasks after replay admission rejection", async () => {
     store.close();
   });
 });
+
+test("repairs permissive task-store file permissions when reopening", async () => {
+  await withStore(async (_directory, path) => {
+    let store = await EncryptedTaskStore.open(path, passphrase);
+    await store.put(task, 1_800_000_000_001);
+    store.close();
+    const { chmod } = await import("node:fs/promises");
+    await chmod(path, 0o644);
+    store = await EncryptedTaskStore.open(path, passphrase);
+    const info = await stat(path);
+    assert.equal(info.mode & 0o077, 0);
+    store.close();
+  });
+});
