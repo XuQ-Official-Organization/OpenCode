@@ -142,6 +142,7 @@ export class BridgeRuntime {
     if (!this.config.github.allowedActorIds.includes(actor.id)) {
       throw new Error("github_authenticated_actor_not_allowlisted");
     }
+    await this.apiClient.listTaskIssues(this.config.github.repository, 1);
 
     const inbox = new GitHubTaskInbox({
       apiClient: this.apiClient,
