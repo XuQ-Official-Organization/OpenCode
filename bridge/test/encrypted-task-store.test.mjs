@@ -152,3 +152,14 @@ test("bounds the encrypted task store to 48 retained tasks", async () => {
     store.close();
   });
 });
+
+test("removes only staged tasks after replay admission rejection", async () => {
+  await withStore(async (_directory, path) => {
+    const store = await EncryptedTaskStore.open(path, passphrase);
+    await store.put(task, 1_800_000_000_001);
+    assert.equal(await store.removeStaged(task.id), true);
+    assert.equal(store.get(task.id), null);
+    assert.equal(await store.removeStaged(task.id), false);
+    store.close();
+  });
+});
