@@ -8,7 +8,7 @@ The bridge is the local, user-controlled connection between GitHub task intake a
 - **Termux Preflight:** read-only platform, architecture, Node.js, npm, OpenCode CLI, and server endpoint discovery.
 - **GitHub App Device Flow:** repository-scoped authorization, token expiry handling, and refresh-token rotation.
 - **Encrypted credential store:** AES-256-GCM, scrypt key derivation, and private local permissions.
-- **Encrypted task store:** encrypted task payloads, staged-to-received admission, bounded capacity, and constrained lifecycle transitions.
+- **Encrypted task store:** encrypted task payloads and the persistent X25519 private key, staged-to-received admission, bounded capacity, and constrained lifecycle transitions.\n- **Public-repository task privacy:** GitHub issue bodies contain X25519/HKDF/AES-GCM ciphertext, never plaintext task objectives or prompts.
 - **Replay journal:** durable fsync-backed task ID/nonce ledger with an exclusive process lock.
 - **GitHub API client and task inbox:** repository-scoped issue polling, numeric actor allowlist, local admission attestation, durable receipt, and idempotent acknowledgement comments.
 - **Task poller:** bounded page iteration, exponential backoff, rate-limit retry timing, and cancellation.
