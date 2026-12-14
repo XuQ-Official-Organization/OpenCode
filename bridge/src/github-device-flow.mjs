@@ -30,6 +30,23 @@ function requireClientId(clientId) {
   }
 }
 
+function requireBearerTokenResponse(body) {
+  if (typeof body.access_token !== "string" || !body.access_token ||
+      typeof body.refresh_token !== "string" || !body.refresh_token ||
+      body.token_type !== "bearer" ||
+      !Number.isSafeInteger(body.expires_in) || body.expires_in < 1 ||
+      !Number.isSafeInteger(body.refresh_token_expires_in) || body.refresh_token_expires_in < 1) {
+    throw new GitHubDeviceAuthError("github_expiring_tokens_required");
+  }
+  return {
+    accessToken: body.access_token,
+    refreshToken: body.refresh_token,
+    tokenType: "bearer",
+    accessTokenExpiresIn: body.expires_in,
+    refreshTokenExpiresIn: body.refresh_token_expires_in,
+  };
+}
+
 export async function startGitHubDeviceFlow({
   clientId,
   repositoryId,
@@ -57,9 +74,11 @@ export async function startGitHubDeviceFlow({
     throw new GitHubDeviceAuthError("github_device_authorization_unreachable");
   }
   const body = await readOAuthJson(response);
-  if (typeof body.device_code !== "string" || typeof body.user_code !== "string" ||
+  if (typeof body.device_code !== "string" || !body.device_code ||
+      typeof body.user_code !== "string" || !body.user_code ||
       body.verification_uri !== "https://github.com/login/device" ||
-      !Number.isSafeInteger(body.expires_in) || !Number.isSafeInteger(body.interval)) {
+      !Number.isSafeInteger(body.expires_in) || body.expires_in < 1 ||
+      !Number.isSafeInteger(body.interval) || body.interval < 1) {
     throw new GitHubDeviceAuthError("invalid_github_device_response");
   }
 
@@ -77,15 +96,20 @@ export async function pollGitHubDeviceFlow({
   deviceCode,
   interval,
   expiresIn,
+  repositoryId,
   fetchImpl = fetch,
   sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   nowImpl = () => Date.now(),
   signal,
 }) {
   requireClientId(clientId);
-  if (typeof deviceCode !== "string" || !deviceCode || !Number.isSafeInteger(interval) ||
-      interval < 1 || !Number.isSafeInteger(expiresIn) || expiresIn < 1) {
+  if (typeof deviceCode !== "string" || !deviceCode ||
+      !Number.isSafeInteger(interval) || interval < 1 ||
+      !Number.isSafeInteger(expiresIn) || expiresIn < 1) {
     throw new GitHubDeviceAuthError("invalid_device_flow_state");
+  }
+  if (repositoryId !== undefined && !/^\d+$/.test(String(repositoryId))) {
+    throw new GitHubDeviceAuthError("invalid_repository_id");
   }
 
   const deadline = nowImpl() + expiresIn * 1000;
@@ -99,15 +123,18 @@ export async function pollGitHubDeviceFlow({
     const url = new URL(GITHUB_TOKEN_URL);
     url.searchParams.set("client_id", clientId);
     url.searchParams.set("device_code", deviceCode);
-    url.searchParams.set("grant_type", DEVICE_GRANT);\n    if (repositoryId !== undefined) url.searchParams.set("repository_id", String(repositoryId));
+    url.searchParams.set("grant_type", DEVICE_GRANT);
+    if (repositoryId !== undefined) url.searchParams.set("repository_id", String(repositoryId));
 
     let response;
     try {
+      const timeout = AbortSignal.timeout(10_000);
+      const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
       response = await fetchImpl(url, {
         method: "POST",
         headers: { accept: "application/json" },
         redirect: "error",
-        signal,
+        signal: requestSignal,
       });
     } catch {
       throw new GitHubDeviceAuthError("github_token_poll_failed");
@@ -122,18 +149,7 @@ export async function pollGitHubDeviceFlow({
     if (body.error === "access_denied") throw new GitHubDeviceAuthError("github_authorization_denied");
     if (body.error === "expired_token") throw new GitHubDeviceAuthError("github_device_code_expired");
     if (body.error) throw new GitHubDeviceAuthError("github_device_flow_error");
-
-    if (typeof body.access_token !== "string" || typeof body.refresh_token !== "string" ||
-        !Number.isSafeInteger(body.expires_in) || !Number.isSafeInteger(body.refresh_token_expires_in)) {
-      throw new GitHubDeviceAuthError("github_expiring_tokens_required");
-    }
-    return {
-      accessToken: body.access_token,
-      refreshToken: body.refresh_token,
-      tokenType: body.token_type === "bearer" ? "bearer" : null,
-      accessTokenExpiresIn: body.expires_in,
-      refreshTokenExpiresIn: body.refresh_token_expires_in,
-    };
+    return requireBearerTokenResponse(body);
   }
 
   throw new GitHubDeviceAuthError("github_device_code_expired");
@@ -167,15 +183,5 @@ export async function refreshGitHubUserToken({
   }
   const body = await readOAuthJson(response);
   if (body.error) throw new GitHubDeviceAuthError("github_refresh_rejected");
-  if (typeof body.access_token !== "string" || typeof body.refresh_token !== "string" ||
-      !Number.isSafeInteger(body.expires_in) || !Number.isSafeInteger(body.refresh_token_expires_in)) {
-    throw new GitHubDeviceAuthError("github_expiring_tokens_required");
-  }
-  return {
-    accessToken: body.access_token,
-    refreshToken: body.refresh_token,
-    tokenType: body.token_type === "bearer" ? "bearer" : null,
-    accessTokenExpiresIn: body.expires_in,
-    refreshTokenExpiresIn: body.refresh_token_expires_in,
-  };
+  return requireBearerTokenResponse(body);
 }
