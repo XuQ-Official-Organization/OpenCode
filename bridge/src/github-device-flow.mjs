@@ -21,6 +21,14 @@ function sanitizeGitHubError(value) {
   return typeof value === "string" && /^[a-z0-9_]{1,64}$/.test(value) ? value : null;
 }
 
+// Fetch rejection reasons that are safe to name: standard error type names
+// only. The error message/cause chain is never used (it can embed the URL).
+const POLL_FAILURE_CAUSES = new Set(["TimeoutError", "AbortError", "TypeError"]);
+
+function sanitizePollFailureCause(error) {
+  return POLL_FAILURE_CAUSES.has(error?.name) ? error.name : null;
+}
+
 function deviceFlowErrorCode(githubError) {
   switch (githubError) {
     case "access_denied": return "github_authorization_denied";
@@ -144,6 +152,8 @@ export async function pollGitHubDeviceFlow({
 
   const deadline = nowImpl() + expiresIn * 1000;
   let pollInterval = interval;
+  let lastPollFailureCause = null;
+  let lastPollFailed = false;
 
   while (nowImpl() < deadline) {
     await sleepImpl(pollInterval * 1000, signal);
@@ -166,9 +176,20 @@ export async function pollGitHubDeviceFlow({
         redirect: "error",
         signal: requestSignal,
       });
-    } catch {
-      throw new GitHubDeviceAuthError("github_token_poll_failed");
+    } catch (error) {
+      // A rejected fetch means no GitHub response was received at all (DNS,
+      // TLS, timeout, or the OS suspending this process while the user was
+      // in the browser). That is transient for a 15-minute device code:
+      // keep polling until the deadline instead of killing enrollment on
+      // the first network blip. Only the allowlisted error *name* is kept;
+      // messages/causes may embed the request URL (with the device code).
+      if (signal?.aborted) throw new GitHubDeviceAuthError("device_authorization_cancelled");
+      lastPollFailed = true;
+      lastPollFailureCause = sanitizePollFailureCause(error);
+      continue;
     }
+    lastPollFailed = false;
+    lastPollFailureCause = null;
 
     // GitHub returns device-flow errors in the JSON body (usually HTTP 200),
     // so dispatch on the error name regardless of status. Mapping only
@@ -212,6 +233,12 @@ export async function pollGitHubDeviceFlow({
     return requireBearerTokenResponse(body);
   }
 
+  if (lastPollFailed) {
+    throw new GitHubDeviceAuthError(
+      lastPollFailureCause ? `github_token_poll_failed:${lastPollFailureCause}` : "github_token_poll_failed",
+      { githubError: lastPollFailureCause },
+    );
+  }
   throw new GitHubDeviceAuthError("github_device_code_expired");
 }
 

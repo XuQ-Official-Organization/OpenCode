@@ -136,6 +136,60 @@ test("honors the interval GitHub returns with slow_down", async () => {
   assert.deepEqual(waits, [5000, 20000]);
 });
 
+// Regression: live enrollment died with github_token_poll_failed when a
+// single fetch rejected (network/timeout/OS suspension while the user was
+// in the browser). A rejected fetch yields no GitHub response to map, and
+// aborting on the first blip wasted the whole 15-minute device code.
+test("keeps polling after transient fetch failures until authorized", async () => {
+  const waits = [];
+  let calls = 0;
+  const result = await pollGitHubDeviceFlow({
+    clientId, deviceCode: "device-code", interval: 5, expiresIn: 90,
+    nowImpl: () => 1000, sleepImpl: async (ms) => waits.push(ms),
+    fetchImpl: async () => {
+      calls++;
+      if (calls <= 2) { const e = new TypeError("fetch failed https://github.com/login/oauth/access_token?device_code=tok_leak"); throw e; }
+      if (calls === 3) return json({ error: "authorization_pending" });
+      return json({ access_token: "access-value", refresh_token: "refresh-value", expires_in: 28800, refresh_token_expires_in: 15897600, token_type: "bearer" });
+    },
+  });
+  assert.equal(result.accessToken, "access-value");
+  assert.deepEqual(waits, [5000, 5000, 5000, 5000]);
+});
+
+test("reports the sanitized fetch-failure cause only after the deadline", async () => {
+  let now = 1000;
+  await assert.rejects(() => pollGitHubDeviceFlow({
+    clientId, deviceCode: "device-code", interval: 5, expiresIn: 12,
+    nowImpl: () => now,
+    sleepImpl: async (ms) => { now += ms; },
+    fetchImpl: async () => { const e = new Error("boom device_code=tok_leak"); e.name = "TimeoutError"; throw e; },
+  }), (error) => error.code === "github_token_poll_failed:TimeoutError" &&
+    error.githubError === "TimeoutError" && !error.message.includes("tok_leak") && !error.message.includes("boom"));
+});
+
+test("does not name a non-allowlisted fetch-failure cause", async () => {
+  let now = 1000;
+  await assert.rejects(() => pollGitHubDeviceFlow({
+    clientId, deviceCode: "device-code", interval: 5, expiresIn: 12,
+    nowImpl: () => now,
+    sleepImpl: async (ms) => { now += ms; },
+    fetchImpl: async () => { const e = new Error("device_code=tok_leak"); e.name = "WeirdLeakError"; throw e; },
+  }), (error) => error.code === "github_token_poll_failed" &&
+    error.githubError === undefined && !error.message.includes("tok_leak"));
+});
+
+test("still cancels promptly when the caller aborts during a failed fetch", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(() => pollGitHubDeviceFlow({
+    clientId, deviceCode: "device-code", interval: 5, expiresIn: 90,
+    signal: controller.signal,
+    nowImpl: () => 1000, sleepImpl: async () => {},
+    fetchImpl: async () => { throw new TypeError("fetch failed"); },
+  }), (error) => error.code === "device_authorization_cancelled");
+});
+
 test("maps rejected refresh credentials to a safe error", async () => {
   await assert.rejects(() => refreshGitHubUserToken({
     clientId, refreshToken: "refresh-invalid",
