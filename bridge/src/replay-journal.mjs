@@ -82,6 +82,10 @@ export class ReplayJournal {
       if (error?.code !== "EEXIST") throw error;
       let existing;
       try {
+        const lockInfo = await lstat(lockPath);
+        if (!lockInfo.isFile() || lockInfo.isSymbolicLink() || lockInfo.size > 4096) {
+          throw new Error("unsafe_lock_file");
+        }
         existing = JSON.parse(await readFile(lockPath, "utf8"));
       } catch {
         throw new Error("Journal lock is unreadable; refusing unsafe recovery");
@@ -150,14 +154,19 @@ export class ReplayJournal {
   async #persist() {
     const target = this.statePath;
     const temporary = `${target}.${process.pid}.${randomBytes(8).toString("hex")}.tmp`;
-    const handle = await open(temporary, "wx", 0o600);
+    let handle;
     try {
+      handle = await open(temporary, "wx", 0o600);
       await handle.writeFile(JSON.stringify(this.state), "utf8");
       await handle.sync();
-    } finally {
       await handle.close();
+      handle = null;
+      await rename(temporary, target);
+    } catch (error) {
+      if (handle) await handle.close().catch(() => {});
+      await unlink(temporary).catch(() => {});
+      throw error;
     }
-    await rename(temporary, target);
     const directoryHandle = await open(dirname(target), "r");
     try {
       await directoryHandle.sync();
