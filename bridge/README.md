@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/XuQ-Official-Organization/OpenCode/
 
 After installation and read-only preflight, the installer offers to launch the guided connection immediately; choose `y` to complete setup in the same session, or `N` to connect later with the command below.
 
-The confirmation-gated removal script is [scripts/uninstall-termux.sh](scripts/uninstall-termux.sh). Removal affects only the bridge code and does not revoke GitHub authorization or delete encrypted state.
+The confirmation-gated removal script is [scripts/uninstall-termux.sh](scripts/uninstall-termux.sh). Stop the foreground poller with Ctrl+C before uninstall; the script refuses removal while the replay lock is active. Removal affects only bridge code and preserves encrypted state and GitHub authorization.
 
 ## Guided connection
 
