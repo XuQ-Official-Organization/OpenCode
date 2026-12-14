@@ -48,6 +48,12 @@ function fakeTaskStore(events = []) {
       entry.state = state;
       return entry;
     },
+    async removeStaged(id) {
+      const entry = entries.get(id);
+      if (entry?.state !== "staged") return false;
+      entries.delete(id);
+      return true;
+    },
   };
 }
 
@@ -155,4 +161,24 @@ test("requires encrypted task store and lifecycle methods before admission", asy
     accepted: false,
     reason: "task_store_unavailable",
   });
+});
+
+test("removes a staged task when its nonce was already used by another task ID", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "auxqent-admission-"));
+  try {
+    const journal = await ReplayJournal.open(directory);
+    const taskStore = fakeTaskStore();
+    const first = signedTask("task_1234567890", "nonce_1234567890123456");
+    const second = signedTask("task_2234567890", "nonce_1234567890123456");
+    assert.equal((await admitTaskEnvelope(first, { verification, journal, taskStore, now })).accepted, true);
+    assert.deepEqual(await admitTaskEnvelope(second, { verification, journal, taskStore, now }), {
+      accepted: false,
+      reason: "replay_detected",
+    });
+    assert.equal(taskStore.get(second.id), null);
+    assert.equal(taskStore.get(first.id).state, "received");
+    await journal.close();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
