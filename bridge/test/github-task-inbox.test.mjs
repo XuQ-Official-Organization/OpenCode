@@ -144,7 +144,8 @@ test("does not acknowledge when comment write fails; retry remains idempotent", 
       return { id: 1 };
     },
   };
-  const taskStore = { async put() { return { stored: true }; } };\n  const inbox = new GitHubTaskInbox({ apiClient, journal, taskStore, repository, allowedActorIds: [actorId], nowImpl: () => now });
+  const taskStore = { async put() { return { stored: true }; } };
+  const inbox = new GitHubTaskInbox({ apiClient, journal, taskStore, repository, allowedActorIds: [actorId], nowImpl: () => now });
   assert.equal((await inbox.pollOnce())[0].status, "received_ack_pending");
   fail = false;
   assert.equal((await inbox.pollOnce())[0].status, "already_received");
