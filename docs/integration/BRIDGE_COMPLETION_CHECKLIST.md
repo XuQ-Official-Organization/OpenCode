@@ -12,7 +12,7 @@ Status values: Not started / In progress / Verified / Blocked. A feature is Veri
 - [ ] Verify exact OpenCode server version and API family on device.
 
 ## B. Secure bootstrap and identity
-- [ ] One-time installer with read-only preflight.
+- [x] Read-only Termux preflight script; full one-time installer remains pending.
 - [ ] Pinned release download and integrity verification.
 - [ ] Local bridge identity generation and rotation.
 - [x] GitHub App Device Flow client implementation with repository ID restriction and expiring token refresh.\n- [x] Encrypted local credential store and auth manager/token rotation.\n- [ ] Register the GitHub App, enable Device Flow, install it on this repository, and authorize the device.
