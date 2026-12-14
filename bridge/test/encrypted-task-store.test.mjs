@@ -105,3 +105,19 @@ test("rejects use after close", async () => {
     assert.throws(() => store.listPending(), /task_store_closed/);
   });
 });
+
+test("persists the X25519 recipient keypair encrypted across runtime restarts", async () => {
+  await withStore(async (_directory, path) => {
+    let store = await EncryptedTaskStore.open(path, passphrase);
+    const first = await store.getOrCreateTaskKeypair();
+    assert.match(first.publicKey, /BEGIN PUBLIC KEY/);
+    assert.match(first.privateKey, /BEGIN PRIVATE KEY/);
+    store.close();
+    store = await EncryptedTaskStore.open(path, passphrase);
+    const second = await store.getOrCreateTaskKeypair();
+    assert.deepEqual(second, first);
+    const contents = await readFile(path, "utf8");
+    assert.equal(contents.includes(first.privateKey), false);
+    store.close();
+  });
+});
