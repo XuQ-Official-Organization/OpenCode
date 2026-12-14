@@ -139,3 +139,21 @@ test("verifies access to the exact configured repository", async () => {
   assert.deepEqual(await client.getRepositoryInfo(), { id: 1496304845, fullName: repository, private: false });
   assert.equal(url.pathname, "/repos/" + repository);
 });
+
+test("creates a bounded public issue for a user-approved public key", async () => {
+  let request;
+  const client = new GitHubApiClient({
+    tokenProvider: async () => "token",
+    allowedRepositories: [repository],
+    fetchImpl: async (url, options) => {
+      request = { url: new URL(url), options };
+      return json({ number: 77, html_url: "https://github.com/XuQ-Official-Organization/OpenCode/issues/77" });
+    },
+  });
+  const result = await client.createIssue(repository, "AûXQént Bridge Task Encryption Key", "Public key only.");
+  assert.equal(result.number, 77);
+  assert.equal(request.options.method, "POST");
+  assert.equal(request.url.pathname, "/repos/" + repository + "/issues");
+  await assert.rejects(() => client.createIssue(repository, "x".repeat(201), "body"),
+    (error) => error.code === "invalid_issue_content");
+});
