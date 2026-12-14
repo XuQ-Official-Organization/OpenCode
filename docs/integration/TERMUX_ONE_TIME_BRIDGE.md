@@ -63,7 +63,7 @@ The guided CLI command is:
 node ~/.local/share/auxqent-bridge/src/cli.mjs connect
 ```
 
-It verifies the local OpenCode V2 server, discovers and confirms the workspace, enrolls the GitHub App using Device Flow, verifies the repository and actor, offers public-key publication or manual copy, and asks for explicit `ENABLE CONNECT` consent.
+It verifies the local OpenCode V2 server, discovers and confirms the workspace, enrolls the GitHub App using Device Flow, verifies the repository and actor, offers explicit task-label creation if needed, offers public-key publication or manual copy, and asks for explicit `ENABLE CONNECT` consent.
 
 After consent, polling runs in the foreground. The user can switch to the OpenCode Android app to review queued prompts. Termux must remain alive; Android process termination is not prevented by the bridge.
 
