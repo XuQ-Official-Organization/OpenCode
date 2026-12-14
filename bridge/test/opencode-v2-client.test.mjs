@@ -83,7 +83,9 @@ test("queues a task into the configured workspace without starting the agent", a
   assert.equal(requests[3].url.pathname, "/api/session/ses_1234567890abcdef/inbox");
   assert.equal(requests[4].url.pathname, "/api/session/ses_1234567890abcdef/prompt");
   const body = JSON.parse(requests[4].options.body);
-  assert.equal(body.text, "Prepare a plan only");
+  assert.match(body.text, /^Prepare a plan only/);
+  assert.match(body.text, /manually resumes this session/);
+  assert.match(body.text, /Do not access secrets, deploy, merge, or modify production systems/);
   assert.equal(body.resume, false);
   assert.equal(body.delivery, "queue");
   assert.equal(body.id, result.messageId);
@@ -241,4 +243,39 @@ test("does not duplicate a queued prompt after a retry", async () => {
   assert.equal(result.messageId, messageId);
   assert.equal(requests.length, 5);
   assert.equal(requests[4].url.pathname, "/api/session/" + sessionId + "/inbox");
+});
+
+test("formats structured task payloads into a readable review prompt", async () => {
+  let prompt;
+  const client = new OpenCodeV2Client({
+    allowQueueing: true,
+    allowedDirectory: workspace,
+    allowedRepository: "XuQ-Official-Organization/OpenCode",
+    fetchImpl: async (url, options) => {
+      const parsed = new URL(url);
+      if (parsed.pathname === "/api/info") return json({ version: "2.1.0" });
+      if (parsed.pathname === "/api/location") return json({ directory: workspace, project: {} });
+      if (parsed.pathname === "/api/session" && options.method === "POST") return json({ data: { id: "ses_1234567890abcdef" } });
+      if (parsed.pathname.endsWith("/inbox")) return json({ data: [] });
+      if (parsed.pathname.endsWith("/prompt")) {
+        prompt = JSON.parse(options.body).text;
+        return json({ data: { id: "msg_1234567890abcdef" } });
+      }
+      throw new Error("unexpected route");
+    },
+  });
+  await client.queueTask({
+    ...task,
+    payload: {
+      title: "Implement the bridge",
+      objective: "Complete the queue-only handoff.",
+      acceptanceCriteria: ["No duplicate prompts", "No automatic resume"],
+      constraints: ["No production changes"],
+    },
+  }, { approved: true });
+  assert.match(prompt, /Task: Implement the bridge/);
+  assert.match(prompt, /Objective:\\nComplete the queue-only handoff/);
+  assert.match(prompt, /- No duplicate prompts/);
+  assert.match(prompt, /- No production changes/);
+  assert.match(prompt, /manually resumes this session/);
 });
