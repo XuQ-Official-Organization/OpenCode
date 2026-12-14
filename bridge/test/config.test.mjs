@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat, rm } from "node:fs/promises";
+import { mkdtemp, readFile, stat, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_CONFIG, defaultConfigPath, loadBridgeConfig, saveBridgeConfig, validateBridgeConfig } from "../src/config.mjs";
@@ -58,6 +58,19 @@ test("rejects malformed config files", async () => {
     const { writeFile } = await import("node:fs/promises");
     await writeFile(path, "{bad json");
     await assert.rejects(() => loadBridgeConfig(path), /bridge_config_missing_or_invalid/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("rejects symlinked configuration files", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "auxqent-config-link-"));
+  try {
+    const real = join(directory, "real.json");
+    const link = join(directory, "config.json");
+    await writeFile(real, JSON.stringify(DEFAULT_CONFIG));
+    await symlink(real, link);
+    await assert.rejects(() => loadBridgeConfig(link), /bridge_config_file_unsafe/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
