@@ -62,14 +62,19 @@ export class OpenCodeV2Client {
     passwordProvider = async () => "",
     fetchImpl = fetch,
     allowQueueing = false,
+    allowedDirectory,
   } = {}) {
     const validation = validateBaseUrl(baseUrl);
     if (!validation.ok) throw new OpenCodeApiError("opencode_endpoint_unsafe");
     if (typeof passwordProvider !== "function") throw new OpenCodeApiError("opencode_password_provider_required");
+    if (allowedDirectory !== undefined && (typeof allowedDirectory !== "string" || !isAbsolute(allowedDirectory))) {
+      throw new OpenCodeApiError("opencode_workspace_directory_invalid");
+    }
     this.baseUrl = validation.url;
     this.passwordProvider = passwordProvider;
     this.fetchImpl = fetchImpl;
-    this.allowQueueing = allowQueueing === true;\n    this.allowedDirectory = allowedDirectory;
+    this.allowQueueing = allowQueueing === true;
+    this.allowedDirectory = allowedDirectory;
   }
 
   async #request(path, { method = "GET", body } = {}) {
@@ -104,6 +109,17 @@ export class OpenCodeV2Client {
 
   async getInfo() {
     return this.#request("/api/info");
+  }
+
+  async getLocation(directory) {
+    const query = new URLSearchParams();
+    if (directory !== undefined) {
+      if (typeof directory !== "string" || !isAbsolute(directory)) {
+        throw new OpenCodeApiError("opencode_location_must_be_absolute");
+      }
+      query.set("location[directory]", directory);
+    }
+    return this.#request("/api/location" + (query.size ? "?" + query.toString() : ""));
   }
 
   async listAgents() {
@@ -142,7 +158,10 @@ export class OpenCodeV2Client {
   async queueTask(task, { approved = false } = {}) {
     if (!this.allowQueueing) throw new OpenCodeApiError("opencode_queue_capability_disabled");
     if (approved !== true) throw new OpenCodeApiError("opencode_task_approval_required");
-    if (!task || task.action !== "task.plan") throw new OpenCodeApiError("opencode_action_not_permitted");\n    if (typeof this.allowedDirectory !== "string" || !isAbsolute(this.allowedDirectory)) {\n      throw new OpenCodeApiError("opencode_workspace_not_configured");\n    }
+    if (!task || task.action !== "task.plan") throw new OpenCodeApiError("opencode_action_not_permitted");
+    if (typeof this.allowedDirectory !== "string" || !isAbsolute(this.allowedDirectory)) {
+      throw new OpenCodeApiError("opencode_workspace_not_configured");
+    }
     validateTaskId(task.id);
     if (typeof task.repository !== "string" || !task.repository) {
       throw new OpenCodeApiError("task_repository_required");
@@ -154,7 +173,12 @@ export class OpenCodeV2Client {
       throw new OpenCodeApiError("task_prompt_invalid_or_too_large");
     }
 
-    const location = await this.getLocation(this.allowedDirectory);\n    if (location?.directory !== this.allowedDirectory) {\n      throw new OpenCodeApiError("opencode_workspace_location_mismatch");\n    }\n\n    const sessionId = stableId("ses_", task.id);
+    const location = await this.getLocation(this.allowedDirectory);
+    if (location?.directory !== this.allowedDirectory) {
+      throw new OpenCodeApiError("opencode_workspace_location_mismatch");
+    }
+
+    const sessionId = stableId("ses_", task.id);
     const messageId = stableId("msg_", task.id);
     const title = typeof task.payload?.title === "string" && task.payload.title.trim()
       ? task.payload.title.trim().slice(0, 120)
