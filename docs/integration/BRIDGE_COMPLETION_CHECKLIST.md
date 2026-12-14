@@ -9,7 +9,9 @@ Status rule: source code and mocked tests are not device verification. A capabil
 - [x] Loopback HTTP and remote HTTPS endpoint policy.
 - [x] Optional OpenCode Basic-auth probe without credential mutation.
 - [x] Read-only Termux preflight for platform, architecture, Node.js, npm, OpenCode CLI, and server.
-- [ ] Verify actual Android app-to-server pairing compatibility.
+- [x] Inspect official Android companion v0.9.2 source for V2 session, pending-input queue, and cancellation compatibility.
+- [x] Confirm source supports manual loopback URL + Basic auth; loopback pairing QR links are intentionally rejected.
+- [ ] Verify the installed Android app is actually connected to the same Termux server.
 - [ ] Verify actual Termux Node/npm versions and architecture on the user's device.
 - [ ] Verify the exact OpenCode server version and API behavior on-device.
 
@@ -66,7 +68,8 @@ Status rule: source code and mocked tests are not device verification. A capabil
 - [x] Default-off queueing capability and explicit global queueing opt-in.
 - [x] Automatic handoff limited to `task.plan`; execution actions remain disabled.
 - [x] Read session, inbox, and message APIs; cancel pending inbox item.
-- [ ] Verify actual Termux server route behavior and session visibility in the Android companion app.
+- [x] Cross-check the bridge's prompt/inbox/cancel routes against the Android v0.9.2 client source.
+- [ ] Verify actual Termux server route behavior and session visibility in the connected Android companion app.
 - [ ] End-to-end result capture, recovery, and status synchronization against the real server.
 - [ ] Verify cancellation semantics on the real OpenCode server.
 - [ ] No unsupported app-private API assumptions.
