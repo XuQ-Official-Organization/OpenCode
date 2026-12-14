@@ -198,29 +198,42 @@ export class OpenCodeV2Client {
       ? task.payload.title.trim().slice(0, 120)
       : "AûXQént task " + task.id.slice(0, 24);
 
-    const created = await this.#request("/api/session", {
-      method: "POST",
-      body: { id: sessionId, title, location: { directory: this.allowedDirectory } },
-    });
-    const actualSessionId = created?.data?.id || sessionId;
+    let actualSessionId = sessionId;
+    try {
+      const created = await this.#request("/api/session", {
+        method: "POST",
+        body: { id: sessionId, title, location: { directory: this.allowedDirectory } },
+      });
+      actualSessionId = created?.data?.id || sessionId;
+    } catch (error) {
+      if (error?.code !== "opencode_session_conflict") throw error;
+      const existing = await this.getSession(sessionId);
+      actualSessionId = existing?.data?.id || existing?.id || sessionId;
+    }
     validateSessionId(actualSessionId);
 
-    const queued = await this.#request("/api/session/" + encodeURIComponent(actualSessionId) + "/prompt", {
-      method: "POST",
-      body: {
-        id: messageId,
-        text: prompt,
-        delivery: "queue",
-        resume: false,
-      },
-    });
+    const inbox = await this.getInbox(actualSessionId);
+    const inboxItems = Array.isArray(inbox) ? inbox : Array.isArray(inbox?.data) ? inbox.data : [];
+    const alreadyQueued = inboxItems.some((item) => item && item.id === messageId);
+    if (!alreadyQueued) {
+      await this.#request("/api/session/" + encodeURIComponent(actualSessionId) + "/prompt", {
+        method: "POST",
+        body: {
+          id: messageId,
+          text: prompt,
+          delivery: "queue",
+          resume: false,
+        },
+      });
+    }
 
     return {
       sessionId: actualSessionId,
       messageId,
-      queued: Boolean(queued?.data),
+      queued: true,
       started: false,
       executionAllowed: false,
+      alreadyQueued,
     };
   }
 
