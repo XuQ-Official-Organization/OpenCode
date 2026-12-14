@@ -1,12 +1,12 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { canonicalTaskBytes, authorizeTaskAction } from "./task-envelope.mjs";
 import { admitTaskEnvelope } from "./task-admission.mjs";
+import { decryptTaskPayload, ENCRYPTED_TASK_SCHEMA } from "./task-payload-crypto.mjs";
 
-const ISSUE_SCHEMA = "auxqent.task.v1";
-const MAX_TASK_BODY_BYTES = 32 * 1024;
-const TASK_FIELDS = ["schema", "id", "issuedAt", "expiresAt", "nonce", "action", "repository", "payload"];
+const MAX_TASK_BODY_BYTES = 64 * 1024;
+const TASK_FIELDS = ["schema", "id", "issuedAt", "expiresAt", "nonce", "action", "repository", "encryption"];
 
-function parseTaskIssueBody(body) {
+function parseTaskIssueBody(body, taskPrivateKey) {
   if (typeof body !== "string" || Buffer.byteLength(body, "utf8") > MAX_TASK_BODY_BYTES) {
     return { ok: false, reason: "task_body_invalid_or_too_large" };
   }
@@ -23,10 +23,24 @@ function parseTaskIssueBody(body) {
   if (keys.length !== TASK_FIELDS.length || TASK_FIELDS.some((key) => !keys.includes(key))) {
     return { ok: false, reason: "task_body_schema_invalid" };
   }
-  if (parsed.schema !== ISSUE_SCHEMA || !parsed.payload || typeof parsed.payload !== "object" || Array.isArray(parsed.payload)) {
+  if (parsed.schema !== ENCRYPTED_TASK_SCHEMA) {
     return { ok: false, reason: "task_body_schema_invalid" };
   }
-  return { ok: true, task: parsed };
+
+  const metadata = {
+    id: parsed.id,
+    issuedAt: parsed.issuedAt,
+    expiresAt: parsed.expiresAt,
+    nonce: parsed.nonce,
+    action: parsed.action,
+    repository: parsed.repository,
+  };
+  try {
+    const payload = decryptTaskPayload(metadata, parsed.encryption, taskPrivateKey);
+    return { ok: true, task: { ...metadata, payload } };
+  } catch {
+    return { ok: false, reason: "task_payload_decryption_failed" };
+  }
 }
 
 export class GitHubTaskInbox {
@@ -34,6 +48,7 @@ export class GitHubTaskInbox {
     apiClient,
     journal,
     taskStore,
+    taskPrivateKey,
     repository,
     allowedActorIds,
     policy = {},
@@ -51,6 +66,9 @@ export class GitHubTaskInbox {
         typeof taskStore.get !== "function" || typeof taskStore.transition !== "function") {
       throw new Error("task_inbox_task_store_required");
     }
+    if (typeof taskPrivateKey !== "string" || !taskPrivateKey.includes("PRIVATE KEY")) {
+      throw new Error("task_inbox_private_key_required");
+    }
     if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
       throw new Error("task_inbox_repository_invalid");
     }
@@ -62,6 +80,7 @@ export class GitHubTaskInbox {
     const pair = generateKeyPairSync("ed25519");
     this.publicKey = pair.publicKey.export({ type: "spki", format: "pem" });
     this.privateKey = pair.privateKey;
+    this.taskPrivateKey = taskPrivateKey;
     this.apiClient = apiClient;
     this.journal = journal;
     this.taskStore = taskStore;
@@ -86,7 +105,7 @@ export class GitHubTaskInbox {
       return { issueNumber: issue.number, status: "rejected", reason: "actor_not_allowlisted" };
     }
 
-    const parsed = parseTaskIssueBody(issue.body);
+    const parsed = parseTaskIssueBody(issue.body, this.taskPrivateKey);
     if (!parsed.ok) return { issueNumber: issue.number, status: "rejected", reason: parsed.reason };
 
     const task = parsed.task;
@@ -129,7 +148,7 @@ export class GitHubTaskInbox {
         await this.apiClient.createIssueComment(
           this.repository,
           issue.number,
-          `${marker}\nAûXQént bridge durably received task ${task.id}. Execution is disabled unless separately authorized on this device.`,
+          `${marker}\nAûXQént bridge durably received encrypted task ${task.id}. Execution is disabled unless queue-only handoff is enabled locally.`,
         );
       }
     } catch {
@@ -150,4 +169,4 @@ export class GitHubTaskInbox {
   }
 }
 
-export { ISSUE_SCHEMA };
+export { ENCRYPTED_TASK_SCHEMA };
