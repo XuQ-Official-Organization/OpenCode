@@ -59,3 +59,9 @@ The default policy denies diagnostic, planning, and execution capabilities until
 - Complete device authorization and unlock the encrypted credential store.
 
 No task polling or execution is activated by merely adding this code to the repository.
+
+## Encrypted durable task store
+
+The bridge persists the validated task payload in a separate AES-256-GCM encrypted task store before committing the replay-journal receipt. New tasks begin in a staged state and become visible to the pending-task worker only after the replay receipt is durable. If the process stops between those writes, the next poll can safely finalize the staged task without accepting a duplicate.
+
+Task state transitions are constrained: staged -> received -> queued -> completed/failed/cancelled. The store is local, private, bounded, and encrypted with the same user-supplied bridge passphrase. Task payloads are never echoed into acknowledgement comments or diagnostic logs.
