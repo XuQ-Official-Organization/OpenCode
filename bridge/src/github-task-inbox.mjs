@@ -88,15 +88,19 @@ export class GitHubTaskInbox {
     this.allowedActorIds = new Set(allowedActorIds);
     this.policy = policy;
     this.nowImpl = nowImpl;
+    this.closed = false;
   }
 
   close() {
+    if (this.closed) return;
+    this.closed = true;
     this.privateKey = null;
     this.publicKey = null;
     this.taskPrivateKey = null;
   }
 
   async pollOnce(page = 1) {
+    if (this.closed) throw new Error("task_inbox_closed");
     const issues = await this.apiClient.listTaskIssues(this.repository, page);
     const results = [];
     for (const issue of issues) results.push(await this.#processIssue(issue));
