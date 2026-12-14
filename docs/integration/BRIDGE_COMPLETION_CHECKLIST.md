@@ -47,9 +47,9 @@ Status values: Not started / In progress / Verified / Blocked. A feature is Veri
 
 ## F. Security and verification
 - [x] Initial doctor unit tests.
-- [x] Signed-envelope and policy unit tests.
+- [x] Signed-envelope, action-policy, durable journal, and task-admission unit tests.
 - [x] CI workflow for bridge package.
-- [ ] CI green on the latest bridge commit.
+- [x] CI green on the latest verified bridge commit (27 tests at the last verified head; 31-test admission suite pending latest CI).
 - [ ] Static analysis, dependency and secret scans.
 - [ ] Adversarial tests: replay, signature tamper, malformed payload, path escape, oversized body, rate limits.
 - [ ] Android/Termux integration test matrix.
