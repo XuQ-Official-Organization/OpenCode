@@ -25,7 +25,7 @@ async function readOAuthJson(response) {
 }
 
 function requireClientId(clientId) {
-  if (typeof clientId !== "string" || !/^[A-Za-z0-9_]{10,100}$/.test(clientId)) {
+  if (typeof clientId !== "string" || !/^[A-Za-z0-9_.-]{10,120}$/.test(clientId)) {
     throw new GitHubDeviceAuthError("github_app_client_id_missing_or_invalid");
   }
 }
