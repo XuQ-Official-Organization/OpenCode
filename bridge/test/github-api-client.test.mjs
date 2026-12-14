@@ -125,3 +125,17 @@ test("resolves the authenticated GitHub numeric actor ID for local allowlisting"
   assert.deepEqual(await client.getAuthenticatedUser(), { id: 342948820, login: "bridge-owner" });
   assert.equal(url.pathname, "/user");
 });
+
+test("verifies access to the exact configured repository", async () => {
+  let url;
+  const client = new GitHubApiClient({
+    tokenProvider: async () => "token",
+    allowedRepositories: [repository],
+    fetchImpl: async (value) => {
+      url = new URL(value);
+      return json({ id: 1496304845, full_name: repository, private: false });
+    },
+  });
+  assert.deepEqual(await client.getRepositoryInfo(), { id: 1496304845, fullName: repository, private: false });
+  assert.equal(url.pathname, "/repos/" + repository);
+});
