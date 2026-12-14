@@ -47,6 +47,7 @@ The public key may be published in a public GitHub issue only after the user exp
 - Required repository permissions: Metadata read-only and Issues read/write.
 - Numeric GitHub actor allowlist, verified against `GET /user`.
 - Exact repository identity check; repository ID is 1496304845.
+- Exact local workspace GitHub `origin` verification using a bounded read-only Git subprocess, repeated before polling/queue handoff.
 - Task expiry, strict schema, action allowlist, and bounded payload size.
 - AES-256-GCM encrypted local credential and task stores.
 - Durable replay journal and staged-to-received task admission.
@@ -63,9 +64,11 @@ The guided CLI command is:
 node ~/.local/share/auxqent-bridge/src/cli.mjs connect
 ```
 
-It verifies the local OpenCode V2 server, discovers and confirms the workspace, enrolls the GitHub App using Device Flow, verifies the repository and actor, offers explicit task-label creation if needed, offers public-key publication or manual copy, and asks for explicit `ENABLE CONNECT` consent.
+It verifies the local OpenCode V2 server, discovers and confirms the workspace and its GitHub origin, enrolls the GitHub App using Device Flow, verifies the repository and actor, offers explicit task-label creation if needed, offers public-key publication or manual copy, and asks for explicit `ENABLE CONNECT` consent. Passphrase input is hidden; the passphrase is never saved.
 
-After consent, polling runs in the foreground. The user can switch to the OpenCode Android app to review queued prompts. Termux must remain alive; Android process termination is not prevented by the bridge.
+After consent, polling runs in the foreground. The user can switch to the OpenCode Android app to review queued prompts. The official Android companion v0.9.2 source supports the V2 pending-input queue; same-phone Termux should be added through manual loopback server entry, not a loopback pairing QR. Termux must remain alive; Android process termination is not prevented by the bridge.
+
+If the passphrase is lost, the exact-confirmation `reset-state` command deletes encrypted credentials, queued tasks, the private task key, and replay history while preserving config. It does not revoke GitHub App authorization.
 
 ## Implemented vs. not yet verified
 
@@ -75,12 +78,14 @@ Implemented in source and mocked CI tests:
 - GitHub App Device Flow and repository/actor checks.
 - Encrypted credentials, task store, and persistent X25519 keypair.
 - Encrypted public-repository task transport.
+- Exact workspace-origin verification and hidden passphrase handling.
+- Confirmation-gated lost-passphrase reset and internal threat model/security review.
 - Replay-safe intake, durable acknowledgement, and poller.
 - Guided CLI, explicit default-off policy, and runtime orchestration.
 
 Not yet verified on the user's device:
 - Actual Termux Node/npm version and server behavior.
-- Actual Android companion app pairing and visibility of API-created sessions.
+- Actual Android companion app pairing and visibility of API-created sessions (source-level v0.9.2 compatibility is reviewed, device proof remains pending).
 - GitHub App registration/install/permissions and task label.
 - Public-key publication and ChatGPT-to-Node encryption on a live issue.
 - End-to-end encrypted task receipt, queue visibility, and manual resume.
