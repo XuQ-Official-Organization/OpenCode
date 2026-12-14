@@ -52,12 +52,13 @@ node ~/.local/share/auxqent-bridge/src/cli.mjs connect
 It guides the user through:
 1. GitHub App Client ID and OpenCode server URL.
 2. OpenCode V2 verification and confirmation of the exact workspace directory.
-3. A local bridge passphrase (input hidden; never saved in config).
-4. GitHub Device Flow authorization in the browser.
-5. Verification of the authenticated GitHub actor and exact repository.
-6. Verification of the `auxqent-task` label; if missing, it is created only after the user types `CREATE TASK LABEL`.
-7. Optionally publish the public encryption key in a public GitHub issue after explicit confirmation, or copy the key for ChatGPT.
-8. Explicit opt-in to polling and queue-only handoff.
+3. Read-only Git `origin` verification that the selected workspace is the exact `XuQ-Official-Organization/OpenCode` repository.
+4. A local bridge passphrase (input hidden; never saved in config).
+5. GitHub Device Flow authorization in the browser.
+6. Verification of the authenticated GitHub actor and exact repository.
+7. Verification of the `auxqent-task` label; if missing, it is created only after the user types `CREATE TASK LABEL`.
+8. Optionally publish the public encryption key in a public GitHub issue after explicit confirmation, or copy the key for ChatGPT.
+9. Explicit opt-in to polling and queue-only handoff.
 
 The bridge does not silently enable polling or queueing. The user must type `ENABLE CONNECT` to enable both. Otherwise authorization is saved while both capabilities remain disabled.
 
