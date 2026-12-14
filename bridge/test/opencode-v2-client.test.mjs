@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { OpenCodeApiError, OpenCodeV2Client } from "../src/opencode-v2-client.mjs";
+import { OpenCodeV2Client } from "../src/opencode-v2-client.mjs";
 
+const workspace = "/data/data/com.termux/files/home/OpenCode";
 const task = {
   id: "task_1234567890",
   action: "task.plan",
@@ -46,17 +47,23 @@ test("queueing is disabled by default and performs no API calls", async () => {
 });
 
 test("requires per-task approval even when queue capability is enabled", async () => {
-  const client = new OpenCodeV2Client({ allowQueueing: true, fetchImpl: async () => json({ data: { id: "ses_1234567890" } }) });
+  const client = new OpenCodeV2Client({
+    allowQueueing: true,
+    allowedDirectory: workspace,
+    fetchImpl: async () => json({}),
+  });
   await assert.rejects(() => client.queueTask(task), (error) => error.code === "opencode_task_approval_required");
 });
 
-test("queues a task without starting the agent and uses stable IDs", async () => {
+test("queues a task into the configured workspace without starting the agent", async () => {
   const requests = [];
   const client = new OpenCodeV2Client({
     allowQueueing: true,
+    allowedDirectory: workspace,
     fetchImpl: async (url, options) => {
       requests.push({ url: new URL(url), options });
-      if (requests.length === 1) return json({ data: { id: "ses_1234567890abcdef" } });
+      if (requests.length === 1) return json({ directory: workspace, project: { id: "project_1", directory: workspace, canonical: workspace } });
+      if (requests.length === 2) return json({ data: { id: "ses_1234567890abcdef" } });
       return json({ data: { id: "msg_1234567890abcdef" } });
     },
   });
@@ -64,9 +71,12 @@ test("queues a task without starting the agent and uses stable IDs", async () =>
   assert.equal(result.queued, true);
   assert.equal(result.started, false);
   assert.equal(result.executionAllowed, false);
-  assert.equal(requests[0].url.pathname, "/api/session");
-  assert.equal(requests[1].url.pathname, "/api/session/ses_1234567890abcdef/prompt");
-  const body = JSON.parse(requests[1].options.body);
+  assert.equal(requests[0].url.pathname, "/api/location");
+  assert.equal(requests[0].url.searchParams.get("location[directory]"), workspace);
+  assert.equal(requests[1].url.pathname, "/api/session");
+  assert.equal(JSON.parse(requests[1].options.body).location.directory, workspace);
+  assert.equal(requests[2].url.pathname, "/api/session/ses_1234567890abcdef/prompt");
+  const body = JSON.parse(requests[2].options.body);
   assert.equal(body.text, "Prepare a plan only");
   assert.equal(body.resume, false);
   assert.equal(body.delivery, "queue");
@@ -74,7 +84,11 @@ test("queues a task without starting the agent and uses stable IDs", async () =>
 });
 
 test("refuses execution actions even when a task is approved", async () => {
-  const client = new OpenCodeV2Client({ allowQueueing: true, fetchImpl: async () => json({}) });
+  const client = new OpenCodeV2Client({
+    allowQueueing: true,
+    allowedDirectory: workspace,
+    fetchImpl: async () => json({}),
+  });
   await assert.rejects(() => client.queueTask({ ...task, action: "task.execute" }, { approved: true }),
     (error) => error.code === "opencode_action_not_permitted");
 });
@@ -138,7 +152,7 @@ test("refuses a workspace location mismatch before creating a session", async ()
   let calls = 0;
   const client = new OpenCodeV2Client({
     allowQueueing: true,
-    allowedDirectory: "/data/data/com.termux/files/home/OpenCode",
+    allowedDirectory: workspace,
     fetchImpl: async () => { calls += 1; return json({ directory: "/different/workspace", project: {} }); },
   });
   await assert.rejects(() => client.queueTask(task, { approved: true }),
@@ -151,10 +165,10 @@ test("reads the OpenCode default location without exposing it in diagnostics", a
   const client = new OpenCodeV2Client({
     fetchImpl: async (value) => {
       url = new URL(value);
-      return json({ directory: "/data/data/com.termux/files/home/OpenCode", project: {} });
+      return json({ directory: workspace, project: { id: "project_1", directory: workspace, canonical: workspace } });
     },
   });
   const result = await client.getLocation();
   assert.equal(url.pathname, "/api/location");
-  assert.equal(result.directory, "/data/data/com.termux/files/home/OpenCode");
+  assert.equal(result.directory, workspace);
 });
