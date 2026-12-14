@@ -6,7 +6,8 @@ import { dirname, resolve } from "node:path";
 const scrypt = promisify(scryptCallback);
 const STORE_VERSION = 1;
 const AAD = Buffer.from("auxqent-bridge-task-store-v1", "utf8");
-const MAX_TASKS = 100;
+const MAX_TASKS = 48;
+const TASK_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_PLAINTEXT_BYTES = 2 * 1024 * 1024;
 const MAX_STORE_FILE_BYTES = 3 * 1024 * 1024;
 const STATES = new Set(["staged", "received", "queued", "completed", "failed", "cancelled", "rejected"]);
@@ -67,6 +68,13 @@ function validateState(state) {
 
 function taskDigest(task) {
   return createHash("sha256").update(JSON.stringify(task), "utf8").digest("hex");
+}
+
+function retainTaskEntry(entry, now) {
+  if (["staged", "received"].includes(entry.state) && entry.task.expiresAt <= now) return false;
+  if (["queued", "completed", "failed", "cancelled", "rejected"].includes(entry.state) &&
+      now - entry.updatedAt > TASK_RETENTION_MS) return false;
+  return true;
 }
 
 export class EncryptedTaskStore {
@@ -159,12 +167,30 @@ export class EncryptedTaskStore {
   async put(task, now = Date.now()) {
     this.#assertOpen();
     if (!validateTask(task) || task.expiresAt <= now) throw new Error("task_store_invalid_or_expired_task");
-    const existing = this.state.tasks.find((entry) => entry.task.id === task.id);
+
+    const originalTasks = this.state.tasks;
+    const retainedTasks = originalTasks.filter((entry) => retainTaskEntry(entry, now));
+    this.state.tasks = retainedTasks;
+    const existing = retainedTasks.find((entry) => entry.task.id === task.id);
     if (existing) {
-      if (taskDigest(existing.task) !== taskDigest(task)) throw new Error("task_store_task_id_conflict");
+      if (taskDigest(existing.task) !== taskDigest(task)) {
+        this.state.tasks = originalTasks;
+        throw new Error("task_store_task_id_conflict");
+      }
+      if (retainedTasks.length !== originalTasks.length) {
+        try {
+          await this.#persist();
+        } catch (error) {
+          this.state.tasks = originalTasks;
+          throw error;
+        }
+      }
       return { stored: false, existing: true, state: existing.state };
     }
-    if (this.state.tasks.length >= MAX_TASKS) throw new Error("task_store_capacity_reached");
+    if (retainedTasks.length >= MAX_TASKS) {
+      this.state.tasks = originalTasks;
+      throw new Error("task_store_capacity_reached");
+    }
     this.state.tasks.push({
       task: JSON.parse(JSON.stringify(task)),
       state: "staged",
@@ -174,7 +200,12 @@ export class EncryptedTaskStore {
       messageId: null,
       resultCode: null,
     });
-    await this.#persist();
+    try {
+      await this.#persist();
+    } catch (error) {
+      this.state.tasks = originalTasks;
+      throw error;
+    }
     return { stored: true, existing: false, state: "staged" };
   }
 
@@ -182,11 +213,17 @@ export class EncryptedTaskStore {
     this.#assertOpen();
     if (!this.state.taskKeypair) {
       const pair = generateKeyPairSync("x25519");
+      const previous = this.state.taskKeypair;
       this.state.taskKeypair = {
         publicKey: pair.publicKey.export({ type: "spki", format: "pem" }),
         privateKey: pair.privateKey.export({ type: "pkcs8", format: "pem" }),
       };
-      await this.#persist();
+      try {
+        await this.#persist();
+      } catch (error) {
+        this.state.taskKeypair = previous;
+        throw error;
+      }
     }
     return { ...this.state.taskKeypair };
   }
@@ -211,6 +248,7 @@ export class EncryptedTaskStore {
     if (!STATES.has(nextState) || !TRANSITIONS[entry.state].has(nextState)) {
       throw new Error("task_store_invalid_state_transition");
     }
+    const previous = JSON.parse(JSON.stringify(entry));
     if (nextState === "queued") {
       if (typeof details.sessionId !== "string" || !/^ses_[A-Za-z0-9_-]{8,100}$/.test(details.sessionId) ||
           typeof details.messageId !== "string" || !/^msg_[A-Za-z0-9_-]{8,100}$/.test(details.messageId)) {
@@ -233,7 +271,12 @@ export class EncryptedTaskStore {
     }
     entry.state = nextState;
     entry.updatedAt = now;
-    await this.#persist();
+    try {
+      await this.#persist();
+    } catch (error) {
+      Object.assign(entry, previous);
+      throw error;
+    }
     return JSON.parse(JSON.stringify(entry));
   }
 
