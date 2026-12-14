@@ -109,6 +109,9 @@ export class GitHubTaskInbox {
     if (!parsed.ok) return { issueNumber: issue.number, status: "rejected", reason: parsed.reason };
 
     const task = parsed.task;
+    if (issue.title !== `AûXQént Task ${task.id}`) {
+      return { issueNumber: issue.number, taskId: task.id, status: "rejected", reason: "task_title_not_generic_or_mismatched" };
+    }
     const unsignedEnvelope = {
       id: task.id,
       issuedAt: task.issuedAt,
