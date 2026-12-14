@@ -40,7 +40,8 @@ Status rule: source code and mocked tests are not device verification. A capabil
 - [x] Public task payload confidentiality verified by Node unit tests; Python-to-Node interoperability vector included.
 - [x] Exact repository allowlist and numeric actor allowlist.
 - [x] Expiry, maximum TTL, and timestamp validation.
-- [x] Explicit action allowlist; arbitrary shell/MCP/tool actions are rejected.
+- [x] Strict inbox action allowlist accepts only `task.plan`; `diagnostic` and `task.execute` are rejected.
+- [x] Arbitrary shell/MCP/tool actions are rejected.
 - [x] Durable task ID/nonce replay protection.
 - [x] Encrypted task payload persisted before replay receipt and acknowledgement.
 - [x] Staged-to-received recovery if the process stops during admission.
