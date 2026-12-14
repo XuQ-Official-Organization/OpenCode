@@ -2,7 +2,7 @@
 set -eu
 umask 077
 
-RELEASE_COMMIT="19dd8608b9bf7c54b1e47005ae8c1dc5840aca9c"
+RELEASE_COMMIT="59bf4004e4d49378978c46e075271896b6bd1e5"
 ARCHIVE_URL="https://github.com/XuQ-Official-Organization/OpenCode/archive/${RELEASE_COMMIT}.tar.gz"
 
 if [ -z "${HOME:-}" ]; then
@@ -59,6 +59,9 @@ if ! (cd "$DEST" && node --test && node --check src/cli.mjs && sh -n scripts/ter
   rm -rf "$DEST"
   exit 14
 fi
+
+# The installed package must not retain a stale self-updating bootstrap script.
+rm -f "$DEST/scripts/install-termux.sh"
 
 printf 'Installed to: %s\n' "$DEST"
 printf '%s\n' "No packages were installed or upgraded. OpenCode settings were not changed."
