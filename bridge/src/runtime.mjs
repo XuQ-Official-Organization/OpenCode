@@ -202,7 +202,11 @@ export class BridgeRuntime {
       },
     });
     await this.authManager.getAccessToken(this.passphrase);
-    return poller.run({ signal });
+    try {
+      return await poller.run({ signal });
+    } finally {
+      inbox.close();
+    }
   }
 
   async queuePendingTasks() {
