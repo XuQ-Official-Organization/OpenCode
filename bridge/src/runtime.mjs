@@ -135,7 +135,8 @@ export class BridgeRuntime {
         repository.fullName !== this.config.github.repository) {
       throw new Error("github_repository_identity_mismatch");
     }
-    return { ...result, actor, repository };
+    await this.apiClient.listTaskIssues(this.config.github.repository, 1);
+    return { ...result, actor, repository, taskInboxAccessVerified: true };
   }
 
   getTaskEncryptionPublicKey() {
