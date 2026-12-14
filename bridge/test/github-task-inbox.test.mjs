@@ -40,6 +40,15 @@ function fakeJournal() {
 function setup({ issues = [], allowedActorIds = [actorId], journal = fakeJournal(), policy = {} } = {}) {
   const comments = new Map();
   const created = [];
+  const taskStore = {
+    tasks: new Map(),
+    async put(task) {
+      const previous = this.tasks.get(task.id);
+      if (previous && JSON.stringify(previous) !== JSON.stringify(task)) throw Error("conflict");
+      this.tasks.set(task.id, task);
+      return { stored: !previous, existing: Boolean(previous) };
+    },
+  };
   const apiClient = {
     async listTaskIssues() { return issues; },
     async listIssueComments(_repo, issueNumber) { return comments.get(issueNumber) || []; },
@@ -51,9 +60,9 @@ function setup({ issues = [], allowedActorIds = [actorId], journal = fakeJournal
     },
   };
   const inbox = new GitHubTaskInbox({
-    apiClient, journal, repository, allowedActorIds, policy, nowImpl: () => now,
+    apiClient, journal, taskStore, repository, allowedActorIds, policy, nowImpl: () => now,
   });
-  return { inbox, comments, created, journal };
+  return { inbox, comments, created, journal, taskStore };
 }
 
 test("admits an allowlisted issue and acknowledges only after durable receipt", async () => {
@@ -135,8 +144,25 @@ test("does not acknowledge when comment write fails; retry remains idempotent", 
       return { id: 1 };
     },
   };
-  const inbox = new GitHubTaskInbox({ apiClient, journal, repository, allowedActorIds: [actorId], nowImpl: () => now });
+  const taskStore = { async put() { return { stored: true }; } };\n  const inbox = new GitHubTaskInbox({ apiClient, journal, taskStore, repository, allowedActorIds: [actorId], nowImpl: () => now });
   assert.equal((await inbox.pollOnce())[0].status, "received_ack_pending");
   fail = false;
   assert.equal((await inbox.pollOnce())[0].status, "already_received");
+});
+
+test("persists the task payload before posting the GitHub acknowledgement", async () => {
+  const events = [];
+  const taskStore = { async put(task) { events.push("persist:" + task.id); } };
+  const apiClient = {
+    async listTaskIssues() { return [{ number: 51, user: { id: actorId }, body: taskBody() }]; },
+    async listIssueComments() { events.push("read_comments"); return []; },
+    async createIssueComment() { events.push("ack"); return { id: 1 }; },
+  };
+  const inbox = new GitHubTaskInbox({
+    apiClient, journal: fakeJournal(), taskStore, repository,
+    allowedActorIds: [actorId], nowImpl: () => now,
+  });
+  const result = await inbox.pollOnce();
+  assert.equal(result[0].status, "received");
+  assert.deepEqual(events, ["persist:task_1234567890", "read_comments", "ack"]);
 });
