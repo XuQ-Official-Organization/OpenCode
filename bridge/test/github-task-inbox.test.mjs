@@ -234,3 +234,27 @@ test("rejects plaintext task objectives in public issue titles", async () => {
   const result = await inbox.pollOnce();
   assert.equal(result[0].reason, "task_title_not_generic_or_mismatched");
 });
+
+test("searches older acknowledgement comment pages before creating a duplicate", async () => {
+  const marker = "<!-- auxqent-bridge-task:task_1234567890:received -->";
+  let pages = 0;
+  let created = 0;
+  const apiClient = {
+    async listTaskIssues() { return [makeIssue(54, taskBody())]; },
+    async listIssueComments(_repo, _issueNumber, page) {
+      pages += 1;
+      if (page === 1) return Array.from({ length: 100 }, (_, index) => ({ body: "ordinary comment " + index }));
+      return [{ body: marker }];
+    },
+    async createIssueComment() { created += 1; return { id: 1 }; },
+  };
+  const inbox = new GitHubTaskInbox({
+    apiClient, journal: fakeJournal(), taskStore: fakeTaskStore(),
+    taskPrivateKey: recipientKeys.privateKey, repository, allowedActorIds: [actorId],
+    nowImpl: () => now,
+  });
+  const result = await inbox.pollOnce();
+  assert.equal(result[0].status, "received");
+  assert.equal(pages, 2);
+  assert.equal(created, 0);
+});
