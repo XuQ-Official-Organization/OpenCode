@@ -28,6 +28,7 @@ export class BridgeRuntime {
     passphrase,
     credentialStore,
     taskStore,
+    taskKeypair,
     journal,
     authManager,
     apiClient,
@@ -39,6 +40,7 @@ export class BridgeRuntime {
     this.passphrase = passphrase;
     this.credentialStore = credentialStore;
     this.taskStore = taskStore;
+    this.taskKeypair = taskKeypair;
     this.journal = journal;
     this.authManager = authManager;
     this.apiClient = apiClient;
@@ -72,6 +74,7 @@ export class BridgeRuntime {
 
     const credentialStore = new EncryptedCredentialStore(resolvedPaths.credentialFile);
     const taskStore = await EncryptedTaskStore.open(resolvedPaths.taskFile, passphrase);
+    const taskKeypair = await taskStore.getOrCreateTaskKeypair();
     let journal;
     try {
       journal = await ReplayJournal.open(resolvedPaths.replayDirectory);
@@ -108,6 +111,7 @@ export class BridgeRuntime {
       passphrase,
       credentialStore,
       taskStore,
+      taskKeypair,
       journal,
       authManager,
       apiClient,
@@ -134,6 +138,36 @@ export class BridgeRuntime {
     return { ...result, actor, repository };
   }
 
+  getTaskEncryptionPublicKey() {
+    this.#assertOpen();
+    return {
+      publicKey: this.taskKeypair.publicKey,
+      fingerprint: createHash("sha256").update(this.taskKeypair.publicKey, "utf8").digest("hex"),
+    };
+  }
+
+  async publishTaskEncryptionKey({ approved = false } = {}) {
+    this.#assertOpen();
+    if (approved !== true) throw new Error("public_key_publish_approval_required");
+    const key = this.getTaskEncryptionPublicKey();
+    const title = "AûXQént Bridge Task Encryption Public Key " + key.fingerprint.slice(0, 12);
+    const body = [
+      "# AûXQént Bridge Task Encryption Public Key",
+      "",
+      "This issue contains a public encryption key only. It is safe to read and publish.",
+      "Task payloads encrypted to this key can be decrypted only by the matching private key held in the bridge's encrypted local task store.",
+      "",
+      "Algorithm: X25519 + HKDF-SHA256 + AES-256-GCM",
+      "Fingerprint (SHA-256): " + key.fingerprint,
+      "",
+      "Public key:",
+      "-----BEGIN PUBLIC KEY-----",
+      key.publicKey.replace(/-----BEGIN PUBLIC KEY-----\n|-----END PUBLIC KEY-----\n?/g, "").trim(),
+      "-----END PUBLIC KEY-----",
+    ].join("\n");
+    return this.apiClient.createIssue(this.config.github.repository, title, body);
+  }
+
   async startPolling({ signal } = {}) {
     this.#assertOpen();
     if (!this.config.policy.allowTaskPolling) throw new Error("task_polling_capability_disabled");
@@ -149,6 +183,7 @@ export class BridgeRuntime {
       apiClient: this.apiClient,
       journal: this.journal,
       taskStore: this.taskStore,
+      taskPrivateKey: this.taskKeypair.privateKey,
       repository: this.config.github.repository,
       allowedActorIds: this.config.github.allowedActorIds,
       nowImpl: this.pollerOptions.nowImpl,
@@ -237,7 +272,8 @@ export class BridgeRuntime {
       taskPollingEnabled: this.config.policy.allowTaskPolling,
       taskQueueEnabled: this.config.policy.allowQueueing,
       taskExecutionEnabled: false,
-      pendingTaskCount: this.taskStore.listPending().length,\n      taskEncryptionKeyFingerprint: this.getTaskEncryptionPublicKey().fingerprint,
+      pendingTaskCount: this.taskStore.listPending().length,
+      taskEncryptionKeyFingerprint: this.getTaskEncryptionPublicKey().fingerprint,
     };
   }
 
