@@ -17,7 +17,7 @@ An organization owner or repository administrator must create/register the GitHu
 
 The app should initially request only:
 - Repository metadata: read-only (required by GitHub Apps).
-- Issues: read and write (for the task inbox, labels, and acknowledgements).
+- Issues: read and write (for task issue polling, receipt acknowledgements, and optional user-approved publication of the public encryption key). The bridge does not create the task label; a repository administrator creates it manually.
 
 Do not request repository contents, pull-request, Actions, administration, organization-member, or secrets permissions in the initial bridge enrollment. Add a permission only when a separately reviewed bridge feature requires it.
 
@@ -38,7 +38,7 @@ The access token is short-lived; the refresh token is also expiring. The bridge 
 
 ## Remaining external prerequisite
 
-The GitHub App Client ID does not exist yet in the repository. It must be created by an organization owner/repository administrator and added to the local bridge configuration during the one-time enrollment. Do not hardcode a fabricated Client ID or attempt to create an app through an unsupported API.
+The target repository is public. The bridge therefore requires encrypted task payloads; the public issue body contains metadata and ciphertext, not the objective or prompt. The local X25519 private key remains in the encrypted Termux task store.\n\nThe GitHub App Client ID does not exist yet in the repository. It must be created by an organization owner/repository administrator and added to the local bridge configuration during the one-time enrollment. Do not hardcode a fabricated Client ID or attempt to create an app through an unsupported API.
 
 ## Approval boundary
 
