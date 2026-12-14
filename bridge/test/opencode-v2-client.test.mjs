@@ -140,7 +140,7 @@ test("rejects invalid session and message IDs before network access", async () =
   const client = new OpenCodeV2Client({ allowQueueing: true, fetchImpl: async () => { calls += 1; return json({}); } });
   await assert.rejects(() => client.getSession("../etc/passwd"), (error) => error.code === "invalid_session_id");
   await assert.rejects(() => client.cancelPendingPrompt("ses_1234567890", "../bad"), (error) => error.code === "invalid_message_id");
-  assert.equal(calls, 1);
+  assert.equal(calls, 0);
 });
 
 test("refuses task queueing until a workspace directory is configured", async () => {
