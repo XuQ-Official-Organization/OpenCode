@@ -153,13 +153,15 @@ test("does not duplicate acknowledgements when an encrypted task is polled again
   assert.equal(created.length, 1);
 });
 
-test("reports execution actions as disabled by default", async () => {
-  const { inbox } = setup({
+test("rejects task.execute before it can be persisted or queued", async () => {
+  const { inbox, taskStore, created } = setup({
     issues: [makeIssue(48, taskBody({ action: "task.execute" }))],
   });
   const result = await inbox.pollOnce();
-  assert.equal(result[0].status, "received");
-  assert.equal(result[0].executionAllowed, false);
+  assert.equal(result[0].status, "rejected");
+  assert.equal(result[0].reason, "execution_action_disabled");
+  assert.equal(taskStore.get("task_1234567890"), null);
+  assert.equal(created.length, 0);
 });
 
 test("rejects unsupported task actions and unsupported encrypted schema", async () => {
