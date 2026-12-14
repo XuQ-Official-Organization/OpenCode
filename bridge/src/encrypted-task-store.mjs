@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, scrypt as scryptCallback, createHash } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, scrypt as scryptCallback, createHash, generateKeyPairSync, createPrivateKey, createPublicKey } from "node:crypto";
 import { promisify } from "node:util";
 import { mkdir, open, readFile, lstat, rename, chmod } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -80,7 +80,7 @@ export class EncryptedTaskStore {
 
     let salt;
     let key;
-    let state = { version: STORE_VERSION, tasks: [] };
+    let state = { version: STORE_VERSION, tasks: [], taskKeypair: null };
     try {
       const info = await lstat(target);
       if (!info.isFile() || info.isSymbolicLink()) throw new Error("task_store_file_unsafe");
@@ -258,6 +258,6 @@ export class EncryptedTaskStore {
     this.closed = true;
     this.key.fill(0);
     this.salt.fill(0);
-    this.state = { version: STORE_VERSION, tasks: [] };
+    this.state = { version: STORE_VERSION, tasks: [], taskKeypair: null };
   }
 }
