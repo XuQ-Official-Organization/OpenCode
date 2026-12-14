@@ -219,19 +219,19 @@ async function commandConnect() {
   try {
     const enrollment = await runtime.enrollGitHub({
       onDeviceCode: async ({ userCode, verificationUri, expiresIn }) => {
-        stdout.write("\\nGitHub device authorization\\n");
-        stdout.write(`Open: ${verificationUri}\\n`);
-        stdout.write(`Enter code: ${userCode}\\n`);
-        stdout.write(`Code expires in ${Math.ceil(expiresIn / 60)} minutes.\\n\\n`);
+        stdout.write("\nGitHub device authorization\n");
+        stdout.write(`Open: ${verificationUri}\n`);
+        stdout.write(`Enter code: ${userCode}\n`);
+        stdout.write(`Code expires in ${Math.ceil(expiresIn / 60)} minutes.\n\n`);
       },
     });
     config.github.allowedActorIds = [...new Set([...config.github.allowedActorIds, enrollment.actor.id])];
     await saveBridgeConfig(CONFIG_PATH, config);
-    stdout.write(`Verified GitHub @${enrollment.actor.login} and repository ${enrollment.repository.fullName}.\\n`);
+    stdout.write(`Verified GitHub @${enrollment.actor.login} and repository ${enrollment.repository.fullName}.\n`);
 
     const enable = await line("Type ENABLE CONNECT to start polling and queue-only handoff, or press Enter to finish setup: ");
     if (enable !== "ENABLE CONNECT") {
-      stdout.write("Connection authorized. Polling and queueing remain disabled.\\n");
+      stdout.write("Connection authorized. Polling and queueing remain disabled.\n");
       return;
     }
     config.policy.allowTaskPolling = true;
@@ -239,8 +239,8 @@ async function commandConnect() {
     await saveBridgeConfig(CONFIG_PATH, config);
     runtime.config = config;
     runtime.openCodeClient.allowQueueing = true;
-    stdout.write("Polling and queue-only handoff enabled. Agent execution remains disabled.\\n");
-    stdout.write("Keep Termux running; switch to OpenCode App to review queued tasks. Press Ctrl+C here to stop polling.\\n");
+    stdout.write("Polling and queue-only handoff enabled. Agent execution remains disabled.\n");
+    stdout.write("Keep Termux running; switch to OpenCode App to review queued tasks. Press Ctrl+C here to stop polling.\n");
     const controller = new AbortController();
     const stop = () => controller.abort();
     process.once("SIGINT", stop);
