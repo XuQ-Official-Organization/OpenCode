@@ -145,8 +145,12 @@ export class GitHubTaskInbox {
 
     const marker = `<!-- auxqent-bridge-task:${task.id}:received -->`;
     try {
-      const comments = await this.apiClient.listIssueComments(this.repository, issue.number, 1);
-      const acknowledged = comments.some((comment) => typeof comment.body === "string" && comment.body.includes(marker));
+      let acknowledged = false;
+      for (let page = 1; page <= 20; page += 1) {
+        const comments = await this.apiClient.listIssueComments(this.repository, issue.number, page);
+        acknowledged = comments.some((comment) => typeof comment.body === "string" && comment.body.includes(marker));
+        if (acknowledged || comments.length < 100) break;
+      }
       if (!acknowledged) {
         await this.apiClient.createIssueComment(
           this.repository,
