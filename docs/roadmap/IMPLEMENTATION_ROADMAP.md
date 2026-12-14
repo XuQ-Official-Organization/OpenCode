@@ -1,6 +1,6 @@
 # Implementation and Release Roadmap
 
-**Status:** Planned. No phase is complete solely because this roadmap exists.
+**Status:** Planned. Phase 0 is the active phase. Application coding is blocked until the master strategy and all pre-coding decision gates are reviewed and accepted. No phase is complete solely because this roadmap exists.
 
 ## Phase 0 — Foundation and feasibility
 - Confirm product naming and scope.
