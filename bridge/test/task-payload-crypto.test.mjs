@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { generateTaskEncryptionKeypair, encryptTaskPayload, decryptTaskPayload, ENCRYPTED_TASK_SCHEMA } from "../src/task-payload-crypto.mjs";
 
 const metadata = {
@@ -51,4 +52,12 @@ test("rejects invalid algorithms, malformed metadata, and oversized payloads", (
 
 test("rejects invalid recipient key types", () => {
   assert.throws(() => encryptTaskPayload(metadata, payload, "not-a-key"), /Invalid key|task_payload_recipient_key_invalid/);
+});
+
+test("decrypts a Python cryptography X25519/HKDF/AES-GCM interoperability vector", async () => {
+  const fixture = JSON.parse(await readFile(new URL("./fixtures/python-task-encryption-vector.json", import.meta.url), "utf8"));
+  assert.deepEqual(
+    decryptTaskPayload(fixture.metadata, fixture.encryption, fixture.testOnlyRecipientPrivateKey),
+    fixture.expectedPayload,
+  );
 });
