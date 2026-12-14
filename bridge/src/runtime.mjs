@@ -136,9 +136,21 @@ export class BridgeRuntime {
         repository.fullName !== this.config.github.repository) {
       throw new Error("github_repository_identity_mismatch");
     }
-    await this.apiClient.getLabel(this.config.github.repository, "auxqent-task");
     await this.apiClient.listTaskIssues(this.config.github.repository, 1);
     return { ...result, actor, repository, taskInboxAccessVerified: true };
+  }
+
+  async ensureTaskLabel({ approved = false } = {}) {
+    this.#assertOpen();
+    try {
+      const label = await this.apiClient.getLabel(this.config.github.repository, "auxqent-task");
+      return { exists: true, created: false, label: label.name };
+    } catch (error) {
+      if (error?.code !== "github_resource_not_found") throw error;
+      if (approved !== true) return { exists: false, requiresApproval: true, label: "auxqent-task" };
+      const label = await this.apiClient.createLabel(this.config.github.repository, "auxqent-task");
+      return { exists: true, created: true, label: label.name };
+    }
   }
 
   getTaskEncryptionPublicKey() {
