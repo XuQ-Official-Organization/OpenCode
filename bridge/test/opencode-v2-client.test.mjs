@@ -274,7 +274,7 @@ test("formats structured task payloads into a readable review prompt", async () 
     },
   }, { approved: true });
   assert.match(prompt, /Task: Implement the bridge/);
-  assert.match(prompt, /Objective:\\nComplete the queue-only handoff/);
+  assert.match(prompt, /Objective:\nComplete the queue-only handoff/);
   assert.match(prompt, /- No duplicate prompts/);
   assert.match(prompt, /- No production changes/);
   assert.match(prompt, /manually resumes this session/);
