@@ -1,0 +1,316 @@
+#!/usr/bin/env node
+import process from "node:process";
+import { homedir } from "node:os";
+import { lstat } from "node:fs/promises";
+import { createInterface } from "node:readline/promises";
+import { stdin, stdout, stderr } from "node:process";
+import { EncryptedCredentialStore } from "./credential-store.mjs";
+import { inspectOpenCode } from "./doctor.mjs";
+import { OpenCodeV2Client } from "./opencode-v2-client.mjs";
+import { BridgeRuntime, defaultBridgePaths } from "./runtime.mjs";
+import { DEFAULT_CONFIG, defaultConfigPath, loadBridgeConfig, saveBridgeConfig } from "./config.mjs";
+
+const HOME = homedir();
+const CONFIG_PATH = defaultConfigPath(HOME);
+const PATHS = defaultBridgePaths(HOME);
+
+async function line(prompt) {
+  const rl = createInterface({ input: stdin, output: stdout });
+  try { return (await rl.question(prompt)).trim(); }
+  finally { rl.close(); }
+}
+
+async function secret(prompt) {
+  if (!stdin.isTTY || typeof stdin.setRawMode !== "function") {
+    throw new Error("interactive_terminal_required_for_secret_input");
+  }
+  stderr.write(prompt);
+  stdin.setRawMode(true);
+  stdin.resume();
+  return new Promise((resolve, reject) => {
+    const bytes = [];
+    const cleanup = () => {
+      stdin.removeListener("data", onData);
+      stdin.setRawMode(false);
+      stdin.pause();
+      stderr.write("\n");
+    };
+    const onData = (chunk) => {
+      for (const byte of chunk) {
+        if (byte === 3) {
+          cleanup();
+          reject(new Error("cancelled"));
+          return;
+        }
+        if (byte === 10 || byte === 13) {
+          cleanup();
+          resolve(Buffer.from(bytes).toString("utf8"));
+          return;
+        }
+        if (byte === 8 || byte === 127) {
+          if (bytes.length > 0) {
+            bytes.pop();
+            while (bytes.length > 0 && (bytes[bytes.length - 1] & 0xc0) === 0x80) bytes.pop();
+          }
+        } else if (byte >= 32) {
+          bytes.push(byte);
+        }
+      }
+    };
+    stdin.on("data", onData);
+  });
+}
+
+async function loadConfigOrDefault() {
+  try { return await loadBridgeConfig(CONFIG_PATH); }
+  catch (error) {
+    if (error?.message === "bridge_config_missing_or_invalid") return structuredClone(DEFAULT_CONFIG);
+    throw error;
+  }
+}
+
+async function fileExists(path) {
+  try { const info = await lstat(path); return info.isFile() && !info.isSymbolicLink(); }
+  catch { return false; }
+}
+
+async function openRuntime(config) {
+  const passphrase = await secret("Bridge passphrase (input hidden): ");
+  return BridgeRuntime.open({
+    config,
+    passphrase,
+    paths: PATHS,
+    passwordProvider: async () => process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD || "",
+    onError: async (event) => stderr.write(`Poll warning: ${event.code}; retry in ${Math.ceil(event.retryInMs / 1000)}s\n`),
+    onCycle: async (event) => {
+      if (event.received > 0) stdout.write(`Received ${event.received} task item(s). Execution remains disabled.\n`);
+    },
+  });
+}
+
+async function commandInit() {
+  try {
+    await lstat(CONFIG_PATH);
+    throw new Error("config_already_exists");
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  await saveBridgeConfig(CONFIG_PATH, structuredClone(DEFAULT_CONFIG));
+  stdout.write(`Created private bridge config: ${CONFIG_PATH}\n`);
+  stdout.write("Polling, queueing, and execution remain disabled.\n");
+}
+
+async function commandStatus() {
+  const config = await loadConfigOrDefault();
+  stdout.write("AûXQént Bridge status\n");
+  stdout.write(`Config: ${await fileExists(CONFIG_PATH) ? "present" : "not initialized"}\n`);
+  stdout.write(`GitHub App Client ID: ${config.github.clientId ? "configured" : "not configured"}\n`);
+  stdout.write(`GitHub actor allowlist: ${config.github.allowedActorIds.length} actor(s)\n`);
+  stdout.write(`Encrypted credentials: ${await fileExists(PATHS.credentialFile) ? "present" : "not enrolled"}\n`);
+  stdout.write(`Encrypted task store: ${await fileExists(PATHS.taskFile) ? "present" : "not initialized"}\n`);
+  stdout.write(`OpenCode workspace: ${config.opencode.workspaceDirectory ? "configured" : "not configured"}\n`);
+  stdout.write(`GitHub polling: ${config.policy.allowTaskPolling ? "enabled" : "disabled"}\n`);
+  stdout.write(`OpenCode queueing: ${config.policy.allowQueueing ? "enabled" : "disabled"}\n`);
+  stdout.write("Agent execution: disabled\n");
+}
+
+async function commandConfigure() {
+  const config = await loadConfigOrDefault();
+  const clientId = await line(`GitHub App Client ID [${config.github.clientId || "not set"}]: `);
+  if (clientId) config.github.clientId = clientId;
+
+  const baseUrl = await line(`OpenCode server URL [${config.opencode.baseUrl}]: `);
+  if (baseUrl) config.opencode.baseUrl = baseUrl;
+
+  let password = process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD || "";
+  let result = await inspectOpenCode({ baseUrl: config.opencode.baseUrl, username: "opencode", password });
+  if (result.status === "authentication_required" && !password) {
+    password = await secret("OpenCode server password (input hidden): ");
+    result = await inspectOpenCode({ baseUrl: config.opencode.baseUrl, username: "opencode", password });
+  }
+  if (!result.reachable || result.status !== "healthy" || result.versionFamily !== "v2") {
+    throw new Error("opencode_v2_server_not_ready:" + result.status);
+  }
+
+  const client = new OpenCodeV2Client({
+    baseUrl: config.opencode.baseUrl,
+    passwordProvider: async () => password,
+  });
+  const location = await client.getLocation();
+  if (typeof location?.directory !== "string" || !location.directory.startsWith("/")) {
+    throw new Error("opencode_workspace_discovery_failed");
+  }
+  stdout.write(`Detected OpenCode workspace: ${location.directory}\n`);
+  const useWorkspace = await line("Use this exact workspace? Type YES: ");
+  if (useWorkspace !== "YES") throw new Error("workspace_confirmation_required");
+  config.opencode.workspaceDirectory = location.directory;
+  await saveBridgeConfig(CONFIG_PATH, config);
+  stdout.write("Configuration saved. Polling and queueing remain disabled.\n");
+  if (password) stdout.write("Set OPENCODE_PASSWORD in the Termux session before running commands that need server authentication.\n");
+}
+
+async function commandEnroll() {
+  const config = await loadBridgeConfig(CONFIG_PATH);
+  if (!config.github.clientId) throw new Error("github_app_client_id_not_configured");
+  const first = await secret("Choose a bridge passphrase (12+ bytes; input hidden): ");
+  const second = await secret("Re-enter bridge passphrase: ");
+  if (first !== second) throw new Error("passphrases_do_not_match");
+  const runtime = await BridgeRuntime.open({
+    config, passphrase: first, paths: PATHS,
+    passwordProvider: async () => process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD || "",
+  });
+  try {
+    const result = await runtime.enrollGitHub({
+      onDeviceCode: async ({ userCode, verificationUri, expiresIn }) => {
+        stdout.write("\nGitHub device authorization\n");
+        stdout.write(`Open: ${verificationUri}\n`);
+        stdout.write(`Enter code: ${userCode}\n`);
+        stdout.write(`Code expires in ${Math.ceil(expiresIn / 60)} minutes.\n\n`);
+      },
+    });
+    config.github.allowedActorIds = [...new Set([...config.github.allowedActorIds, result.actor.id])];
+    await saveBridgeConfig(CONFIG_PATH, config);
+    stdout.write(`GitHub authorized as @${result.actor.login}; actor ID added to local allowlist.\n`);
+    stdout.write("Tokens are encrypted locally. No task polling has been started.\n");
+  } finally {
+    await runtime.close();
+  }
+}
+
+async function commandClearAuth() {
+  const confirm = await line("This clears only local encrypted GitHub credentials. Type CLEAR: ");
+  if (confirm !== "CLEAR") {
+    stdout.write("Cancelled.\n");
+    return;
+  }
+  const store = new EncryptedCredentialStore(PATHS.credentialFile);
+  await store.clear();
+  stdout.write("Local credentials cleared. Revoke the GitHub App authorization separately in GitHub Settings.\n");
+}
+
+async function commandEnable(kind, enabled) {
+  const config = await loadBridgeConfig(CONFIG_PATH);
+  if (kind === "polling" && enabled && (!config.github.clientId || config.github.allowedActorIds.length === 0)) {
+    throw new Error("github_app_and_actor_allowlist_required");
+  }
+  if (kind === "queueing" && enabled && !config.opencode.workspaceDirectory) {
+    throw new Error("opencode_workspace_required");
+  }
+  const phrase = enabled ? (kind === "polling" ? "ENABLE POLLING" : "ENABLE QUEUEING") :
+    (kind === "polling" ? "DISABLE POLLING" : "DISABLE QUEUEING");
+  const confirm = await line(`Type ${phrase} to confirm: `);
+  if (confirm !== phrase) {
+    stdout.write("Cancelled.\n");
+    return;
+  }
+  config.policy[kind === "polling" ? "allowTaskPolling" : "allowQueueing"] = enabled;
+  await saveBridgeConfig(CONFIG_PATH, config);
+  stdout.write(`${kind} ${enabled ? "enabled" : "disabled"}. Agent execution remains disabled.\n`);
+}
+
+async function commandPoll() {
+  const config = await loadBridgeConfig(CONFIG_PATH);
+  const runtime = await openRuntime(config);
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  stdout.write("Bridge polling started in the foreground. Keep Termux running. Press Ctrl+C to stop.\n");
+  try {
+    await runtime.startPolling({ signal: controller.signal });
+  } finally {
+    process.removeListener("SIGINT", stop);
+    process.removeListener("SIGTERM", stop);
+    await runtime.close();
+  }
+}
+
+async function commandQueue(taskId) {
+  const config = await loadBridgeConfig(CONFIG_PATH);
+  const runtime = await openRuntime(config);
+  try {
+    const pending = runtime.listPendingTasks();
+    const task = pending.find((item) => item.id === taskId);
+    if (!task) throw new Error("task_not_pending_or_expired");
+    stdout.write(`Task: ${task.id}\nAction: ${task.action}\nRepository: ${task.repository}\n`);
+    stdout.write("This adds a prompt to an OpenCode session inbox; it does not start the agent.\n");
+    const confirm = await line("Type QUEUE to approve this task handoff: ");
+    if (confirm !== "QUEUE") {
+      stdout.write("Cancelled.\n");
+      return;
+    }
+    const result = await runtime.queueTask(taskId, { approved: true });
+    stdout.write(`Queued in OpenCode session ${result.sessionId}. Agent started: no.\n`);
+  } finally {
+    await runtime.close();
+  }
+}
+
+async function commandCancel(taskId) {
+  const config = await loadBridgeConfig(CONFIG_PATH);
+  const runtime = await openRuntime(config);
+  try {
+    const confirm = await line("Type CANCEL to remove the pending OpenCode inbox item: ");
+    if (confirm !== "CANCEL") {
+      stdout.write("Cancelled.\n");
+      return;
+    }
+    const result = await runtime.cancelQueuedTask(taskId);
+    stdout.write(`Task ${result.taskId} marked cancelled.\n`);
+  } finally {
+    await runtime.close();
+  }
+}
+
+function help() {
+  stdout.write([
+    "AûXQént Termux Bridge",
+    "  init                         create default private config",
+    "  configure                    discover and confirm OpenCode V2 workspace",
+    "  status                       show local bridge status",
+    "  doctor                       read-only OpenCode server diagnostic",
+    "  auth enroll                  authorize GitHub App Device Flow",
+    "  auth clear                   clear local encrypted GitHub credentials",
+    "  enable-polling                explicitly enable GitHub task polling",
+    "  disable-polling               disable GitHub task polling",
+    "  enable-queueing               explicitly enable queue-only OpenCode handoff",
+    "  disable-queueing              disable OpenCode queueing",
+    "  poll                         run task polling in foreground",
+    "  queue <task-id>              approve and queue a pending task",
+    "  cancel <task-id>             cancel a queued inbox item",
+    "  help                         show this help",
+    "",
+    "Execution and MCP activation are not implemented and remain disabled.",
+  ].join("\n") + "\n");
+}
+
+async function main() {
+  const [command, arg1, arg2] = process.argv.slice(2);
+  if (!command || command === "help" || command === "--help") return help();
+  if (command === "init") return commandInit();
+  if (command === "configure") return commandConfigure();
+  if (command === "status") return commandStatus();
+  if (command === "doctor") {
+    const config = await loadConfigOrDefault();
+    const password = process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD || "";
+    const result = await inspectOpenCode({ baseUrl: config.opencode.baseUrl, username: "opencode", password });
+    stdout.write(JSON.stringify(result, null, 2) + "\n");
+    if (!result.reachable || result.status !== "healthy" || result.versionFamily !== "v2") process.exitCode = 1;
+    return;
+  }
+  if (command === "auth" && arg1 === "enroll") return commandEnroll();
+  if (command === "auth" && arg1 === "clear") return commandClearAuth();
+  if (command === "enable-polling") return commandEnable("polling", true);
+  if (command === "disable-polling") return commandEnable("polling", false);
+  if (command === "enable-queueing") return commandEnable("queueing", true);
+  if (command === "disable-queueing") return commandEnable("queueing", false);
+  if (command === "poll") return commandPoll();
+  if (command === "queue" && arg1) return commandQueue(arg1);
+  if (command === "cancel" && arg1) return commandCancel(arg1);
+  throw new Error("unknown_command:" + command + (arg2 ? ":" + arg2 : ""));
+}
+
+main().catch((error) => {
+  stderr.write("Bridge error: " + (typeof error?.message === "string" ? error.message : "unknown_error") + "\n");
+  process.exitCode = 1;
+});
