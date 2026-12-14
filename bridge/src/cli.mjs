@@ -10,6 +10,7 @@ import { OpenCodeV2Client } from "./opencode-v2-client.mjs";
 import { BridgeRuntime, defaultBridgePaths } from "./runtime.mjs";
 import { DEFAULT_CONFIG, defaultConfigPath, loadBridgeConfig, saveBridgeConfig } from "./config.mjs";
 import { verifyWorkspaceRepository } from "./workspace-verification.mjs";
+import { resolveWorkspaceSelection } from "./workspace-discovery.mjs";
 import { readHiddenInput } from "./terminal-input.mjs";
 import { resetBridgeState } from "./state-reset.mjs";
 
@@ -127,11 +128,38 @@ async function commandConfigure() {
     throw new Error("opencode_workspace_discovery_failed");
   }
   stdout.write(`Detected OpenCode workspace: ${location.directory}\n`);
-  const useWorkspace = await line("Use this exact workspace? Type YES: ");
+  stdout.write("That is the server's default directory. When the server runs as a service it may be a service directory, not a Git checkout. Press Enter to use it, or type the absolute path of a local clone of the repository instead.\n");
+  const requestedWorkspace = await line(`Workspace directory [${location.directory}]: `);
+  let workspaceDirectory;
+  try {
+    workspaceDirectory = resolveWorkspaceSelection({
+      detectedDirectory: location.directory,
+      requestedDirectory: requestedWorkspace,
+    });
+  } catch (error) {
+    stdout.write(`Workspace selection rejected (${error.message}).\n`);
+    throw error;
+  }
+  const useWorkspace = await line(`Use this exact workspace (${workspaceDirectory})? Type YES: `);
   if (useWorkspace !== "YES") throw new Error("workspace_confirmation_required");
-  const verifiedWorkspace = await verifyWorkspaceRepository(location.directory, config.github.repository);
+  const resolvedLocation = await client.getLocation(workspaceDirectory);
+  if (resolvedLocation?.directory !== workspaceDirectory) {
+    throw new Error("opencode_workspace_location_mismatch");
+  }
+  let verifiedWorkspace;
+  try {
+    verifiedWorkspace = await verifyWorkspaceRepository(workspaceDirectory, config.github.repository);
+  } catch (error) {
+    stdout.write(
+      `Workspace verification failed (${error.message}). ` +
+      `The workspace must be a Git checkout whose origin is ${config.github.repository}, for example:\n` +
+      `  git clone https://github.com/${config.github.repository}.git ~/work/OpenCode\n` +
+      "Then rerun configure and enter that directory. Repository identity is never fabricated or weakened.\n",
+    );
+    throw error;
+  }
   stdout.write(`Verified workspace Git origin: ${verifiedWorkspace.repository}.\n`);
-  config.opencode.workspaceDirectory = location.directory;
+  config.opencode.workspaceDirectory = workspaceDirectory;
   await saveBridgeConfig(CONFIG_PATH, config);
   stdout.write("Configuration saved. Polling and queueing remain disabled.\n");
   if (password) stdout.write("OpenCode password was held in memory for this setup step; it was not written to config.\n");
@@ -350,7 +378,7 @@ function help() {
   stdout.write([
     "AûXQént Termux Bridge",
     "  init                         create default private config",
-    "  configure                    discover and confirm OpenCode V2 workspace",
+    "  configure                    discover/confirm OpenCode V2 workspace (explicit clone path allowed)",
     "  connect                      guided one-time GitHub + OpenCode connection, then foreground polling",
     "  status                       show local bridge status",
     "  doctor                       read-only OpenCode server diagnostic",

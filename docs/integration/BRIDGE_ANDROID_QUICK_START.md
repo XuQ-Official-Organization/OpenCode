@@ -38,7 +38,11 @@ Choose `y` when asked to start the guided connection.
 The wizard asks you to:
 1. Enter the GitHub App Client ID.
 2. Confirm the local OpenCode server URL. Default: `http://127.0.0.1:4096`.
-3. Confirm the OpenCode workspace directory. Its GitHub `origin` must match the exact repository.
+3. Confirm the OpenCode workspace directory. Its GitHub `origin` must match the exact repository. Note: when the server runs as a Termux service, the detected default directory is the service directory (for example `.../usr/var/service/opencode`), which is not a Git checkout. In that case type the absolute path of a local clone instead, for example:
+   ```sh
+   git clone https://github.com/XuQ-Official-Organization/OpenCode.git ~/work/OpenCode
+   ```
+   and enter `~/work/OpenCode`'s absolute path at the workspace prompt. The bridge verifies both that the server resolves that exact directory and that its Git `origin` is the exact repository; it never fabricates a remote.
 4. Set a bridge passphrase. It is hidden while typing and is never saved.
 5. Complete GitHub Device Flow in the browser.
 6. Verify the authenticated GitHub account and exact repository.
