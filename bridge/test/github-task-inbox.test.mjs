@@ -258,3 +258,11 @@ test("searches older acknowledgement comment pages before creating a duplicate",
   assert.equal(pages, 2);
   assert.equal(created, 0);
 });
+
+test("clears decryption key material and refuses polling after close", async () => {
+  const { inbox } = setup();
+  inbox.close();
+  assert.equal(inbox.taskPrivateKey, null);
+  assert.equal(inbox.privateKey, null);
+  await assert.rejects(() => inbox.pollOnce(), /task_inbox_closed/);
+});
