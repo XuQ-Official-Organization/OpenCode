@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Read-only OpenCode server diagnostics for the AûXQént Termux bridge",
+  "description": "Secure, encrypted, queue-only bridge between GitHub task intake and the user's local OpenCode V2 server in Termux.",
   "engines": {
     "node": ">=20"
   },
