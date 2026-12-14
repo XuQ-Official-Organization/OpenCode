@@ -3,10 +3,14 @@ import { validateTaskEnvelope } from "./task-envelope.mjs";
 export async function admitTaskEnvelope(envelope, {
   verification,
   journal,
+  taskStore,
   now = Date.now(),
 } = {}) {
   if (!journal || typeof journal.consume !== "function") {
     return { accepted: false, reason: "replay_journal_unavailable" };
+  }
+  if (!taskStore || typeof taskStore.put !== "function") {
+    return { accepted: false, reason: "task_store_unavailable" };
   }
 
   const verified = validateTaskEnvelope(envelope, {
@@ -14,6 +18,12 @@ export async function admitTaskEnvelope(envelope, {
     now,
   });
   if (!verified.ok) return { accepted: false, reason: verified.reason };
+
+  try {
+    await taskStore.put(verified.task, now);
+  } catch {
+    return { accepted: false, reason: "task_store_write_failed" };
+  }
 
   let replay;
   try {
