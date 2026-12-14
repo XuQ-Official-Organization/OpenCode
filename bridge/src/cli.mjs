@@ -10,6 +10,7 @@ import { inspectOpenCode } from "./doctor.mjs";
 import { OpenCodeV2Client } from "./opencode-v2-client.mjs";
 import { BridgeRuntime, defaultBridgePaths } from "./runtime.mjs";
 import { DEFAULT_CONFIG, defaultConfigPath, loadBridgeConfig, saveBridgeConfig } from "./config.mjs";
+import { verifyWorkspaceRepository } from "./workspace-verification.mjs";
 
 const HOME = homedir();
 const CONFIG_PATH = defaultConfigPath(HOME);
@@ -152,6 +153,8 @@ async function commandConfigure() {
   stdout.write(`Detected OpenCode workspace: ${location.directory}\n`);
   const useWorkspace = await line("Use this exact workspace? Type YES: ");
   if (useWorkspace !== "YES") throw new Error("workspace_confirmation_required");
+  const verifiedWorkspace = await verifyWorkspaceRepository(location.directory, config.github.repository);
+  stdout.write(`Verified workspace Git origin: ${verifiedWorkspace.repository}.\n`);
   config.opencode.workspaceDirectory = location.directory;
   await saveBridgeConfig(CONFIG_PATH, config);
   stdout.write("Configuration saved. Polling and queueing remain disabled.\n");
