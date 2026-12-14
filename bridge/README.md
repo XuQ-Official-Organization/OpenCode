@@ -1,5 +1,7 @@
 # AûXQént Termux Bridge
 
+Android-first setup instructions: [Bridge Android Quick Start](../docs/integration/BRIDGE_ANDROID_QUICK_START.md).
+
 The bridge is the local, user-controlled connection between GitHub task intake and the existing OpenCode V2 server in Termux. It does not replace Termux, install a new Android app, or execute production work.
 
 ## Implemented components
