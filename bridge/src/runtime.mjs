@@ -125,7 +125,12 @@ export class BridgeRuntime {
       signal,
     });
     const actor = await this.apiClient.getAuthenticatedUser();
-    return { ...result, actor };
+    const repository = await this.apiClient.getRepositoryInfo();
+    if (repository.id !== this.config.github.repositoryId ||
+        repository.fullName !== this.config.github.repository) {
+      throw new Error("github_repository_identity_mismatch");
+    }
+    return { ...result, actor, repository };
   }
 
   async startPolling({ signal } = {}) {
