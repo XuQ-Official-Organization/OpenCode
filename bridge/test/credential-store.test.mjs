@@ -84,3 +84,11 @@ test("rejects oversized encrypted credential files before reading them", async (
     await assert.rejects(() => store.load(passphrase), /credential_store_file_too_large/);
   });
 });
+
+test("enforces owner-only permissions on the credential directory", async () => {
+  await withStore(async (_directory, store) => {
+    await store.save(credentials, passphrase);
+    const info = await stat(join(store.filePath, ".."));
+    assert.equal(info.mode & 0o077, 0);
+  });
+});
