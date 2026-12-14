@@ -12,7 +12,7 @@ Sender-side Python encryption instructions and the exact JSON contract are in [T
 
 The bridge uses one GitHub Issue per task in the allowlisted repository. Tasks are discovered through the GitHub REST Issues API using the label `auxqent-task`. Pull requests are filtered out.
 
-A repository administrator must create the `auxqent-task` label before task submission. The GitHub App is installed only on this repository and initially receives repository metadata read plus Issues read/write.
+The bridge discovers open Issues using the label `auxqent-task`. During guided setup, it checks for this label and can create it through the GitHub Issues API only after the user explicitly types `CREATE TASK LABEL`. The GitHub App is installed only on this repository and receives repository metadata read plus Issues read/write.
 
 ## Encryption key publication
 
