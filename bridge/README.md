@@ -21,6 +21,7 @@ The bridge is the local, user-controlled connection between GitHub task intake a
 
 - Node.js 20 or newer.
 - Git CLI available on PATH (read-only verification of the exact workspace origin).
+- Installer utilities available on PATH: `curl`, `tar`, `mktemp`, `cp`, `mkdir`, `chmod`, and `rm` (the installer checks for these and does not install or upgrade packages).
 - Existing Termux installation retained.
 - Existing OpenCode V2 server running locally; default endpoint is `http://127.0.0.1:4096`.
 - A GitHub App with Device Flow enabled, installed only on `XuQ-Official-Organization/OpenCode`.
@@ -31,7 +32,7 @@ See [GitHub App setup](../docs/integration/GITHUB_APP_SETUP.md), [task inbox pro
 
 ## One-time installation
 
-The installer is designed for one initial user action. It requires Node.js 20+, curl, and tar; it does not install or upgrade packages. It downloads a pinned repository commit, runs the bundled tests, installs under the Termux home directory, and runs read-only preflight checks.
+The installer is designed for one initial user action. It requires Node.js 20+, Git, and the standard Termux utilities `curl`, `tar`, `mktemp`, `cp`, `mkdir`, `chmod`, and `rm`; it does not install or upgrade packages. If any prerequisite is missing, installation stops without changing your existing OpenCode setup. It downloads a pinned repository commit, runs the bundled tests, installs under the Termux home directory, and runs read-only preflight checks.
 
 The install script is [scripts/install-termux.sh](scripts/install-termux.sh). From Termux, the one-time install command is:
 
