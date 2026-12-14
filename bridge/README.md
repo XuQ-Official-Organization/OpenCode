@@ -54,7 +54,7 @@ node ~/.local/share/auxqent-bridge/src/cli.mjs connect
 
 It guides the user through:
 1. GitHub App Client ID and OpenCode server URL.
-2. OpenCode V2 verification and confirmation of the exact workspace directory.
+2. OpenCode V2 verification on a same-device loopback URL and confirmation of the exact workspace directory.
 3. Read-only Git `origin` verification that the selected workspace is the exact `XuQ-Official-Organization/OpenCode` repository.
 4. A local bridge passphrase (input hidden; never saved in config).
 5. GitHub Device Flow authorization in the browser.
