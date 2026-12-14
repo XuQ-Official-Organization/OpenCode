@@ -284,8 +284,10 @@ export class BridgeRuntime {
     this.closed = true;
     this.authManager.dispose();
     this.apiClient.tokenProvider = async () => { throw new Error("bridge_runtime_closed"); };
+    this.openCodeClient.passwordProvider = async () => "";
     this.taskStore.close();
     await this.journal.close();
+    this.taskKeypair = null;
     this.passphrase = null;
   }
 
