@@ -103,14 +103,16 @@ test("reports unavailable server safely and redacts credentials in errors", asyn
   assert.equal(JSON.stringify(result).includes("abc123"), false);
 });
 
-test("accepts loopback HTTP and HTTPS URLs", () => {
+test("accepts only same-device loopback HTTP and HTTPS URLs", () => {
   assert.equal(validateBaseUrl("http://127.0.0.1:4096").ok, true);
   assert.equal(validateBaseUrl("http://localhost:4096").ok, true);
-  assert.equal(validateBaseUrl("https://bridge.example.com").ok, true);
+  assert.equal(validateBaseUrl("https://localhost:4096").ok, true);
+  assert.equal(validateBaseUrl("http://[::1]:4096").ok, true);
 });
 
-test("rejects remote plain HTTP and unsupported protocols", () => {
-  assert.equal(validateBaseUrl("http://192.168.1.10:4096").reason, "non_loopback_http_refused");
+test("rejects all non-loopback hosts and unsupported protocols", () => {
+  assert.equal(validateBaseUrl("http://192.168.1.10:4096").reason, "non_loopback_host_refused");
+  assert.equal(validateBaseUrl("https://bridge.example.com").reason, "non_loopback_host_refused");
   assert.equal(validateBaseUrl("ftp://127.0.0.1").reason, "unsupported_protocol");
 });
 
