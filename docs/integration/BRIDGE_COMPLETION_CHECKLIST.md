@@ -15,8 +15,8 @@ Status values: Not started / In progress / Verified / Blocked. A feature is Veri
 - [ ] One-time installer with read-only preflight.
 - [ ] Pinned release download and integrity verification.
 - [ ] Local bridge identity generation and rotation.
-- [ ] GitHub OAuth Device Flow client registration and repository-scoped authorization.
-- [ ] Protected credential storage; no plaintext fallback.
+- [x] GitHub App Device Flow client implementation with repository ID restriction and expiring token refresh.\n- [x] Encrypted local credential store and auth manager/token rotation.\n- [ ] Register the GitHub App, enable Device Flow, install it on this repository, and authorize the device.
+- [x] Protected encrypted credential storage; no plaintext fallback.
 - [ ] Pairing/revocation lifecycle and recovery codes.
 
 ## C. GitHub task transport
