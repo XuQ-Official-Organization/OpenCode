@@ -173,3 +173,22 @@ test("verifies the exact task label exists in the allowlisted repository", async
   await assert.rejects(() => client.getLabel(repository, "../issues"),
     (error) => error.code === "invalid_label_name");
 });
+
+test("creates only the requested bounded task label", async () => {
+  let request;
+  const client = new GitHubApiClient({
+    tokenProvider: async () => "token",
+    allowedRepositories: [repository],
+    fetchImpl: async (url, options) => {
+      request = { url: new URL(url), options, body: JSON.parse(options.body) };
+      return json({ name: "auxqent-task" });
+    },
+  });
+  assert.deepEqual(await client.createLabel(repository, "auxqent-task"), { name: "auxqent-task" });
+  assert.equal(request.options.method, "POST");
+  assert.equal(request.url.pathname, "/repos/" + repository + "/labels");
+  assert.equal(request.body.name, "auxqent-task");
+  assert.match(request.body.description, /encrypted/);
+  await assert.rejects(() => client.createLabel(repository, "../issues"),
+    (error) => error.code === "invalid_label_name");
+});
