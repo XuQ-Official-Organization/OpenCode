@@ -68,3 +68,21 @@ test("stops immediately when already aborted", async () => {
   assert.deepEqual(await poller.run({ signal: controller.signal }), { stopped: true });
   assert.equal(calls, 0);
 });
+
+test("reports accepted and rejected intake counts separately", async () => {
+  const controller = new AbortController();
+  let cycle;
+  const poller = new GitHubTaskPoller({
+    inbox: {
+      async pollOnce(page) {
+        return page === 1
+          ? [{ status: "received" }, { status: "rejected" }, { status: "already_received" }]
+          : [];
+      },
+    },
+    sleepImpl: async () => controller.abort(),
+    onCycle: async (event) => { cycle = event; },
+  });
+  await poller.run({ signal: controller.signal });
+  assert.deepEqual(cycle, { received: 2, rejected: 1, scanned: 3 });
+});
