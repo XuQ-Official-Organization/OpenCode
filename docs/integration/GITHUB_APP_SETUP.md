@@ -25,15 +25,6 @@ Set the app up as follows:
 
 Create the app, copy its **Client ID**, and enter that value in the guided Termux setup. Do not create or copy an app private key for this bridge.
 
-1. Enable Device Flow in the GitHub App settings.
-2. Set repository permissions:
-   - Metadata: Read-only (required by GitHub).
-   - Issues: Read and write (list task issues, post receipt acknowledgements, and optionally publish the public encryption key issue after the user explicitly approves).
-3. Do not grant Contents, Actions, Administration, Secrets, Workflows, Deployments, Checks, Packages, or organization-wide permissions.
-4. Install the app on only XuQ-Official-Organization/OpenCode.
-5. Copy the App Client ID. The bridge asks for this during guided configuration.
-6. Complete the Device Flow authorization in the browser when the bridge displays a one-time code.
-
 The bridge then calls GET /user to obtain the numeric actor ID and GET /repos/XuQ-Official-Organization/OpenCode to verify the exact repository identity. That numeric actor ID is added to the local allowlist. The target repository is public, so task payloads are encrypted to the device's X25519 public key; plaintext task objectives and prompts must never be posted in issues or comments.
 
 ## Task encryption public key
