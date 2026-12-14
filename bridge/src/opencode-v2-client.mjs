@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isAbsolute } from "node:path";
 import { validateBaseUrl } from "./doctor.mjs";
 
 const MAX_RESPONSE_BYTES = 1024 * 1024;
@@ -68,7 +69,7 @@ export class OpenCodeV2Client {
     this.baseUrl = validation.url;
     this.passwordProvider = passwordProvider;
     this.fetchImpl = fetchImpl;
-    this.allowQueueing = allowQueueing === true;
+    this.allowQueueing = allowQueueing === true;\n    this.allowedDirectory = allowedDirectory;
   }
 
   async #request(path, { method = "GET", body } = {}) {
@@ -141,7 +142,7 @@ export class OpenCodeV2Client {
   async queueTask(task, { approved = false } = {}) {
     if (!this.allowQueueing) throw new OpenCodeApiError("opencode_queue_capability_disabled");
     if (approved !== true) throw new OpenCodeApiError("opencode_task_approval_required");
-    if (!task || task.action !== "task.plan") throw new OpenCodeApiError("opencode_action_not_permitted");
+    if (!task || task.action !== "task.plan") throw new OpenCodeApiError("opencode_action_not_permitted");\n    if (typeof this.allowedDirectory !== "string" || !isAbsolute(this.allowedDirectory)) {\n      throw new OpenCodeApiError("opencode_workspace_not_configured");\n    }
     validateTaskId(task.id);
     if (typeof task.repository !== "string" || !task.repository) {
       throw new OpenCodeApiError("task_repository_required");
@@ -153,7 +154,7 @@ export class OpenCodeV2Client {
       throw new OpenCodeApiError("task_prompt_invalid_or_too_large");
     }
 
-    const sessionId = stableId("ses_", task.id);
+    const location = await this.getLocation(this.allowedDirectory);\n    if (location?.directory !== this.allowedDirectory) {\n      throw new OpenCodeApiError("opencode_workspace_location_mismatch");\n    }\n\n    const sessionId = stableId("ses_", task.id);
     const messageId = stableId("msg_", task.id);
     const title = typeof task.payload?.title === "string" && task.payload.title.trim()
       ? task.payload.title.trim().slice(0, 120)
@@ -161,7 +162,7 @@ export class OpenCodeV2Client {
 
     const created = await this.#request("/api/session", {
       method: "POST",
-      body: { id: sessionId, title },
+      body: { id: sessionId, title, location: { directory: this.allowedDirectory } },
     });
     const actualSessionId = created?.data?.id || sessionId;
     validateSessionId(actualSessionId);
