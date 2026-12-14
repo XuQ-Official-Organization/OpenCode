@@ -46,7 +46,8 @@ It guides the user through:
 3. A local bridge passphrase (input hidden; never saved in config).
 4. GitHub Device Flow authorization in the browser.
 5. Verification of the authenticated GitHub actor and exact repository.
-6. Explicit opt-in to polling and queue-only handoff.
+6. Optionally publish the public encryption key in a public GitHub issue after explicit confirmation, or copy the key for ChatGPT.
+7. Explicit opt-in to polling and queue-only handoff.
 
 The bridge does not silently enable polling or queueing. The user must type `ENABLE CONNECT` to enable both. Otherwise authorization is saved while both capabilities remain disabled.
 
