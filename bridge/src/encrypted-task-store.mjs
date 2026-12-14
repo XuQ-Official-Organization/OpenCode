@@ -209,6 +209,21 @@ export class EncryptedTaskStore {
     return { stored: true, existing: false, state: "staged" };
   }
 
+  async removeStaged(taskId) {
+    this.#assertOpen();
+    const index = this.state.tasks.findIndex((entry) => entry.task.id === taskId);
+    if (index < 0 || this.state.tasks[index].state !== "staged") return false;
+    const previous = this.state.tasks;
+    this.state.tasks = previous.filter((entry) => entry.task.id !== taskId);
+    try {
+      await this.#persist();
+    } catch (error) {
+      this.state.tasks = previous;
+      throw error;
+    }
+    return true;
+  }
+
   async getOrCreateTaskKeypair() {
     this.#assertOpen();
     if (!this.state.taskKeypair) {
