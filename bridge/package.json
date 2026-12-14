@@ -1,0 +1,12 @@
+{
+  "name": "@auxqent/termux-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only OpenCode server diagnostics for the AûXQént Termux bridge",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "doctor": "node src/doctor.mjs",
+    "test": "node --test"
+  }
+}
