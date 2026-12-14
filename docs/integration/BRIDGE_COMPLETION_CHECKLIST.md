@@ -36,6 +36,7 @@ Status rule: source code and mocked tests are not device verification. A capabil
 - [x] Strict encrypted task envelope schema and local Ed25519 admission attestation.
 - [x] End-to-end task payload encryption to the bridge public key (X25519 + HKDF-SHA256 + AES-256-GCM).
 - [x] Plaintext legacy task issue bodies rejected.
+- [x] Exact generic issue title enforced so plaintext task objectives cannot leak through public titles.
 - [x] Public task payload confidentiality verified by Node unit tests; Python-to-Node interoperability vector included.
 - [x] Exact repository allowlist and numeric actor allowlist.
 - [x] Expiry, maximum TTL, and timestamp validation.
