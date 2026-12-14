@@ -21,9 +21,10 @@ Status rule: source code and mocked tests are not device verification. A capabil
 - [x] One-time Termux installer and confirmation-gated uninstall script.
 - [x] Pinned source archive, package tests, and preflight in the installer.
 - [x] Private config path and owner-only permissions; all capabilities default off.
-- [x] Guided CLI for init, configure, status, doctor, enrollment, policy enable/disable, polling, queueing, and cancellation.
+- [x] Guided CLI for init, configure, status, doctor, enrollment, policy enable/disable, polling, queueing, cancellation, and hidden passphrase input with backspace/Ctrl+C handling.
 - [x] GitHub App Device Flow implementation with repository ID restriction and refresh-token rotation.
 - [x] Exact GitHub repository identity verification (repository ID 1496304845).
+- [x] Verify the selected workspace GitHub `origin` matches the configured repository using a bounded read-only Git subprocess (no shell); re-check before polling/queue handoff.
 - [x] Numeric GitHub actor ID discovery and local allowlisting.
 - [x] Encrypted local credential store; no plaintext fallback.
 - [x] Encrypted task payload store using AES-256-GCM and scrypt-derived key.
@@ -89,16 +90,16 @@ Status rule: source code and mocked tests are not device verification. A capabil
 
 ## F. Security and verification
 
-- [x] Unit tests for doctor, authentication, credential encryption, task envelopes, action policy, replay journal, task admission, encrypted task store, GitHub API, task inbox, poller, OpenCode adapter, config, and runtime.
-- [x] CI workflow for Node.js 22 package tests and syntax checks.
-- [x] Adversarial tests for replay, signature tampering, malformed payloads, path escape, oversized responses, rate limits, and default-deny behavior.
+- [x] Unit tests for doctor, authentication, credential encryption, hidden terminal input, workspace-origin verification, task envelopes, action policy, replay journal, task admission, encrypted task store, GitHub API, task inbox, poller, OpenCode adapter, config, and runtime.
+- [x] CI workflow for Node.js 20 and 22 package tests and syntax checks.
+- [x] Adversarial tests for replay, signature tampering, malformed payloads, path escape, oversized responses, rate limits, file permissions, and default-deny behavior.
 - [ ] Static analysis, secret scanning, and dependency/security review.
 - [ ] Android/Termux integration test matrix.
 - [ ] Independent security review and documented residual risks.
 
 ## G. Release gates
 
-- [x] Latest CI run green for the exact PR head (139/139 tests, 0 failures; run 49349884906, commit `e54bcea`).
+- [x] Latest CI run green for the exact PR head on Node.js 20 and 22 (160/160 tests per runtime, 0 failures; run 49358422331, commit `de6717e`).
 - [ ] Real-device read-only doctor and preflight verified.
 - [ ] User explicitly completes GitHub App enrollment.
 - [ ] User explicitly enables polling.
