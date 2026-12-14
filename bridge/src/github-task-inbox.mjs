@@ -47,7 +47,8 @@ export class GitHubTaskInbox {
     if (!journal || typeof journal.consume !== "function" || typeof journal.hasTaskId !== "function") {
       throw new Error("task_inbox_replay_journal_required");
     }
-    if (!taskStore || typeof taskStore.put !== "function") {
+    if (!taskStore || typeof taskStore.put !== "function" ||
+        typeof taskStore.get !== "function" || typeof taskStore.transition !== "function") {
       throw new Error("task_inbox_task_store_required");
     }
     if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
