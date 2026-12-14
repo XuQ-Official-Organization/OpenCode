@@ -65,7 +65,8 @@ function decodeBase64(value, expectedLength, maximumLength = expectedLength) {
     throw new Error("task_payload_encoding_invalid");
   }
   const decoded = Buffer.from(value, "base64");
-  if (decoded.length !== expectedLength && decoded.length > maximumLength) {
+  if ((maximumLength === expectedLength && decoded.length !== expectedLength) ||
+      (maximumLength !== expectedLength && (decoded.length < 1 || decoded.length > maximumLength))) {
     throw new Error("task_payload_encoding_invalid");
   }
   if (decoded.toString("base64") !== value) throw new Error("task_payload_encoding_invalid");
