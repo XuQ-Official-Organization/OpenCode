@@ -147,6 +147,23 @@ export class GitHubApiClient {
     return result;
   }
 
+  async createIssue(repository, title, body) {
+    this.#assertAllowed(repository);
+    if (typeof title !== "string" || title.length < 1 || title.length > 200 ||
+        typeof body !== "string" || body.length < 1 || body.length > 10_000) {
+      throw new GitHubApiError("invalid_issue_content");
+    }
+    const path = `/repos/${repository}/issues`;
+    const result = await this.#request(repository, path, {
+      method: "POST",
+      body: { title, body },
+    });
+    if (!result || !Number.isSafeInteger(result.number) || typeof result.html_url !== "string") {
+      throw new GitHubApiError("github_invalid_issue_response");
+    }
+    return { number: result.number, url: result.html_url };
+  }
+
   async createIssueComment(repository, issueNumber, body) {
     this.#assertAllowed(repository);
     if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) throw new GitHubApiError("invalid_issue_number");
