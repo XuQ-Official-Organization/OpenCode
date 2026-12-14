@@ -60,6 +60,7 @@ test("queues a task into the configured workspace without starting the agent", a
   const client = new OpenCodeV2Client({
     allowQueueing: true,
     allowedDirectory: workspace,
+    allowedRepository: "XuQ-Official-Organization/OpenCode",
     fetchImpl: async (url, options) => {
       requests.push({ url: new URL(url), options });
       if (requests.length === 1) return json({ directory: workspace, project: { id: "project_1", directory: workspace, canonical: workspace } });
@@ -153,6 +154,7 @@ test("refuses a workspace location mismatch before creating a session", async ()
   const client = new OpenCodeV2Client({
     allowQueueing: true,
     allowedDirectory: workspace,
+    allowedRepository: "XuQ-Official-Organization/OpenCode",
     fetchImpl: async () => { calls += 1; return json({ directory: "/different/workspace", project: {} }); },
   });
   await assert.rejects(() => client.queueTask(task, { approved: true }),
