@@ -3,6 +3,7 @@ import process from "node:process";
 
 const DEFAULT_URL = "http://127.0.0.1:4096";
 const TIMEOUT_MS = 5000;
+const MAX_RESPONSE_BYTES = 64 * 1024;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 
 function redact(value) {
@@ -20,15 +21,9 @@ export function validateBaseUrl(baseUrl) {
     return { ok: false, reason: "invalid_url" };
   }
 
-  if (!["http:", "https:"].includes(url.protocol)) {
-    return { ok: false, reason: "unsupported_protocol" };
-  }
-  if (url.username || url.password) {
-    return { ok: false, reason: "embedded_credentials" };
-  }
-  if (url.search || url.hash) {
-    return { ok: false, reason: "query_or_fragment_not_allowed" };
-  }
+  if (!["http:", "https:"].includes(url.protocol)) return { ok: false, reason: "unsupported_protocol" };
+  if (url.username || url.password) return { ok: false, reason: "embedded_credentials" };
+  if (url.search || url.hash) return { ok: false, reason: "query_or_fragment_not_allowed" };
   if (url.protocol === "http:" && !LOOPBACK_HOSTS.has(url.hostname)) {
     return { ok: false, reason: "non_loopback_http_refused" };
   }
@@ -37,6 +32,32 @@ export function validateBaseUrl(baseUrl) {
 
 function basicAuthHeader(username, password) {
   return "Basic " + Buffer.from(username + ":" + password, "utf8").toString("base64");
+}
+
+async function readJsonLimited(response, maxBytes) {
+  if (!response.body) return { ok: false, reason: "missing_body" };
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { ok: false, reason: "response_too_large" };
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  try {
+    return { ok: true, value: JSON.parse(Buffer.concat(chunks).toString("utf8")) };
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
 }
 
 export async function inspectOpenCode({
@@ -97,20 +118,21 @@ export async function inspectOpenCode({
     };
   }
 
-  let info;
-  try {
-    info = await response.json();
-  } catch {
+  const parsed = await readJsonLimited(response, MAX_RESPONSE_BYTES);
+  if (!parsed.ok) {
     return {
       reachable: true,
       authenticated: true,
       endpoint: url.origin,
-      status: "invalid_response",
-      message: "The server response was not valid JSON.",
+      status: parsed.reason === "response_too_large" ? "response_too_large" : "invalid_response",
+      message: parsed.reason === "response_too_large"
+        ? "OpenCode server response exceeded the diagnostic size limit."
+        : "The server response was not valid JSON.",
     };
   }
 
-  const version = typeof info.version === "string" ? info.version : null;
+  const info = parsed.value;
+  const version = typeof info?.version === "string" ? info.version : null;
   return {
     reachable: true,
     authenticated: true,
@@ -118,7 +140,7 @@ export async function inspectOpenCode({
     status: "healthy",
     version,
     versionFamily: version?.startsWith("2.") ? "v2" : version ? "non-v2-or-unknown" : "unknown",
-    serverName: typeof info.name === "string" ? info.name : null,
+    serverName: typeof info?.name === "string" ? info.name : null,
     // Never emit paths, environment variables, provider data, response bodies, or credentials.
   };
 }
