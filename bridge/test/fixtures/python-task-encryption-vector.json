@@ -9,13 +9,13 @@
   },
   "encryption": {
     "algorithm": "x25519-hkdf-sha256-aes-256-gcm",
-    "ephemeralPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VuAyEAwzWKNv2tiZsDcMEhyEfTnfmlBcQrzzddZVvQ62dVX1k=\n-----END PUBLIC KEY-----\n",
-    "salt": "d0uRbh30yhb4I/pY7+oY5Q==",
-    "iv": "HetDTa7KhHPQp6DO",
-    "tag": "eQp4WaM2bmiRF5C8J74NaQ==",
-    "ciphertext": "etrelWThZibVfGaWDTeKcJPwu7DF6PM1SU7aC3m7M0HUsyAXncT4Ak8Hm8PeDfSoyjUmvjoFFxpNwLUVFizOJYAqc2OChW+ez0vP/zypSc1KTzq4jxCXHF3mZs8I64fK4U+Iobc="
+    "ephemeralPublicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VuAyEAb4sTRUJgxKhMdzXAxDWHz7i74atVJSEIUglwPzPW9DY=\n-----END PUBLIC KEY-----\n",
+    "salt": "es8eRAJIywXUirTq1QGc0g==",
+    "iv": "1ukUE7lxHrigkGJ0",
+    "tag": "Y7KunKgfra5cFLeUfX7VCg==",
+    "ciphertext": "hJBvOTrL7VcMI4isuti0COIXD/r/AXKj//litxzP1jHnp1Y4vjpCRkQr/4agaJ2TRVE4hdRh5gUAJfsF1ZJrKEQGZ4T2JJtUx4+lsdExhz3cFCTkaZWKGt0KLD4PInXr3mz6vtE="
   },
-  "testOnlyRecipientPrivateKey": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VuBCIEIDAj+mYsMzIGhkYqje8R2gqRgnLddrQwf0jyj9TJeNJK\n-----END PRIVATE KEY-----\n",
+  "testOnlyRecipientPrivateKeyRaw": "RPyHKTHuqe2zAnyRR0hSA3cQxGSSGGtl7Omiwe5w6W8=",
   "expectedPayload": {
     "objective": "Python interoperable task encryption fixture",
     "acceptanceCriteria": [
