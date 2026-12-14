@@ -17,7 +17,7 @@ const task = {
   payload: { prompt: "Prepare a plan only", title: "Runtime test" },
 };
 
-async function withRuntime(config, fetchImpl, run) {
+async function withRuntime(config, fetchImpl, run, workspaceVerifier = async (_directory, repository) => ({ verified: true, repository })) {
   const home = await mkdtemp(join(tmpdir(), "auxqent-runtime-"));
   const paths = {
     credentialFile: join(home, "state", "credentials.enc"),
@@ -29,6 +29,7 @@ async function withRuntime(config, fetchImpl, run) {
     runtime = await BridgeRuntime.open({
       config, passphrase, paths, fetchImpl,
       passwordProvider: async () => "",
+      workspaceVerifier,
       nowImpl: () => 1_800_000_000_010,
       sleepImpl: async () => {},
     });
@@ -239,4 +240,40 @@ test("creates the task label only after explicit local approval", async () => {
     });
     assert.equal(createCount, 1);
   });
+});
+
+test("refuses task handoff when the workspace origin no longer matches the configured repository", async () => {
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.policy.allowQueueing = true;
+  config.opencode.workspaceDirectory = workspace;
+  let networkCalls = 0;
+  await withRuntime(config, async () => {
+    networkCalls += 1;
+    throw new Error("OpenCode API must not be called");
+  }, async (runtime) => {
+    await runtime.taskStore.put(task, 1_800_000_000_001);
+    await runtime.taskStore.transition(task.id, "received", {}, 1_800_000_000_002);
+    await assert.rejects(
+      () => runtime.queueTask(task.id, { approved: true }),
+      /workspace_origin_repository_mismatch/,
+    );
+    assert.equal(runtime.taskStore.get(task.id).state, "received");
+    assert.equal(networkCalls, 0);
+  }, async () => { throw new Error("workspace_origin_repository_mismatch"); });
+});
+
+test("verifies the workspace before enabling polling with queueing consent", async () => {
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.policy.allowTaskPolling = true;
+  config.policy.allowQueueing = true;
+  config.opencode.workspaceDirectory = workspace;
+  config.github.allowedActorIds = [123];
+  let networkCalls = 0;
+  await withRuntime(config, async () => {
+    networkCalls += 1;
+    throw new Error("GitHub API must not be called");
+  }, async (runtime) => {
+    await assert.rejects(() => runtime.startPolling(), /workspace_origin_repository_mismatch/);
+    assert.equal(networkCalls, 0);
+  }, async () => { throw new Error("workspace_origin_repository_mismatch"); });
 });
