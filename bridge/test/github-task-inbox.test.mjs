@@ -1,22 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GitHubTaskInbox, ISSUE_SCHEMA } from "../src/github-task-inbox.mjs";
+import { GitHubTaskInbox, ENCRYPTED_TASK_SCHEMA } from "../src/github-task-inbox.mjs";
+import { generateTaskEncryptionKeypair, encryptTaskPayload } from "../src/task-payload-crypto.mjs";
 
 const repository = "XuQ-Official-Organization/OpenCode";
 const actorId = 342948820;
 const now = 1_800_000_000_000;
+const recipientKeys = generateTaskEncryptionKeypair();
 
 function taskBody(overrides = {}) {
-  return JSON.stringify({
-    schema: ISSUE_SCHEMA,
+  const metadata = {
     id: "task_1234567890",
     issuedAt: now - 1000,
     expiresAt: now + 60_000,
     nonce: "nonce_1234567890123456",
     action: "task.plan",
     repository,
-    payload: { objective: "prepare a plan" },
-    ...overrides,
+  };
+  for (const key of ["id", "issuedAt", "expiresAt", "nonce", "action", "repository"]) {
+    if (Object.hasOwn(overrides, key)) metadata[key] = overrides[key];
+  }
+  const payload = overrides.payload || { objective: "private plan objective", prompt: "do not expose this task prompt" };
+  const encryption = encryptTaskPayload(metadata, payload, recipientKeys.publicKey);
+  return JSON.stringify({
+    schema: overrides.schema || ENCRYPTED_TASK_SCHEMA,
+    ...metadata,
+    encryption,
   });
 }
 
@@ -72,25 +81,30 @@ function setup({ issues = [], allowedActorIds = [actorId], journal = fakeJournal
     },
   };
   const inbox = new GitHubTaskInbox({
-    apiClient, journal, taskStore, repository, allowedActorIds, policy, nowImpl: () => now,
+    apiClient, journal, taskStore, taskPrivateKey: recipientKeys.privateKey,
+    repository, allowedActorIds, policy, nowImpl: () => now,
   });
   return { inbox, comments, created, journal, taskStore };
 }
 
-test("admits an allowlisted issue and acknowledges only after durable receipt", async () => {
+test("decrypts an allowlisted encrypted issue and acknowledges only after durable receipt", async () => {
+  const body = taskBody();
+  assert.equal(body.includes("private plan objective"), false);
+  assert.equal(body.includes("do not expose this task prompt"), false);
   const { inbox, created, taskStore } = setup({
-    issues: [{ number: 42, user: { id: actorId }, body: taskBody() }],
+    issues: [{ number: 42, user: { id: actorId }, body }],
   });
   const result = await inbox.pollOnce();
   assert.equal(result[0].status, "received");
   assert.equal(result[0].executionAllowed, false);
+  assert.equal(taskStore.get("task_1234567890").task.payload.prompt, "do not expose this task prompt");
   assert.equal(taskStore.get("task_1234567890").state, "received");
   assert.equal(created.length, 1);
-  assert.match(created[0].body, /durably received/);
-  assert.match(created[0].body, /Execution is disabled/);
+  assert.match(created[0].body, /durably received encrypted task/);
+  assert.equal(created[0].body.includes("do not expose this task prompt"), false);
 });
 
-test("rejects issue authors outside the numeric actor allowlist", async () => {
+test("rejects issue authors outside the numeric actor allowlist before decryption", async () => {
   const { inbox, created } = setup({
     issues: [{ number: 43, user: { id: 999999 }, body: taskBody() }],
   });
@@ -99,54 +113,58 @@ test("rejects issue authors outside the numeric actor allowlist", async () => {
   assert.equal(created.length, 0);
 });
 
-test("rejects malformed task issue bodies", async () => {
+test("rejects malformed and plaintext task issue bodies", async () => {
   const { inbox } = setup({
-    issues: [{ number: 44, user: { id: actorId }, body: "not-json" }],
+    issues: [
+      { number: 44, user: { id: actorId }, body: "not-json" },
+      { number: 45, user: { id: actorId }, body: JSON.stringify({ schema: "auxqent.task.v1", id: "task_1234567890" }) },
+    ],
   });
   const result = await inbox.pollOnce();
   assert.equal(result[0].reason, "task_body_not_json");
+  assert.equal(result[1].reason, "task_body_schema_invalid");
 });
 
-test("rejects a task for another repository", async () => {
+test("rejects encrypted task metadata for another repository", async () => {
   const { inbox, created } = setup({
-    issues: [{ number: 45, user: { id: actorId }, body: taskBody({ repository: "someone-else/other-repo" }) }],
+    issues: [{ number: 46, user: { id: actorId }, body: taskBody({ repository: "someone-else/other-repo" }) }],
   });
   const result = await inbox.pollOnce();
   assert.equal(result[0].reason, "repository_not_allowlisted");
   assert.equal(created.length, 0);
 });
 
-test("does not duplicate acknowledgements when a task is polled again", async () => {
-  const issue = { number: 46, user: { id: actorId }, body: taskBody() };
+test("does not duplicate acknowledgements when an encrypted task is polled again", async () => {
+  const issue = { number: 47, user: { id: actorId }, body: taskBody() };
   const { inbox, created } = setup({ issues: [issue] });
   assert.equal((await inbox.pollOnce())[0].status, "received");
   assert.equal((await inbox.pollOnce())[0].status, "already_received");
   assert.equal(created.length, 1);
 });
 
-test("reports accepted tasks as execution-disabled by default", async () => {
+test("reports execution actions as disabled by default", async () => {
   const { inbox } = setup({
-    issues: [{ number: 47, user: { id: actorId }, body: taskBody({ action: "task.execute" }) }],
+    issues: [{ number: 48, user: { id: actorId }, body: taskBody({ action: "task.execute" }) }],
   });
   const result = await inbox.pollOnce();
   assert.equal(result[0].status, "received");
   assert.equal(result[0].executionAllowed, false);
 });
 
-test("rejects unknown actions and unsupported task schema", async () => {
+test("rejects unsupported task actions and unsupported encrypted schema", async () => {
   const { inbox } = setup({
     issues: [
-      { number: 48, user: { id: actorId }, body: taskBody({ action: "shell.exec" }) },
-      { number: 49, user: { id: actorId }, body: taskBody({ schema: "unknown.v9" }) },
+      { number: 49, user: { id: actorId }, body: taskBody({ action: "shell.exec" }) },
+      { number: 50, user: { id: actorId }, body: taskBody({ schema: "unknown.v9" }) },
     ],
   });
   const results = await inbox.pollOnce();
-  assert.equal(results[0].reason, "unsupported_action");
+  assert.equal(results[0].reason, "task_payload_decryption_failed");
   assert.equal(results[1].reason, "task_body_schema_invalid");
 });
 
 test("does not acknowledge when comment write fails; retry remains idempotent", async () => {
-  const issue = { number: 50, user: { id: actorId }, body: taskBody() };
+  const issue = { number: 51, user: { id: actorId }, body: taskBody() };
   let fail = true;
   const journal = fakeJournal();
   const apiClient = {
@@ -158,37 +176,40 @@ test("does not acknowledge when comment write fails; retry remains idempotent", 
     },
   };
   const taskStore = fakeTaskStore();
-  const inbox = new GitHubTaskInbox({ apiClient, journal, taskStore, repository, allowedActorIds: [actorId], nowImpl: () => now });
+  const inbox = new GitHubTaskInbox({
+    apiClient, journal, taskStore, taskPrivateKey: recipientKeys.privateKey,
+    repository, allowedActorIds: [actorId], nowImpl: () => now,
+  });
   assert.equal((await inbox.pollOnce())[0].status, "received_ack_pending");
   fail = false;
   assert.equal((await inbox.pollOnce())[0].status, "already_received");
 });
 
-test("persists and finalizes the task payload before posting the GitHub acknowledgement", async () => {
+test("persists and finalizes decrypted payload before posting acknowledgement", async () => {
   const events = [];
   const taskStore = fakeTaskStore(events);
   const apiClient = {
-    async listTaskIssues() { return [{ number: 51, user: { id: actorId }, body: taskBody() }]; },
+    async listTaskIssues() { return [{ number: 52, user: { id: actorId }, body: taskBody() }]; },
     async listIssueComments() { events.push("read_comments"); return []; },
     async createIssueComment() { events.push("ack"); return { id: 1 }; },
   };
   const inbox = new GitHubTaskInbox({
-    apiClient, journal: fakeJournal(), taskStore, repository,
-    allowedActorIds: [actorId], nowImpl: () => now,
+    apiClient, journal: fakeJournal(), taskStore, taskPrivateKey: recipientKeys.privateKey,
+    repository, allowedActorIds: [actorId], nowImpl: () => now,
   });
   const result = await inbox.pollOnce();
   assert.equal(result[0].status, "received");
   assert.deepEqual(events, ["persist:task_1234567890", "transition:received", "read_comments", "ack"]);
 });
 
-test("requires an encrypted task store with lifecycle methods", () => {
+test("requires an encrypted task store and a local private decryption key", () => {
   const apiClient = {
     async listTaskIssues() { return []; },
     async listIssueComments() { return []; },
     async createIssueComment() { return {}; },
   };
   assert.throws(() => new GitHubTaskInbox({
-    apiClient, journal: fakeJournal(), taskStore: { async put() {} },
+    apiClient, journal: fakeJournal(), taskStore: fakeTaskStore(),
     repository, allowedActorIds: [actorId],
-  }), /task_inbox_task_store_required/);
+  }), /task_inbox_private_key_required/);
 });
