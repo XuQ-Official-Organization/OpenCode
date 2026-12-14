@@ -90,6 +90,12 @@ export class GitHubTaskInbox {
     this.nowImpl = nowImpl;
   }
 
+  close() {
+    this.privateKey = null;
+    this.publicKey = null;
+    this.taskPrivateKey = null;
+  }
+
   async pollOnce(page = 1) {
     const issues = await this.apiClient.listTaskIssues(this.repository, page);
     const results = [];
