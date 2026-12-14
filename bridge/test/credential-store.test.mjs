@@ -92,3 +92,14 @@ test("enforces owner-only permissions on the credential directory", async () => 
     assert.equal(info.mode & 0o077, 0);
   });
 });
+
+test("repairs permissive credential-file mode before decrypting", async () => {
+  await withStore(async (_directory, store) => {
+    await store.save(credentials, passphrase);
+    const { chmod } = await import("node:fs/promises");
+    await chmod(store.filePath, 0o644);
+    assert.deepEqual(await store.load(passphrase), credentials);
+    const info = await stat(store.filePath);
+    assert.equal(info.mode & 0o077, 0);
+  });
+});
