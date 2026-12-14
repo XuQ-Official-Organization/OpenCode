@@ -122,6 +122,9 @@ export class GitHubTaskInbox {
     if (task.action === "task.execute") {
       return { issueNumber: issue.number, taskId: task.id, status: "rejected", reason: "execution_action_disabled" };
     }
+    if (task.action !== "task.plan") {
+      return { issueNumber: issue.number, taskId: task.id, status: "rejected", reason: "task_action_not_supported" };
+    }
     if (issue.title !== `AûXQént Task ${task.id}`) {
       return { issueNumber: issue.number, taskId: task.id, status: "rejected", reason: "task_title_not_generic_or_mismatched" };
     }
