@@ -1,60 +1,71 @@
-# One-time Termux Bootstrap — Implementation Specification
+# Termux Bootstrap Specification
 
-## Goal
+## Purpose
 
-Install and enroll the bridge once from the existing Android/Termux environment, without replacing Termux, replacing OpenCode, moving execution to a VPS, or requiring the user to repeat setup for every task.
+Install the AûXQént bridge into the user's existing Termux home directory without replacing Termux, OpenCode, Node.js, or the current OpenCode server setup.
 
-## What one-time means
+The bridge runs as a local Node.js process and connects GitHub task intake to the existing OpenCode V2 HTTP server. It does not install another Android app or move execution to a VPS/cloud service.
 
-One-time setup consists of:
-1. A single user-initiated bootstrap action in Termux.
-2. Read-only discovery of the existing runtime and OpenCode server.
-3. User-mediated GitHub App Device Flow authorization in the Android browser.
-4. Local creation of a bridge identity and an encrypted credential store protected by a user passphrase.
-5. A final pairing confirmation in the OpenCode Android app or local browser, if the app exposes a supported pairing flow.
+## Current implementation
 
-It does not mean zero initial action. Android may stop background processes; the bridge cannot work while Termux is force-stopped, the device is offline, or Android denies its background execution.
+- One-time installer: `bridge/scripts/install-termux.sh`.
+- Confirmation-gated uninstall: `bridge/scripts/uninstall-termux.sh`.
+- Read-only environment preflight: `bridge/scripts/termux-preflight.sh`.
+- Guided CLI: `bridge/src/cli.mjs`.
+- Private config: `$HOME/.config/auxqent-bridge/config.json`.
+- Private encrypted state: `$HOME/.local/state/auxqent-bridge/`.
+- Installed source: `$HOME/.local/share/auxqent-bridge/`.
 
-## Discovery requirements
+The installer requires an existing Node.js 20+ runtime, curl, and tar. It does not install or upgrade packages. It downloads a pinned repository archive, runs the bridge tests, installs the package, and runs preflight checks. The release pin must always be updated to the exact reviewed bridge commit before installation is offered.
 
-The installer must report, without modifying the system:
-- Android/Termux environment and CPU architecture.
-- Node.js and npm versions, if present. Node.js 20 or newer is required; npm is not required to run the dependency-free bridge.
-- OpenCode executable path and version, if discoverable.
-- Existing OpenCode server reachability using only GET /api/info.
-- Server API family and authentication requirement.
-- Available storage and writable bridge directory.
-- Whether Termux:Boot or a supported foreground service is installed; never install either automatically.
+## Guided setup
 
-The read-only preflight is implemented at bridge/scripts/termux-preflight.sh. Discovery must not print secrets, full environment variables, private paths, or provider configuration.
+The intended single guided entry point after installation is:
 
-## Installation behavior\n\nA pinned-commit installer now exists at bridge/scripts/install-termux.sh. It requires Node.js 20+, curl, and tar; downloads the pinned source archive over HTTPS; installs only to $HOME/.local/share/auxqent-bridge; runs the bundled automated tests; and then runs the read-only preflight. It refuses to overwrite an existing bridge directory. The installer does not install/upgrade packages, modify OpenCode configuration, enroll GitHub, or start a background process.\n\nA confirmation-gated removal script exists at bridge/scripts/uninstall-termux.sh. It removes only the bridge-owned directory; GitHub authorization must be revoked separately in GitHub Settings.
+```sh
+node ~/.local/share/auxqent-bridge/src/cli.mjs connect
+```
 
-- No system-wide package upgrades, no package replacement, no global npm install, no changes to OpenCode configuration.
-- Prefer a self-contained, pinned bridge release with integrity verification.
-- If a required runtime is missing or unsupported, stop and explain; do not silently install or upgrade it.
-- Install only under a dedicated bridge directory.
-- Back up any bridge-owned config before an update; never overwrite user-owned OpenCode files.
-- Provide uninstall that removes only bridge-owned files and revokes bridge authorization after explicit confirmation.
+The command:
+1. Creates default private config if absent.
+2. Verifies the OpenCode V2 server and discovers the active workspace.
+3. Confirms the exact workspace with the user.
+4. Collects the GitHub App Client ID.
+5. Collects a local bridge passphrase without echoing it.
+6. Completes GitHub App Device Flow.
+7. Verifies the authenticated GitHub actor and exact repository ID.
+8. Offers explicit publication of the task-encryption public key, or prints the key for manual sharing.
+9. Requires explicit `ENABLE CONNECT` consent before polling and queue-only handoff begin.
 
-## Credential handling
+The GitHub App must already be created with Device Flow enabled and installed only on `XuQ-Official-Organization/OpenCode`. Required repository permissions are Metadata read-only and Issues read/write. The repository administrator must create the `auxqent-task` label.
 
-- Never ask the user to paste tokens/passwords into ChatGPT.
-- Use GitHub App Device Flow with a registered Client ID, enabled Device Flow, and an installation restricted to the OpenCode repository. The device request and token polling must include the repository ID. The app initially requests only metadata read and Issues read/write. See GITHUB_BRIDGE_ENROLLMENT.md.
-- Do not fall back to broad personal access tokens or embed client secrets in the repository.
-- Store refresh/access credentials only in Termux-private storage using the implemented AES-256-GCM encrypted credential store and owner-only directory/file permissions. The user passphrase is not stored. Android shared storage is prohibited.
-- If the user cannot unlock the encrypted credential store, require interactive re-authentication instead of writing plaintext credentials.
+## Runtime and security
 
-## Lifecycle
+- Polling runs in the foreground. Termux must remain running; Android may suspend or terminate the process.
+- GitHub issue task payloads are encrypted to a persistent X25519 public key. The private key is stored only in the encrypted local task store.
+- Local credentials and task data are encrypted using AES-256-GCM and scrypt-derived keys.
+- The passphrase is never saved in config or source. It is held in memory while the bridge process runs.
+- The public GitHub repository sees task metadata and ciphertext, not the task objective or prompt.
+- The bridge only queues `task.plan` prompts into OpenCode with `resume:false`; it never starts the agent.
+- Shell execution, MCP invocation, `task.execute`, production mutation, merge, and deployment are not activated.
+- No secrets are placed in GitHub repository files, issues, comments, or Actions logs.
 
-The bridge should run as an explicit foreground process initially. Optional boot integration is a separate opt-in and must explain Android battery/background restrictions. It must expose status, pause, resume, and stop controls without exposing secrets.
+## Non-goals
 
-## Acceptance tests
+- Replacing the Termux environment or OpenCode Android app.
+- Installing a background daemon that Android cannot reliably keep alive.
+- Persisting a passphrase in plaintext to auto-unlock after reboot.
+- Executing queued tasks automatically.
+- Enabling paid AI, external MCP, shell, production changes, merges, or deployments.
 
-- Fresh Termux install and existing Termux install.
-- Node runtime supported/unsupported/missing.
-- OpenCode server stopped, started, authenticated, unauthenticated, legacy, and V2.
-- GitHub authorization denied, expired, revoked, and successful.
-- Network loss, Android process death, device reboot, and restart recovery.
-- No changes to OpenCode configuration or provider settings.
-- No secrets in logs, output, Git history, or crash reports.
+## Remaining device verification
+
+- Actual Node/npm versions and Android architecture.
+- Actual OpenCode V2 server health/auth/workspace.
+- Actual companion-app pairing and visibility of API-created sessions.
+- GitHub App enrollment, repository installation, Issues permissions, and label existence.
+- Python/ChatGPT-to-Node encryption interoperability.
+- Real encrypted issue receipt, queue-only handoff, app visibility, and manual resume.
+- Android process lifecycle, stop/restart, and reboot recovery.
+
+Do not begin actual project task execution until these gates are verified and the bridge checklist is updated with evidence.
