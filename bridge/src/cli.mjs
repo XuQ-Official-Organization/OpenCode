@@ -3,7 +3,6 @@ import process from "node:process";
 import { homedir } from "node:os";
 import { lstat } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
-import { StringDecoder } from "node:string_decoder";
 import { stdin, stdout, stderr } from "node:process";
 import { EncryptedCredentialStore } from "./credential-store.mjs";
 import { inspectOpenCode } from "./doctor.mjs";
@@ -11,6 +10,7 @@ import { OpenCodeV2Client } from "./opencode-v2-client.mjs";
 import { BridgeRuntime, defaultBridgePaths } from "./runtime.mjs";
 import { DEFAULT_CONFIG, defaultConfigPath, loadBridgeConfig, saveBridgeConfig } from "./config.mjs";
 import { verifyWorkspaceRepository } from "./workspace-verification.mjs";
+import { readHiddenInput } from "./terminal-input.mjs";
 
 const HOME = homedir();
 const CONFIG_PATH = defaultConfigPath(HOME);
@@ -22,45 +22,7 @@ async function line(prompt) {
   finally { rl.close(); }
 }
 
-async function secret(prompt) {
-  if (!stdin.isTTY || typeof stdin.setRawMode !== "function") {
-    throw new Error("interactive_terminal_required_for_secret_input");
-  }
-  stderr.write(prompt);
-  stdin.setRawMode(true);
-  stdin.resume();
-  return new Promise((resolve, reject) => {
-    const chars = [];
-    const decoder = new StringDecoder("utf8");
-    const cleanup = () => {
-      stdin.removeListener("data", onData);
-      stdin.setRawMode(false);
-      stdin.pause();
-      stderr.write("\\n");
-    };
-    const onData = (chunk) => {
-      for (const char of decoder.write(chunk)) {
-        if (char === "\\u0003") {
-          cleanup();
-          reject(new Error("cancelled"));
-          return;
-        }
-        if (char === "\\r" || char === "\\n") {
-          cleanup();
-          resolve(chars.join(""));
-          return;
-        }
-        if (char === "\\u007f" || char === "\\b") {
-          chars.pop();
-        } else if (char >= " ") {
-          chars.push(char);
-        }
-      }
-    };
-    stdin.on("data", onData);
-  });
-}
-
+const secret = (prompt) => readHiddenInput(prompt, { input: stdin, output: stderr });
 async function loadConfigOrDefault() {
   try { return await loadBridgeConfig(CONFIG_PATH); }
   catch (error) {
