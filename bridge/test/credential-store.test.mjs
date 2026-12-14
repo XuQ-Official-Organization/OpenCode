@@ -75,3 +75,12 @@ test("clears only the credential file", async () => {
     assert.deepEqual(files, []);
   });
 });
+
+test("rejects oversized encrypted credential files before reading them", async () => {
+  await withStore(async (_directory, store) => {
+    await store.save(credentials, passphrase);
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(store.filePath, "x".repeat(128 * 1024 + 1), { mode: 0o600 });
+    await assert.rejects(() => store.load(passphrase), /credential_store_file_too_large/);
+  });
+});
