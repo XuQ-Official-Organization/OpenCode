@@ -21,13 +21,15 @@ async function withStore(run) {
   finally { await rm(directory, { recursive: true, force: true }); }
 }
 
-test("stores tasks encrypted and restores them after restart", async () => {
+test("stores staged tasks encrypted and restores them after restart", async () => {
   await withStore(async (_directory, path) => {
     let store = await EncryptedTaskStore.open(path, passphrase);
     assert.deepEqual(await store.put(task, 1_800_000_000_001), { stored: true, existing: false, state: "staged" });
     store.close();
     store = await EncryptedTaskStore.open(path, passphrase);
     assert.equal(store.get(task.id).task.payload.prompt, "private task prompt");
+    assert.equal(store.listPending(1_800_000_000_002).length, 0);
+    await store.transition(task.id, "received", {}, 1_800_000_000_002);
     assert.equal(store.listPending(1_800_000_000_002).length, 1);
     store.close();
   });
@@ -57,10 +59,12 @@ test("makes task insertion idempotent and rejects conflicting reuse", async () =
   });
 });
 
-test("enforces task lifecycle transitions and queue references", async () => {
+test("enforces staged-to-received-to-queued-to-completed lifecycle transitions", async () => {
   await withStore(async (_directory, path) => {
     const store = await EncryptedTaskStore.open(path, passphrase);
     await store.put(task, 1_800_000_000_001);
+    assert.equal(store.listPending(1_800_000_000_002).length, 0);
+    await store.transition(task.id, "received", {}, 1_800_000_000_002);
     await assert.rejects(() => store.transition(task.id, "queued"), /queue_reference_invalid/);
     await store.transition(task.id, "queued", { sessionId: "ses_1234567890", messageId: "msg_1234567890" }, 1_800_000_000_003);
     await store.transition(task.id, "completed", { resultCode: "queued_for_user_review" }, 1_800_000_000_004);
