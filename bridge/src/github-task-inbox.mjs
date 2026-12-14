@@ -171,7 +171,7 @@ export class GitHubTaskInbox {
         await this.apiClient.createIssueComment(
           this.repository,
           issue.number,
-          `${marker}\nAûXQént bridge durably received encrypted task ${task.id}. Execution is disabled unless queue-only handoff is enabled locally.`,
+          `${marker}\nAûXQént bridge durably received encrypted task ${task.id}. Agent execution remains disabled; queue-only handoff may add a plan prompt for manual review if explicitly enabled locally.`,
         );
       }
     } catch {
