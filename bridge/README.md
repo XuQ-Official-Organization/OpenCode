@@ -1,46 +1,76 @@
 # AûXQént Termux Bridge
 
-This package is the local bridge foundation. It is intentionally not yet a background task runner. No project task is executed by the current release.
+The bridge is the local, user-controlled connection between GitHub task intake and the existing OpenCode V2 server in Termux. It does not replace Termux, install a new Android app, or execute production work.
 
-## Current components
+## Implemented components
 
-- OpenCode Doctor: read-only GET /api/info, V2 classification, loopback/HTTPS endpoint validation, optional Basic authentication, bounded response size, and redacted output.
-- Termux Preflight: read-only platform, architecture, Node.js, npm, OpenCode CLI, and server endpoint discovery. It does not install packages or change OpenCode settings.
-- GitHub App Device Flow: device authorization, repository ID restriction, polling interval handling, expiring user tokens, and refresh-token rotation.
-- Encrypted Credential Store: AES-256-GCM encryption, scrypt key derivation, owner-only file and directory permissions, and no plaintext fallback.
-- Task Envelope: strict schema, Ed25519 signature verification, repository allowlist, expiry, and supported action allowlist.
-- Replay Journal: durable fsync-backed task ID/nonce ledger with an exclusive process lock.
-- GitHub API client and task inbox: repository-scoped issue polling, numeric actor allowlist, locally attested task admission, durable receipt, and idempotent acknowledgement comments.\n- Task Poller: bounded page iteration, exponential backoff, rate-limit retry timing, and cancellation.\n- Task Admission: verifies the local attestation and persists replay state before marking a task accepted.
-- OpenCode V2 adapter: verifies server V2 identity, exact repository and workspace allowlists, and queues task.plan prompts with resume=false only after both a local capability and per-task approval signal are supplied.\n- Default-deny policy: task execution remains disabled; queued prompts are not run automatically.
+- **OpenCode Doctor and V2 adapter:** read-only health/version checks, workspace discovery, exact workspace/repository allowlists, stable session/message IDs, idempotent queue retries, and queue-only prompt handoff with `resume:false`.
+- **Termux Preflight:** read-only platform, architecture, Node.js, npm, OpenCode CLI, and server endpoint discovery.
+- **GitHub App Device Flow:** repository-scoped authorization, token expiry handling, and refresh-token rotation.
+- **Encrypted credential store:** AES-256-GCM, scrypt key derivation, and private local permissions.
+- **Encrypted task store:** encrypted task payloads, staged-to-received admission, bounded capacity, and constrained lifecycle transitions.
+- **Replay journal:** durable fsync-backed task ID/nonce ledger with an exclusive process lock.
+- **GitHub API client and task inbox:** repository-scoped issue polling, numeric actor allowlist, local admission attestation, durable receipt, and idempotent acknowledgement comments.
+- **Task poller:** bounded page iteration, exponential backoff, rate-limit retry timing, and cancellation.
+- **Bridge runtime and CLI:** guided configuration, GitHub enrollment, explicit policy enablement, foreground polling, queue-only handoff, status, and cancellation.
 
 ## Requirements
 
 - Node.js 20 or newer.
 - Existing Termux installation retained.
-- Existing OpenCode server; default diagnostic endpoint is http://127.0.0.1:4096.
-- GitHub App Client ID and installation are not yet configured.
+- Existing OpenCode V2 server running locally; default endpoint is `http://127.0.0.1:4096`.
+- A GitHub App with Device Flow enabled, installed only on `XuQ-Official-Organization/OpenCode`.
+- Repository permissions: Metadata read-only and Issues read/write.
+- Repository label named exactly `auxqent-task`.
 
-## One-time Termux installation\n\nThe installer is designed for one initial user action. It requires Node.js 20+, curl, and tar; it does not install or upgrade packages. It downloads a pinned repository commit, runs the bundled test suite, installs only under the Termux home directory, and runs the read-only preflight. It does not enroll GitHub, start a background service, or execute tasks.\n\nThe install script is at [scripts/install-termux.sh](scripts/install-termux.sh); the confirmation-gated removal script is [scripts/uninstall-termux.sh](scripts/uninstall-termux.sh). Removal affects only the bridge directory and does not revoke GitHub authorization.\n\n## Read-only diagnostics
+See [GitHub App setup](../docs/integration/GITHUB_APP_SETUP.md), [task inbox protocol](../docs/integration/GITHUB_TASK_INBOX_PROTOCOL.md), and [OpenCode V2 adapter](../docs/integration/OPENCODE_V2_ADAPTER.md).
 
-From this directory:
+## One-time installation
+
+The installer is designed for one initial user action. It requires Node.js 20+, curl, and tar; it does not install or upgrade packages. It downloads a pinned repository commit, runs the bundled tests, installs under the Termux home directory, and runs read-only preflight checks.
+
+The install script is [scripts/install-termux.sh](scripts/install-termux.sh). The confirmation-gated removal script is [scripts/uninstall-termux.sh](scripts/uninstall-termux.sh). Removal affects only the bridge files and does not revoke GitHub authorization.
+
+## Guided connection
+
+After installation, the guided command is:
 
 ```sh
-npm run doctor
-npm run preflight
+node ~/.local/share/auxqent-bridge/src/cli.mjs connect
 ```
 
-The preflight is a discovery check, not an installer. It does not upgrade packages, install Node, modify OpenCode configuration, create sessions, or execute tasks.
+It guides the user through:
+1. GitHub App Client ID and OpenCode server URL.
+2. OpenCode V2 verification and confirmation of the exact workspace directory.
+3. A local bridge passphrase (input hidden; never saved in config).
+4. GitHub Device Flow authorization in the browser.
+5. Verification of the authenticated GitHub actor and exact repository.
+6. Explicit opt-in to polling and queue-only handoff.
 
-## Security notes
+The bridge does not silently enable polling or queueing. The user must type `ENABLE CONNECT` to enable both. Otherwise authorization is saved while both capabilities remain disabled.
 
-- No credentials are stored in Git or printed.
-- GitHub tokens are encrypted locally and require a passphrase to unlock.
-- GitHub Device Flow must be enabled on the registered GitHub App.
-- The app is intended to be installed only on the OpenCode repository, with repository metadata read and Issues read/write permissions initially.
-- The signed task protocol has no arbitrary shell command action.
-- Durable replay admission does not mean task execution is enabled.
-- The task inbox/poller code is implemented but not enrolled or activated on a device. OpenCode session creation and task execution are not implemented.
+## Runtime behavior and limits
 
-## Not yet release-ready
+- Polling runs in the foreground in Termux. Keep Termux running; Android may suspend or terminate background processes, so continuous availability is not guaranteed.
+- With polling enabled, accepted task payloads are encrypted locally before acknowledgement.
+- With queueing enabled, only `task.plan` tasks are automatically added to an OpenCode session inbox.
+- The prompt is submitted with `resume:false`; the OpenCode agent is not started. Review the pending task in the OpenCode app and resume it manually when ready.
+- `task.execute`, arbitrary shell commands, arbitrary tool calls, and MCP execution are not activated.
+- When queueing is disabled, tasks can be received and stored but are not sent to OpenCode.
+- The bridge passphrase is required when reopening the runtime. The passphrase is held in process memory only.
+- The bridge cannot run while Termux is stopped or Android has killed its process.
 
-Actual GitHub App registration/enrollment, Termux device compatibility, OpenCode Android companion pairing, task inbox polling/acknowledgement, foreground lifecycle, cancellation, process restart recovery, and end-to-end tests remain open. See the bridge completion checklist before treating any capability as complete.
+## Useful commands
+
+```sh
+node ~/.local/share/auxqent-bridge/src/cli.mjs status
+node ~/.local/share/auxqent-bridge/src/cli.mjs doctor
+node ~/.local/share/auxqent-bridge/src/cli.mjs poll
+node ~/.local/share/auxqent-bridge/src/cli.mjs auth clear
+```
+
+Polling and queueing can be separately enabled or disabled with `enable-polling`, `disable-polling`, `enable-queueing`, and `disable-queueing`. Manual `queue` and `cancel` commands require the polling process to be stopped first.
+
+## Verification status
+
+The bridge has automated unit/contract tests and CI. Those tests use mocked GitHub and OpenCode APIs. They do not establish compatibility with the user's actual Termux server or prove that the Android companion app displays sessions created through the V2 API. Real-device pairing, foreground lifecycle, actual task round-trip, and security review remain release gates. See the [bridge completion checklist](../docs/integration/BRIDGE_COMPLETION_CHECKLIST.md).
