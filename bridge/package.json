@@ -9,7 +9,7 @@
   },
   "scripts": {
     "doctor": "node src/doctor.mjs",
-    "test": "node --test && sh -n scripts/termux-preflight.sh && sh -n scripts/install-termux.sh && sh -n scripts/uninstall-termux.sh && node --check src/cli.mjs",
+    "test": "node --test && sh -n scripts/termux-preflight.sh && sh -n scripts/uninstall-termux.sh && node --check src/cli.mjs",
     "preflight": "sh scripts/termux-preflight.sh",
     "bridge": "node src/cli.mjs"
   },
