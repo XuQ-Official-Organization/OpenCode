@@ -79,6 +79,63 @@ test("refreshes expiring user tokens", async () => {
   assert.equal(result.refreshToken, "refresh-new");
 });
 
+// Regression: after the browser reported success, enrollment failed with the
+// opaque github_device_flow_error because post-authorization OAuth errors
+// (e.g. unverified_user_email) were not mapped and the real error name was
+// discarded. Each documented GitHub error must now surface distinctly.
+test("maps every documented post-authorization device-flow error distinctly", async () => {
+  const cases = [
+    ["incorrect_client_credentials", "github_client_id_rejected"],
+    ["incorrect_device_code", "github_device_code_invalid"],
+    ["bad_verification_code", "github_bad_verification_code"],
+    ["unsupported_grant_type", "github_unsupported_grant_type"],
+    ["device_flow_disabled", "github_device_flow_disabled"],
+    ["unverified_user_email", "github_unverified_user_email"],
+  ];
+  for (const [githubError, code] of cases) {
+    await assert.rejects(() => pollGitHubDeviceFlow({
+      clientId, deviceCode: "device-code", interval: 5, expiresIn: 60,
+      nowImpl: () => 1000, sleepImpl: async () => {},
+      fetchImpl: async () => json({ error: githubError, error_description: "private detail" }),
+    }), (error) => error instanceof GitHubDeviceAuthError &&
+      error.code === code && error.message === code &&
+      error.githubError === githubError && error.httpStatus === 200 &&
+      !error.message.includes("private detail"));
+  }
+});
+
+test("surfaces an unknown allowlisted GitHub error name without server text", async () => {
+  await assert.rejects(() => pollGitHubDeviceFlow({
+    clientId, deviceCode: "device-code", interval: 5, expiresIn: 60,
+    nowImpl: () => 1000, sleepImpl: async () => {},
+    fetchImpl: async () => json({ error: "some_future_error", error_description: "tok_should_never_appear" }, 503),
+  }), (error) => error.code === "github_device_flow_error:some_future_error" &&
+    error.githubError === "some_future_error" && error.httpStatus === 503 &&
+    !error.message.includes("tok_should_never_appear"));
+});
+
+test("never reflects a non-allowlisted error value into the message", async () => {
+  await assert.rejects(() => pollGitHubDeviceFlow({
+    clientId, deviceCode: "device-code", interval: 5, expiresIn: 60,
+    nowImpl: () => 1000, sleepImpl: async () => {},
+    fetchImpl: async () => json({ error: "Bad Error WITH SECRET tok_leak", error_description: "tok_leak" }),
+  }), (error) => error.code === "github_device_flow_error" &&
+    error.githubError === undefined && !error.message.includes("tok_leak") && !error.message.includes("SECRET"));
+});
+
+test("honors the interval GitHub returns with slow_down", async () => {
+  const waits = [];
+  let calls = 0;
+  await pollGitHubDeviceFlow({
+    clientId, deviceCode: "device-code", interval: 5, expiresIn: 90,
+    nowImpl: () => 1000, sleepImpl: async (ms) => waits.push(ms),
+    fetchImpl: async () => ++calls === 1
+      ? json({ error: "slow_down", interval: 20 })
+      : json({ access_token: "access-value", refresh_token: "refresh-value", expires_in: 28800, refresh_token_expires_in: 15897600, token_type: "bearer" }),
+  });
+  assert.deepEqual(waits, [5000, 20000]);
+});
+
 test("maps rejected refresh credentials to a safe error", async () => {
   await assert.rejects(() => refreshGitHubUserToken({
     clientId, refreshToken: "refresh-invalid",

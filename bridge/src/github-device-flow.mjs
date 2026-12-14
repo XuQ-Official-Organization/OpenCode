@@ -3,10 +3,35 @@ const GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token";
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 
 export class GitHubDeviceAuthError extends Error {
-  constructor(code) {
+  constructor(code, { githubError = null, httpStatus = null } = {}) {
     super(code);
     this.name = "GitHubDeviceAuthError";
     this.code = code;
+    // Diagnostics only: a validated OAuth error *name* and the HTTP status.
+    // Never tokens, device/user codes, or free-form server text.
+    if (githubError) this.githubError = githubError;
+    if (Number.isSafeInteger(httpStatus)) this.httpStatus = httpStatus;
+  }
+}
+
+// GitHub device-flow error names are a closed vocabulary of lowercase tokens.
+// Anything else is treated as opaque so server-controlled text can never be
+// reflected into logs or terminal output.
+function sanitizeGitHubError(value) {
+  return typeof value === "string" && /^[a-z0-9_]{1,64}$/.test(value) ? value : null;
+}
+
+function deviceFlowErrorCode(githubError) {
+  switch (githubError) {
+    case "access_denied": return "github_authorization_denied";
+    case "expired_token": return "github_device_code_expired";
+    case "incorrect_client_credentials": return "github_client_id_rejected";
+    case "incorrect_device_code": return "github_device_code_invalid";
+    case "bad_verification_code": return "github_bad_verification_code";
+    case "unsupported_grant_type": return "github_unsupported_grant_type";
+    case "device_flow_disabled": return "github_device_flow_disabled";
+    case "unverified_user_email": return "github_unverified_user_email";
+    default: return null;
   }
 }
 
@@ -15,11 +40,16 @@ async function readOAuthJson(response) {
   try {
     body = await response.json();
   } catch {
-    throw new GitHubDeviceAuthError("invalid_github_auth_response");
+    throw new GitHubDeviceAuthError("invalid_github_auth_response", { httpStatus: response.status });
   }
-  if (!response.ok) throw new GitHubDeviceAuthError("github_auth_request_failed");
+  if (!response.ok) {
+    throw new GitHubDeviceAuthError("github_auth_request_failed", {
+      githubError: sanitizeGitHubError(body?.error),
+      httpStatus: response.status,
+    });
+  }
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    throw new GitHubDeviceAuthError("invalid_github_auth_response");
+    throw new GitHubDeviceAuthError("invalid_github_auth_response", { httpStatus: response.status });
   }
   return body;
 }
@@ -140,15 +170,45 @@ export async function pollGitHubDeviceFlow({
       throw new GitHubDeviceAuthError("github_token_poll_failed");
     }
 
-    const body = await readOAuthJson(response);
+    // GitHub returns device-flow errors in the JSON body (usually HTTP 200),
+    // so dispatch on the error name regardless of status. Mapping only
+    // authorization_pending/slow_down/access_denied/expired_token and masking
+    // everything else as one opaque code hid the real post-authorization
+    // failure (e.g. unverified_user_email) from the user.
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      throw new GitHubDeviceAuthError("invalid_github_auth_response", { httpStatus: response.status });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new GitHubDeviceAuthError("invalid_github_auth_response", { httpStatus: response.status });
+    }
+    const githubError = sanitizeGitHubError(body.error);
     if (body.error === "authorization_pending") continue;
     if (body.error === "slow_down") {
-      pollInterval += 5;
+      // GitHub includes the new interval; fall back to +5s per RFC 8628.
+      pollInterval = Number.isSafeInteger(body.interval) && body.interval > pollInterval
+        ? body.interval
+        : pollInterval + 5;
       continue;
     }
-    if (body.error === "access_denied") throw new GitHubDeviceAuthError("github_authorization_denied");
-    if (body.error === "expired_token") throw new GitHubDeviceAuthError("github_device_code_expired");
-    if (body.error) throw new GitHubDeviceAuthError("github_device_flow_error");
+    const knownCode = githubError ? deviceFlowErrorCode(githubError) : null;
+    if (knownCode) {
+      throw new GitHubDeviceAuthError(knownCode, { githubError, httpStatus: response.status });
+    }
+    if (body.error) {
+      // Unknown error: surface only the allowlisted error name (if any) so the
+      // exact GitHub failure is diagnosable, never error_description or other
+      // server text.
+      throw new GitHubDeviceAuthError(
+        githubError ? `github_device_flow_error:${githubError}` : "github_device_flow_error",
+        { githubError, httpStatus: response.status },
+      );
+    }
+    if (!response.ok) {
+      throw new GitHubDeviceAuthError("github_auth_request_failed", { httpStatus: response.status });
+    }
     return requireBearerTokenResponse(body);
   }
 
