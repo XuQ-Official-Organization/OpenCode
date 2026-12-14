@@ -100,3 +100,37 @@ test("closes stores and rejects later runtime operations", async () => {
   assert.throws(() => runtime.status(), /bridge_runtime_closed/);
   await rm(home, { recursive: true, force: true });
 });
+
+test("automatically hands off plan tasks only after global queue consent", async () => {
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.policy.allowQueueing = true;
+  config.opencode.workspaceDirectory = workspace;
+  await withRuntime(config, async (url, options) => {
+    const parsed = new URL(url);
+    if (parsed.pathname === "/api/info") return new Response(JSON.stringify({ version: "2.1.0" }));
+    if (parsed.pathname === "/api/location") return new Response(JSON.stringify({ directory: workspace, project: {} }));
+    if (parsed.pathname === "/api/session" && options.method === "POST") return new Response(JSON.stringify({ data: { id: "ses_1234567890abcdef" } }));
+    if (parsed.pathname === "/api/session/ses_1234567890abcdef/inbox") return new Response(JSON.stringify({ data: [] }));
+    if (parsed.pathname === "/api/session/ses_1234567890abcdef/prompt") return new Response(JSON.stringify({ data: { id: "msg_1234567890abcdef" } }));
+    throw new Error("unexpected endpoint");
+  }, async (runtime) => {
+    await runtime.taskStore.put(task, 1_800_000_000_001);
+    await runtime.taskStore.transition(task.id, "received", {}, 1_800_000_000_002);
+    const result = await runtime.queuePendingTasks();
+    assert.deepEqual(result, { queued: 1, skipped: 0 });
+    assert.equal(runtime.taskStore.get(task.id).state, "queued");
+  });
+});
+
+test("does not auto-handoff non-plan actions", async () => {
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.policy.allowQueueing = true;
+  config.opencode.workspaceDirectory = workspace;
+  await withRuntime(config, async () => { throw new Error("must not call OpenCode"); }, async (runtime) => {
+    const nonPlan = { ...task, id: "task_1234567891", action: "task.execute" };
+    await runtime.taskStore.put(nonPlan, 1_800_000_000_001);
+    await runtime.taskStore.transition(nonPlan.id, "received", {}, 1_800_000_000_002);
+    assert.deepEqual(await runtime.queuePendingTasks(), { queued: 0, skipped: 1 });
+    assert.equal(runtime.taskStore.get(nonPlan.id).state, "received");
+  });
+});
