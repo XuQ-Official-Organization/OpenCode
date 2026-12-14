@@ -121,3 +121,34 @@ test("persists the X25519 recipient keypair encrypted across runtime restarts", 
     store.close();
   });
 });
+
+test("prunes expired pending tasks and old terminal records before admitting new tasks", async () => {
+  await withStore(async (_directory, path) => {
+    const store = await EncryptedTaskStore.open(path, passphrase);
+    await store.put(task, 1_800_000_000_001);
+    await store.transition(task.id, "received", {}, 1_800_000_000_002);
+    const nextNow = task.expiresAt + 1;
+    const nextTask = { ...task, id: "task_2234567890", issuedAt: nextNow, expiresAt: nextNow + 60_000 };
+    await store.put(nextTask, nextNow);
+    assert.equal(store.get(task.id), null);
+    assert.equal(store.get(nextTask.id).state, "staged");
+    store.close();
+  });
+});
+
+test("bounds the encrypted task store to 48 retained tasks", async () => {
+  await withStore(async (_directory, path) => {
+    const store = await EncryptedTaskStore.open(path, passphrase);
+    const now = 1_800_000_000_001;
+    for (let index = 0; index < 48; index += 1) {
+      const id = "task_" + String(index).padStart(12, "0");
+      await store.put({ ...task, id, issuedAt: now, expiresAt: now + 60_000 }, now);
+    }
+    await assert.rejects(
+      () => store.put({ ...task, id: "task_999999999999", issuedAt: now, expiresAt: now + 60_000 }, now),
+      /task_store_capacity_reached/,
+    );
+    assert.equal(store.get("task_000000000000").state, "staged");
+    store.close();
+  });
+});
