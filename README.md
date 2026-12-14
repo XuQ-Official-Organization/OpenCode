@@ -24,6 +24,7 @@ No capability should be treated as implemented, tested, deployed, or production-
 - [Bridge package, CLI, and installation guide](bridge/README.md)
 - [GitHub App least-privilege setup](docs/integration/GITHUB_APP_SETUP.md)
 - [GitHub task inbox protocol and encrypted receipt](docs/integration/GITHUB_TASK_INBOX_PROTOCOL.md)
+- [Python sender contract for encrypted tasks](docs/integration/TASK_ENCRYPTION_INTEROP.md)
 - [OpenCode V2 adapter contract](docs/integration/OPENCODE_V2_ADAPTER.md)
 - [Bridge security model](docs/security/BRIDGE_SECURITY_MODEL.md)
 - [Bridge completion checklist](docs/integration/BRIDGE_COMPLETION_CHECKLIST.md)
