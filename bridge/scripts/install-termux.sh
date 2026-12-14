@@ -54,7 +54,7 @@ cp -R "$SOURCE_ROOT/bridge" "$DEST"
 chmod -R go-rwx "$DEST"
 
 printf '%s\n' "Running the bridge's offline automated test suite..."
-if ! (cd "$DEST" && node --test); then
+if ! (cd "$DEST" && node --test && node --check src/cli.mjs && sh -n scripts/termux-preflight.sh && sh -n scripts/install-termux.sh && sh -n scripts/uninstall-termux.sh); then
   printf '%s\n' "Installation verification failed. Removing only the newly created bridge directory."
   rm -rf "$DEST"
   exit 14
