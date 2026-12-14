@@ -37,18 +37,30 @@ function fakeJournal() {
   };
 }
 
-function setup({ issues = [], allowedActorIds = [actorId], journal = fakeJournal(), policy = {} } = {}) {
-  const comments = new Map();
-  const created = [];
-  const taskStore = {
-    tasks: new Map(),
+function fakeTaskStore(events = []) {
+  const entries = new Map();
+  return {
     async put(task) {
-      const previous = this.tasks.get(task.id);
-      if (previous && JSON.stringify(previous) !== JSON.stringify(task)) throw Error("conflict");
-      this.tasks.set(task.id, task);
-      return { stored: !previous, existing: Boolean(previous) };
+      events.push("persist:" + task.id);
+      const existing = entries.get(task.id);
+      if (existing && JSON.stringify(existing.task) !== JSON.stringify(task)) throw Error("conflict");
+      if (!existing) entries.set(task.id, { task, state: "staged" });
+      return { stored: !existing, existing: Boolean(existing) };
+    },
+    get(id) { return entries.get(id) || null; },
+    async transition(id, state) {
+      events.push("transition:" + state);
+      const entry = entries.get(id);
+      if (!entry) throw Error("missing");
+      entry.state = state;
+      return entry;
     },
   };
+}
+
+function setup({ issues = [], allowedActorIds = [actorId], journal = fakeJournal(), policy = {}, taskStore = fakeTaskStore() } = {}) {
+  const comments = new Map();
+  const created = [];
   const apiClient = {
     async listTaskIssues() { return issues; },
     async listIssueComments(_repo, issueNumber) { return comments.get(issueNumber) || []; },
@@ -66,12 +78,13 @@ function setup({ issues = [], allowedActorIds = [actorId], journal = fakeJournal
 }
 
 test("admits an allowlisted issue and acknowledges only after durable receipt", async () => {
-  const { inbox, created } = setup({
+  const { inbox, created, taskStore } = setup({
     issues: [{ number: 42, user: { id: actorId }, body: taskBody() }],
   });
   const result = await inbox.pollOnce();
   assert.equal(result[0].status, "received");
   assert.equal(result[0].executionAllowed, false);
+  assert.equal(taskStore.get("task_1234567890").state, "received");
   assert.equal(created.length, 1);
   assert.match(created[0].body, /durably received/);
   assert.match(created[0].body, /Execution is disabled/);
@@ -144,16 +157,16 @@ test("does not acknowledge when comment write fails; retry remains idempotent", 
       return { id: 1 };
     },
   };
-  const taskStore = { async put() { return { stored: true }; } };
+  const taskStore = fakeTaskStore();
   const inbox = new GitHubTaskInbox({ apiClient, journal, taskStore, repository, allowedActorIds: [actorId], nowImpl: () => now });
   assert.equal((await inbox.pollOnce())[0].status, "received_ack_pending");
   fail = false;
   assert.equal((await inbox.pollOnce())[0].status, "already_received");
 });
 
-test("persists the task payload before posting the GitHub acknowledgement", async () => {
+test("persists and finalizes the task payload before posting the GitHub acknowledgement", async () => {
   const events = [];
-  const taskStore = { async put(task) { events.push("persist:" + task.id); } };
+  const taskStore = fakeTaskStore(events);
   const apiClient = {
     async listTaskIssues() { return [{ number: 51, user: { id: actorId }, body: taskBody() }]; },
     async listIssueComments() { events.push("read_comments"); return []; },
@@ -165,5 +178,17 @@ test("persists the task payload before posting the GitHub acknowledgement", asyn
   });
   const result = await inbox.pollOnce();
   assert.equal(result[0].status, "received");
-  assert.deepEqual(events, ["persist:task_1234567890", "read_comments", "ack"]);
+  assert.deepEqual(events, ["persist:task_1234567890", "transition:received", "read_comments", "ack"]);
+});
+
+test("requires an encrypted task store with lifecycle methods", () => {
+  const apiClient = {
+    async listTaskIssues() { return []; },
+    async listIssueComments() { return []; },
+    async createIssueComment() { return {}; },
+  };
+  assert.throws(() => new GitHubTaskInbox({
+    apiClient, journal: fakeJournal(), taskStore: { async put() {} },
+    repository, allowedActorIds: [actorId],
+  }), /task_inbox_task_store_required/);
 });
