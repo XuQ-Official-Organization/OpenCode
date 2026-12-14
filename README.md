@@ -18,7 +18,7 @@ No capability should be treated as implemented, tested, deployed, or production-
 - [Competitive performance plan: Fable 5.2 and Astra 6.3](docs/COMPETITIVE-PERFORMANCE-PLAN.md)
 - [Pre-coding research and decision gates](docs/PRE-CODING-RESEARCH-AND-DECISION-GATES.md)
 - [Termux one-time connection bridge](docs/integration/TERMUX_ONE_TIME_BRIDGE.md)
-- [One-time Termux bootstrap specification](docs/integration/TERMUX_BOOTSTRAP_SPEC.md)
+- [One-time Termux bootstrap specification](docs/integration/TERMUX_BOOTSTRAP_SPEC.md)\n- [GitHub bridge enrollment](docs/integration/GITHUB_BRIDGE_ENROLLMENT.md)\n- [Bridge package and read-only preflight](bridge/README.md)
 - [Bridge security model](docs/security/BRIDGE_SECURITY_MODEL.md)
 - [GitHub bridge enrollment](docs/integration/GITHUB_BRIDGE_ENROLLMENT.md)\n- [Bridge completion checklist](docs/integration/BRIDGE_COMPLETION_CHECKLIST.md)
 
