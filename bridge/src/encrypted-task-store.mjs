@@ -42,6 +42,17 @@ function validateState(state) {
   if (!state || state.version !== STORE_VERSION || !Array.isArray(state.tasks) || state.tasks.length > MAX_TASKS) {
     return false;
   }
+  const keypair = state.taskKeypair ?? null;
+  if (keypair !== null) {
+    if (!keypair || typeof keypair.publicKey !== "string" || typeof keypair.privateKey !== "string") return false;
+    try {
+      const privateKey = createPrivateKey(keypair.privateKey);
+      const publicKey = createPublicKey(keypair.publicKey);
+      if (privateKey.asymmetricKeyType !== "x25519" || publicKey.asymmetricKeyType !== "x25519") return false;
+      const derived = createPublicKey(privateKey).export({ type: "spki", format: "pem" });
+      if (derived !== keypair.publicKey) return false;
+    } catch { return false; }
+  }
   const ids = new Set();
   return state.tasks.every((entry) => {
     if (!entry || !validateTask(entry.task) || !STATES.has(entry.state) ||
@@ -165,6 +176,19 @@ export class EncryptedTaskStore {
     });
     await this.#persist();
     return { stored: true, existing: false, state: "staged" };
+  }
+
+  async getOrCreateTaskKeypair() {
+    this.#assertOpen();
+    if (!this.state.taskKeypair) {
+      const pair = generateKeyPairSync("x25519");
+      this.state.taskKeypair = {
+        publicKey: pair.publicKey.export({ type: "spki", format: "pem" }),
+        privateKey: pair.privateKey.export({ type: "pkcs8", format: "pem" }),
+      };
+      await this.#persist();
+    }
+    return { ...this.state.taskKeypair };
   }
 
   get(taskId) {
