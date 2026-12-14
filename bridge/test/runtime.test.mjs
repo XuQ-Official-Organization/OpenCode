@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { BridgeRuntime, defaultBridgePaths } from "../src/runtime.mjs";
+import { DEFAULT_CONFIG } from "../src/config.mjs";
+
+const passphrase = "runtime-bridge-test-passphrase";
+const workspace = "/data/data/com.termux/files/home/OpenCode";
+const task = {
+  id: "task_1234567890",
+  action: "task.plan",
+  repository: "XuQ-Official-Organization/OpenCode",
+  issuedAt: 1_800_000_000_000,
+  expiresAt: 1_800_000_060_000,
+  payload: { prompt: "Prepare a plan only", title: "Runtime test" },
+};
+
+async function withRuntime(config, fetchImpl, run) {
+  const home = await mkdtemp(join(tmpdir(), "auxqent-runtime-"));
+  const paths = {
+    credentialFile: join(home, "state", "credentials.enc"),
+    taskFile: join(home, "state", "tasks.enc"),
+    replayDirectory: join(home, "state", "replay"),
+  };
+  let runtime;
+  try {
+    runtime = await BridgeRuntime.open({
+      config, passphrase, paths, fetchImpl,
+      passwordProvider: async () => "",
+      nowImpl: () => 1_800_000_000_010,
+      sleepImpl: async () => {},
+    });
+    await run(runtime);
+  } finally {
+    if (runtime) await runtime.close();
+    await rm(home, { recursive: true, force: true });
+  }
+}
+
+test("uses private Termux state paths", () => {
+  const paths = defaultBridgePaths("/data/data/com.termux/files/home");
+  assert.equal(paths.taskFile, "/data/data/com.termux/files/home/.local/state/auxqent-bridge/tasks.enc");
+});
+
+test("keeps polling and queueing disabled by default", async () => {
+  await withRuntime(structuredClone(DEFAULT_CONFIG), async () => { throw Error("must not call network"); }, async (runtime) => {
+    assert.equal(runtime.status().taskPollingEnabled, false);
+    assert.equal(runtime.status().taskQueueEnabled, false);
+    await assert.rejects(() => runtime.startPolling(), /task_polling_capability_disabled/);
+    await assert.rejects(() => runtime.queueTask(task.id, { approved: true }), /task_queue_capability_disabled/);
+  });
+});
+
+test("queues a received task into OpenCode only after local policy and per-task approval", async () => {
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.policy.allowQueueing = true;
+  config.opencode.workspaceDirectory = workspace;
+  await withRuntime(config, async (url, options) => {
+    const parsed = new URL(url);
+    if (parsed.pathname === "/api/info") return new Response(JSON.stringify({ version: "2.1.0" }));
+    if (parsed.pathname === "/api/location") return new Response(JSON.stringify({ directory: workspace, project: {} }));
+    if (parsed.pathname === "/api/session" && options.method === "POST") return new Response(JSON.stringify({ data: { id: "ses_1234567890abcdef" } }));
+    if (parsed.pathname === "/api/session/ses_1234567890abcdef/inbox") return new Response(JSON.stringify({ data: [] }));
+    if (parsed.pathname === "/api/session/ses_1234567890abcdef/prompt") return new Response(JSON.stringify({ data: { id: "msg_1234567890abcdef" } }));
+    throw new Error("unexpected endpoint");
+  }, async (runtime) => {
+    const store = runtime.taskStore;
+    await store.put(task, 1_800_000_000_001);
+    await store.transition(task.id, "received", {}, 1_800_000_000_002);
+    await assert.rejects(() => runtime.queueTask(task.id), /task_queue_approval_required/);
+    const result = await runtime.queueTask(task.id, { approved: true });
+    assert.equal(result.state, "queued");
+    assert.equal(result.started, false);
+    assert.equal(store.get(task.id).state, "queued");
+  });
+});
+
+test("requires a GitHub actor allowlist before polling", async () => {
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.policy.allowTaskPolling = true;
+  await withRuntime(config, async () => { throw Error("must not call network"); }, async (runtime) => {
+    await assert.rejects(() => runtime.startPolling(), /github_actor_allowlist_empty/);
+  });
+});
+
+test("closes stores and rejects later runtime operations", async () => {
+  const home = await mkdtemp(join(tmpdir(), "auxqent-runtime-"));
+  const paths = {
+    credentialFile: join(home, "state", "credentials.enc"),
+    taskFile: join(home, "state", "tasks.enc"),
+    replayDirectory: join(home, "state", "replay"),
+  };
+  const runtime = await BridgeRuntime.open({
+    config: structuredClone(DEFAULT_CONFIG), passphrase, paths,
+    fetchImpl: async () => { throw Error("no network"); },
+  });
+  await runtime.close();
+  assert.throws(() => runtime.status(), /bridge_runtime_closed/);
+  await rm(home, { recursive: true, force: true });
+});
