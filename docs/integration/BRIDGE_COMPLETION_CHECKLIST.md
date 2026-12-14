@@ -21,7 +21,7 @@ Status rule: source code and mocked tests are not device verification. A capabil
 - [x] One-time Termux installer and confirmation-gated uninstall script.
 - [x] Pinned source archive, package tests, and preflight in the installer.
 - [x] Private config path and owner-only permissions; all capabilities default off.
-- [x] Guided CLI for init, configure, status, doctor, enrollment, policy enable/disable, polling, queueing, cancellation, and hidden passphrase input with backspace/Ctrl+C handling.
+- [x] Guided CLI for init, configure, status, doctor, enrollment, policy enable/disable, polling, queueing, cancellation, hidden passphrase input, and exact-confirmation encrypted-state reset.
 - [x] GitHub App Device Flow implementation with repository ID restriction and refresh-token rotation.
 - [x] Exact GitHub repository identity verification (repository ID 1496304845).
 - [x] Verify the selected workspace GitHub `origin` matches the configured repository using a bounded read-only Git subprocess (no shell); re-check before polling/queue handoff.
@@ -32,7 +32,7 @@ Status rule: source code and mocked tests are not device verification. A capabil
 - [x] User-approved public-key issue publishing or manual public-key copy.
 - [ ] Register the GitHub App, enable Device Flow, install it only on this repository, and authorize the device.
 - [ ] Verify the GitHub App's Issues read/write permission on the real installation.
-- [ ] Verify local passphrase recovery/change workflow.
+- [x] Implement and test exact-confirmation lost-passphrase reset/re-enrollment path; the passphrase itself is intentionally unrecoverable and in-place passphrase change is not supported.
 - [ ] Verify pairing/revocation lifecycle and recovery behavior.
 
 ## C. GitHub task transport and durable intake
@@ -90,7 +90,7 @@ Status rule: source code and mocked tests are not device verification. A capabil
 
 ## F. Security and verification
 
-- [x] Unit tests for doctor, authentication, credential encryption, hidden terminal input, workspace-origin verification, task envelopes, action policy, replay journal, task admission, encrypted task store, GitHub API, task inbox, poller, OpenCode adapter, config, and runtime.
+- [x] Unit tests for doctor, authentication, credential encryption, hidden terminal input, workspace-origin verification, state reset, task envelopes, action policy, replay journal, task admission, encrypted task store, GitHub API, task inbox, poller, OpenCode adapter, config, and runtime.
 - [x] CI workflow for Node.js 20 and 22 package tests and syntax checks.
 - [x] Adversarial tests for replay, signature tampering, malformed payloads, path escape, oversized responses, rate limits, file permissions, and default-deny behavior.
 - [ ] Static analysis, secret scanning, and dependency/security review.
