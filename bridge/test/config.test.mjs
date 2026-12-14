@@ -38,7 +38,7 @@ test("persists config with owner-only permissions and reloads it", async () => {
     assert.equal(loaded.github.repository, DEFAULT_CONFIG.github.repository);
     assert.equal(info.mode & 0o077, 0);
     assert.equal(parent.mode & 0o077, 0);
-    assert.equal((await readFile(path, "utf8")).includes("allowExecution": true"), false);
+    assert.equal((await readFile(path, "utf8")).includes('"allowExecution": true'), false);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
