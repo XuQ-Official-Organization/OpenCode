@@ -63,6 +63,7 @@ export class OpenCodeV2Client {
     fetchImpl = fetch,
     allowQueueing = false,
     allowedDirectory,
+    allowedRepository,
   } = {}) {
     const validation = validateBaseUrl(baseUrl);
     if (!validation.ok) throw new OpenCodeApiError("opencode_endpoint_unsafe");
@@ -70,11 +71,16 @@ export class OpenCodeV2Client {
     if (allowedDirectory !== undefined && (typeof allowedDirectory !== "string" || !isAbsolute(allowedDirectory))) {
       throw new OpenCodeApiError("opencode_workspace_directory_invalid");
     }
+    if (allowedRepository !== undefined &&
+        (typeof allowedRepository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(allowedRepository))) {
+      throw new OpenCodeApiError("opencode_repository_invalid");
+    }
     this.baseUrl = validation.url;
     this.passwordProvider = passwordProvider;
     this.fetchImpl = fetchImpl;
     this.allowQueueing = allowQueueing === true;
-    this.allowedDirectory = allowedDirectory;\n    this.allowedRepository = allowedRepository;
+    this.allowedDirectory = allowedDirectory;
+    this.allowedRepository = allowedRepository;
   }
 
   async #request(path, { method = "GET", body } = {}) {
@@ -162,10 +168,14 @@ export class OpenCodeV2Client {
     if (typeof this.allowedDirectory !== "string" || !isAbsolute(this.allowedDirectory)) {
       throw new OpenCodeApiError("opencode_workspace_not_configured");
     }
-    validateTaskId(task.id);
-    if (typeof task.repository !== "string" || !task.repository) {
-      throw new OpenCodeApiError("task_repository_required");
+    if (typeof this.allowedRepository !== "string" || !this.allowedRepository) {
+      throw new OpenCodeApiError("opencode_repository_not_configured");
     }
+    if (task.repository !== this.allowedRepository) {
+      throw new OpenCodeApiError("opencode_repository_not_allowlisted");
+    }
+    validateTaskId(task.id);
+
     const prompt = typeof task.payload?.prompt === "string"
       ? task.payload.prompt
       : JSON.stringify(task.payload);
