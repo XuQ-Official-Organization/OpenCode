@@ -229,6 +229,19 @@ async function commandConnect() {
     await saveBridgeConfig(CONFIG_PATH, config);
     stdout.write(`Verified GitHub @${enrollment.actor.login} and repository ${enrollment.repository.fullName}.\n`);
 
+    const labelStatus = await runtime.ensureTaskLabel();
+    if (!labelStatus.exists) {
+      const createLabel = await line("The auxqent-task label is missing. Type CREATE TASK LABEL to create it in the repository, or press Enter to stop setup: ");
+      if (createLabel !== "CREATE TASK LABEL") {
+        stdout.write("Bridge setup paused. No task polling or queueing was enabled.\n");
+        return;
+      }
+      const createdLabel = await runtime.ensureTaskLabel({ approved: true });
+      stdout.write(`Created task inbox label: ${createdLabel.label}\n`);
+    } else {
+      stdout.write("Verified task inbox label: auxqent-task.\n");
+    }
+
     const publish = await line("Type PUBLISH KEY to publish only the encryption public key in a public GitHub issue, or press Enter to copy it manually: ");
     if (publish === "PUBLISH KEY") {
       const published = await runtime.publishTaskEncryptionKey({ approved: true });
