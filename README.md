@@ -8,9 +8,9 @@ The goal is not to clone OpenCode's existing features. AûXQént adds durable, c
 
 ### Current status
 
-**Architecture and foundation documentation — in progress. Termux bridge design — committed for review. Runtime implementation — not started or not yet verified.**
+**Foundation documentation and Termux bridge implementation are in progress.** The bridge currently includes a read-only OpenCode server doctor, URL/authentication safety checks, signed task-envelope verification, default-deny action policy, unit tests, and Bridge CI. Device compatibility, GitHub enrollment, durable replay protection, task transport, and end-to-end execution are not yet verified.
 
-Nothing in these documents should be interpreted as an implemented, tested, deployed, or production-ready capability unless an implementation record and verification evidence explicitly say so.
+No capability should be treated as implemented, tested, deployed, or production-ready unless an implementation record and verification evidence explicitly say so.
 
 ### Start here
 
@@ -18,6 +18,9 @@ Nothing in these documents should be interpreted as an implemented, tested, depl
 - [Competitive performance plan: Fable 5.2 and Astra 6.3](docs/COMPETITIVE-PERFORMANCE-PLAN.md)
 - [Pre-coding research and decision gates](docs/PRE-CODING-RESEARCH-AND-DECISION-GATES.md)
 - [Termux one-time connection bridge](docs/integration/TERMUX_ONE_TIME_BRIDGE.md)
+- [One-time Termux bootstrap specification](docs/integration/TERMUX_BOOTSTRAP_SPEC.md)
+- [Bridge security model](docs/security/BRIDGE_SECURITY_MODEL.md)
+- [Bridge completion checklist](docs/integration/BRIDGE_COMPLETION_CHECKLIST.md)
 
 - [Product vision](docs/product/PRODUCT_VISION.md)
 - [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md)
