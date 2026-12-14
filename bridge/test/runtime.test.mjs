@@ -97,6 +97,8 @@ test("closes stores and rejects later runtime operations", async () => {
     fetchImpl: async () => { throw Error("no network"); },
   });
   await runtime.close();
+  assert.equal(runtime.taskKeypair, null);
+  assert.equal(runtime.passphrase, null);
   assert.throws(() => runtime.status(), /bridge_runtime_closed/);
   await rm(home, { recursive: true, force: true });
 });
