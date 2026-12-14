@@ -4,7 +4,7 @@
 
 Keep the user's existing Termux installation and OpenCode Android app. Add a small local bridge that connects a repository-scoped GitHub task inbox to the user's existing OpenCode V2 server.
 
-The bridge is not a remote execution service. It is a local intake, validation, encrypted persistence, and queue-only handoff layer.
+The bridge is not a remote execution service and accepts only same-device loopback OpenCode server URLs. It is a local intake, validation, encrypted persistence, and queue-only handoff layer.
 
 ## Current design
 
