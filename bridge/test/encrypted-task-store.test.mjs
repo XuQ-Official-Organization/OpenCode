@@ -24,7 +24,7 @@ async function withStore(run) {
 test("stores tasks encrypted and restores them after restart", async () => {
   await withStore(async (_directory, path) => {
     let store = await EncryptedTaskStore.open(path, passphrase);
-    assert.deepEqual(await store.put(task, 1_800_000_000_001), { stored: true, existing: false, state: "received" });
+    assert.deepEqual(await store.put(task, 1_800_000_000_001), { stored: true, existing: false, state: "staged" });
     store.close();
     store = await EncryptedTaskStore.open(path, passphrase);
     assert.equal(store.get(task.id).task.payload.prompt, "private task prompt");
@@ -51,7 +51,7 @@ test("makes task insertion idempotent and rejects conflicting reuse", async () =
   await withStore(async (_directory, path) => {
     const store = await EncryptedTaskStore.open(path, passphrase);
     await store.put(task, 1_800_000_000_001);
-    assert.deepEqual(await store.put(task, 1_800_000_000_002), { stored: false, existing: true, state: "received" });
+    assert.deepEqual(await store.put(task, 1_800_000_000_002), { stored: false, existing: true, state: "staged" });
     await assert.rejects(() => store.put({ ...task, payload: { prompt: "changed" } }, 1_800_000_000_002), /task_id_conflict/);
     store.close();
   });
