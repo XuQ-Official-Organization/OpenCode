@@ -110,6 +110,15 @@ export class GitHubApiClient {
     return readJsonBounded(response);
   }
 
+  async getAuthenticatedUser() {
+    const repository = this.allowedRepositories.values().next().value;
+    const result = await this.#request(repository, "/user");
+    if (!result || !Number.isSafeInteger(result.id) || typeof result.login !== "string") {
+      throw new GitHubApiError("github_authenticated_user_invalid");
+    }
+    return { id: result.id, login: result.login };
+  }
+
   async listTaskIssues(repository, page = 1) {
     this.#assertAllowed(repository);
     validatePage(page);
