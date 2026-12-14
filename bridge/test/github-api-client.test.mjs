@@ -111,3 +111,17 @@ test("validates pagination and issue identifiers", async () => {
   await assert.rejects(() => client.listTaskIssues(repository, 0), (error) => error.code === "invalid_page");
   await assert.rejects(() => client.listIssueComments(repository, 0), (error) => error.code === "invalid_issue_number");
 });
+
+test("resolves the authenticated GitHub numeric actor ID for local allowlisting", async () => {
+  let url;
+  const client = new GitHubApiClient({
+    tokenProvider: async () => "token",
+    allowedRepositories: [repository],
+    fetchImpl: async (value) => {
+      url = new URL(value);
+      return json({ id: 342948820, login: "bridge-owner" });
+    },
+  });
+  assert.deepEqual(await client.getAuthenticatedUser(), { id: 342948820, login: "bridge-owner" });
+  assert.equal(url.pathname, "/user");
+});
