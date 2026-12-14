@@ -24,10 +24,10 @@ Status values: Not started / In progress / Verified / Blocked. A feature is Veri
 - [x] Repository allowlist validation.
 - [x] Expiry, maximum TTL, and timestamp checks.
 - [x] Explicit action allowlist; arbitrary shell action rejected.
-- [ ] Nonce replay protection backed by durable storage.
-- [ ] Polling, backoff, pagination, rate-limit handling, and cancellation.
-- [ ] Idempotent task claim/lease/acknowledgement protocol.
-- [ ] Comment/status reporting with secret and prompt redaction.
+- [x] Nonce replay protection backed by durable storage.
+- [x] Bounded issue polling, page iteration, exponential backoff, rate-limit retry timing, and cancellation code.
+- [x] Idempotent durable task admission and acknowledgement comments.\n- [ ] Multi-device lease/claim protocol.
+- [x] Redacted receipt acknowledgements; no task prompt or credential content is echoed.
 
 ## D. OpenCode integration
 - [ ] Confirm supported V2 API routes and client version against actual server.
