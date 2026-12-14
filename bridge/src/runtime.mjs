@@ -74,9 +74,10 @@ export class BridgeRuntime {
 
     const credentialStore = new EncryptedCredentialStore(resolvedPaths.credentialFile);
     const taskStore = await EncryptedTaskStore.open(resolvedPaths.taskFile, passphrase);
-    const taskKeypair = await taskStore.getOrCreateTaskKeypair();
+    let taskKeypair;
     let journal;
     try {
+      taskKeypair = await taskStore.getOrCreateTaskKeypair();
       journal = await ReplayJournal.open(resolvedPaths.replayDirectory);
     } catch (error) {
       taskStore.close();
