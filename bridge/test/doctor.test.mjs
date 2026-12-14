@@ -84,6 +84,14 @@ test("reports invalid JSON without exposing the body", async () => {
   assert.equal(JSON.stringify(result).includes("not-json-private"), false);
 });
 
+test("rejects oversized diagnostic responses", async () => {
+  const result = await inspectOpenCode({
+    baseUrl: "http://127.0.0.1:4096",
+    fetchImpl: async () => new Response(JSON.stringify({ data: "x".repeat(70 * 1024) }), { status: 200 }),
+  });
+  assert.equal(result.status, "response_too_large");
+});
+
 test("reports unavailable server safely and redacts credentials in errors", async () => {
   const result = await inspectOpenCode({
     baseUrl: "http://127.0.0.1:4096",
