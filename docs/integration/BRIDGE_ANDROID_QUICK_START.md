@@ -21,7 +21,7 @@ Required configuration:
 Paste this single command into the existing Termux app:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/XuQ-Official-Organization/OpenCode/e4b67f421cc484825dcc40abf84f891fd5f558b9/bridge/scripts/install-termux.sh | sh
+curl -fsSL https://raw.githubusercontent.com/XuQ-Official-Organization/OpenCode/d9b7220b6e60a56a8e1a826432e3a9b5d4e1c96f/bridge/scripts/install-termux.sh | sh
 ```
 
 The installer:
