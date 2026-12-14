@@ -82,7 +82,9 @@ async function openRuntime(config) {
     passwordProvider: async () => process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD || "",
     onError: async (event) => stderr.write(`Poll warning: ${event.code}; retry in ${Math.ceil(event.retryInMs / 1000)}s\n`),
     onCycle: async (event) => {
-      if (event.received > 0) stdout.write(`Received ${event.received} task item(s). Execution remains disabled.\n`);
+      if (event.received > 0) stdout.write(`Received ${event.received} task item(s).\n`);
+      if (event.queued > 0) stdout.write(`Queued ${event.queued} plan prompt(s) in OpenCode; the agent was not started.\n`);
+      if (event.skipped > 0) stdout.write(`Skipped ${event.skipped} task item(s) pending a supported action or successful handoff.\n`);
     },
   });
 }
@@ -151,9 +153,14 @@ async function commandConfigure() {
 async function commandEnroll() {
   const config = await loadBridgeConfig(CONFIG_PATH);
   if (!config.github.clientId) throw new Error("github_app_client_id_not_configured");
-  const first = await secret("Choose a bridge passphrase (12+ bytes; input hidden): ");
-  const second = await secret("Re-enter bridge passphrase: ");
-  if (first !== second) throw new Error("passphrases_do_not_match");
+  let first;
+  if (await fileExists(PATHS.taskFile)) {
+    first = await secret("Enter your existing bridge passphrase (input hidden): ");
+  } else {
+    first = await secret("Choose a bridge passphrase (12+ bytes; input hidden): ");
+    const second = await secret("Re-enter bridge passphrase: ");
+    if (first !== second) throw new Error("passphrases_do_not_match");
+  }
   const runtime = await BridgeRuntime.open({
     config, passphrase: first, paths: PATHS,
     passwordProvider: async () => process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD || "",
