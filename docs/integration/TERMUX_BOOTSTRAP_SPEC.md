@@ -16,7 +16,7 @@ The bridge runs as a local Node.js process and connects GitHub task intake to th
 - Private encrypted state: `$HOME/.local/state/auxqent-bridge/`.
 - Installed source: `$HOME/.local/share/auxqent-bridge/`.
 
-The installer requires an existing Node.js 20+ runtime, curl, and tar. It does not install or upgrade packages. It downloads a pinned repository archive, runs the bridge tests, installs the package, and runs preflight checks. The release pin must always be updated to the exact reviewed bridge commit before installation is offered.
+The installer requires an existing Node.js 20+ runtime, Git, curl, tar, and basic Termux utilities. It does not install or upgrade packages. It downloads a pinned repository archive, runs the bridge tests, installs the package, and runs preflight checks. The release pin must always be updated to the exact reviewed bridge commit before installation is offered.
 
 ## Guided setup
 
@@ -29,7 +29,7 @@ node ~/.local/share/auxqent-bridge/src/cli.mjs connect
 The command:
 1. Creates default private config if absent.
 2. Verifies the OpenCode V2 server and discovers the active workspace.
-3. Confirms the exact workspace with the user.
+3. Confirms the exact workspace with the user and verifies its GitHub `origin` remote matches `XuQ-Official-Organization/OpenCode` using a bounded read-only Git subprocess (no shell).
 4. Collects the GitHub App Client ID.
 5. Collects a local bridge passphrase without echoing it.
 6. Completes GitHub App Device Flow.
@@ -61,7 +61,7 @@ The GitHub App must already be created with Device Flow enabled and installed on
 
 ## Remaining device verification
 
-- Actual Node/npm versions and Android architecture.
+- Actual Node/npm versions, Git availability, and Android architecture.
 - Actual OpenCode V2 server health/auth/workspace.
 - Actual companion-app pairing and visibility of API-created sessions.
 - GitHub App enrollment, repository installation, Issues permissions, and label existence.
