@@ -59,7 +59,11 @@ export class GitHubTaskPoller {
       try {
         const results = await this.pollAll();
         failures = 0;
-        await this.onCycle({ received: results.length });
+        const received = results.filter((item) =>
+          ["received", "already_received", "received_ack_pending"].includes(item?.status)
+        ).length;
+        const rejected = results.filter((item) => item?.status === "rejected").length;
+        await this.onCycle({ received, rejected, scanned: results.length });
         await this.sleepImpl(this.baseIntervalMs, signal);
       } catch (error) {
         if (signal?.aborted || error?.message === "poller_aborted") break;
