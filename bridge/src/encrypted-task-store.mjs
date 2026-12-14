@@ -300,19 +300,26 @@ export class EncryptedTaskStore {
     });
     ciphertext.fill(0);
     const temporary = `${this.filePath}.${randomBytes(8).toString("hex")}.tmp`;
-    const handle = await open(temporary, "wx", 0o600);
+    let renamed = false;
+    let handle;
     try {
+      handle = await open(temporary, "wx", 0o600);
       await handle.writeFile(record, "utf8");
       await handle.sync();
-    } finally {
       await handle.close();
-    }
-    await rename(temporary, this.filePath);
-    const directoryHandle = await open(dirname(this.filePath), "r");
-    try {
-      await directoryHandle.sync();
-    } finally {
-      await directoryHandle.close();
+      handle = null;
+      await rename(temporary, this.filePath);
+      renamed = true;
+      const directoryHandle = await open(dirname(this.filePath), "r");
+      try {
+        await directoryHandle.sync();
+      } finally {
+        await directoryHandle.close();
+      }
+    } catch (error) {
+      if (handle) await handle.close().catch(() => {});
+      if (!renamed) await unlink(temporary).catch(() => {});
+      throw error;
     }
   }
 
