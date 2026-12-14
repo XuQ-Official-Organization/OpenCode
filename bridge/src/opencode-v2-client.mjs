@@ -270,7 +270,7 @@ export class OpenCodeV2Client {
   }
 
   async cancelPendingPrompt(sessionId, messageId) {
-    if (!this.allowQueueing) throw new OpenCodeApiError("opencode_queue_capability_disabled");
+    // Cancellation is a safety operation and remains available even after queueing is disabled.
     validateSessionId(sessionId);
     if (typeof messageId !== "string" || !/^msg_[A-Za-z0-9_-]{8,100}$/.test(messageId)) {
       throw new OpenCodeApiError("invalid_message_id");
