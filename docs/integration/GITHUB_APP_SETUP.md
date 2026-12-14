@@ -28,7 +28,7 @@ During guided connection, the bridge can publish a public-key-only issue after t
 
 ## Task label
 
-Create a repository label named exactly auxqent-task. Task discovery filters open Issues by this label. The bridge does not create labels automatically.
+Create a repository label named exactly `auxqent-task`. During guided setup, the bridge checks whether it exists and can create it only after the user types `CREATE TASK LABEL`. Task discovery filters open Issues by this label.
 
 ## Local security
 
