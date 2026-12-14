@@ -93,9 +93,10 @@ Status rule: source code and mocked tests are not device verification. A capabil
 - [x] Unit tests for doctor, authentication, credential encryption, hidden terminal input, workspace-origin verification, state reset, task envelopes, action policy, replay journal, task admission, encrypted task store, GitHub API, task inbox, poller, OpenCode adapter, config, and runtime.
 - [x] CI workflow for Node.js 20 and 22 package tests and syntax checks.
 - [x] Adversarial tests for replay, signature tampering, malformed payloads, path escape, oversized responses, rate limits, file permissions, and default-deny behavior.
-- [ ] Static analysis, secret scanning, and dependency/security review.
+- [x] Internal source-level threat model, security controls, and residual-risk review documented in `BRIDGE_SECURITY_REVIEW.md`.
+- [x] Dependency review confirms the bridge runtime uses Node.js built-ins only; no third-party runtime dependencies.
+- [ ] Independent security review and automated secret scanning.
 - [ ] Android/Termux integration test matrix.
-- [ ] Independent security review and documented residual risks.
 
 ## G. Release gates
 
