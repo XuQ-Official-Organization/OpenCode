@@ -27,10 +27,7 @@ INFO = b"auxqent-task-payload-v1"
 REPOSITORY = "XuQ-Official-Organization/OpenCode"
 
 # Load the public PEM copied from the bridge or read from its public-key issue.
-recipient_public_pem = """-----BEGIN PUBLIC KEY-----
-PASTE_PUBLIC_KEY_BODY_HERE
------END PUBLIC KEY-----
-"""
+recipient_public_pem = """PASTE_THE_COMPLETE_PUBLIC_KEY_PEM_PRINTED_BY_TERMUX_HERE"""
 recipient_public = serialization.load_pem_public_key(recipient_public_pem.encode())
 assert isinstance(recipient_public, X25519PublicKey)
 
