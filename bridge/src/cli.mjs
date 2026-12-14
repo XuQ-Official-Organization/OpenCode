@@ -89,7 +89,8 @@ async function openRuntime(config, passwordOverride) {
     passwordProvider: async () => password,
     onError: async (event) => stderr.write(`Poll warning: ${event.code}; retry in ${Math.ceil(event.retryInMs / 1000)}s\n`),
     onCycle: async (event) => {
-      if (event.received > 0) stdout.write(`Received ${event.received} task item(s).\n`);
+      if (event.received > 0) stdout.write(`Received ${event.received} valid task item(s).\n`);
+      if (event.rejected > 0) stdout.write(`Rejected ${event.rejected} invalid or unauthorized task item(s).\n`);
       if (event.queued > 0) stdout.write(`Queued ${event.queued} plan prompt(s) in OpenCode; the agent was not started.\n`);
       if (event.skipped > 0) stdout.write(`Skipped ${event.skipped} task item(s) pending a supported action or successful handoff.\n`);
     },
