@@ -7,6 +7,7 @@ import { GitHubTaskInbox } from "./github-task-inbox.mjs";
 import { GitHubTaskPoller } from "./github-task-poller.mjs";
 import { OpenCodeV2Client } from "./opencode-v2-client.mjs";
 import { validateBridgeConfig } from "./config.mjs";
+import { verifyWorkspaceRepository } from "./workspace-verification.mjs";
 import { resolve, isAbsolute } from "node:path";
 import { createHash } from "node:crypto";
 
@@ -34,6 +35,7 @@ export class BridgeRuntime {
     apiClient,
     openCodeClient,
     paths,
+    workspaceVerifier,
     pollerOptions = {},
   }) {
     this.config = config;
@@ -46,6 +48,7 @@ export class BridgeRuntime {
     this.apiClient = apiClient;
     this.openCodeClient = openCodeClient;
     this.paths = paths;
+    this.workspaceVerifier = workspaceVerifier;
     this.pollerOptions = pollerOptions;
     this.closed = false;
   }
@@ -61,6 +64,7 @@ export class BridgeRuntime {
     sleepImpl,
     onError,
     onCycle,
+    workspaceVerifier = verifyWorkspaceRepository,
   }) {
     const validation = validateBridgeConfig(config);
     if (!validation.ok) throw new Error(validation.reason);
@@ -118,6 +122,7 @@ export class BridgeRuntime {
       apiClient,
       openCodeClient,
       paths: resolvedPaths,
+      workspaceVerifier,
       pollerOptions: { nowImpl, sleepImpl, onError, onCycle },
     });
   }
@@ -187,6 +192,9 @@ export class BridgeRuntime {
     this.#assertOpen();
     if (!this.config.policy.allowTaskPolling) throw new Error("task_polling_capability_disabled");
     if (this.config.github.allowedActorIds.length === 0) throw new Error("github_actor_allowlist_empty");
+    if (this.config.policy.allowQueueing) {
+      await this.workspaceVerifier(this.config.opencode.workspaceDirectory, this.config.github.repository);
+    }
 
     const actor = await this.apiClient.getAuthenticatedUser();
     if (!this.config.github.allowedActorIds.includes(actor.id)) {
@@ -254,6 +262,7 @@ export class BridgeRuntime {
     if (approved !== true) throw new Error("task_queue_approval_required");
     const entry = this.taskStore.get(taskId);
     if (!entry || entry.state !== "received") throw new Error("task_not_pending");
+    await this.workspaceVerifier(this.config.opencode.workspaceDirectory, this.config.github.repository);
     const queued = await this.openCodeClient.queueTask(entry.task, { approved: true });
     await this.taskStore.transition(taskId, "queued", {
       sessionId: queued.sessionId,
