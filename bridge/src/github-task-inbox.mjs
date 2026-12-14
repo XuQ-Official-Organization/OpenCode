@@ -1,7 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
-import { canonicalTaskBytes } from "./task-envelope.mjs";
+import { canonicalTaskBytes, authorizeTaskAction } from "./task-envelope.mjs";
 import { admitTaskEnvelope } from "./task-admission.mjs";
-import { authorizeTaskAction } from "./task-envelope.mjs";
 
 const ISSUE_SCHEMA = "auxqent.task.v1";
 const MAX_TASK_BODY_BYTES = 32 * 1024;
@@ -34,6 +33,7 @@ export class GitHubTaskInbox {
   constructor({
     apiClient,
     journal,
+    taskStore,
     repository,
     allowedActorIds,
     policy = {},
@@ -46,6 +46,9 @@ export class GitHubTaskInbox {
     }
     if (!journal || typeof journal.consume !== "function" || typeof journal.hasTaskId !== "function") {
       throw new Error("task_inbox_replay_journal_required");
+    }
+    if (!taskStore || typeof taskStore.put !== "function") {
+      throw new Error("task_inbox_task_store_required");
     }
     if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
       throw new Error("task_inbox_repository_invalid");
@@ -60,6 +63,7 @@ export class GitHubTaskInbox {
     this.privateKey = pair.privateKey;
     this.apiClient = apiClient;
     this.journal = journal;
+    this.taskStore = taskStore;
     this.repository = repository;
     this.allowedActorIds = new Set(allowedActorIds);
     this.policy = policy;
@@ -69,9 +73,7 @@ export class GitHubTaskInbox {
   async pollOnce(page = 1) {
     const issues = await this.apiClient.listTaskIssues(this.repository, page);
     const results = [];
-    for (const issue of issues) {
-      results.push(await this.#processIssue(issue));
-    }
+    for (const issue of issues) results.push(await this.#processIssue(issue));
     return results;
   }
 
@@ -108,6 +110,7 @@ export class GitHubTaskInbox {
         allowedRepositories: [this.repository],
       },
       journal: this.journal,
+      taskStore: this.taskStore,
       now,
     });
 
