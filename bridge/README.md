@@ -43,6 +43,9 @@ The confirmation-gated removal script is [scripts/uninstall-termux.sh](scripts/u
 
 ## Guided connection
 
+Before running `connect`, create and install the least-privilege GitHub App using [the exact GitHub App setup guide](../docs/integration/GITHUB_APP_SETUP.md). The guided command then handles Device Flow authorization and local enrollment.
+
+
 After installation, the guided command is:
 
 ```sh
