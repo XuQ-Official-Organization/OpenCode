@@ -11,7 +11,7 @@ This package is the local bridge foundation. It is intentionally not yet a backg
 - Task Envelope: strict schema, Ed25519 signature verification, repository allowlist, expiry, and supported action allowlist.
 - Replay Journal: durable fsync-backed task ID/nonce ledger with an exclusive process lock.
 - GitHub API client and task inbox: repository-scoped issue polling, numeric actor allowlist, locally attested task admission, durable receipt, and idempotent acknowledgement comments.\n- Task Poller: bounded page iteration, exponential backoff, rate-limit retry timing, and cancellation.\n- Task Admission: verifies the local attestation and persists replay state before marking a task accepted.
-- Default-deny policy: task execution remains disabled unless a later, separately reviewed local policy enables it.
+- OpenCode V2 adapter: verifies server V2 identity, exact repository and workspace allowlists, and queues task.plan prompts with resume=false only after both a local capability and per-task approval signal are supplied.\n- Default-deny policy: task execution remains disabled; queued prompts are not run automatically.
 
 ## Requirements
 
