@@ -5,6 +5,7 @@ import process from "node:process";
 
 const STATE_VERSION = 1;
 const MAX_ENTRIES = 20_000;
+const MAX_STATE_FILE_BYTES = 4 * 1024 * 1024;
 
 function nonceDigest(nonce) {
   return createHash("sha256").update(nonce, "utf8").digest("hex");
@@ -37,7 +38,7 @@ async function lockOwnerIsAlive(lock) {
 
 function validateState(state) {
   return state && state.version === STATE_VERSION && Array.isArray(state.entries) &&
-    state.entries.every((entry) =>
+    state.entries.length <= MAX_ENTRIES && state.entries.every((entry) =>
       typeof entry.id === "string" &&
       typeof entry.nonceHash === "string" &&
       /^[a-f0-9]{64}$/.test(entry.nonceHash) &&
@@ -104,6 +105,9 @@ export class ReplayJournal {
         const fileInfo = await lstat(statePath);
         if (!fileInfo.isFile() || fileInfo.isSymbolicLink()) {
           throw new Error("Replay journal state must be a regular file");
+        }
+        if (fileInfo.size > MAX_STATE_FILE_BYTES) {
+          throw new Error("Replay journal state is too large");
         }
         state = JSON.parse(await readFile(statePath, "utf8"));
         if (!validateState(state)) throw new Error("Replay journal state is invalid");
