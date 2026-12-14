@@ -6,10 +6,11 @@ export async function admitTaskEnvelope(envelope, {
   taskStore,
   now = Date.now(),
 } = {}) {
-  if (!journal || typeof journal.consume !== "function") {
+  if (!journal || typeof journal.consume !== "function" || typeof journal.hasTaskId !== "function") {
     return { accepted: false, reason: "replay_journal_unavailable" };
   }
-  if (!taskStore || typeof taskStore.put !== "function") {
+  if (!taskStore || typeof taskStore.put !== "function" ||
+      typeof taskStore.get !== "function" || typeof taskStore.transition !== "function") {
     return { accepted: false, reason: "task_store_unavailable" };
   }
 
@@ -35,7 +36,24 @@ export async function admitTaskEnvelope(envelope, {
   } catch {
     return { accepted: false, reason: "replay_journal_write_failed" };
   }
-  if (!replay.accepted) return { accepted: false, reason: replay.reason };
 
+  const alreadyRecorded = !replay.accepted &&
+    replay.reason === "replay_detected" &&
+    journal.hasTaskId(verified.task.id, now);
+  if (!replay.accepted && !alreadyRecorded) {
+    return { accepted: false, reason: replay.reason || "replay_journal_rejected" };
+  }
+
+  try {
+    const stored = taskStore.get(verified.task.id);
+    if (!stored) return { accepted: false, reason: "task_store_record_missing" };
+    if (stored.state === "staged") {
+      await taskStore.transition(verified.task.id, "received", {}, now);
+    }
+  } catch {
+    return { accepted: false, reason: "task_store_finalize_failed" };
+  }
+
+  if (alreadyRecorded) return { accepted: false, reason: "replay_detected" };
   return { accepted: true, task: verified.task };
 }
