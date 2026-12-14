@@ -89,3 +89,14 @@ test("fails closed on corrupt journal state", async () => {
     await assert.rejects(() => ReplayJournal.open(directory));
   });
 });
+
+test("exposes durable task receipt lookup for idempotent acknowledgements", async () => {
+  await withDirectory(async (directory) => {
+    const journal = await ReplayJournal.open(directory);
+    await journal.consume({ id: "task_000000000008", nonce: "nonce_0000000000000008", expiresAt: 5000 }, 1000);
+    assert.equal(journal.hasTaskId("task_000000000008", 1000), true);
+    assert.equal(journal.hasTaskId("task_000000000008", 5000), false);
+    assert.equal(journal.hasTaskId("task_missing_000"), false);
+    await journal.close();
+  });
+});
