@@ -64,7 +64,7 @@ export async function verifyWorkspaceRepository(directory, expectedRepository, {
   }
 
   const lines = String(result?.stdout ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (lines.length !== 1) throw new Error("workspace_origin_remote_ambiguous");
+  if (lines.length !== 1) throw new Error("workspace_origin_ambiguous");
   const actual = normalizeGitHubRemote(lines[0]);
   const expected = expectedRepository.toLowerCase();
   if (!actual) throw new Error("workspace_origin_not_github");
