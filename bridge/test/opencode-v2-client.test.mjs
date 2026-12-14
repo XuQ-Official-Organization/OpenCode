@@ -135,7 +135,7 @@ test("cancels a queued inbox message using the documented DELETE route", async (
 
 test("rejects invalid session and message IDs before network access", async () => {
   let calls = 0;
-  const client = new OpenCodeV2Client({ fetchImpl: async () => { calls += 1; return json({}); } });
+  const client = new OpenCodeV2Client({ allowQueueing: true, fetchImpl: async () => { calls += 1; return json({}); } });
   await assert.rejects(() => client.getSession("../etc/passwd"), (error) => error.code === "invalid_session_id");
   await assert.rejects(() => client.cancelPendingPrompt("ses_1234567890", "../bad"), (error) => error.code === "invalid_message_id");
   assert.equal(calls, 0);
