@@ -93,7 +93,7 @@ Status rule: source code and mocked tests are not device verification. A capabil
 
 ## G. Release gates
 
-- [ ] Latest CI run green for the exact PR head.
+- [x] Latest CI run green for the exact PR head (136/136 tests, 0 failures; run 49348462276).
 - [ ] Real-device read-only doctor and preflight verified.
 - [ ] User explicitly completes GitHub App enrollment.
 - [ ] User explicitly enables polling.
