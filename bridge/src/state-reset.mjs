@@ -1,5 +1,5 @@
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import { lstat, unlink, rm } from "node:fs/promises";
+import { lstat, unlink, rm, realpath } from "node:fs/promises";
 import { ReplayJournal } from "./replay-journal.mjs";
 
 const CONFIRMATION = "RESET ENCRYPTED BRIDGE STATE";
@@ -29,9 +29,14 @@ export async function resetBridgeState(paths, {
     throw new Error("bridge_state_reset_replay_path_invalid");
   }
 
+  let realHome;
+  let realState;
   try {
     const info = await lstat(stateDirectory);
     if (!info.isDirectory() || info.isSymbolicLink()) throw new Error("bridge_state_reset_directory_unsafe");
+    realHome = await realpath(homeDirectory);
+    realState = await realpath(stateDirectory);
+    if (!isInside(realHome, realState)) throw new Error("bridge_state_reset_directory_outside_home");
   } catch (error) {
     if (error?.code !== "ENOENT") throw error;
     // No state exists yet; there is nothing to reset.
@@ -40,13 +45,23 @@ export async function resetBridgeState(paths, {
 
   // Acquire the same exclusive journal lock used by the poller. A live poller blocks reset;
   // a stale lock is recovered by ReplayJournal.open before the state is removed.
+  try {
+    const replayInfo = await lstat(paths.replayDirectory);
+    if (!replayInfo.isDirectory() || replayInfo.isSymbolicLink()) {
+      throw new Error("bridge_state_reset_replay_directory_unsafe");
+    }
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
   const journal = await ReplayJournal.open(paths.replayDirectory);
   await journal.close();
+  const realReplay = await realpath(paths.replayDirectory);
+  if (!isInside(realState, realReplay)) throw new Error("bridge_state_reset_replay_path_outside_state");
 
   for (const file of [paths.credentialFile, paths.taskFile]) {
     try {
       const info = await lstat(file);
-      if (info.isDirectory()) throw new Error("bridge_state_reset_file_is_directory");
+      if (info.isDirectory() || info.isSymbolicLink()) throw new Error("bridge_state_reset_file_unsafe");
       await unlink(file);
     } catch (error) {
       if (error?.code !== "ENOENT") throw error;
