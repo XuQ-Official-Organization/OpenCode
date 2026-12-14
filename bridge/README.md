@@ -8,7 +8,8 @@ The bridge is the local, user-controlled connection between GitHub task intake a
 - **Termux Preflight:** read-only platform, architecture, Node.js, npm, OpenCode CLI, and server endpoint discovery.
 - **GitHub App Device Flow:** repository-scoped authorization, token expiry handling, and refresh-token rotation.
 - **Encrypted credential store:** AES-256-GCM, scrypt key derivation, and private local permissions.
-- **Encrypted task store:** encrypted task payloads and the persistent X25519 private key, staged-to-received admission, bounded capacity, and constrained lifecycle transitions.\n- **Public-repository task privacy:** GitHub issue bodies contain X25519/HKDF/AES-GCM ciphertext, never plaintext task objectives or prompts.
+- **Encrypted task store:** encrypted task payloads and the persistent X25519 private key, staged-to-received admission, bounded capacity, and constrained lifecycle transitions.
+- **Public-repository task privacy:** GitHub issue bodies contain X25519/HKDF/AES-GCM ciphertext, never plaintext task objectives or prompts.
 - **Replay journal:** durable fsync-backed task ID/nonce ledger with an exclusive process lock.
 - **GitHub API client and task inbox:** repository-scoped issue polling, numeric actor allowlist, local admission attestation, durable receipt, and idempotent acknowledgement comments.
 - **Task poller:** bounded page iteration, exponential backoff, rate-limit retry timing, and cancellation.
@@ -52,12 +53,13 @@ The bridge does not silently enable polling or queueing. The user must type `ENA
 ## Runtime behavior and limits
 
 - Polling runs in the foreground in Termux. Keep Termux running; Android may suspend or terminate background processes, so continuous availability is not guaranteed.
-- With polling enabled, accepted task payloads are encrypted locally before acknowledgement.
+- With polling enabled, task payloads are end-to-end encrypted to the bridge public key before they are posted to the public GitHub repository, then stored encrypted locally before acknowledgement.
 - With queueing enabled, only `task.plan` tasks are automatically added to an OpenCode session inbox.
 - The prompt is submitted with `resume:false`; the OpenCode agent is not started. Review the pending task in the OpenCode app and resume it manually when ready.
 - `task.execute`, arbitrary shell commands, arbitrary tool calls, and MCP execution are not activated.
 - When queueing is disabled, tasks can be received and stored but are not sent to OpenCode.
 - The bridge passphrase is required when reopening the runtime. The passphrase is held in process memory only.
+- The bridge private task-encryption key is stored only inside the encrypted local task store. ChatGPT receives only the public key.
 - The bridge cannot run while Termux is stopped or Android has killed its process.
 
 ## Useful commands
