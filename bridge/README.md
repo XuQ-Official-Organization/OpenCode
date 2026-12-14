@@ -30,7 +30,13 @@ See [GitHub App setup](../docs/integration/GITHUB_APP_SETUP.md), [task inbox pro
 
 The installer is designed for one initial user action. It requires Node.js 20+, curl, and tar; it does not install or upgrade packages. It downloads a pinned repository commit, runs the bundled tests, installs under the Termux home directory, and runs read-only preflight checks.
 
-The install script is [scripts/install-termux.sh](scripts/install-termux.sh). The confirmation-gated removal script is [scripts/uninstall-termux.sh](scripts/uninstall-termux.sh). Removal affects only the bridge files and does not revoke GitHub authorization.
+The install script is [scripts/install-termux.sh](scripts/install-termux.sh). From Termux, the one-time install command is:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/XuQ-Official-Organization/OpenCode/feat/termux-one-time-bridge/bridge/scripts/install-termux.sh | sh
+```
+
+The confirmation-gated removal script is [scripts/uninstall-termux.sh](scripts/uninstall-termux.sh). Removal affects only the bridge code and does not revoke GitHub authorization or delete encrypted state.
 
 ## Guided connection
 
