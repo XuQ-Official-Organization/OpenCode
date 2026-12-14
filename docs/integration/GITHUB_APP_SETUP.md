@@ -1,0 +1,39 @@
+# GitHub App Setup for AûXQént Bridge
+
+## Target
+
+- Repository: XuQ-Official-Organization/OpenCode
+- Repository ID: 1496304845
+- Required authentication: GitHub App Device Flow
+- The bridge does not use a personal access token pasted into chat or stored in Git.
+
+## Create and install the GitHub App
+
+Create a GitHub App owned by the XûQ organization (or an organization administrator who can install it).
+
+1. Enable Device Flow in the GitHub App settings.
+2. Set repository permissions:
+   - Metadata: Read-only (required by GitHub).
+   - Issues: Read and write (list task issues and post receipt acknowledgements).
+3. Do not grant Contents, Actions, Administration, Secrets, Workflows, Deployments, Checks, Packages, or organization-wide permissions.
+4. Install the app on only XuQ-Official-Organization/OpenCode.
+5. Copy the App Client ID. The bridge asks for this during guided configuration.
+6. Complete the Device Flow authorization in the browser when the bridge displays a one-time code.
+
+The bridge then calls GET /user to obtain the numeric actor ID and GET /repos/XuQ-Official-Organization/OpenCode to verify the exact repository identity. That numeric actor ID is added to the local allowlist.
+
+## Task label
+
+Create a repository label named exactly auxqent-task. Task discovery filters open Issues by this label. The bridge does not create labels automatically.
+
+## Local security
+
+- The Client ID is public app metadata and is stored in the private local config file.
+- Access and refresh tokens are encrypted in the Termux private state directory using AES-256-GCM with a passphrase-derived key.
+- The passphrase is never written to config or Git.
+- The bridge does not store credentials in GitHub Actions, repository secrets, or source files.
+- Clearing local credentials does not revoke the GitHub App authorization. Revoke it separately in GitHub Settings if needed.
+
+## Permission boundary
+
+Issues read/write is the only write-capable GitHub permission required. The bridge creates acknowledgement comments after durable local task receipt. It does not create branches, commits, pull requests, releases, deployments, or modify repository contents.
