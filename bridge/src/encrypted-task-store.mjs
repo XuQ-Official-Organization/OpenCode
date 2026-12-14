@@ -8,9 +8,9 @@ const STORE_VERSION = 1;
 const AAD = Buffer.from("auxqent-bridge-task-store-v1", "utf8");
 const MAX_TASKS = 5000;
 const MAX_STORE_BYTES = 2 * 1024 * 1024;
-const STATES = new Set(["received", "queued", "completed", "failed", "cancelled", "rejected"]);
+const STATES = new Set(["staged", "received", "queued", "completed", "failed", "cancelled", "rejected"]);
 const TRANSITIONS = {
-  received: new Set(["queued", "failed", "cancelled", "rejected"]),
+  staged: new Set(["received", "failed", "rejected"]),\n  received: new Set(["queued", "failed", "cancelled", "rejected"]),
   queued: new Set(["completed", "failed", "cancelled"]),
   failed: new Set(),
   completed: new Set(),
@@ -157,7 +157,7 @@ export class EncryptedTaskStore {
       resultCode: null,
     });
     await this.#persist();
-    return { stored: true, existing: false, state: "received" };
+    return { stored: true, existing: false, state: "staged" };
   }
 
   get(taskId) {
