@@ -1,0 +1,30 @@
+name: Bridge CI
+
+on:
+  pull_request:
+    paths:
+      - "bridge/**"
+      - ".github/workflows/bridge-ci.yml"
+  push:
+    branches:
+      - "feat/termux-one-time-bridge"
+    paths:
+      - "bridge/**"
+      - ".github/workflows/bridge-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bridge-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run bridge tests
+        working-directory: bridge
+        run: npm test
