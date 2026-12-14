@@ -172,3 +172,28 @@ test("reads the OpenCode default location without exposing it in diagnostics", a
   assert.equal(url.pathname, "/api/location");
   assert.equal(result.directory, workspace);
 });
+
+test("refuses a task from a repository outside the configured repository", async () => {
+  let calls = 0;
+  const client = new OpenCodeV2Client({
+    allowQueueing: true,
+    allowedDirectory: workspace,
+    allowedRepository: "XuQ-Official-Organization/OpenCode",
+    fetchImpl: async () => { calls += 1; return json({}); },
+  });
+  await assert.rejects(() => client.queueTask({ ...task, repository: "other-org/other-repo" }, { approved: true }),
+    (error) => error.code === "opencode_repository_not_allowlisted");
+  assert.equal(calls, 0);
+});
+
+test("requires a repository allowlist before queueing", async () => {
+  let calls = 0;
+  const client = new OpenCodeV2Client({
+    allowQueueing: true,
+    allowedDirectory: workspace,
+    fetchImpl: async () => { calls += 1; return json({}); },
+  });
+  await assert.rejects(() => client.queueTask(task, { approved: true }),
+    (error) => error.code === "opencode_repository_not_configured");
+  assert.equal(calls, 0);
+});
