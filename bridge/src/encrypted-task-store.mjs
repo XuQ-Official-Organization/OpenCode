@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, scrypt as scryptCallback, createHash } from "node:crypto";
 import { promisify } from "node:util";
-import { mkdir, open, readFile, lstat, rename, unlink, chmod } from "node:fs/promises";
+import { mkdir, open, readFile, lstat, rename, chmod } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 const scrypt = promisify(scryptCallback);
@@ -33,7 +33,8 @@ function validateTask(task) {
     Number.isSafeInteger(task.issuedAt) &&
     Number.isSafeInteger(task.expiresAt) &&
     task.expiresAt > task.issuedAt &&
-    task.payload && typeof task.payload === "object" && !Array.isArray(task.payload) &&\n    Buffer.byteLength(JSON.stringify(task), "utf8") <= 32 * 1024;
+    task.payload && typeof task.payload === "object" && !Array.isArray(task.payload) &&
+    Buffer.byteLength(JSON.stringify(task), "utf8") <= 32 * 1024;
 }
 
 function validateState(state) {
@@ -93,16 +94,23 @@ export class EncryptedTaskStore {
       if (salt.length !== 16 || iv.length !== 12 || tag.length !== 16 || ciphertext.length > MAX_STORE_BYTES) {
         throw new Error("task_store_corrupt");
       }
+
       const input = Buffer.from(passphrase, "utf8");
       try {
         key = await scrypt(input, salt, 32, { N: 16_384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 });
       } finally {
         input.fill(0);
       }
-      const decipher = createDecipheriv("aes-256-gcm", key, iv);
-      decipher.setAAD(AAD);
-      decipher.setAuthTag(tag);
-      let plaintext;\n      try {\n        plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);\n      } catch {\n        throw new Error("task_store_unlock_failed");\n      }
+
+      let plaintext;
+      try {
+        const decipher = createDecipheriv("aes-256-gcm", key, iv);
+        decipher.setAAD(AAD);
+        decipher.setAuthTag(tag);
+        plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+      } catch {
+        throw new Error("task_store_unlock_failed");
+      }
       try {
         state = JSON.parse(plaintext.toString("utf8"));
       } finally {
@@ -120,9 +128,6 @@ export class EncryptedTaskStore {
         }
       } else {
         key?.fill(0);
-        if (error?.code === "ERR_OSSL_EVP_BAD_DECRYPT" || error?.code === "ERR_OSSL_EVP_BAD_DECRYPT") {
-          throw new Error("task_store_unlock_failed");
-        }
         throw error;
       }
     }
@@ -150,7 +155,7 @@ export class EncryptedTaskStore {
     if (this.state.tasks.length >= MAX_TASKS) throw new Error("task_store_capacity_reached");
     this.state.tasks.push({
       task: JSON.parse(JSON.stringify(task)),
-      state: "received",
+      state: "staged",
       receivedAt: now,
       updatedAt: now,
       sessionId: null,
@@ -208,13 +213,14 @@ export class EncryptedTaskStore {
   }
 
   async #persist() {
+    const plaintext = JSON.stringify(this.state);
+    if (Buffer.byteLength(plaintext, "utf8") > MAX_STORE_BYTES) {
+      throw new Error("task_store_capacity_reached");
+    }
     const iv = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", this.key, iv);
     cipher.setAAD(AAD);
-    const ciphertext = Buffer.concat([
-      cipher.update(plaintext, "utf8"),
-      cipher.final(),
-    ]);
+    const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
     const record = JSON.stringify({
       version: STORE_VERSION,
       kdf: "scrypt-16384-8-1",
@@ -224,6 +230,7 @@ export class EncryptedTaskStore {
       tag: cipher.getAuthTag().toString("base64"),
       ciphertext: ciphertext.toString("base64"),
     });
+    ciphertext.fill(0);
     const temporary = `${this.filePath}.${randomBytes(8).toString("hex")}.tmp`;
     const handle = await open(temporary, "wx", 0o600);
     try {
