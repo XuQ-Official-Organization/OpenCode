@@ -30,11 +30,11 @@ Status values: Not started / In progress / Verified / Blocked. A feature is Veri
 - [x] Redacted receipt acknowledgements; no task prompt or credential content is echoed.
 
 ## D. OpenCode integration
-- [ ] Confirm supported V2 API routes and client version against actual server.
-- [ ] Session creation and task execution behind disabled-by-default capability.
-- [ ] Workspace/repository boundary enforcement.
-- [ ] Prompt/task context transfer and output retrieval.
-- [ ] Cancellation, timeout, bounded output, and resumable checkpoints.
+- [x] Document official OpenCode V2 routes and implement mocked V2 adapter contract.\n- [ ] Verify actual Termux server version and route behavior on-device.
+- [x] Session creation and queue-only prompt behind default-off capability, per-task approval signal, V2 check, repository and workspace allowlists.\n- [ ] Connect the approval signal to an actual local approval UI; do not enable queueing before this.
+- [x] Exact workspace and repository boundary enforcement in the adapter.
+- [x] Prompt queueing, inbox and message retrieval API methods.\n- [ ] End-to-end result capture and recovery against the actual server.
+- [x] Cancellation of pending inbox items and bounded response bodies.\n- [ ] Running-task cancellation, execution timeout, and resumable checkpoints.
 - [ ] No unsupported app-private API assumptions.
 
 ## E. Runtime and operations
