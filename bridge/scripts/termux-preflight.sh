@@ -36,6 +36,12 @@ else
   printf '%s\n' "npm: not installed (not required for the dependency-free bridge runtime)"
 fi
 
+if command -v git >/dev/null 2>&1; then
+  printf 'Git: %s\n' "$(git --version)"
+else
+  printf '%s\n' "Git: not found on PATH (workspace origin verification will be blocked)"
+fi
+
 if command -v opencode >/dev/null 2>&1; then
   printf 'OpenCode CLI: %s\n' "$(opencode --version 2>/dev/null | head -n 1 || printf 'version unavailable')"
 else
