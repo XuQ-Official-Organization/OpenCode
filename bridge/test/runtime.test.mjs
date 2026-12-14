@@ -134,3 +134,60 @@ test("does not auto-handoff non-plan actions", async () => {
     assert.equal(runtime.taskStore.get(nonPlan.id).state, "received");
   });
 });
+
+test("completes GitHub App device enrollment and verifies repository identity", async () => {
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.github.clientId = "Iv1.1234567890abcdef";
+  const home = await mkdtemp(join(tmpdir(), "auxqent-runtime-enroll-"));
+  const paths = {
+    credentialFile: join(home, "state", "credentials.enc"),
+    taskFile: join(home, "state", "tasks.enc"),
+    replayDirectory: join(home, "state", "replay"),
+  };
+  const runtime = await BridgeRuntime.open({
+    config, passphrase, paths, nowImpl: () => 1_800_000_000_010, sleepImpl: async () => {},
+    fetchImpl: async (url) => {
+      const parsed = new URL(url);
+      if (parsed.hostname === "github.com" && parsed.pathname === "/login/device/code") {
+        return new Response(JSON.stringify({
+          device_code: "device-private",
+          user_code: "ABCD-EFGH",
+          verification_uri: "https://github.com/login/device",
+          expires_in: 900,
+          interval: 5,
+        }));
+      }
+      if (parsed.hostname === "github.com" && parsed.pathname === "/login/oauth/access_token") {
+        return new Response(JSON.stringify({
+          access_token: "access-secret",
+          refresh_token: "refresh-secret",
+          expires_in: 28800,
+          refresh_token_expires_in: 15897600,
+          token_type: "bearer",
+        }));
+      }
+      if (parsed.hostname === "api.github.com" && parsed.pathname === "/user") {
+        return new Response(JSON.stringify({ id: 342948820, login: "bridge-owner" }));
+      }
+      if (parsed.hostname === "api.github.com" && parsed.pathname === "/repos/" + config.github.repository) {
+        return new Response(JSON.stringify({ id: config.github.repositoryId, full_name: config.github.repository, private: false }));
+      }
+      throw new Error("unexpected GitHub endpoint");
+    },
+  });
+  try {
+    let displayed;
+    const result = await runtime.enrollGitHub({
+      onDeviceCode: async (challenge) => { displayed = challenge; },
+    });
+    assert.equal(displayed.userCode, "ABCD-EFGH");
+    assert.deepEqual(result.actor, { id: 342948820, login: "bridge-owner" });
+    assert.equal(result.repository.id, config.github.repositoryId);
+    const encrypted = await (await import("node:fs/promises")).readFile(paths.credentialFile, "utf8");
+    assert.equal(encrypted.includes("access-secret"), false);
+    assert.equal(encrypted.includes("refresh-secret"), false);
+  } finally {
+    await runtime.close();
+    await rm(home, { recursive: true, force: true });
+  }
+});
