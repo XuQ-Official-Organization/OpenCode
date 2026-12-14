@@ -279,3 +279,16 @@ test("formats structured task payloads into a readable review prompt", async () 
   assert.match(prompt, /- No production changes/);
   assert.match(prompt, /manually resumes this session/);
 });
+
+test("allows cancellation of an existing pending prompt after queueing is disabled", async () => {
+  let request;
+  const client = new OpenCodeV2Client({
+    allowQueueing: false,
+    fetchImpl: async (url, options) => {
+      request = { url: new URL(url), options };
+      return new Response(null, { status: 204 });
+    },
+  });
+  assert.equal(await client.cancelPendingPrompt("ses_1234567890", "msg_1234567890"), null);
+  assert.equal(request.options.method, "DELETE");
+});
