@@ -113,6 +113,7 @@ export class ReplayJournal {
         if (fileInfo.size > MAX_STATE_FILE_BYTES) {
           throw new Error("Replay journal state is too large");
         }
+        await import("node:fs/promises").then(({ chmod }) => chmod(statePath, 0o600));
         state = JSON.parse(await readFile(statePath, "utf8"));
         if (!validateState(state)) throw new Error("Replay journal state is invalid");
       } catch (error) {
