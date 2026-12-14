@@ -54,7 +54,7 @@ The decrypted payload is a JSON object, bounded to 32 KiB. It is persisted in th
 
 ## Origin and attestation
 
-The GitHub API response is the source of task-author identity. The bridge checks the numeric GitHub user ID against a local actor allowlist and checks the exact repository allowlist before decrypting/adopting a task.
+The GitHub API response is the source of task-author identity. The bridge checks the numeric GitHub user ID against a local actor allowlist and checks the exact repository allowlist before decrypting/adopting a task. The GitHub connector used to create task issues must act as one of these allowlisted user IDs; issues authored by another account are rejected.
 
 After decryption, the bridge creates an ephemeral Ed25519 attestation over the normalized task envelope and verifies it through the admission validator. This signature binds the task to the local admission step; it is not a claim that the remote issue author signed the original issue body. GitHub's authenticated issue metadata and HTTPS are the origin trust mechanism.
 
