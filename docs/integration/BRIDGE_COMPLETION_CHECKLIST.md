@@ -48,7 +48,8 @@ Status rule: source code and mocked tests are not device verification. A capabil
 - [x] Bounded issue polling, page iteration, exponential backoff, rate-limit retry timing, and cancellation.
 - [x] Idempotent receipt acknowledgement comments.
 - [x] Task issue body size limits and bounded API response sizes.
-- [ ] Create the `auxqent-task` label in the real repository.
+- [x] Implement exact task-label lookup and explicit-confirmation label creation.
+- [ ] Verify label lookup/creation against the live GitHub App installation.
 - [ ] Publish the live device public key or supply it directly to ChatGPT; verify the public-key issue is visible.
 - [ ] Verify issue polling and acknowledgement comment writes against the live GitHub App installation.
 - [ ] Verify ChatGPT-created encrypted task issues decrypt successfully on the actual device.
