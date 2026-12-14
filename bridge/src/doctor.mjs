@@ -4,7 +4,7 @@ import process from "node:process";
 const DEFAULT_URL = "http://127.0.0.1:4096";
 const TIMEOUT_MS = 5000;
 const MAX_RESPONSE_BYTES = 64 * 1024;
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 function redact(value) {
   return String(value).replace(
@@ -24,8 +24,8 @@ export function validateBaseUrl(baseUrl) {
   if (!["http:", "https:"].includes(url.protocol)) return { ok: false, reason: "unsupported_protocol" };
   if (url.username || url.password) return { ok: false, reason: "embedded_credentials" };
   if (url.search || url.hash) return { ok: false, reason: "query_or_fragment_not_allowed" };
-  if (url.protocol === "http:" && !LOOPBACK_HOSTS.has(url.hostname)) {
-    return { ok: false, reason: "non_loopback_http_refused" };
+  if (!LOOPBACK_HOSTS.has(url.hostname.toLowerCase())) {
+    return { ok: false, reason: "non_loopback_host_refused" };
   }
   return { ok: true, url };
 }
