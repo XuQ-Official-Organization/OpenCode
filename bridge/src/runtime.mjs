@@ -137,7 +137,7 @@ export class BridgeRuntime {
       throw new Error("github_repository_identity_mismatch");
     }
     await this.apiClient.listTaskIssues(this.config.github.repository, 1);
-    return { ...result, actor, repository, taskInboxAccessVerified: true };
+    return { ...result, actor, repository, issuesReadAccessVerified: true };
   }
 
   async ensureTaskLabel({ approved = false } = {}) {
