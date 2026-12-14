@@ -20,7 +20,7 @@ This package is the local bridge foundation. It is intentionally not yet a backg
 - Existing OpenCode server; default diagnostic endpoint is http://127.0.0.1:4096.
 - GitHub App Client ID and installation are not yet configured.
 
-## Read-only diagnostics
+## One-time Termux installation\n\nThe installer is designed for one initial user action. It requires Node.js 20+, curl, and tar; it does not install or upgrade packages. It downloads a pinned repository commit, runs the bundled test suite, installs only under the Termux home directory, and runs the read-only preflight. It does not enroll GitHub, start a background service, or execute tasks.\n\nThe install script is at [scripts/install-termux.sh](scripts/install-termux.sh); the confirmation-gated removal script is [scripts/uninstall-termux.sh](scripts/uninstall-termux.sh). Removal affects only the bridge directory and does not revoke GitHub authorization.\n\n## Read-only diagnostics
 
 From this directory:
 
