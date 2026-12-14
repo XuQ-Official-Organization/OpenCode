@@ -22,7 +22,9 @@ export class GitHubAuthManager {
     this.credentialStore = credentialStore;
     this.fetchImpl = fetchImpl;
     this.nowImpl = nowImpl;
-    this.sleepImpl = sleepImpl;\n    this.cachedAccessToken = null;\n    this.cachedAccessTokenExpiresAt = 0;
+    this.sleepImpl = sleepImpl;
+    this.cachedAccessToken = null;
+    this.cachedAccessTokenExpiresAt = 0;
   }
 
   async enroll({ passphrase, onDeviceCode, signal }) {
@@ -44,6 +46,7 @@ export class GitHubAuthManager {
       deviceCode: challenge.deviceCode,
       interval: challenge.interval,
       expiresIn: challenge.expiresIn,
+      repositoryId: this.repositoryId,
       fetchImpl: this.fetchImpl,
       sleepImpl: this.sleepImpl,
       nowImpl: this.nowImpl,
@@ -51,21 +54,32 @@ export class GitHubAuthManager {
     });
 
     const now = this.nowImpl();
+    const accessTokenExpiresAt = now + tokens.accessTokenExpiresIn * 1000;
     await this.credentialStore.save({
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
-      accessTokenExpiresAt: now + tokens.accessTokenExpiresIn * 1000,
+      accessTokenExpiresAt,
       refreshTokenExpiresAt: now + tokens.refreshTokenExpiresIn * 1000,
       tokenType: tokens.tokenType,
     }, passphrase);
 
-    this.cachedAccessToken = tokens.accessToken;\n    this.cachedAccessTokenExpiresAt = now + tokens.accessTokenExpiresIn * 1000;\n    return { authorized: true, accessTokenExpiresAt: this.cachedAccessTokenExpiresAt };
+    this.cachedAccessToken = tokens.accessToken;
+    this.cachedAccessTokenExpiresAt = accessTokenExpiresAt;
+    return { authorized: true, accessTokenExpiresAt };
   }
 
   async getAccessToken(passphrase) {
-    const saved = await this.credentialStore.load(passphrase);
     const now = this.nowImpl();
-    if (saved.accessTokenExpiresAt > now + 60_000) return saved.accessToken;
+    if (this.cachedAccessToken && this.cachedAccessTokenExpiresAt > now + 60_000) {
+      return this.cachedAccessToken;
+    }
+
+    const saved = await this.credentialStore.load(passphrase);
+    if (saved.accessTokenExpiresAt > now + 60_000) {
+      this.cachedAccessToken = saved.accessToken;
+      this.cachedAccessTokenExpiresAt = saved.accessTokenExpiresAt;
+      return saved.accessToken;
+    }
     if (saved.refreshTokenExpiresAt <= now) throw new Error("github_reauthorization_required");
 
     const refreshed = await refreshGitHubUserToken({
@@ -82,6 +96,8 @@ export class GitHubAuthManager {
       tokenType: refreshed.tokenType,
     };
     await this.credentialStore.save(next, passphrase);
+    this.cachedAccessToken = next.accessToken;
+    this.cachedAccessTokenExpiresAt = next.accessTokenExpiresAt;
     return next.accessToken;
   }
 
@@ -90,6 +106,8 @@ export class GitHubAuthManager {
       throw new Error("github_auth_credential_store_clear_unsupported");
     }
     await this.credentialStore.clear();
+    this.cachedAccessToken = null;
+    this.cachedAccessTokenExpiresAt = 0;
     return { cleared: true, remoteAuthorizationRevoked: false };
   }
 }
