@@ -41,3 +41,22 @@ The runtime supplies its internal approval signal only after the user has explic
 - Android process lifecycle and foreground behavior.
 
 The API adapter has mocked contract tests only. It has not yet been exercised against the user's real OpenCode server.
+
+## Android companion compatibility review (version 0.9.2)
+
+The user's installed app version is 0.9.2. The official Android source tag `anomalyco/opencode-mobile:android/v0.9.2` was inspected at commit `1330c70435b6e342ffb9baf154f5e263c8e85b6f`.
+
+Source-level findings:
+- The Android client declares V2 server operations for session creation, prompt delivery, pending-input listing, pending-input delivery changes, and pending-input cancellation in `android/server/.../OpenCodeClient.kt`.
+- `LivePrompts.kt` posts prompt admissions to `/api/session/{id}/prompt`, includes the stable message ID and delivery field, reads `/api/session/{id}/inbox`, and cancels with DELETE on the inbox route.
+- `SessionFeaturePendingInputs.kt` reads queued inputs and exposes UI actions to send now, move between queue/steer, and cancel.
+- `OpenCodeServer.kt` supports manually entered server URLs and Basic authentication. `TransportSecurity.kt` explicitly permits plain HTTP to loopback addresses.
+
+**Implication for the same-phone Termux setup:** the bridge and Android app can target the same local OpenCode server. If the server is listening on loopback, add it in the Android app using the manual server connection with `http://127.0.0.1:4096` (or the actual configured port), username `opencode`, and the server password if authentication is enabled. Do not use a loopback pairing QR/link: the app deliberately rejects loopback pairing links. Manual loopback connection is a separate supported path.
+
+This is source-level compatibility evidence, not a live-device pass. The app must still be connected to the same server and a real queued prompt must be confirmed visible in its pending-input UI before this checklist item can be marked Verified.
+
+Source references:
+- https://github.com/anomalyco/opencode-mobile/tree/android/v0.9.2/android/server/src/main/kotlin/ai/opencode/server
+- https://github.com/anomalyco/opencode-mobile/blob/android/v0.9.2/android/server/src/main/kotlin/ai/opencode/server/live/LivePrompts.kt
+- https://github.com/anomalyco/opencode-mobile/blob/android/v0.9.2/android/feature/session/src/main/kotlin/ai/opencode/feature/session/SessionFeaturePendingInputs.kt
