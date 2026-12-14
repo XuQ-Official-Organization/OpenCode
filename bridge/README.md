@@ -1,51 +1,46 @@
-# AûXQént Termux Bridge — Phase 0 Doctor
+# AûXQént Termux Bridge
 
-This first code slice is deliberately read-only. It does not start, stop, restart, configure, or send prompts to OpenCode. It only requests the documented `GET /api/info` endpoint and reports a small, redacted health summary.
+This package is the local bridge foundation. It is intentionally not yet a background task runner. No project task is executed by the current release.
+
+## Current components
+
+- OpenCode Doctor: read-only GET /api/info, V2 classification, loopback/HTTPS endpoint validation, optional Basic authentication, bounded response size, and redacted output.
+- Termux Preflight: read-only platform, architecture, Node.js, npm, OpenCode CLI, and server endpoint discovery. It does not install packages or change OpenCode settings.
+- GitHub App Device Flow: device authorization, repository ID restriction, polling interval handling, expiring user tokens, and refresh-token rotation.
+- Encrypted Credential Store: AES-256-GCM encryption, scrypt key derivation, owner-only file and directory permissions, and no plaintext fallback.
+- Task Envelope: strict schema, Ed25519 signature verification, repository allowlist, expiry, and supported action allowlist.
+- Replay Journal: durable fsync-backed task ID/nonce ledger with an exclusive process lock.
+- Task Admission: verifies the signature and persists replay state before marking a task accepted.
+- Default-deny policy: task execution remains disabled unless a later, separately reviewed local policy enables it.
 
 ## Requirements
 
 - Node.js 20 or newer.
-- Existing OpenCode server already running.
-- Default endpoint: `http://127.0.0.1:4096`.
+- Existing Termux installation retained.
+- Existing OpenCode server; default diagnostic endpoint is http://127.0.0.1:4096.
+- GitHub App Client ID and installation are not yet configured.
 
-## Run diagnostics
+## Read-only diagnostics
 
 From this directory:
 
 ```sh
 npm run doctor
+npm run preflight
 ```
 
-If the server uses a different local address:
+The preflight is a discovery check, not an installer. It does not upgrade packages, install Node, modify OpenCode configuration, create sessions, or execute tasks.
 
-```sh
-OPENCODE_URL=http://127.0.0.1:4096 npm run doctor
-```
+## Security notes
 
-If the server requires HTTP Basic authentication, set the password through the environment without putting it in a command argument or repository file:
+- No credentials are stored in Git or printed.
+- GitHub tokens are encrypted locally and require a passphrase to unlock.
+- GitHub Device Flow must be enabled on the registered GitHub App.
+- The app is intended to be installed only on the OpenCode repository, with repository metadata read and Issues read/write permissions initially.
+- The signed task protocol has no arbitrary shell command action.
+- Durable replay admission does not mean task execution is enabled.
+- No remote task polling, OpenCode session creation, or task execution is implemented yet.
 
-```sh
-read -s OPENCODE_PASSWORD
-export OPENCODE_PASSWORD
-npm run doctor
-unset OPENCODE_PASSWORD
-```
+## Not yet release-ready
 
-OpenCode V2 uses the username `opencode`; `OPENCODE_PASSWORD` is the documented password variable. The doctor never prints the password or authorization header.
-
-## Exit codes
-
-- `0`: healthy V2 server.
-- `1`: server unavailable, authentication required, or non-success response.
-- `2`: invalid or unsafe URL.
-- `3`: reachable server, but V2 compatibility was not established.
-
-## Safety
-
-- Only HTTP GET to `/api/info`.
-- No session creation, prompt submission, workspace access, provider inspection, or tool execution.
-- Non-loopback HTTP is rejected.
-- No credentials are written to disk.
-- Output intentionally excludes server paths, environment variables, provider data, and secrets.
-
-This is not yet the background task bridge or one-time installer. Those depend on confirming the actual Termux Node version, OpenCode server version, authentication mode, and Android process constraints. Do not treat a successful doctor check as authorization for task execution.
+Actual GitHub App registration/enrollment, Termux device compatibility, OpenCode Android companion pairing, task inbox polling/acknowledgement, foreground lifecycle, cancellation, process restart recovery, and end-to-end tests remain open. See the bridge completion checklist before treating any capability as complete.
