@@ -4,13 +4,24 @@ Use this checklist as the single completion ledger. Mark an item complete only w
 
 Legend: [ ] Not started · [~] In progress · [x] Verified complete · [!] Blocked
 
-## A. Product and requirements
+## A. Pre-coding plan and competitive definition
+- [ ] Master strategy reviewed and accepted.
+- [ ] Define measurable target workloads for Fable 5.2 and Astra 6.3.
+- [ ] Confirm exact reference model identifiers and comparable access.
+- [ ] Separate raw reasoning goals from harness-performance goals.
+- [ ] OpenCode runtime feasibility verified.
+- [ ] Architecture, component dependencies, and data lifecycle finalized.
+- [ ] Threat model, approval matrix, and deployment profile reviewed.
+- [ ] Benchmark protocol and baseline fixtures ready.
+- [ ] All pre-coding decision gates passed or explicitly deferred with accepted risk.
+
+## B. Product and requirements
 - [ ] Confirm product name and public identity.
 - [ ] Finalize user stories and non-functional requirements.
 - [ ] Define measurable acceptance criteria per module.
 - [ ] Maintain explicit non-goals and scope-change records.
 
-## B. Architecture and design
+## C. Architecture and design
 - [ ] Verify OpenCode installed version and supported integration APIs.
 - [ ] Finalize system architecture and deployment topology.
 - [ ] Finalize component boundaries and dependency graph.
@@ -18,7 +29,7 @@ Legend: [ ] Not started · [~] In progress · [x] Verified complete · [!] Block
 - [ ] Decide database and artifact storage.
 - [ ] Define backup, restore, retention, and deletion.
 
-## C. Frontend/client
+## D. Frontend/client
 - [ ] Task intake and clarification UX.
 - [ ] Project/task dashboard and task timeline.
 - [ ] Plan and dependency visualization.
@@ -28,7 +39,7 @@ Legend: [ ] Not started · [~] In progress · [x] Verified complete · [!] Block
 - [ ] Responsive Android and desktop behavior.
 - [ ] Accessible loading, empty, error, and offline states.
 
-## D. Backend/control plane
+## E. Backend/control plane
 - [ ] Authentication and project authorization.
 - [ ] Task intake and idempotency.
 - [ ] Planner and dependency graph.
@@ -44,7 +55,7 @@ Legend: [ ] Not started · [~] In progress · [x] Verified complete · [!] Block
 - [ ] Adaptive collaboration policy.
 - [ ] User reporting and notifications.
 
-## E. Database and data integrity
+## F. Database and data integrity
 - [ ] Schema and migrations reviewed.
 - [ ] Foreign keys and constraints tested.
 - [ ] Idempotency and concurrency tests pass.
@@ -52,7 +63,7 @@ Legend: [ ] Not started · [~] In progress · [x] Verified complete · [!] Block
 - [ ] Secret redaction and retention verified.
 - [ ] Cross-project isolation tested.
 
-## F. Integrations
+## G. Integrations
 - [ ] OpenCode Server API contract tests.
 - [ ] OpenCode SDK evaluation (if needed).
 - [ ] Model/provider discovery is read-only by default.
@@ -61,7 +72,7 @@ Legend: [ ] Not started · [~] In progress · [x] Verified complete · [!] Block
 - [ ] External services have timeout and retry policies.
 - [ ] Provider failures and rate limits handled.
 
-## G. Security
+## H. Security
 - [ ] Threat model reviewed.
 - [ ] Least privilege and workspace isolation tested.
 - [ ] Prompt-injection defenses tested.
@@ -71,7 +82,7 @@ Legend: [ ] Not started · [~] In progress · [x] Verified complete · [!] Block
 - [ ] Sensitive actions default-deny.
 - [ ] Critical/high findings resolved or explicitly accepted.
 
-## H. Testing and quality
+## I. Testing and quality
 - [ ] Unit tests.
 - [ ] Integration tests.
 - [ ] End-to-end tests.
@@ -83,7 +94,7 @@ Legend: [ ] Not started · [~] In progress · [x] Verified complete · [!] Block
 - [ ] Harness comparison repeated and reproducible.
 - [ ] Regression suite passes.
 
-## I. Documentation and operations
+## J. Documentation and operations
 - [ ] Setup and configuration guide.
 - [ ] API reference.
 - [ ] Architecture and ADRs current.
@@ -92,7 +103,7 @@ Legend: [ ] Not started · [~] In progress · [x] Verified complete · [!] Block
 - [ ] Monitoring and alerting.
 - [ ] Known limitations and support matrix.
 
-## J. Staging and production release
+## K. Staging and production release
 - [ ] Staging plan approved before writes.
 - [ ] Staging deployment approved and verified.
 - [ ] Security review complete.
@@ -107,6 +118,8 @@ Legend: [ ] Not started · [~] In progress · [x] Verified complete · [!] Block
 
 - Repository identified: verified.
 - Initial development branch created: verified.
-- Documentation foundation: in progress until all files are committed and read back.
+- Documentation foundation: initial plan committed; complete review and acceptance still pending.
+- Pre-coding research/decision gates: not passed.
+- Application implementation: intentionally blocked until pre-coding gates are accepted.
 - Application implementation: not started / not verified.
 - Tests, staging, security review, and production release: not started / not verified.
