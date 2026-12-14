@@ -25,7 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/XuQ-Official-Organization/OpenCode/
 ```
 
 The installer:
-- Requires existing Node.js 20+ and Git; it will not install or upgrade packages.
+- Requires existing Node.js 20+, Git, and Termux utilities `curl`, `tar`, `mktemp`, `cp`, `mkdir`, `chmod`, and `rm`; it will not install or upgrade packages. If a prerequisite is missing, it stops without changing your existing OpenCode setup.
 - Downloads the immutable tested source snapshot.
 - Runs the offline test suite before accepting the installation.
 - Preserves your existing OpenCode installation and settings.
