@@ -268,3 +268,12 @@ test("clears decryption key material and refuses polling after close", async () 
   assert.equal(inbox.privateKey, null);
   await assert.rejects(() => inbox.pollOnce(), /task_inbox_closed/);
 });
+
+test("rejects diagnostic actions until a diagnostic handler is implemented", async () => {
+  const { inbox, taskStore } = setup({
+    issues: [makeIssue(55, taskBody({ action: "diagnostic" }))],
+  });
+  const result = await inbox.pollOnce();
+  assert.equal(result[0].reason, "task_action_not_supported");
+  assert.equal(taskStore.get("task_1234567890"), null);
+});
