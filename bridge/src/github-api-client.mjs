@@ -110,6 +110,15 @@ export class GitHubApiClient {
     return readJsonBounded(response);
   }
 
+  async getRepositoryInfo() {
+    const repository = this.allowedRepositories.values().next().value;
+    const result = await this.#request(repository, "/repos/" + repository);
+    if (!result || !Number.isSafeInteger(result.id) || typeof result.full_name !== "string") {
+      throw new GitHubApiError("github_repository_info_invalid");
+    }
+    return { id: result.id, fullName: result.full_name, private: result.private === true };
+  }
+
   async getAuthenticatedUser() {
     const repository = this.allowedRepositories.values().next().value;
     const result = await this.#request(repository, "/user");
