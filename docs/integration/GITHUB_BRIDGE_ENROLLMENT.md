@@ -17,7 +17,7 @@ An organization owner or repository administrator must create/register the GitHu
 
 The app should initially request only:
 - Repository metadata: read-only (required by GitHub Apps).
-- Issues: read and write (for task issue polling, receipt acknowledgements, and optional user-approved publication of the public encryption key). The bridge does not create the task label; a repository administrator creates it manually.
+- Issues: read and write (for task issue polling, receipt acknowledgements, optional user-approved publication of the public encryption key, and optional user-approved creation of the task label).
 
 Do not request repository contents, pull-request, Actions, administration, organization-member, or secrets permissions in the initial bridge enrollment. Add a permission only when a separately reviewed bridge feature requires it.
 
