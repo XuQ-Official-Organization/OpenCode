@@ -11,6 +11,7 @@ import { BridgeRuntime, defaultBridgePaths } from "./runtime.mjs";
 import { DEFAULT_CONFIG, defaultConfigPath, loadBridgeConfig, saveBridgeConfig } from "./config.mjs";
 import { verifyWorkspaceRepository } from "./workspace-verification.mjs";
 import { readHiddenInput } from "./terminal-input.mjs";
+import { resetBridgeState } from "./state-reset.mjs";
 
 const HOME = homedir();
 const CONFIG_PATH = defaultConfigPath(HOME);
@@ -58,6 +59,19 @@ async function openRuntime(config, passwordOverride) {
       if (event.skipped > 0) stdout.write(`Skipped ${event.skipped} task item(s) pending a supported action or successful handoff.\n`);
     },
   });
+}
+
+async function commandResetState() {
+  stdout.write("This removes encrypted GitHub credentials, queued tasks, the private task key, and replay history.\n");
+  stdout.write("The bridge config is preserved. GitHub App authorization is not revoked.\n");
+  const confirmation = await line('Type "RESET ENCRYPTED BRIDGE STATE" to continue: ');
+  const result = await resetBridgeState(PATHS, { homeDirectory: HOME, confirmation });
+  if (!result.reset) {
+    stdout.write("No encrypted bridge state was found; no changes made.\n");
+    return;
+  }
+  stdout.write("Encrypted bridge state reset. Reconnect and publish/share the new public task key before enabling polling.\n");
+  stdout.write("If the old GitHub App authorization must be revoked, revoke it separately in GitHub Settings.\n");
 }
 
 async function commandInit() {
@@ -341,6 +355,7 @@ function help() {
     "  doctor                       read-only OpenCode server diagnostic",
     "  auth enroll                  authorize GitHub App Device Flow",
     "  auth clear                   clear local encrypted GitHub credentials",
+    "  reset-state                  delete encrypted state after exact confirmation (config preserved)",
     "  enable-polling                explicitly enable GitHub task polling",
     "  disable-polling               disable GitHub task polling",
     "  enable-queueing               explicitly enable queue-only OpenCode handoff",
@@ -358,6 +373,7 @@ async function main() {
   const [command, arg1, arg2] = process.argv.slice(2);
   if (!command || command === "help" || command === "--help") return help();
   if (command === "init") return commandInit();
+  if (command === "reset-state") return commandResetState();
   if (command === "configure") return commandConfigure();
   if (command === "connect") return commandConnect();
   if (command === "status") return commandStatus();
