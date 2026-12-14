@@ -100,3 +100,25 @@ test("exposes durable task receipt lookup for idempotent acknowledgements", asyn
     await journal.close();
   });
 });
+
+test("rejects replay journal files larger than the bounded state limit", async () => {
+  await withDirectory(async (directory) => {
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(join(directory, "replay-journal.json"), "x".repeat(4 * 1024 * 1024 + 1), { mode: 0o600 });
+    await assert.rejects(() => ReplayJournal.open(directory), /too large/);
+  });
+});
+
+test("rejects replay journal state with more than the maximum entry count", async () => {
+  await withDirectory(async (directory) => {
+    const { writeFile } = await import("node:fs/promises");
+    const entries = Array.from({ length: 20_001 }, (_, index) => ({
+      id: "task_" + String(index).padStart(12, "0"),
+      nonceHash: "a".repeat(64),
+      expiresAt: 5_000,
+      acceptedAt: 1_000,
+    }));
+    await writeFile(join(directory, "replay-journal.json"), JSON.stringify({ version: 1, entries }), { mode: 0o600 });
+    await assert.rejects(() => ReplayJournal.open(directory), /invalid/);
+  });
+});
