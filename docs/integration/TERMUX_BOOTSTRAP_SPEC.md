@@ -10,6 +10,7 @@ The bridge runs as a local Node.js process and connects GitHub task intake to th
 
 - One-time installer: `bridge/scripts/install-termux.sh`.
 - Confirmation-gated uninstall: `bridge/scripts/uninstall-termux.sh`.
+- Confirmation-gated encrypted-state reset: `node ~/.local/share/auxqent-bridge/src/cli.mjs reset-state`.
 - Read-only environment preflight: `bridge/scripts/termux-preflight.sh`.
 - Guided CLI: `bridge/src/cli.mjs`.
 - Private config: `$HOME/.config/auxqent-bridge/config.json`.
@@ -46,6 +47,7 @@ The GitHub App must already be created with Device Flow enabled and installed on
 - GitHub issue task payloads are encrypted to a persistent X25519 public key. The private key is stored only in the encrypted local task store.
 - Local credentials and task data are encrypted using AES-256-GCM and scrypt-derived keys.
 - The passphrase is never saved in config or source. It is held in memory while the bridge process runs.
+- A forgotten passphrase cannot be recovered; `reset-state` deletes encrypted credentials/tasks/private key/replay history after exact confirmation, preserves config, and refuses while the poller holds the journal lock. GitHub App authorization must be revoked separately if required.
 - The public GitHub repository sees task metadata and ciphertext, not the task objective or prompt.
 - The bridge only queues `task.plan` prompts into OpenCode with `resume:false`; it never starts the agent.
 - Shell execution, MCP invocation, `task.execute`, production mutation, merge, and deployment are not activated.
