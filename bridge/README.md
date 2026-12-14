@@ -18,6 +18,7 @@ The bridge is the local, user-controlled connection between GitHub task intake a
 ## Requirements
 
 - Node.js 20 or newer.
+- Git CLI available on PATH (read-only verification of the exact workspace origin).
 - Existing Termux installation retained.
 - Existing OpenCode V2 server running locally; default endpoint is `http://127.0.0.1:4096`.
 - A GitHub App with Device Flow enabled, installed only on `XuQ-Official-Organization/OpenCode`.
