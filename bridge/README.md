@@ -22,7 +22,7 @@ The bridge is the local, user-controlled connection between GitHub task intake a
 - Existing OpenCode V2 server running locally; default endpoint is `http://127.0.0.1:4096`.
 - A GitHub App with Device Flow enabled, installed only on `XuQ-Official-Organization/OpenCode`.
 - Repository permissions: Metadata read-only and Issues read/write.
-- Repository label named exactly `auxqent-task`.
+- The `auxqent-task` label, which the guided setup can create only after explicit user confirmation.
 
 See [GitHub App setup](../docs/integration/GITHUB_APP_SETUP.md), [task inbox protocol](../docs/integration/GITHUB_TASK_INBOX_PROTOCOL.md), [Python task encryption sender contract](../docs/integration/TASK_ENCRYPTION_INTEROP.md), and [OpenCode V2 adapter](../docs/integration/OPENCODE_V2_ADAPTER.md).
 
@@ -52,8 +52,9 @@ It guides the user through:
 3. A local bridge passphrase (input hidden; never saved in config).
 4. GitHub Device Flow authorization in the browser.
 5. Verification of the authenticated GitHub actor and exact repository.
-6. Optionally publish the public encryption key in a public GitHub issue after explicit confirmation, or copy the key for ChatGPT.
-7. Explicit opt-in to polling and queue-only handoff.
+6. Verification of the `auxqent-task` label; if missing, it is created only after the user types `CREATE TASK LABEL`.
+7. Optionally publish the public encryption key in a public GitHub issue after explicit confirmation, or copy the key for ChatGPT.
+8. Explicit opt-in to polling and queue-only handoff.
 
 The bridge does not silently enable polling or queueing. The user must type `ENABLE CONNECT` to enable both. Otherwise authorization is saved while both capabilities remain disabled.
 
@@ -63,7 +64,7 @@ The bridge does not silently enable polling or queueing. The user must type `ENA
 - With polling enabled, task payloads are end-to-end encrypted to the bridge public key before they are posted to the public GitHub repository, then stored encrypted locally before acknowledgement.
 - With queueing enabled, only `task.plan` tasks are automatically added to an OpenCode session inbox.
 - The prompt is submitted with `resume:false`; the OpenCode agent is not started. Review the pending task in the OpenCode app and resume it manually when ready.
-- `task.execute`, arbitrary shell commands, arbitrary tool calls, and MCP execution are not activated.
+- `diagnostic` and `task.execute` actions are rejected; arbitrary shell commands, arbitrary tool calls, and MCP execution are not activated.
 - When queueing is disabled, tasks can be received and stored but are not sent to OpenCode.
 - The bridge passphrase is required when reopening the runtime. The passphrase is held in process memory only.
 - The bridge private task-encryption key is stored only inside the encrypted local task store. ChatGPT receives only the public key.
