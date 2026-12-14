@@ -172,6 +172,9 @@ test("completes GitHub App device enrollment and verifies repository identity", 
       if (parsed.hostname === "api.github.com" && parsed.pathname === "/repos/" + config.github.repository) {
         return new Response(JSON.stringify({ id: config.github.repositoryId, full_name: config.github.repository, private: false }));
       }
+      if (parsed.hostname === "api.github.com" && parsed.pathname === "/repos/" + config.github.repository + "/issues") {
+        return new Response(JSON.stringify([]));
+      }
       throw new Error("unexpected GitHub endpoint");
     },
   });
