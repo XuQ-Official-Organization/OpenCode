@@ -10,7 +10,7 @@ This package is the local bridge foundation. It is intentionally not yet a backg
 - Encrypted Credential Store: AES-256-GCM encryption, scrypt key derivation, owner-only file and directory permissions, and no plaintext fallback.
 - Task Envelope: strict schema, Ed25519 signature verification, repository allowlist, expiry, and supported action allowlist.
 - Replay Journal: durable fsync-backed task ID/nonce ledger with an exclusive process lock.
-- Task Admission: verifies the signature and persists replay state before marking a task accepted.
+- GitHub API client and task inbox: repository-scoped issue polling, numeric actor allowlist, locally attested task admission, durable receipt, and idempotent acknowledgement comments.\n- Task Poller: bounded page iteration, exponential backoff, rate-limit retry timing, and cancellation.\n- Task Admission: verifies the local attestation and persists replay state before marking a task accepted.
 - Default-deny policy: task execution remains disabled unless a later, separately reviewed local policy enables it.
 
 ## Requirements
@@ -39,7 +39,7 @@ The preflight is a discovery check, not an installer. It does not upgrade packag
 - The app is intended to be installed only on the OpenCode repository, with repository metadata read and Issues read/write permissions initially.
 - The signed task protocol has no arbitrary shell command action.
 - Durable replay admission does not mean task execution is enabled.
-- No remote task polling, OpenCode session creation, or task execution is implemented yet.
+- The task inbox/poller code is implemented but not enrolled or activated on a device. OpenCode session creation and task execution are not implemented.
 
 ## Not yet release-ready
 
