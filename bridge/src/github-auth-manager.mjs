@@ -22,7 +22,7 @@ export class GitHubAuthManager {
     this.credentialStore = credentialStore;
     this.fetchImpl = fetchImpl;
     this.nowImpl = nowImpl;
-    this.sleepImpl = sleepImpl;
+    this.sleepImpl = sleepImpl;\n    this.cachedAccessToken = null;\n    this.cachedAccessTokenExpiresAt = 0;
   }
 
   async enroll({ passphrase, onDeviceCode, signal }) {
@@ -59,7 +59,7 @@ export class GitHubAuthManager {
       tokenType: tokens.tokenType,
     }, passphrase);
 
-    return { authorized: true, accessTokenExpiresAt: now + tokens.accessTokenExpiresIn * 1000 };
+    this.cachedAccessToken = tokens.accessToken;\n    this.cachedAccessTokenExpiresAt = now + tokens.accessTokenExpiresIn * 1000;\n    return { authorized: true, accessTokenExpiresAt: this.cachedAccessTokenExpiresAt };
   }
 
   async getAccessToken(passphrase) {
