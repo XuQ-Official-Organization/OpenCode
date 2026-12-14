@@ -18,7 +18,7 @@ Status rule: source code and mocked tests are not device verification. A capabil
 
 ## B. Secure bootstrap, configuration, and identity
 
-- [x] One-time Termux installer and confirmation-gated uninstall script.
+- [x] One-time Termux installer and confirmation-gated uninstall script; uninstall refuses while the poller lock is active and preserves encrypted state.
 - [x] Pinned source archive, package tests, and preflight in the installer.
 - [x] Private config path and owner-only permissions; all capabilities default off.
 - [x] Guided CLI for init, configure, status, doctor, enrollment, policy enable/disable, polling, queueing, cancellation, hidden passphrase input, and exact-confirmation encrypted-state reset.
@@ -92,7 +92,7 @@ Status rule: source code and mocked tests are not device verification. A capabil
 
 - [x] Unit tests for doctor, authentication, credential encryption, hidden terminal input, workspace-origin verification, state reset, task envelopes, action policy, replay journal, task admission, encrypted task store, GitHub API, task inbox, poller, OpenCode adapter, config, and runtime.
 - [x] CI workflow for Node.js 20 and 22 package tests and syntax checks.
-- [x] Adversarial tests for replay, signature tampering, malformed payloads, path escape, oversized responses, rate limits, file permissions, and default-deny behavior.
+- [x] Adversarial tests for replay, signature tampering, malformed payloads, path escape, oversized responses, rate limits, file permissions, uninstall lock safety, and default-deny behavior.
 - [x] Internal source-level threat model, security controls, and residual-risk review documented in `BRIDGE_SECURITY_REVIEW.md`.
 - [x] Dependency review confirms the bridge runtime uses Node.js built-ins only; no third-party runtime dependencies.
 - [ ] Independent security review and automated secret scanning.
