@@ -165,6 +165,10 @@ export class OpenCodeV2Client {
     if (!this.allowQueueing) throw new OpenCodeApiError("opencode_queue_capability_disabled");
     if (approved !== true) throw new OpenCodeApiError("opencode_task_approval_required");
     if (!task || task.action !== "task.plan") throw new OpenCodeApiError("opencode_action_not_permitted");
+    const serverInfo = await this.getInfo();
+    if (typeof serverInfo?.version !== "string" || !serverInfo.version.startsWith("2.")) {
+      throw new OpenCodeApiError("opencode_v2_required");
+    }
     if (typeof this.allowedDirectory !== "string" || !isAbsolute(this.allowedDirectory)) {
       throw new OpenCodeApiError("opencode_workspace_not_configured");
     }
