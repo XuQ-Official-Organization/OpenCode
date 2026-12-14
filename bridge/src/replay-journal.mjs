@@ -117,7 +117,7 @@ export class ReplayJournal {
     }
   }
 
-  async consume({ id, nonce, expiresAt }, now = Date.now()) {
+  hasTaskId(id, now = Date.now()) {\n    if (this.closed) throw new Error("Replay journal is closed");\n    return this.state.entries.some((entry) => entry.id === id && entry.expiresAt > now);\n  }\n\n  async consume({ id, nonce, expiresAt }, now = Date.now()) {
     if (this.closed) throw new Error("Replay journal is closed");
     if (typeof id !== "string" || !id || typeof nonce !== "string" || !nonce ||
         !Number.isSafeInteger(expiresAt) || expiresAt <= now) {
