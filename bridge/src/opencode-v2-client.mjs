@@ -1,0 +1,199 @@
+import { createHash } from "node:crypto";
+import { validateBaseUrl } from "./doctor.mjs";
+
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+
+export class OpenCodeApiError extends Error {
+  constructor(code, status) {
+    super(code);
+    this.name = "OpenCodeApiError";
+    this.code = code;
+    this.httpStatus = status;
+  }
+}
+
+function stableId(prefix, value) {
+  const digest = createHash("sha256").update(value, "utf8").digest("hex").slice(0, 32);
+  return prefix + digest;
+}
+
+function validateTaskId(taskId) {
+  if (typeof taskId !== "string" || !/^[A-Za-z0-9_-]{12,80}$/.test(taskId)) {
+    throw new OpenCodeApiError("invalid_task_id");
+  }
+}
+
+function validateSessionId(sessionId) {
+  if (typeof sessionId !== "string" || !/^ses_[A-Za-z0-9_-]{8,100}$/.test(sessionId)) {
+    throw new OpenCodeApiError("invalid_session_id");
+  }
+}
+
+async function readJsonLimited(response) {
+  if (!response.body) throw new OpenCodeApiError("opencode_empty_response", response.status);
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new OpenCodeApiError("opencode_response_too_large", response.status);
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new OpenCodeApiError("opencode_invalid_json", response.status);
+  }
+}
+
+export class OpenCodeV2Client {
+  constructor({
+    baseUrl = "http://127.0.0.1:4096",
+    passwordProvider = async () => "",
+    fetchImpl = fetch,
+    allowQueueing = false,
+  } = {}) {
+    const validation = validateBaseUrl(baseUrl);
+    if (!validation.ok) throw new OpenCodeApiError("opencode_endpoint_unsafe");
+    if (typeof passwordProvider !== "function") throw new OpenCodeApiError("opencode_password_provider_required");
+    this.baseUrl = validation.url;
+    this.passwordProvider = passwordProvider;
+    this.fetchImpl = fetchImpl;
+    this.allowQueueing = allowQueueing === true;
+  }
+
+  async #request(path, { method = "GET", body } = {}) {
+    const url = new URL(path, this.baseUrl);
+    const headers = { accept: "application/json" };
+    const password = await this.passwordProvider();
+    if (password) {
+      headers.authorization = "Basic " + Buffer.from("opencode:" + password, "utf8").toString("base64");
+    }
+
+    let response;
+    try {
+      response = await this.fetchImpl(url, {
+        method,
+        headers: body === undefined ? headers : { ...headers, "content-type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch {
+      throw new OpenCodeApiError("opencode_server_unreachable");
+    }
+
+    if (response.status === 401) throw new OpenCodeApiError("opencode_authentication_required", 401);
+    if (response.status === 403) throw new OpenCodeApiError("opencode_action_forbidden", 403);
+    if (response.status === 404) throw new OpenCodeApiError("opencode_resource_not_found", 404);
+    if (response.status === 409) throw new OpenCodeApiError("opencode_session_conflict", 409);
+    if (!response.ok) throw new OpenCodeApiError("opencode_api_request_failed", response.status);
+    if (response.status === 204) return null;
+    return readJsonLimited(response);
+  }
+
+  async getInfo() {
+    return this.#request("/api/info");
+  }
+
+  async listAgents() {
+    return this.#request("/api/agent");
+  }
+
+  async listSessions({ limit = 20, order = "desc" } = {}) {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new OpenCodeApiError("invalid_session_limit");
+    }
+    if (!["asc", "desc"].includes(order)) throw new OpenCodeApiError("invalid_session_order");
+    const query = new URLSearchParams({ limit: String(limit), order });
+    return this.#request("/api/session?" + query.toString());
+  }
+
+  async getSession(sessionId) {
+    validateSessionId(sessionId);
+    return this.#request("/api/session/" + encodeURIComponent(sessionId));
+  }
+
+  async getInbox(sessionId) {
+    validateSessionId(sessionId);
+    return this.#request("/api/session/" + encodeURIComponent(sessionId) + "/inbox");
+  }
+
+  async listMessages(sessionId, { limit = 50, order = "desc" } = {}) {
+    validateSessionId(sessionId);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new OpenCodeApiError("invalid_message_limit");
+    }
+    if (!["asc", "desc"].includes(order)) throw new OpenCodeApiError("invalid_message_order");
+    const query = new URLSearchParams({ limit: String(limit), order });
+    return this.#request("/api/session/" + encodeURIComponent(sessionId) + "/message?" + query.toString());
+  }
+
+  async queueTask(task, { approved = false } = {}) {
+    if (!this.allowQueueing) throw new OpenCodeApiError("opencode_queue_capability_disabled");
+    if (approved !== true) throw new OpenCodeApiError("opencode_task_approval_required");
+    if (!task || task.action !== "task.plan") throw new OpenCodeApiError("opencode_action_not_permitted");
+    validateTaskId(task.id);
+    if (typeof task.repository !== "string" || !task.repository) {
+      throw new OpenCodeApiError("task_repository_required");
+    }
+    const prompt = typeof task.payload?.prompt === "string"
+      ? task.payload.prompt
+      : JSON.stringify(task.payload);
+    if (typeof prompt !== "string" || prompt.length < 1 || Buffer.byteLength(prompt, "utf8") > 32 * 1024) {
+      throw new OpenCodeApiError("task_prompt_invalid_or_too_large");
+    }
+
+    const sessionId = stableId("ses_", task.id);
+    const messageId = stableId("msg_", task.id);
+    const title = typeof task.payload?.title === "string" && task.payload.title.trim()
+      ? task.payload.title.trim().slice(0, 120)
+      : "AûXQént task " + task.id.slice(0, 24);
+
+    const created = await this.#request("/api/session", {
+      method: "POST",
+      body: { id: sessionId, title },
+    });
+    const actualSessionId = created?.data?.id || sessionId;
+    validateSessionId(actualSessionId);
+
+    const queued = await this.#request("/api/session/" + encodeURIComponent(actualSessionId) + "/prompt", {
+      method: "POST",
+      body: {
+        id: messageId,
+        text: prompt,
+        delivery: "queue",
+        resume: false,
+      },
+    });
+
+    return {
+      sessionId: actualSessionId,
+      messageId,
+      queued: Boolean(queued?.data),
+      started: false,
+      executionAllowed: false,
+    };
+  }
+
+  async cancelPendingPrompt(sessionId, messageId) {
+    if (!this.allowQueueing) throw new OpenCodeApiError("opencode_queue_capability_disabled");
+    validateSessionId(sessionId);
+    if (typeof messageId !== "string" || !/^msg_[A-Za-z0-9_-]{8,100}$/.test(messageId)) {
+      throw new OpenCodeApiError("invalid_message_id");
+    }
+    return this.#request(
+      "/api/session/" + encodeURIComponent(sessionId) + "/inbox/" + encodeURIComponent(messageId),
+      { method: "DELETE" },
+    );
+  }
+}
