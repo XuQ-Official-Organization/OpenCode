@@ -73,13 +73,20 @@ async function fileExists(path) {
   catch { return false; }
 }
 
-async function openRuntime(config) {
+async function openRuntime(config, passwordOverride) {
   const passphrase = await secret("Bridge passphrase (input hidden): ");
+  let password = passwordOverride || process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD || "";
+  if (!password) {
+    const diagnostic = await inspectOpenCode({ baseUrl: config.opencode.baseUrl, username: "opencode", password: "" });
+    if (diagnostic.status === "authentication_required") {
+      password = await secret("OpenCode server password (input hidden): ");
+    }
+  }
   return BridgeRuntime.open({
     config,
     passphrase,
     paths: PATHS,
-    passwordProvider: async () => process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD || "",
+    passwordProvider: async () => password,
     onError: async (event) => stderr.write(`Poll warning: ${event.code}; retry in ${Math.ceil(event.retryInMs / 1000)}s\n`),
     onCycle: async (event) => {
       if (event.received > 0) stdout.write(`Received ${event.received} task item(s).\n`);
@@ -147,7 +154,8 @@ async function commandConfigure() {
   config.opencode.workspaceDirectory = location.directory;
   await saveBridgeConfig(CONFIG_PATH, config);
   stdout.write("Configuration saved. Polling and queueing remain disabled.\n");
-  if (password) stdout.write("Set OPENCODE_PASSWORD in the Termux session before running commands that need server authentication.\n");
+  if (password) stdout.write("OpenCode password was held in memory for this setup step; it was not written to config.\n");
+  return password;
 }
 
 async function commandEnroll() {
@@ -178,6 +186,71 @@ async function commandEnroll() {
     await saveBridgeConfig(CONFIG_PATH, config);
     stdout.write(`GitHub authorized as @${result.actor.login}; actor ID added to local allowlist.\n`);
     stdout.write("Tokens are encrypted locally. No task polling has been started.\n");
+  } finally {
+    await runtime.close();
+  }
+}
+
+async function commandConnect() {
+  if (!(await fileExists(CONFIG_PATH))) await commandInit();
+  const password = await commandConfigure();
+  const config = await loadBridgeConfig(CONFIG_PATH);
+  let passphrase;
+  if (await fileExists(PATHS.taskFile)) {
+    passphrase = await secret("Enter your existing bridge passphrase (input hidden): ");
+  } else {
+    passphrase = await secret("Choose a bridge passphrase (12+ bytes; input hidden): ");
+    const confirm = await secret("Re-enter bridge passphrase: ");
+    if (passphrase !== confirm) throw new Error("passphrases_do_not_match");
+  }
+
+  const runtime = await BridgeRuntime.open({
+    config,
+    passphrase,
+    paths: PATHS,
+    passwordProvider: async () => password,
+    onError: async (event) => stderr.write(`Poll warning: ${event.code}; retry in ${Math.ceil(event.retryInMs / 1000)}s\n`),
+    onCycle: async (event) => {
+      if (event.received > 0) stdout.write(`Received ${event.received} task item(s).\n`);
+      if (event.queued > 0) stdout.write(`Queued ${event.queued} plan prompt(s) in OpenCode; the agent was not started.\n`);
+      if (event.skipped > 0) stdout.write(`Skipped ${event.skipped} task item(s) pending a supported action or successful handoff.\n`);
+    },
+  });
+  try {
+    const enrollment = await runtime.enrollGitHub({
+      onDeviceCode: async ({ userCode, verificationUri, expiresIn }) => {
+        stdout.write("\\nGitHub device authorization\\n");
+        stdout.write(`Open: ${verificationUri}\\n`);
+        stdout.write(`Enter code: ${userCode}\\n`);
+        stdout.write(`Code expires in ${Math.ceil(expiresIn / 60)} minutes.\\n\\n`);
+      },
+    });
+    config.github.allowedActorIds = [...new Set([...config.github.allowedActorIds, enrollment.actor.id])];
+    await saveBridgeConfig(CONFIG_PATH, config);
+    stdout.write(`Verified GitHub @${enrollment.actor.login} and repository ${enrollment.repository.fullName}.\\n`);
+
+    const enable = await line("Type ENABLE CONNECT to start polling and queue-only handoff, or press Enter to finish setup: ");
+    if (enable !== "ENABLE CONNECT") {
+      stdout.write("Connection authorized. Polling and queueing remain disabled.\\n");
+      return;
+    }
+    config.policy.allowTaskPolling = true;
+    config.policy.allowQueueing = true;
+    await saveBridgeConfig(CONFIG_PATH, config);
+    runtime.config = config;
+    runtime.openCodeClient.allowQueueing = true;
+    stdout.write("Polling and queue-only handoff enabled. Agent execution remains disabled.\\n");
+    stdout.write("Keep Termux running; switch to OpenCode App to review queued tasks. Press Ctrl+C here to stop polling.\\n");
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    try {
+      await runtime.startPolling({ signal: controller.signal });
+    } finally {
+      process.removeListener("SIGINT", stop);
+      process.removeListener("SIGTERM", stop);
+    }
   } finally {
     await runtime.close();
   }
@@ -273,6 +346,7 @@ function help() {
     "AûXQént Termux Bridge",
     "  init                         create default private config",
     "  configure                    discover and confirm OpenCode V2 workspace",
+    "  connect                      guided one-time GitHub + OpenCode connection, then foreground polling",
     "  status                       show local bridge status",
     "  doctor                       read-only OpenCode server diagnostic",
     "  auth enroll                  authorize GitHub App Device Flow",
@@ -295,6 +369,7 @@ async function main() {
   if (!command || command === "help" || command === "--help") return help();
   if (command === "init") return commandInit();
   if (command === "configure") return commandConfigure();
+  if (command === "connect") return commandConnect();
   if (command === "status") return commandStatus();
   if (command === "doctor") {
     const config = await loadConfigOrDefault();
