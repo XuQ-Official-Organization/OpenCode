@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GitHubDeviceAuthError, pollGitHubDeviceFlow, refreshGitHubUserToken, startGitHubDeviceFlow } from "../src/github-device-flow.mjs";
 
-const clientId = "AUXQENTCLIENT123456789";
+const clientId = "Iv1.1234567890abcdef";
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
 test("starts device flow with offline access and repository restriction", async () => {
