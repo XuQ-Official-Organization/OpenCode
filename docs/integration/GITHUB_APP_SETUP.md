@@ -9,7 +9,21 @@
 
 ## Create and install the GitHub App
 
-Create a GitHub App owned by the XûQ organization (or an organization administrator who can install it).
+In GitHub, open **Settings → Developer settings → GitHub Apps → New GitHub App**. A suggested name is `AûXQént Termux Bridge`; the name is not used for authorization.
+
+Set the app up as follows:
+- Homepage URL: `https://github.com/XuQ-Official-Organization/OpenCode`.
+- Webhook: inactive; no webhook URL or webhook secret is needed.
+- Device Flow: enabled.
+- Repository permissions:
+  - Metadata: Read-only.
+  - Issues: Read and write.
+  - Every other repository permission: No access.
+- Organization permissions: none.
+- Subscribe to events: none.
+- Install on only `XuQ-Official-Organization/OpenCode`, not all repositories.
+
+Create the app, copy its **Client ID**, and enter that value in the guided Termux setup. Do not create or copy an app private key for this bridge.
 
 1. Enable Device Flow in the GitHub App settings.
 2. Set repository permissions:
