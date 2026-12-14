@@ -1,68 +1,98 @@
 # Bridge Completion Checklist
 
-Status values: Not started / In progress / Verified / Blocked. A feature is Verified only with reproducible evidence and tests on the supported Android/Termux/OpenCode combination.
+Status rule: source code and mocked tests are not device verification. A capability is marked Verified only after reproducible tests on the supported Android, Termux, OpenCode server, and companion-app combination.
 
 ## A. Discovery and compatibility
-- [x] Read-only OpenCode /api/info diagnostic implemented.
+
+- [x] Read-only OpenCode `GET /api/info` diagnostic.
 - [x] V2 / non-V2 / unknown version classification.
-- [x] Loopback HTTP and remote HTTPS policy.
-- [x] Basic-auth probe support without credential mutation.
+- [x] Loopback HTTP and remote HTTPS endpoint policy.
+- [x] Optional OpenCode Basic-auth probe without credential mutation.
+- [x] Read-only Termux preflight for platform, architecture, Node.js, npm, OpenCode CLI, and server.
 - [ ] Verify actual Android app-to-server pairing compatibility.
-- [ ] Verify real Termux Node/npm versions and architecture.
-- [ ] Verify exact OpenCode server version and API family on device.
+- [ ] Verify actual Termux Node/npm versions and architecture on the user's device.
+- [ ] Verify the exact OpenCode server version and API behavior on-device.
 
-## B. Secure bootstrap and identity
-- [x] Read-only Termux preflight script; full one-time installer remains pending.
-- [ ] Pinned release download and integrity verification.
-- [ ] Local bridge identity generation and rotation.
-- [x] GitHub App Device Flow client implementation with repository ID restriction and expiring token refresh.\n- [x] Encrypted local credential store and auth manager/token rotation.\n- [ ] Register the GitHub App, enable Device Flow, install it on this repository, and authorize the device.
-- [x] Protected encrypted credential storage; no plaintext fallback.
-- [ ] Pairing/revocation lifecycle and recovery codes.
+## B. Secure bootstrap, configuration, and identity
 
-## C. GitHub task transport
-- [x] Signed task envelope schema and Ed25519 verification.
-- [x] Repository allowlist validation.
-- [x] Expiry, maximum TTL, and timestamp checks.
-- [x] Explicit action allowlist; arbitrary shell action rejected.
-- [x] Nonce replay protection backed by durable storage.
-- [x] Bounded issue polling, page iteration, exponential backoff, rate-limit retry timing, and cancellation code.
-- [x] Idempotent durable task admission and acknowledgement comments.\n- [ ] Multi-device lease/claim protocol.
-- [x] Redacted receipt acknowledgements; no task prompt or credential content is echoed.
+- [x] One-time Termux installer and confirmation-gated uninstall script.
+- [x] Pinned source archive, package tests, and preflight in the installer.
+- [x] Private config path and owner-only permissions; all capabilities default off.
+- [x] Guided CLI for init, configure, status, doctor, enrollment, policy enable/disable, polling, queueing, and cancellation.
+- [x] GitHub App Device Flow implementation with repository ID restriction and refresh-token rotation.
+- [x] Exact GitHub repository identity verification (repository ID 1496304845).
+- [x] Numeric GitHub actor ID discovery and local allowlisting.
+- [x] Encrypted local credential store; no plaintext fallback.
+- [x] Encrypted task payload store using AES-256-GCM and scrypt-derived key.
+- [ ] Register the GitHub App, enable Device Flow, install it only on this repository, and authorize the device.
+- [ ] Verify the GitHub App's Issues read/write permission on the real installation.
+- [ ] Verify local passphrase recovery/change workflow.
+- [ ] Verify pairing/revocation lifecycle and recovery behavior.
 
-## D. OpenCode integration
-- [x] Document official OpenCode V2 routes and implement mocked V2 adapter contract.\n- [ ] Verify actual Termux server version and route behavior on-device.
-- [x] Session creation and queue-only prompt behind default-off capability, per-task approval signal, V2 check, repository and workspace allowlists.\n- [ ] Connect the approval signal to an actual local approval UI; do not enable queueing before this.
-- [x] Exact workspace and repository boundary enforcement in the adapter.
-- [x] Prompt queueing, inbox and message retrieval API methods.\n- [ ] End-to-end result capture and recovery against the actual server.
-- [x] Cancellation of pending inbox items and bounded response bodies.\n- [ ] Running-task cancellation, execution timeout, and resumable checkpoints.
+## C. GitHub task transport and durable intake
+
+- [x] Strict task envelope schema and local Ed25519 admission attestation.
+- [x] Exact repository allowlist and numeric actor allowlist.
+- [x] Expiry, maximum TTL, and timestamp validation.
+- [x] Explicit action allowlist; arbitrary shell/MCP/tool actions are rejected.
+- [x] Durable task ID/nonce replay protection.
+- [x] Encrypted task payload persisted before replay receipt and acknowledgement.
+- [x] Staged-to-received recovery if the process stops during admission.
+- [x] Bounded issue polling, page iteration, exponential backoff, rate-limit retry timing, and cancellation.
+- [x] Idempotent receipt acknowledgement comments.
+- [x] Task issue body size limits and bounded API response sizes.
+- [ ] Create the `auxqent-task` label in the real repository.
+- [ ] Verify issue polling and acknowledgement comment writes against the live GitHub App installation.
+- [ ] Multi-device lease/claim protocol (single local runtime is the current design).
+
+## D. OpenCode V2 integration
+
+- [x] Document official OpenCode V2 API routes and implement the HTTP adapter.
+- [x] Require server V2 identity before task queue writes.
+- [x] Require exact repository and absolute workspace allowlists.
+- [x] Stable task-derived session and message IDs.
+- [x] Idempotent retry behavior for session creation and inbox prompt queueing.
+- [x] Queue-only prompt submission using `delivery: "queue"` and `resume: false`.
+- [x] Default-off queueing capability and explicit global queueing opt-in.
+- [x] Automatic handoff limited to `task.plan`; execution actions remain disabled.
+- [x] Read session, inbox, and message APIs; cancel pending inbox item.
+- [ ] Verify actual Termux server route behavior and session visibility in the Android companion app.
+- [ ] End-to-end result capture, recovery, and status synchronization against the real server.
+- [ ] Verify cancellation semantics on the real OpenCode server.
 - [ ] No unsupported app-private API assumptions.
 
 ## E. Runtime and operations
-- [ ] Foreground lifecycle with status/pause/resume/stop.
-- [ ] Optional boot start as separate opt-in.
-- [ ] Process-death and reboot recovery.
-- [ ] Structured redacted audit log.
-- [ ] Diagnostics and support bundle with secrets/paths excluded.
-- [ ] Safe update, rollback, backup, and uninstall.
+
+- [x] Foreground poller with Ctrl+C/SIGTERM stop behavior.
+- [x] Polling pause by stopping the foreground process; restart resumes from durable local state.
+- [x] Status and read-only doctor commands.
+- [x] Process-restart-safe task receipt and idempotent queue handoff in mocked tests.
+- [ ] Android process-death and reboot recovery test.
+- [ ] Optional boot start as a separate opt-in (not currently implemented).
+- [ ] Structured redacted audit log and diagnostics support bundle.
+- [ ] Safe update, rollback, backup, and uninstall verified on-device.
+- [ ] Confirm Android battery/background behavior and whether Termux remains alive during normal app switching.
 
 ## F. Security and verification
-- [x] Initial doctor unit tests.
-- [x] Signed-envelope, action-policy, durable journal, and task-admission unit tests.
-- [x] CI workflow for bridge package.
-- [x] CI green on the latest verified bridge commit (27 tests at the last verified head; 31-test admission suite pending latest CI).
-- [ ] Static analysis, dependency and secret scans.
-- [ ] Adversarial tests: replay, signature tamper, malformed payload, path escape, oversized body, rate limits.
+
+- [x] Unit tests for doctor, authentication, credential encryption, task envelopes, action policy, replay journal, task admission, encrypted task store, GitHub API, task inbox, poller, OpenCode adapter, config, and runtime.
+- [x] CI workflow for Node.js 22 package tests and syntax checks.
+- [x] Adversarial tests for replay, signature tampering, malformed payloads, path escape, oversized responses, rate limits, and default-deny behavior.
+- [ ] Static analysis, secret scanning, and dependency/security review.
 - [ ] Android/Termux integration test matrix.
 - [ ] Independent security review and documented residual risks.
 
 ## G. Release gates
-- [ ] Read-only bridge release verified on device.
-- [ ] User explicitly approves GitHub enrollment.
-- [ ] User explicitly enables task planning.
-- [ ] User explicitly enables task execution, only after all security gates.
-- [ ] Production-impacting actions remain individually gated.
+
+- [ ] Latest CI run green for the exact PR head.
+- [ ] Real-device read-only doctor and preflight verified.
+- [ ] User explicitly completes GitHub App enrollment.
+- [ ] User explicitly enables polling.
+- [ ] User explicitly enables queue-only OpenCode handoff.
+- [ ] Actual task appears in the Android OpenCode app and remains pending until the user resumes it.
+- [ ] No task execution, shell, external MCP, merge, deployment, or production mutation is activated by the bridge.
 - [ ] Final evidence report and rollback instructions.
 
 ## Current release decision
 
-NOT READY for actual project execution. The bridge is in active development. Current verified scope is source-level diagnostics and signed-envelope validation tests; device compatibility, enrollment, task transport, and execution are not yet verified.
+**NOT READY for actual project work.** The bridge has substantial source implementation and automated mocked tests, but no GitHub App enrollment, no real Termux server handshake, no Android companion-app pairing verification, and no live end-to-end task round trip yet. The bridge is designed to queue plan prompts only; it does not execute tasks or activate MCP.
