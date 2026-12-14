@@ -10,7 +10,7 @@ The API schema documents GET /api/info, GET /api/location, POST /api/session, PO
 
 ## Implemented behavior
 
-- Read server identity through GET /api/info.
+- Read server identity through GET /api/info and refuse task queueing unless the server reports a V2 version.
 - Resolve a configured workspace using GET /api/location with location[directory].
 - Require a local absolute workspace directory and exact repository allowlist before queueing.
 - Create a stable, task-derived session ID using POST /api/session.
