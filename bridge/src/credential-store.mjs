@@ -48,6 +48,7 @@ export class EncryptedCredentialStore {
     if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink()) {
       throw new Error("credential_store_directory_unsafe");
     }
+    await chmod(directory, 0o700);
 
     try {
       const current = await lstat(this.filePath);
