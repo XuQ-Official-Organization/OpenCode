@@ -1,0 +1,150 @@
+import { generateKeyPairSync, sign } from "node:crypto";
+import { TextDecoder } from "node:util";
+import { canonicalTaskBytes } from "./task-envelope.mjs";
+import { admitTaskEnvelope } from "./task-admission.mjs";
+import { authorizeTaskAction } from "./task-envelope.mjs";
+
+const ISSUE_SCHEMA = "auxqent.task.v1";
+const MAX_TASK_BODY_BYTES = 32 * 1024;
+const TASK_FIELDS = ["schema", "id", "issuedAt", "expiresAt", "nonce", "action", "repository", "payload"];
+
+function parseTaskIssueBody(body) {
+  if (typeof body !== "string" || Buffer.byteLength(body, "utf8") > MAX_TASK_BODY_BYTES) {
+    return { ok: false, reason: "task_body_invalid_or_too_large" };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { ok: false, reason: "task_body_not_json" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, reason: "task_body_invalid" };
+  }
+  const keys = Object.keys(parsed);
+  if (keys.length !== TASK_FIELDS.length || TASK_FIELDS.some((key) => !keys.includes(key))) {
+    return { ok: false, reason: "task_body_schema_invalid" };
+  }
+  if (parsed.schema !== ISSUE_SCHEMA || !parsed.payload || typeof parsed.payload !== "object" || Array.isArray(parsed.payload)) {
+    return { ok: false, reason: "task_body_schema_invalid" };
+  }
+  return { ok: true, task: parsed };
+}
+
+export class GitHubTaskInbox {
+  constructor({
+    apiClient,
+    journal,
+    repository,
+    allowedActorIds,
+    policy = {},
+    nowImpl = () => Date.now(),
+  }) {
+    if (!apiClient || typeof apiClient.listTaskIssues !== "function" ||
+        typeof apiClient.listIssueComments !== "function" ||
+        typeof apiClient.createIssueComment !== "function") {
+      throw new Error("task_inbox_api_client_required");
+    }
+    if (!journal || typeof journal.consume !== "function" || typeof journal.hasTaskId !== "function") {
+      throw new Error("task_inbox_replay_journal_required");
+    }
+    if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+      throw new Error("task_inbox_repository_invalid");
+    }
+    if (!Array.isArray(allowedActorIds) || allowedActorIds.length === 0 ||
+        allowedActorIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+      throw new Error("task_inbox_actor_allowlist_required");
+    }
+
+    const pair = generateKeyPairSync("ed25519");
+    this.publicKey = pair.publicKey.export({ type: "spki", format: "pem" });
+    this.privateKey = pair.privateKey;
+    this.apiClient = apiClient;
+    this.journal = journal;
+    this.repository = repository;
+    this.allowedActorIds = new Set(allowedActorIds);
+    this.policy = policy;
+    this.nowImpl = nowImpl;
+  }
+
+  async pollOnce(page = 1) {
+    const issues = await this.apiClient.listTaskIssues(this.repository, page);
+    const results = [];
+    for (const issue of issues) {
+      results.push(await this.#processIssue(issue));
+    }
+    return results;
+  }
+
+  async #processIssue(issue) {
+    if (!Number.isSafeInteger(issue?.number) || issue.number < 1) {
+      return { status: "rejected", reason: "invalid_issue" };
+    }
+    if (!Number.isSafeInteger(issue?.user?.id) || !this.allowedActorIds.has(issue.user.id)) {
+      return { issueNumber: issue.number, status: "rejected", reason: "actor_not_allowlisted" };
+    }
+
+    const parsed = parseTaskIssueBody(issue.body);
+    if (!parsed.ok) return { issueNumber: issue.number, status: "rejected", reason: parsed.reason };
+
+    const task = parsed.task;
+    const unsignedEnvelope = {
+      id: task.id,
+      issuedAt: task.issuedAt,
+      expiresAt: task.expiresAt,
+      nonce: task.nonce,
+      action: task.action,
+      repository: task.repository,
+      payload: task.payload,
+    };
+    const envelope = {
+      ...unsignedEnvelope,
+      signature: sign(null, canonicalTaskBytes(unsignedEnvelope), this.privateKey).toString("base64"),
+    };
+
+    const now = this.nowImpl();
+    const admission = await admitTaskEnvelope(envelope, {
+      verification: {
+        publicKey: this.publicKey,
+        allowedRepositories: [this.repository],
+      },
+      journal: this.journal,
+      now,
+    });
+
+    const alreadyReceived = admission.reason === "replay_detected" &&
+      this.journal.hasTaskId(task.id, now);
+    if (!admission.accepted && !alreadyReceived) {
+      return { issueNumber: issue.number, taskId: task.id, status: "rejected", reason: admission.reason };
+    }
+
+    const marker = `<!-- auxqent-bridge-task:${task.id}:received -->`;
+    try {
+      const comments = await this.apiClient.listIssueComments(this.repository, issue.number, 1);
+      const acknowledged = comments.some((comment) => typeof comment.body === "string" && comment.body.includes(marker));
+      if (!acknowledged) {
+        await this.apiClient.createIssueComment(
+          this.repository,
+          issue.number,
+          `${marker}\nAûXQént bridge durably received task ${task.id}. Execution is disabled unless separately authorized on this device.`,
+        );
+      }
+    } catch {
+      return {
+        issueNumber: issue.number,
+        taskId: task.id,
+        status: "received_ack_pending",
+        executionAllowed: false,
+      };
+    }
+
+    return {
+      issueNumber: issue.number,
+      taskId: task.id,
+      status: alreadyReceived ? "already_received" : "received",
+      executionAllowed: authorizeTaskAction(task.action, this.policy).allowed,
+    };
+  }
+}
+
+export { ISSUE_SCHEMA };
