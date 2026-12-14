@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { OpenCodeV2Client } from "../src/opencode-v2-client.mjs";
 
 const workspace = "/data/data/com.termux/files/home/OpenCode";
@@ -66,6 +67,7 @@ test("queues a task into the configured workspace without starting the agent", a
       if (requests.length === 1) return json({ version: "2.1.0" });
       if (requests.length === 2) return json({ directory: workspace, project: { id: "project_1", directory: workspace, canonical: workspace } });
       if (requests.length === 3) return json({ data: { id: "ses_1234567890abcdef" } });
+      if (requests.length === 4) return json({ data: [] });
       return json({ data: { id: "msg_1234567890abcdef" } });
     },
   });
@@ -78,8 +80,9 @@ test("queues a task into the configured workspace without starting the agent", a
   assert.equal(requests[1].url.searchParams.get("location[directory]"), workspace);
   assert.equal(requests[2].url.pathname, "/api/session");
   assert.equal(JSON.parse(requests[2].options.body).location.directory, workspace);
-  assert.equal(requests[3].url.pathname, "/api/session/ses_1234567890abcdef/prompt");
-  const body = JSON.parse(requests[3].options.body);
+  assert.equal(requests[3].url.pathname, "/api/session/ses_1234567890abcdef/inbox");
+  assert.equal(requests[4].url.pathname, "/api/session/ses_1234567890abcdef/prompt");
+  const body = JSON.parse(requests[4].options.body);
   assert.equal(body.text, "Prepare a plan only");
   assert.equal(body.resume, false);
   assert.equal(body.delivery, "queue");
@@ -213,4 +216,29 @@ test("refuses non-V2 servers before creating or queuing a session", async () => 
   await assert.rejects(() => client.queueTask(task, { approved: true }),
     (error) => error.code === "opencode_v2_required");
   assert.equal(calls, 1);
+});
+
+test("does not duplicate a queued prompt after a retry", async () => {
+  const digest = createHash("sha256").update(task.id, "utf8").digest("hex").slice(0, 32);
+  const sessionId = "ses_" + digest;
+  const messageId = "msg_" + digest;
+  const requests = [];
+  const client = new OpenCodeV2Client({
+    allowQueueing: true,
+    allowedDirectory: workspace,
+    allowedRepository: "XuQ-Official-Organization/OpenCode",
+    fetchImpl: async (url, options) => {
+      requests.push({ url: new URL(url), options });
+      if (requests.length === 1) return json({ version: "2.1.0" });
+      if (requests.length === 2) return json({ directory: workspace, project: { id: "p", directory: workspace, canonical: workspace } });
+      if (requests.length === 3) return json({ message: "already exists" }, 409);
+      if (requests.length === 4) return json({ data: { id: sessionId } });
+      return json({ data: [{ id: messageId }] });
+    },
+  });
+  const result = await client.queueTask(task, { approved: true });
+  assert.equal(result.alreadyQueued, true);
+  assert.equal(result.messageId, messageId);
+  assert.equal(requests.length, 5);
+  assert.equal(requests[4].url.pathname, "/api/session/" + sessionId + "/inbox");
 });
