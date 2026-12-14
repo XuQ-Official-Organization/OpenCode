@@ -152,9 +152,11 @@ test("reports execution actions as disabled by default", async () => {
 });
 
 test("rejects unsupported task actions and unsupported encrypted schema", async () => {
+  const unsupported = JSON.parse(taskBody());
+  unsupported.action = "shell.exec";
   const { inbox } = setup({
     issues: [
-      { number: 49, user: { id: actorId }, body: taskBody({ action: "shell.exec" }) },
+      { number: 49, user: { id: actorId }, body: JSON.stringify(unsupported) },
       { number: 50, user: { id: actorId }, body: taskBody({ schema: "unknown.v9" }) },
     ],
   });
