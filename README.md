@@ -10,7 +10,7 @@ The goal is not to clone OpenCode's existing features. AûXQént adds durable cr
 
 **Foundation documentation and the Termux bridge are in active implementation.** The bridge now has a guided CLI, GitHub App Device Flow, encrypted credential and task stores, replay-safe GitHub task intake, a foreground poller, and a guarded OpenCode V2 queue-only adapter. Automated tests cover the core modules using mocked GitHub/OpenCode APIs.
 
-The bridge has not yet been enrolled against the live GitHub App, paired with the user's actual Termux server, or verified in the Android OpenCode companion app. No actual project task has been started.
+The bridge source passes 167/167 automated tests on Node.js 20 and 22, but it has not yet been enrolled against the live GitHub App, paired with the user's actual Termux server, or verified in the Android OpenCode companion app. No actual project task has been started.
 
 No capability should be treated as implemented, tested, deployed, or production-ready unless an implementation record and verification evidence explicitly say so.
 
@@ -20,6 +20,7 @@ No capability should be treated as implemented, tested, deployed, or production-
 - [Competitive performance plan: Fable 5.2 and Astra 6.3](docs/COMPETITIVE-PERFORMANCE-PLAN.md)
 - [Pre-coding research and decision gates](docs/PRE-CODING-RESEARCH-AND-DECISION-GATES.md)
 - [Termux one-time connection bridge](docs/integration/TERMUX_ONE_TIME_BRIDGE.md)
+- [Android-first Termux bridge quick start](docs/integration/BRIDGE_ANDROID_QUICK_START.md)
 - [One-time Termux bootstrap specification](docs/integration/TERMUX_BOOTSTRAP_SPEC.md)
 - [Bridge package, CLI, and installation guide](bridge/README.md)
 - [GitHub App least-privilege setup](docs/integration/GITHUB_APP_SETUP.md)
@@ -28,6 +29,7 @@ No capability should be treated as implemented, tested, deployed, or production-
 - [OpenCode V2 adapter contract](docs/integration/OPENCODE_V2_ADAPTER.md)
 - [Bridge security model](docs/security/BRIDGE_SECURITY_MODEL.md)
 - [Bridge completion checklist](docs/integration/BRIDGE_COMPLETION_CHECKLIST.md)
+- [Bridge security review and residual risks](docs/integration/BRIDGE_SECURITY_REVIEW.md)
 
 ### Product and architecture
 
