@@ -117,6 +117,7 @@ export class EncryptedCredentialStore {
     }
     if (!info.isFile() || info.isSymbolicLink()) throw new Error("credential_store_file_unsafe");
     if (info.size > 128 * 1024) throw new Error("credential_store_file_too_large");
+    await chmod(this.filePath, 0o600);
 
     let record;
     try {
