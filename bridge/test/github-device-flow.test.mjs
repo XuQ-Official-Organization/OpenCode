@@ -29,7 +29,7 @@ test("handles authorization_pending then returns expiring tokens", async () => {
   const waits = [];
   let calls = 0;
   const result = await pollGitHubDeviceFlow({
-    clientId, deviceCode: "device-code", interval: 5, expiresIn: 90,
+    clientId, deviceCode: "device-code", interval: 5, expiresIn: 90, repositoryId: 1496304845,
     nowImpl: () => 1000, sleepImpl: async (ms) => waits.push(ms),
     fetchImpl: async () => ++calls === 1
       ? json({ error: "authorization_pending" })
@@ -72,7 +72,7 @@ test("refreshes expiring user tokens", async () => {
     clientId, refreshToken: "refresh-old",
     fetchImpl: async (url) => {
       assert.equal(new URL(url).searchParams.get("grant_type"), "refresh_token");
-      return json({ access_token: "access-new", refresh_token: "refresh-new", expires_in: 28800, refresh_token_expires_in: 15897600 });
+      return json({ access_token: "access-new", refresh_token: "refresh-new", expires_in: 28800, refresh_token_expires_in: 15897600, token_type: "bearer" });
     },
   });
   assert.equal(result.accessToken, "access-new");
