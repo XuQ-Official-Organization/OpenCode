@@ -157,3 +157,19 @@ test("creates a bounded public issue for a user-approved public key", async () =
   await assert.rejects(() => client.createIssue(repository, "x".repeat(201), "body"),
     (error) => error.code === "invalid_issue_content");
 });
+
+test("verifies the exact task label exists in the allowlisted repository", async () => {
+  let requestedPath;
+  const client = new GitHubApiClient({
+    tokenProvider: async () => "token",
+    allowedRepositories: [repository],
+    fetchImpl: async (url) => {
+      requestedPath = new URL(url).pathname;
+      return json({ name: "auxqent-task" });
+    },
+  });
+  assert.deepEqual(await client.getLabel(repository, "auxqent-task"), { name: "auxqent-task" });
+  assert.equal(requestedPath, "/repos/" + repository + "/labels/auxqent-task");
+  await assert.rejects(() => client.getLabel(repository, "../issues"),
+    (error) => error.code === "invalid_label_name");
+});
