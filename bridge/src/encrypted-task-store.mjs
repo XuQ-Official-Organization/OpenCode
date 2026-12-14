@@ -10,7 +10,8 @@ const MAX_TASKS = 5000;
 const MAX_STORE_BYTES = 2 * 1024 * 1024;
 const STATES = new Set(["staged", "received", "queued", "completed", "failed", "cancelled", "rejected"]);
 const TRANSITIONS = {
-  staged: new Set(["received", "failed", "rejected"]),\n  received: new Set(["queued", "failed", "cancelled", "rejected"]),
+  staged: new Set(["received", "failed", "rejected"]),
+  received: new Set(["queued", "failed", "cancelled", "rejected"]),
   queued: new Set(["completed", "failed", "cancelled"]),
   failed: new Set(),
   completed: new Set(),
