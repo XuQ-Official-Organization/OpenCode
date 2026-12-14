@@ -75,3 +75,9 @@ test("rejects symlinked configuration files", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("refuses remote HTTPS OpenCode endpoints to keep the bridge same-device only", () => {
+  const remote = structuredClone(DEFAULT_CONFIG);
+  remote.opencode.baseUrl = "https://bridge.example.com";
+  assert.equal(validateBridgeConfig(remote).reason, "opencode_config_invalid");
+});
