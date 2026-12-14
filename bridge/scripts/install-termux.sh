@@ -71,4 +71,26 @@ sh "$DEST/scripts/termux-preflight.sh"
 PREFLIGHT_RESULT=$?
 set -e
 printf 'Install complete. Preflight exit code: %s\n' "$PREFLIGHT_RESULT"
-printf '%s\n' "The bridge is not enrolled and does not poll or execute tasks."
+printf '%s\n' "The bridge is installed. Polling and queueing remain disabled until explicit guided consent."
+
+if [ -r /dev/tty ] && [ -w /dev/tty ]; then
+  printf '%s' "Start the guided one-time connection now? [y/N] " > /dev/tty
+  IFS= read -r START_CONNECT < /dev/tty || START_CONNECT=""
+  case "$START_CONNECT" in
+    y|Y|yes|YES)
+      if node "$DEST/src/cli.mjs" connect < /dev/tty; then
+        printf '%s\n' "Guided connection completed."
+      else
+        printf '%s\n' "Installation succeeded; guided connection is incomplete. You can retry with:"
+        printf '%s\n' "node $DEST/src/cli.mjs connect"
+      fi
+      ;;
+    *)
+      printf '%s\n' "To connect later, run:"
+      printf '%s\n' "node $DEST/src/cli.mjs connect"
+      ;;
+  esac
+else
+  printf '%s\n' "No interactive terminal detected. To connect later, run:"
+  printf '%s\n' "node $DEST/src/cli.mjs connect"
+fi
