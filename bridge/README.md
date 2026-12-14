@@ -36,6 +36,8 @@ The install script is [scripts/install-termux.sh](scripts/install-termux.sh). Fr
 curl -fsSL https://raw.githubusercontent.com/XuQ-Official-Organization/OpenCode/feat/termux-one-time-bridge/bridge/scripts/install-termux.sh | sh
 ```
 
+After installation and read-only preflight, the installer offers to launch the guided connection immediately; choose `y` to complete setup in the same session, or `N` to connect later with the command below.
+
 The confirmation-gated removal script is [scripts/uninstall-termux.sh](scripts/uninstall-termux.sh). Removal affects only the bridge code and does not revoke GitHub authorization or delete encrypted state.
 
 ## Guided connection
