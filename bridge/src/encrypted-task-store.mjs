@@ -104,6 +104,7 @@ export class EncryptedTaskStore {
       const info = await lstat(target);
       if (!info.isFile() || info.isSymbolicLink()) throw new Error("task_store_file_unsafe");
       if (info.size > MAX_STORE_FILE_BYTES) throw new Error("task_store_file_too_large");
+      await chmod(target, 0o600);
       const record = JSON.parse(await readFile(target, "utf8"));
       if (record?.version !== STORE_VERSION || record?.kdf !== "scrypt-16384-8-1" ||
           record?.cipher !== "aes-256-gcm") throw new Error("task_store_unsupported_format");
