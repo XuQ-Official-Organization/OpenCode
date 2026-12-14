@@ -14,13 +14,17 @@ Create a GitHub App owned by the XûQ organization (or an organization administr
 1. Enable Device Flow in the GitHub App settings.
 2. Set repository permissions:
    - Metadata: Read-only (required by GitHub).
-   - Issues: Read and write (list task issues and post receipt acknowledgements).
+   - Issues: Read and write (list task issues, post receipt acknowledgements, and optionally publish the public encryption key issue after the user explicitly approves).
 3. Do not grant Contents, Actions, Administration, Secrets, Workflows, Deployments, Checks, Packages, or organization-wide permissions.
 4. Install the app on only XuQ-Official-Organization/OpenCode.
 5. Copy the App Client ID. The bridge asks for this during guided configuration.
 6. Complete the Device Flow authorization in the browser when the bridge displays a one-time code.
 
-The bridge then calls GET /user to obtain the numeric actor ID and GET /repos/XuQ-Official-Organization/OpenCode to verify the exact repository identity. That numeric actor ID is added to the local allowlist.
+The bridge then calls GET /user to obtain the numeric actor ID and GET /repos/XuQ-Official-Organization/OpenCode to verify the exact repository identity. That numeric actor ID is added to the local allowlist. The target repository is public, so task payloads are encrypted to the device's X25519 public key; plaintext task objectives and prompts must never be posted in issues or comments.
+
+## Task encryption public key
+
+During guided connection, the bridge can publish a public-key-only issue after the user types `PUBLISH KEY`, or print the public key for manual sharing. The matching private key remains inside the encrypted Termux task store. Publishing the public key is safe; publishing a private key is never permitted.
 
 ## Task label
 
