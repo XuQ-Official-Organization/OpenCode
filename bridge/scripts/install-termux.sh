@@ -18,7 +18,7 @@ if [ "$NODE_MAJOR" -lt 20 ]; then
   printf 'BLOCKED: Node.js 20+ required; found %s. No runtime was changed.\n' "$(node --version)"
   exit 10
 fi
-for tool in curl tar mktemp cp mkdir chmod; do
+for tool in curl tar mktemp cp mkdir chmod git rm; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     printf 'BLOCKED: required command not found: %s\n' "$tool"
     exit 11
