@@ -216,3 +216,27 @@ test("publishes only the public task encryption key after explicit approval", as
     assert.equal(created.body.includes("PRIVATE KEY-----"), false);
   });
 });
+
+test("creates the task label only after explicit local approval", async () => {
+  await withRuntime(structuredClone(DEFAULT_CONFIG), async () => { throw new Error("network not expected"); }, async (runtime) => {
+    const missing = Object.assign(new Error("missing"), { code: "github_resource_not_found" });
+    let createCount = 0;
+    runtime.apiClient.getLabel = async () => { throw missing; };
+    runtime.apiClient.createLabel = async (_repository, label) => {
+      createCount += 1;
+      return { name: label };
+    };
+    assert.deepEqual(await runtime.ensureTaskLabel(), {
+      exists: false,
+      requiresApproval: true,
+      label: "auxqent-task",
+    });
+    assert.equal(createCount, 0);
+    assert.deepEqual(await runtime.ensureTaskLabel({ approved: true }), {
+      exists: true,
+      created: true,
+      label: "auxqent-task",
+    });
+    assert.equal(createCount, 1);
+  });
+});
