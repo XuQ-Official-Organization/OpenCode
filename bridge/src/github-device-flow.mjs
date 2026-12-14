@@ -99,7 +99,7 @@ export async function pollGitHubDeviceFlow({
     const url = new URL(GITHUB_TOKEN_URL);
     url.searchParams.set("client_id", clientId);
     url.searchParams.set("device_code", deviceCode);
-    url.searchParams.set("grant_type", DEVICE_GRANT);
+    url.searchParams.set("grant_type", DEVICE_GRANT);\n    if (repositoryId !== undefined) url.searchParams.set("repository_id", String(repositoryId));
 
     let response;
     try {
