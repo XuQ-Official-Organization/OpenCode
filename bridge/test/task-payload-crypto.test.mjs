@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createPrivateKey } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { generateTaskEncryptionKeypair, encryptTaskPayload, decryptTaskPayload, ENCRYPTED_TASK_SCHEMA } from "../src/task-payload-crypto.mjs";
 
@@ -56,8 +57,16 @@ test("rejects invalid recipient key types", () => {
 
 test("decrypts a Python cryptography X25519/HKDF/AES-GCM interoperability vector", async () => {
   const fixture = JSON.parse(await readFile(new URL("./fixtures/python-task-encryption-vector.json", import.meta.url), "utf8"));
+  const rawPrivateKey = Buffer.from(fixture.testOnlyRecipientPrivateKeyRaw, "base64");
+  assert.equal(rawPrivateKey.length, 32);
+  const pkcs8Prefix = Buffer.from("302e020100300506032b656e04220420", "hex");
+  const privateKeyPem = createPrivateKey({
+    key: Buffer.concat([pkcs8Prefix, rawPrivateKey]),
+    format: "der",
+    type: "pkcs8",
+  }).export({ type: "pkcs8", format: "pem" });
   assert.deepEqual(
-    decryptTaskPayload(fixture.metadata, fixture.encryption, fixture.testOnlyRecipientPrivateKey),
+    decryptTaskPayload(fixture.metadata, fixture.encryption, privateKeyPem),
     fixture.expectedPayload,
   );
 });
