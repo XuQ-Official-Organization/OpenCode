@@ -100,7 +100,7 @@ Status rule: source code and mocked tests are not device verification. A capabil
 
 ## G. Release gates
 
-- [x] Latest fully verified bridge code snapshot passes Node.js 20 and 22 CI (164/164 tests per runtime, 0 failures; run 49359557099, commit `283dfff`). The installer is pinned to the tested bridge source snapshot `eb93631`.
+- [x] Installer bootstrap commit `d9b7220b6e60a56a8e1a826432e3a9b5d4e1c96f` and its pinned source snapshot `3e3ddf735e2750abc653e0fe6bc67a5ba8521049` both pass Bridge CI on Node.js 20 and 22 (167/167 tests per runtime, 0 failures; source run 49361866391, bootstrap run 49361988106).
 - [ ] Real-device read-only doctor and preflight verified.
 - [ ] User explicitly completes GitHub App enrollment.
 - [ ] User explicitly enables polling.
