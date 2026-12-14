@@ -34,8 +34,9 @@ The command:
 5. Collects a local bridge passphrase without echoing it.
 6. Completes GitHub App Device Flow.
 7. Verifies the authenticated GitHub actor and exact repository ID.
-8. Offers explicit publication of the task-encryption public key, or prints the key for manual sharing.
-9. Requires explicit `ENABLE CONNECT` consent before polling and queue-only handoff begin.
+8. Checks for the `auxqent-task` label and creates it only if the user types `CREATE TASK LABEL`.
+9. Offers explicit publication of the task-encryption public key, or prints the key for manual sharing.
+10. Requires explicit `ENABLE CONNECT` consent before polling and queue-only handoff begin.
 
 The GitHub App must already be created with Device Flow enabled and installed only on `XuQ-Official-Organization/OpenCode`. Required repository permissions are Metadata read-only and Issues read/write. During guided setup, the bridge checks for `auxqent-task` and creates it only if the user types `CREATE TASK LABEL`.
 
