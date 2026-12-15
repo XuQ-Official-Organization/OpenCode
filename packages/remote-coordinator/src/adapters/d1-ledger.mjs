@@ -6,8 +6,11 @@
 // local SQLite-backed D1 transport double). LEVEL 3 requires a real D1
 // database + credentials (G3); the atomicity/concurrency model must be
 // re-verified there (primary sessions for fencing reads, batch() = one
-// transaction). The session SQLite DB is NEVER stored in D1 — single-writer
-// invariant from the architecture is preserved.
+// transaction, and connection-local changes() semantics — the identical-
+// timestamp replay guards below rely on changes() reflecting the preceding
+// statement in the same batch, mirroring the SQLite ledger's meta-level
+// changes===1 checks in code). The session SQLite DB is NEVER stored in
+// D1 — single-writer invariant from the architecture is preserved.
 
 import { SCHEMA_STATEMENTS, SENSITIVE_OPERATIONS } from "../ledger.mjs";
 
@@ -124,7 +127,7 @@ export class D1Ledger {
               SELECT ?, 'coordinator',
                 CASE WHEN state='PENDING_APPROVAL' THEN 'task.pending_approval' ELSE 'task.authorized' END,
                 task_id, NULL, NULL, NULL
-              FROM tasks WHERE task_id=? AND updated_at=? AND state IN ('SCHEDULED','PENDING_APPROVAL')`,
+              FROM tasks WHERE task_id=? AND updated_at=? AND state IN ('SCHEDULED','PENDING_APPROVAL') AND changes()=1`,
         params: [now, taskId, now],
       },
     ]);
@@ -245,7 +248,7 @@ export class D1Ledger {
         {
           sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
                 SELECT ?, 'coordinator', 'approval.reconciled', task_id, NULL, NULL, ?
-                FROM tasks WHERE task_id=? AND state=? AND updated_at=?`,
+                FROM tasks WHERE task_id=? AND state=? AND updated_at=? AND changes()=1`,
           params: [now, JSON.stringify({ approvalId: r.approval_id, decision: r.decision }), r.task_id, target, now],
         },
       ]);
@@ -281,7 +284,7 @@ export class D1Ledger {
       {
         sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
               SELECT ?, ?,
-                CASE WHEN EXISTS (SELECT 1 FROM tasks WHERE task_id=? AND lease_id=? AND worker_id=? AND state='LEASED')
+                CASE WHEN changes()=1 AND EXISTS (SELECT 1 FROM tasks WHERE task_id=? AND lease_id=? AND worker_id=? AND state='LEASED')
                      THEN 'lease.acquire' ELSE 'lease.acquire_rejected' END,
                 ?, ?, (SELECT epoch FROM writer_epoch WHERE id=1), NULL`,
         params: [now, workerId, taskId, leaseId, workerId, taskId, workerId],
@@ -307,13 +310,16 @@ export class D1Ledger {
   async #fenced(taskId, leaseId, workerId, now, event, sql, params, successSql, successParams) {
     // Atomic mutation+audit in one D1 batch (parity with the SQLite ledger
     // transaction): the audit event is derived in the second statement from
-    // whether the guarded post-state actually landed.
+    // whether the guarded post-state actually landed. The changes()=1 term
+    // mirrors SQLite's in-code changes check and closes identical-timestamp
+    // replay: a replayed call at the same `now` sees the earlier post-state
+    // but its own UPDATE changed 0 rows, so it is fenced, not credited.
     const results = await this.d1.batch([
       { sql, params },
       {
         sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
               SELECT ?, ?,
-                CASE WHEN EXISTS (
+                CASE WHEN changes()=1 AND EXISTS (
                   SELECT 1 FROM tasks WHERE task_id=? AND lease_id=? AND worker_id=?
                     AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
                     AND ${successSql}
@@ -373,7 +379,7 @@ export class D1Ledger {
       {
         sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
               SELECT ?, 'coordinator', 'task.cancel', task_id, worker_id, fencing_epoch, NULL
-              FROM tasks WHERE task_id=? AND state='CANCELLED' AND updated_at=?`,
+              FROM tasks WHERE task_id=? AND state='CANCELLED' AND updated_at=? AND changes()=1`,
         params: [now, taskId, now],
       },
     ]);
@@ -391,7 +397,7 @@ export class D1Ledger {
         sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
               SELECT ?, 'coordinator', 'fencing.increment', NULL, ?, epoch, NULL
               FROM writer_epoch
-              WHERE id=1 AND epoch=? AND writer_worker_id=? AND lease_expires_at=? AND updated_at=?`,
+              WHERE id=1 AND epoch=? AND writer_worker_id=? AND lease_expires_at=? AND updated_at=? AND changes()=1`,
         params: [now, writerWorkerId, expectedEpoch + 1, writerWorkerId, leaseExpiresAt, now],
       },
     ]);
@@ -408,8 +414,11 @@ export class D1Ledger {
     // transitioned at least one candidate, and its detail count is computed
     // from the transitioned rows in the same statement — a sweep that loses
     // a concurrent race yields changes=0 and no audit row, never a phantom
-    // count. (Residual: two concurrent sweeps supplied the identical `now`
-    // cannot be distinguished by post-state; callers pass monotonic times.)
+    // count. The changes()>=1 outer guard also closes the identical-
+    // timestamp double-sweep window (both sweeps read the same candidates
+    // and pass the same `now`): only the batch whose UPDATE transitioned
+    // rows emits the audit; the loser's post-state matches but its UPDATE
+    // changed 0 rows, so no duplicate sweep audit lands.
     const { results } = await this.#q(
       "SELECT task_id FROM tasks WHERE state IN ('LEASED','RUNNING') AND lease_expires_at < ?",
       [now],
@@ -429,7 +438,7 @@ export class D1Ledger {
         sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
               SELECT ?, 'coordinator', 'lease.expire_sweep', NULL, NULL, NULL,
                      '{"count":' || (SELECT COUNT(*) FROM tasks WHERE ${transitioned}) || '}'
-              FROM tasks WHERE ${transitioned}
+              FROM tasks WHERE ${transitioned} AND changes()>=1
               LIMIT 1`,
         params: [now, ...ids, now, ...ids, now],
       },

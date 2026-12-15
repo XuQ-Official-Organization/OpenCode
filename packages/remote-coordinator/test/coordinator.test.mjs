@@ -295,6 +295,21 @@ test("revoked worker cannot claim leases", () => {
   l.close();
 });
 
+test("identical-timestamp replays never duplicate success audits (parity anchor)", () => {
+  const l = freshLedger();
+  mkTask(l);
+  assert.equal(l.validateAndAuthorize("t1", T).ok, true);
+  assert.equal(l.validateAndAuthorize("t1", T).ok, false); // same `now` replay transitions 0 rows
+  assert.equal(l.auditEvents("task.authorized").length, 1);
+  assert.equal(l.cancel("t1", T + 5).ok, true);
+  assert.equal(l.cancel("t1", T + 5).ok, false);
+  assert.equal(l.auditEvents("task.cancel").length, 1);
+  assert.equal(l.incrementEpoch(0, "w-primary", T + 300_000, T + 6).ok, true);
+  assert.equal(l.incrementEpoch(0, "w-primary", T + 300_000, T + 6).ok, false);
+  assert.equal(l.auditEvents("fencing.increment").length, 1);
+  l.close();
+});
+
 test("acquireLease: missing worker cannot claim (nullable-subquery fail-open regression)", () => {
   const l = freshLedger();
   mkTask(l);

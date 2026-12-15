@@ -314,3 +314,45 @@ test("D1Ledger: revokeWorker audits exactly the successful revocation", async ()
   assert.equal((await l.revokeWorker("w-primary", T + 1)).ok, false); // same timestamp replay must not duplicate audit
   assert.equal((await l.auditEvents("worker.revoke")).length, 1); // no second audit row
 });
+
+test("D1Ledger: identical-timestamp replays never duplicate success audits (changes() parity)", async () => {
+  const l = await freshD1Ledger();
+  // validate replay at the same `now`: second call transitions 0 rows.
+  await l.createTask(mkTask(), T);
+  assert.equal((await l.validateAndAuthorize("t1", T)).ok, true);
+  assert.equal((await l.validateAndAuthorize("t1", T)).ok, false);
+  assert.equal((await l.auditEvents("task.authorized")).length, 1);
+  // acquire replay with identical lease id/timestamp: 0-row CAS -> rejected audit, no second acquire.
+  assert.equal((await l.acquireLease("t1", "w-primary", "L1", 60_000, T)).ok, true);
+  assert.equal((await l.acquireLease("t1", "w-primary", "L1", 60_000, T)).ok, false);
+  assert.equal((await l.auditEvents("lease.acquire")).length, 1);
+  assert.equal((await l.auditEvents("lease.acquire_rejected")).length, 1);
+  // fenced checkpoint replay at same `now`: state already CHECKPOINTED, own UPDATE changes 0 -> fencing.reject.
+  assert.equal((await l.checkpoint("t1", "L1", "w-primary", "cp://1", T + 10)).ok, true);
+  assert.equal((await l.checkpoint("t1", "L1", "w-primary", "cp://1", T + 10)).ok, false);
+  assert.equal((await l.auditEvents("task.checkpoint")).length, 1);
+  assert.equal((await l.auditEvents("fencing.reject")).length, 1);
+  // cancel replay at same `now`: already CANCELLED, 0-row update -> no second task.cancel audit.
+  await l.createTask(mkTask({ taskId: "t2", idempotencyKey: "k2" }), T);
+  await l.validateAndAuthorize("t2", T);
+  assert.equal((await l.cancel("t2", T + 20)).ok, true);
+  assert.equal((await l.cancel("t2", T + 20)).ok, false);
+  assert.equal((await l.auditEvents("task.cancel")).length, 1);
+  // epoch-CAS replay with identical params/timestamp: CAS loses, no duplicate fencing.increment audit.
+  assert.equal((await l.incrementEpoch(0, "w-standby", T + 300_000, T + 30)).ok, true);
+  assert.equal((await l.incrementEpoch(0, "w-standby", T + 300_000, T + 30)).ok, false);
+  assert.equal((await l.auditEvents("fencing.increment")).length, 1);
+});
+
+test("D1Ledger: concurrent identical-timestamp double sweep emits exactly one sweep audit", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask(), T);
+  await l.validateAndAuthorize("t1", T);
+  assert.equal((await l.acquireLease("t1", "w-primary", "L1", 1_000, T)).ok, true);
+  const both = await Promise.all([l.expireLeases(T + 2_000), l.expireLeases(T + 2_000)]);
+  assert.deepEqual(both.map((r) => r.changes).sort(), [0, 1]); // exactly one winner transitions the row
+  const sweeps = await l.auditEvents("lease.expire_sweep");
+  assert.equal(sweeps.length, 1); // loser's post-state matches but changes()=0 blocks its audit
+  assert.deepEqual(JSON.parse(sweeps[0].detail_json), { count: 1 });
+  assert.equal((await l.getTask("t1")).state, "SCHEDULED");
+});
