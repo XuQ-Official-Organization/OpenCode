@@ -61,6 +61,11 @@ binary exists and reports the pinned version. Android binaries always refuse.
 
 ## 4. Cloudflare staging sequence **[GATED G3/G4]**
 Account: `auxqent@gmail.com` (user-owned/confirmed). Scoped token only.
+Generate the gated step sequence (incl. per-step rollback) with
+`buildDeploymentPlan({environment: "staging"|"production", accountId,
+workerName, d1Name, r2Bucket, hostname, tunnelId})` — it refuses protected
+resource names, cross-environment names, and any non-target account, and
+performs no live writes itself.
 1. `wrangler d1 create oc-ledger-staging`; apply `migrations/d1/0001_init.sql`.
 2. `wrangler r2 bucket create oc-backups-staging` (+ lifecycle rule).
 3. Deploy Worker with placeholder config filled; `wrangler secret put INGRESS_TOKEN`.

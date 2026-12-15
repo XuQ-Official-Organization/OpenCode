@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { createAppJwt, verifyAppJwt, createGitHubAppBroker, BrokerError } from "../src/adapters/github-app-broker.mjs";
 import { buildCloudflaredConfig, buildOpenTunnelPlan, buildDnsPlan } from "../src/tunnel-config.mjs";
+import { buildDeploymentPlan, TARGET_ACCOUNT_ID } from "../src/deploy-plan.mjs";
 import { Ledger } from "../src/ledger.mjs";
 
 // LEVEL 2 evidence: real RS256 signing/verification; HTTP exchange via
@@ -198,6 +199,37 @@ test("DNS plan: proxied tunnel CNAME generated; invalid/injected names refused; 
   assert.equal(buildDnsPlan({ hostname: "oc.example.com\ninjected: true", tunnelId: "tid-1" }).ok, false);
   assert.equal(buildDnsPlan({ hostname: "oc.example.com", tunnelId: "tid\ninjected" }).ok, false);
   assert.equal(buildDnsPlan({ hostname: "oc.example.com" }).ok, false);
+});
+
+test("deployment plan: gated ordered steps per environment; protected/cross-env/wrong-account refused", () => {
+  const base = {
+    accountId: TARGET_ACCOUNT_ID, hostname: "oc.example.com", tunnelId: "tid-1",
+    workerName: "opencode-ingress-staging", d1Name: "oc-ledger-staging", r2Bucket: "oc-backups-staging",
+  };
+  const staging = buildDeploymentPlan({ environment: "staging", ...base });
+  assert.equal(staging.ok, true);
+  assert.equal(staging.gated, true);
+  assert.equal(staging.approvalPhrase, "staging approved");
+  assert.ok(staging.steps.every((s) => s.gated === true && s.approval === "staging approved" && typeof s.rollback === "string" && s.rollback.length > 0));
+  assert.deepEqual(staging.steps.map((s) => s.id), ["create-d1", "apply-d1-migration", "create-r2-bucket", "deploy-worker", "route-tunnel-dns", "bind-and-smoke-test"]);
+  assert.equal(staging.dns.content, "tid-1.cfargotunnel.com");
+
+  const prod = buildDeploymentPlan({
+    environment: "production", ...base,
+    workerName: "opencode-ingress-prod", d1Name: "oc-ledger-prod", r2Bucket: "oc-backups-prod",
+  });
+  assert.equal(prod.ok, true);
+  assert.equal(prod.approvalPhrase, "production approved");
+
+  // Protected unrelated-project resources refused even with env token present.
+  assert.equal(buildDeploymentPlan({ environment: "staging", ...base, d1Name: "auxqent-ai-office-preview-db" }).ok, false);
+  assert.equal(buildDeploymentPlan({ environment: "staging", ...base, workerName: "auxqent-ai-studio" }).ok, false);
+  // Cross-environment naming refused (isolation).
+  assert.equal(buildDeploymentPlan({ environment: "staging", ...base, d1Name: "oc-ledger-prod" }).ok, false);
+  assert.equal(buildDeploymentPlan({ environment: "production", ...base, workerName: "opencode-ingress-prod", d1Name: "oc-ledger-prod", r2Bucket: "oc-backups-staging" }).ok, false);
+  // Wrong account / unknown environment refused.
+  assert.equal(buildDeploymentPlan({ environment: "staging", ...base, accountId: "0".repeat(32) }).ok, false);
+  assert.equal(buildDeploymentPlan({ environment: "qa", ...base }).ok, false);
 });
 
 test("OpenTunnel plan: self-hosted requires DSN env name; independence warned; origin is ingress", () => {
