@@ -9,7 +9,7 @@ Commands marked **[GATED]** require the corresponding gate approval first
 cd packages/remote-coordinator
 node bin/staging-rehearsal.mjs          # full suite + CLI scenario checks (L3-local)
 node bin/staging-rehearsal.mjs --skip-suite   # scenario checks only
-npm test                                 # 65+ unit/integration tests
+npm test                                 # 130 unit/integration tests (canonical count: gap matrix)
 ```
 
 ## 1. Ledger CLI (node-local or staging)
@@ -58,6 +58,22 @@ binary exists and reports the pinned version. Android binaries always refuse.
   action for the account owner; ingress bearer auth does not depend on it.
 - OpenTunnel alternative: see `buildOpenTunnelPlan` (hosted = vendor
   dependency; self-hosted needs qualified host + MySQL via env DSN name).
+- Health contract (both ingress surfaces): `GET /livez` = liveness only
+  (200, never probes upstream); `GET /healthz` = readiness — probes the
+  upstream daemon and returns 502/503 `ready:false` when it is unhealthy or
+  unreachable. Never advertise readiness while the daemon is down.
+- Rate limiting: generate the deployable edge config with
+  `buildRateLimitPlan({environment})` (Workers `EDGE_RATE_LIMITER` binding +
+  zone http_ratelimit ruleset; health/livez exempt, auth paths stricter).
+  The Worker's isolate-local limiter is a fallback only — never claim
+  distributed enforcement without the binding/ruleset deployed.
+- Repository governance (PREPARED, not activated): before any merge-track
+  work, activate least-privilege branch protection via explicit approval —
+  required `test` check on `main` and `feat/remote-coordinator`, required
+  review from a non-author, block force-push and branch deletion, and keep
+  deployment credentials separate from review permissions. Until activated,
+  PR #6 stays draft/unmerged and all branches remain unprotected — do not
+  treat draft status as a substitute for protection.
 
 ## 4. Cloudflare staging sequence **[GATED G3/G4]**
 Account: `auxqent@gmail.com` (user-owned/confirmed). Scoped token only.
@@ -69,6 +85,9 @@ performs no live writes itself.
 1. `wrangler d1 create oc-ledger-staging`; apply `migrations/d1/0001_init.sql`.
 2. `wrangler r2 bucket create oc-backups-staging` (+ lifecycle rule).
 3. Deploy Worker with placeholder config filled; `wrangler secret put INGRESS_TOKEN`.
+   Add the `[[ratelimits]]` binding from `buildRateLimitPlan({environment})`
+   (confirm namespace uniqueness first) and apply the zone ruleset once a
+   zone exists.
 4. Point adapter env (account/db ids + token) at staging; run L3 suites:
    D1Ledger parity, R2 roundtrip, Worker auth/proxy probes.
 5. Rollback: redeploy previous Worker version; D1 rollback = forward-fix

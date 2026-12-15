@@ -288,7 +288,7 @@ export class Ledger {
             heartbeat_at=?, fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1),
             attempt_count=attempt_count+1, updated_at=?
          WHERE task_id=? AND state='SCHEDULED'
-           AND (SELECT revoked_at FROM workers WHERE worker_id=?) IS NULL
+           AND EXISTS (SELECT 1 FROM workers WHERE worker_id=? AND revoked_at IS NULL)
            AND NOT EXISTS (
              SELECT 1 FROM quota_records q JOIN workers w ON w.worker_id=?
              WHERE q.provider_id=w.provider_id AND q.limit_value > 0
@@ -354,8 +354,9 @@ export class Ledger {
       `UPDATE tasks SET state='CHECKPOINTED', checkpoint_ref=?, heartbeat_at=?, updated_at=?
        WHERE task_id=? AND lease_id=? AND worker_id=?
          AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
-         AND state IN ('LEASED','RUNNING')`,
-      [ref, now, now, taskId, leaseId, workerId], now, "task.checkpoint");
+         AND state IN ('LEASED','RUNNING')
+         AND lease_expires_at >= ?`,
+      [ref, now, now, taskId, leaseId, workerId, now], now, "task.checkpoint");
   }
 
   complete(taskId, leaseId, workerId, resultRef, now) {
@@ -363,16 +364,18 @@ export class Ledger {
       `UPDATE tasks SET state='SUCCEEDED', result_ref=?, updated_at=?
        WHERE task_id=? AND lease_id=? AND worker_id=?
          AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
-         AND state IN ('LEASED','RUNNING','CHECKPOINTED')`,
-      [resultRef, now, taskId, leaseId, workerId], now, "task.complete");
+         AND state IN ('LEASED','RUNNING','CHECKPOINTED')
+         AND lease_expires_at >= ?`,
+      [resultRef, now, taskId, leaseId, workerId, now], now, "task.complete");
   }
 
   startRunning(taskId, leaseId, workerId, now) {
     return this.#fencedWrite(taskId, leaseId, workerId,
       `UPDATE tasks SET state='RUNNING', updated_at=?
        WHERE task_id=? AND lease_id=? AND worker_id=? AND state='LEASED'
-         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)`,
-      [now, taskId, leaseId, workerId], now, "task.start");
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
+         AND lease_expires_at >= ?`,
+      [now, taskId, leaseId, workerId, now], now, "task.start");
   }
 
   cancel(taskId, now) {

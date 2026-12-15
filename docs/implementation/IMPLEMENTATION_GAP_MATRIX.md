@@ -40,7 +40,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **119 tests, 119 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
+`npm test` in `packages/remote-coordinator/`: **130 tests, 130 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -90,26 +90,26 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 3 | GitHub source implementation | PARTIAL (L2-L3local, CI green) | real-provider/runtime gates |
 | 4 | GitHub App authentication | PARTIAL (RS256 JWT + real exchange code L2; permissions server-derived by approved operation, caller may only narrow and excess is denied pre-consumption; exchange response body read bounded (1 MiB cap, timeout armed); no live App key) | C3/G3 |
 | 5 | Credential broker | PARTIAL (server-side approval+atomic consume, replay denied; exact numeric repository-ID binding enforced scope↔request, fails closed when absent; token repository_ids server-derived from approved scope, caller override refused; self-approval denied at ledger decision + broker validation, rejection audited) L2 | C3/G3 |
-| 6 | Durable task ledger | PARTIAL (SQLite L3local, D1 adapter L2; lease renewal after expiry rejected in both ledgers, boundary inclusive; D1 decideApproval audit+transition commit in one atomic batch, crash-window healed by idempotent reconcileDecidedApprovals in both ledgers) | real D1 L3 |
+| 6 | Durable task ledger | PARTIAL (SQLite L3local, D1 adapter L2; acquireLease requires an enrolled, unrevoked worker via EXISTS — nonexistent worker cannot claim (nullable-subquery regression fixed, both ledgers); lease renewal AND checkpoint/complete/startRunning reject expired leases even before the sweep, inclusive boundary, both ledgers; D1 decideApproval audit+transition commit in one atomic batch, crash-window healed by idempotent reconcileDecidedApprovals in both ledgers) | real D1 L3 |
 | 7 | SQLite session ownership | PARTIAL (single-writer guards/restore rules) L2 | real daemon G2 |
 | 8 | D1 implementation | PARTIAL (adapter+migration+parity tests; migration file regenerated from canonical SCHEMA_STATEMENTS and verified: applies cleanly, column parity, full approval flow on migration-only DB) L2 | CF `auxqent@gmail.com` + staging |
 | 9 | R2 implementation | PARTIAL (encrypted upload/download/verify code; download body read bounded by adapter timeout; snapshot IDs validated as single path segments) L2 | staging |
-| 10 | Worker ingress | PARTIAL (auth/healthz-probes-upstream/1MiB cap enforced pre-buffer: Content-Length check + streamed read with running-cap abort/WS upgrade pass-through after auth/upstream timeout bounded to headers so streaming survives/HTTPS-origin + ALLOWED_HOSTS policy/rate-limit manifest) L2 | staging |
+| 10 | Worker ingress | PARTIAL (auth/health contract: /livez liveness-only, /healthz readiness probes upstream and never advertises ready when daemon is down — Worker and local ingress parity; 1MiB cap enforced pre-buffer: Content-Length check + streamed read with running-cap abort/WS upgrade pass-through after auth/upstream timeout bounded to headers so streaming survives/HTTPS-origin + ALLOWED_HOSTS policy/edge EDGE_RATE_LIMITER binding consumed when configured (isolate limiter is fallback-only, never claimed distributed; zone ruleset via buildRateLimitPlan)) L2 | staging |
 | 11 | Tunnel configuration | PARTIAL (config generator targets ingress :8080, refuses :4096) L1-L2 | staging node+CF |
 | 12 | DNS and stable endpoint | PARTIAL (pure `buildDnsPlan` generator: proxied CNAME to `<tunnelId>.cfargotunnel.com`, injection-refusing validation, rollback = delete that exact record; live record creation GATED G3) L2 | domain decision + G3 approval |
 | 13 | OpenCode runtime | NOT IMPLEMENTED (real pinned Linux daemon) | G2 node |
 | 14 | Supervisor | PARTIAL (preflight sha256, STARTING->ready probe, restart budget, bounded graceful shutdown: STOPPING until exit observed, SIGTERM→SIGKILL escalation; unconfirmed stop fails closed — child ref retained, state stays STOPPING, start refused, concurrent stop() memoized to one signal sequence; spawn-level `error` events transition to CRASHED instead of wedging STARTING) L2 | real daemon G2 |
 | 15 | Scheduler | PARTIAL (capability/quota/health fail-closed placement; unknown/missing free class and malformed provider records rejected, negative load treated as unmeasured; least-loaded-first fair ordering by activeTasks with unmeasured last; no paid fallback) L2 | live feeds |
-| 16 | Provider registry | PARTIAL L2 | live feeds |
+| 16 | Provider registry | PARTIAL (areIndependent fail-closed: requires complete valid account/region/host/networkPath/storageSystem evidence on BOTH records, pairwise different; missing/empty = unknown ≠ independent) L2 | live feeds |
 | 17 | Provider qualification | PARTIAL (compute.mjs measured qualification) L2 | real node reports |
-| 18 | Fencing | PARTIAL (epoch CAS + evaluator requiring strict ===true layered proofs, malformed input fails closed FAIL_CLOSED_NO_PROMOTE; proof freshness/provenance is G3 caller obligation; host-proof missing) L2 | G2 host proof |
+| 18 | Fencing | PARTIAL (epoch CAS + evaluator requiring strict ===true layered proofs, malformed input fails closed FAIL_CLOSED_NO_PROMOTE; optional freshness enforcement: when {now, maxProofAgeMs} supplied (or *At timestamps present) every relied-upon proof must be fresh — stale/future/missing/malformed denied; provenance remains G3 wiring obligation; host-proof missing) L2 | G2 host proof |
 | 19 | Backup and restore | PARTIAL (encrypted+verified local; restore refuses RUNNING/STARTING/STOPPING-unconfirmed live writers, atomic temp+rename publish for backup payload, supervisor restore, remote restore, and CLI restore, failed restore preserves target byte-identical, retention never prunes last remaining backup, no plaintext temp residue on failure; remote wiring L2) | staging |
 | 20 | Monitoring | PARTIAL (fail-closed derivation incl. malformed/negative quota -> UNAVAILABLE; quotaTrend) L2 | live probers |
 | 21 | Quota enforcement | PARTIAL (planner fail-closed on unknown quota state in all 5 states; ledger dispatch backstop refuses lease acquisition at recorded CRITICAL+ in both ledgers, rejections audited) L2 | live quota |
 | 22 | Security | PARTIAL (auth/redaction/bounds/replay/separation-of-duties guards; audit_log append-only triggers in both ledgers; review pending) | indep. review+staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (PR #6 head green; local 119 pass) | keep green per head |
-| 25 | Local integration tests | VERIFIED (119 pass, composed stack/ingress/backup) | — |
+| 24 | CI | VERIFIED (PR #6 head green; local 130 pass; workflow triggers cover packages/remote-coordinator/**, workers/ingress/**, migrations/d1/** + syntax-check step for Worker and all coordinator sources) | keep green per head |
+| 25 | Local integration tests | VERIFIED (130 pass, composed stack/ingress/backup) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |
 | 28 | Deployment | PARTIAL (pure `buildDeploymentPlan` generator: ordered gated steps with exact per-environment approval phrase + per-step rollback, protected-resource and cross-environment names refused, target-account pinned; live deployment NOT IMPLEMENTED) L2(code) | explicit approval |

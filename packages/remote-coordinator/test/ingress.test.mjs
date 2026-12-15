@@ -32,6 +32,9 @@ test("ingress: /healthz open, API requires bearer auth, authorized request proxi
   try {
     const health = await fetch(`http://127.0.0.1:${port}/healthz`);
     assert.equal(health.status, 200);
+    const hj = await health.json();
+    assert.equal(hj.ready, true);
+    assert.equal(hj.upstream, true);
 
     const noauth = await fetch(`http://127.0.0.1:${port}/api/info`);
     assert.equal(noauth.status, 401);
@@ -135,4 +138,45 @@ test("ingress: construction requires upstream port and token (fail closed)", () 
   assert.throws(() => createIngressServer({ upstreamPort: 4096, upstreamHost: "203.0.113.1", authToken: "x" }), TypeError);
   assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", maxBodyBytes: 0 }), TypeError);
   assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", rateLimit: { max: Number.NaN, windowMs: 1000 } }), TypeError);
+});
+
+test("ingress proxy: hung upstream headers bounded by upstreamTimeoutMs, client gets 502 (§7 B6)", async () => {
+  const hanging = createServer(() => { /* never respond */ });
+  await new Promise((r) => hanging.listen(0, "127.0.0.1", r));
+  const upPort = hanging.address().port;
+  const ing = createIngressServer({ upstreamPort: upPort, authToken: "tok", upstreamTimeoutMs: 300 });
+  const port = await ing.listen(0);
+  try {
+    const started = Date.now();
+    const r = await fetch(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer tok" } });
+    assert.equal(r.status, 502);
+    assert.ok(Date.now() - started < 5_000, "must fail fast, not hang");
+  } finally {
+    await ing.close();
+    hanging.closeAllConnections?.();
+    hanging.close();
+  }
+});
+
+test("ingress health contract: /livez liveness without upstream; /healthz readiness fails when daemon down (§7 B5)", async () => {
+  // Reserve then release a port so the upstream is guaranteed dead.
+  const probe = createServer();
+  await new Promise((r) => probe.listen(0, "127.0.0.1", r));
+  const deadPort = probe.address().port;
+  await new Promise((r) => probe.close(r));
+  const ing = createIngressServer({ upstreamPort: deadPort, authToken: "t", healthTimeoutMs: 1_000 });
+  const port = await ing.listen(0);
+  try {
+    const live = await fetch(`http://127.0.0.1:${port}/livez`);
+    assert.equal(live.status, 200);
+    const lj = await live.json();
+    assert.equal(lj.liveness, true);
+    const health = await fetch(`http://127.0.0.1:${port}/healthz`);
+    assert.equal(health.status, 503);
+    const hj = await health.json();
+    assert.equal(hj.ready, false);
+    assert.equal(hj.reason, "upstream_unreachable");
+  } finally {
+    await ing.close();
+  }
 });

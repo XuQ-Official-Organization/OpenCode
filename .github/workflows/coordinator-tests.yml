@@ -3,11 +3,16 @@ on:
   pull_request:
     paths:
       - "packages/remote-coordinator/**"
+      - "workers/ingress/**"
+      - "migrations/d1/**"
       - ".github/workflows/coordinator-tests.yml"
   push:
     branches: ["feat/remote-coordinator"]
     paths:
       - "packages/remote-coordinator/**"
+      - "workers/ingress/**"
+      - "migrations/d1/**"
+      - ".github/workflows/coordinator-tests.yml"
 permissions:
   contents: read
 jobs:
@@ -18,6 +23,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Syntax-check Worker and coordinator sources
+        run: |
+          node --check workers/ingress/src/index.js
+          for f in packages/remote-coordinator/src/*.mjs packages/remote-coordinator/src/adapters/*.mjs packages/remote-coordinator/bin/*.mjs; do
+            node --check "$f"
+          done
       - name: Run coordinator unit tests (no deploy, no secrets)
         working-directory: packages/remote-coordinator
         run: npm test

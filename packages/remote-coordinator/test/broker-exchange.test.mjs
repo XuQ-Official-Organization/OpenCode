@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { createAppJwt, verifyAppJwt, createGitHubAppBroker, BrokerError } from "../src/adapters/github-app-broker.mjs";
-import { buildCloudflaredConfig, buildOpenTunnelPlan, buildDnsPlan } from "../src/tunnel-config.mjs";
+import { buildCloudflaredConfig, buildOpenTunnelPlan, buildDnsPlan, buildRateLimitPlan } from "../src/tunnel-config.mjs";
 import { buildDeploymentPlan, TARGET_ACCOUNT_ID } from "../src/deploy-plan.mjs";
 import { Ledger } from "../src/ledger.mjs";
 
@@ -230,6 +230,28 @@ test("deployment plan: gated ordered steps per environment; protected/cross-env/
   // Wrong account / unknown environment refused.
   assert.equal(buildDeploymentPlan({ environment: "staging", ...base, accountId: "0".repeat(32) }).ok, false);
   assert.equal(buildDeploymentPlan({ environment: "qa", ...base }).ok, false);
+});
+
+test("rate-limit plan: binding + zone ruleset generated per environment; invalid limits refused (§7 B7)", () => {
+  const staging = buildRateLimitPlan({ environment: "staging" });
+  assert.equal(staging.ok, true);
+  assert.equal(staging.gated, true);
+  assert.equal(staging.workerBinding.binding, "EDGE_RATE_LIMITER");
+  assert.equal(staging.workerBinding.simple.limit, 120);
+  assert.equal(staging.workerBinding.simple.period, 60);
+  assert.match(staging.wranglerToml, /\[\[ratelimits\]\]/);
+  assert.match(staging.wranglerToml, /name = "EDGE_RATE_LIMITER"/);
+  const rules = staging.zoneRuleset.rules;
+  assert.ok(rules.some((r) => r.action === "allow" && r.expression.includes("/healthz") && r.expression.includes("/livez")));
+  assert.ok(rules.some((r) => r.action === "block" && r.expression.includes("/api/auth") && r.expression.includes("> 10")));
+  assert.ok(rules.some((r) => r.action === "block" && r.expression.includes("> 120")));
+  const prod = buildRateLimitPlan({ environment: "production", globalLimitPerMinute: 60, authLimitPerMinute: 5 });
+  assert.equal(prod.ok, true);
+  assert.notEqual(prod.workerBinding.namespace_id, staging.workerBinding.namespace_id);
+  assert.equal(buildRateLimitPlan({ environment: "qa" }).ok, false);
+  assert.equal(buildRateLimitPlan({ environment: "staging", globalLimitPerMinute: 0 }).ok, false);
+  assert.equal(buildRateLimitPlan({ environment: "staging", globalLimitPerMinute: 10, authLimitPerMinute: 10 }).ok, false);
+  assert.equal(buildRateLimitPlan({ environment: "staging", periodSeconds: 30 }).ok, false);
 });
 
 test("OpenTunnel plan: self-hosted requires DSN env name; independence warned; origin is ingress", () => {

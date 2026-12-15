@@ -7,6 +7,13 @@
 // here it is integration-tested over real loopback HTTP/sockets (LEVEL 3
 // for the ingress component itself; upstream daemon is a labeled double
 // in tests, the real OpenCode daemon arrives at G2/G3).
+//
+// Health contract (§7 B5): GET /livez = ingress process liveness only
+// (200, never probes upstream). GET /healthz = readiness: probes the
+// upstream daemon health path and reports ready only when the daemon
+// actually responds OK — degraded (502/503) otherwise. Readiness is never
+// advertised while the daemon is unavailable. Both are unauthenticated
+// (probe traffic) and exempt from rate limiting, matching the Worker.
 
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
@@ -22,7 +29,7 @@ function tokenEquals(provided, expected) {
   return timingSafeEqual(a, b);
 }
 
-export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", authToken, basicPassword, basicUsername, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch } = {}) {
+export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, authToken, basicPassword, basicUsername, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch } = {}) {
   // tls: { key, cert } (PEM strings/Buffers from the node's secret store).
   // When provided, the public side terminates TLS here and forwards plain
   // HTTP to the loopback daemon. Without tls the server is plain HTTP and
@@ -36,6 +43,11 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
   if (!LOOPBACK_HOSTS.has(upstreamHost)) throw new TypeError("upstreamHost must be loopback (127.0.0.1, localhost, or ::1)");
   const upstreamHostForUrl = upstreamHost === "::1" ? "[::1]" : upstreamHost;
   if (!Number.isInteger(maxBodyBytes) || maxBodyBytes <= 0) throw new TypeError("maxBodyBytes must be a positive integer");
+  if (typeof upstreamHealthPath !== "string" || !upstreamHealthPath.startsWith("/") || /[\s\0]/.test(upstreamHealthPath)) {
+    throw new TypeError("upstreamHealthPath must be an absolute path without whitespace");
+  }
+  if (!Number.isFinite(healthTimeoutMs) || healthTimeoutMs <= 0) throw new TypeError("healthTimeoutMs must be a positive number");
+  if (!Number.isFinite(upstreamTimeoutMs) || upstreamTimeoutMs <= 0) throw new TypeError("upstreamTimeoutMs must be a positive number");
   if (!rateLimit || !Number.isFinite(rateLimit.max) || rateLimit.max <= 0 || !Number.isFinite(rateLimit.windowMs) || rateLimit.windowMs <= 0) {
     throw new TypeError("rateLimit.max and rateLimit.windowMs must be positive numbers");
   }
@@ -72,9 +84,29 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
 
   const requestHandler = async (req, res) => {
     const url = new URL(req.url, "http://ingress.local");
-    if (req.method === "GET" && url.pathname === "/healthz") {
+    if (req.method === "GET" && url.pathname === "/livez") {
+      // Liveness: this process is up. Deliberately does NOT probe upstream.
       res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ status: "ok", service: "ingress" }));
+      return res.end(JSON.stringify({ status: "ok", service: "ingress", liveness: true }));
+    }
+    if (req.method === "GET" && url.pathname === "/healthz") {
+      // Readiness: probe the real upstream daemon before advertising ready.
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), healthTimeoutMs);
+      try {
+        const up = await fetchImpl(`http://${upstreamHostForUrl}:${upstreamPort}${upstreamHealthPath}`, { method: "GET", signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!up.ok) {
+          res.writeHead(502, { "Content-Type": "application/json" });
+          return res.end(JSON.stringify({ status: "degraded", service: "ingress", ready: false, reason: "upstream_unhealthy", upstreamStatus: up.status }));
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ status: "ok", service: "ingress", ready: true, upstream: true }));
+      } catch {
+        clearTimeout(timer);
+        res.writeHead(503, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ status: "degraded", service: "ingress", ready: false, reason: "upstream_unreachable" }));
+      }
     }
     if (rateLimited(req.socket.remoteAddress ?? "unknown")) {
       res.writeHead(429, { "Content-Type": "application/json" });
@@ -102,17 +134,33 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       chunks.push(c);
     }
     const body = chunks.length ? Buffer.concat(chunks) : undefined;
+    // Upstream timeout bounds the fetch until response headers arrive
+    // (parity with the Worker), then clears so streaming/SSE bodies are
+    // never aborted mid-stream. A client disconnect before headers also
+    // aborts the pending upstream request instead of leaving it running.
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), upstreamTimeoutMs);
+    const onClientClose = () => ctrl.abort();
+    res.once("close", onClientClose);
     let up;
     try {
       up = await fetchImpl(`http://${upstreamHostForUrl}:${upstreamPort}${url.pathname}${url.search}`, {
         method: req.method,
         headers: { "content-type": req.headers["content-type"] ?? "application/json" },
         body: ["GET", "HEAD"].includes(req.method) ? undefined : body,
+        signal: ctrl.signal,
       });
     } catch {
-      res.writeHead(502, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: "upstream_unavailable" }));
+      clearTimeout(timer);
+      res.off("close", onClientClose);
+      if (!res.writableEnded) {
+        res.writeHead(502, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: "upstream_unavailable" }));
+      }
+      return;
     }
+    clearTimeout(timer);
+    res.off("close", onClientClose);
     // Stream the upstream response instead of buffering it whole: SSE and
     // other long-lived/chunked daemon responses must reach the client as
     // they are produced, not after the daemon finishes.
@@ -160,7 +208,10 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       socket.destroy();
       return;
     }
+    // Bound only the CONNECT phase; the established tunnel may idle forever.
+    const connectTimer = setTimeout(() => upstream.destroy(), upstreamTimeoutMs);
     const upstream = netConnect(upstreamPort, upstreamHost, () => {
+      clearTimeout(connectTimer);
       const requestHead = Buffer.from(
         `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n` +
         Object.entries(req.headers).map(([k, v]) => `${k}: ${v}`).join("\r\n") +
@@ -173,7 +224,7 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       socket.pipe(upstream);
       upstream.pipe(socket);
     });
-    upstream.on("error", () => socket.destroy());
+    upstream.on("error", () => { clearTimeout(connectTimer); socket.destroy(); });
     socket.on("error", () => upstream.destroy());
   });
 

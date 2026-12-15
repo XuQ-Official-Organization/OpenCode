@@ -88,6 +88,78 @@ export function buildDnsPlan({ hostname, tunnelId } = {}) {
 }
 
 /**
+ * Edge rate-limit plan (§7 B7): the deployable configuration for distributed
+ * enforcement. Two layers, both generated (pure — applying either is a gated
+ * G3 live write):
+ *  1. Workers `ratelimits` binding (EDGE_RATE_LIMITER) consumed by the
+ *     ingress Worker — enforces at the serving edge location per client IP.
+ *  2. Zone http_ratelimit ruleset — account-global per-IP enforcement once a
+ *     zone exists (health/liveness exempt; auth paths stricter).
+ * The Worker's isolate-local Map remains only a bounded fallback when no
+ * binding is configured and is never distributed protection.
+ */
+const RATELIMIT_NAMESPACE_IDS = { staging: 1001, production: 1002 };
+export function buildRateLimitPlan({ environment, globalLimitPerMinute = 120, authLimitPerMinute = 10, periodSeconds = 60 } = {}) {
+  const errors = [];
+  if (!Object.hasOwn(RATELIMIT_NAMESPACE_IDS, environment ?? "")) {
+    errors.push(`environment must be "staging" or "production" (got ${environment})`);
+  }
+  if (!Number.isInteger(globalLimitPerMinute) || globalLimitPerMinute <= 0) errors.push("globalLimitPerMinute must be a positive integer");
+  if (!Number.isInteger(authLimitPerMinute) || authLimitPerMinute <= 0) errors.push("authLimitPerMinute must be a positive integer");
+  if (Number.isInteger(globalLimitPerMinute) && Number.isInteger(authLimitPerMinute) && authLimitPerMinute >= globalLimitPerMinute) {
+    errors.push("authLimitPerMinute must be stricter (lower) than globalLimitPerMinute");
+  }
+  if (periodSeconds !== 10 && periodSeconds !== 60) errors.push("periodSeconds must be 10 or 60 (Workers ratelimits binding constraint)");
+  if (errors.length > 0) return { ok: false, errors };
+  const namespaceId = RATELIMIT_NAMESPACE_IDS[environment];
+  return {
+    ok: true,
+    environment,
+    gated: true,
+    workerBinding: {
+      binding: "EDGE_RATE_LIMITER",
+      namespace_id: namespaceId,
+      simple: { limit: globalLimitPerMinute, period: periodSeconds },
+    },
+    wranglerToml: [
+      "[[ratelimits]]",
+      'name = "EDGE_RATE_LIMITER"',
+      `namespace_id = "${namespaceId}"`,
+      "[ratelimits.simple]",
+      `limit = ${globalLimitPerMinute}`,
+      `period = ${periodSeconds}`,
+    ].join("\n"),
+    zoneRuleset: {
+      phase: "http_ratelimit",
+      name: `opencode-rate-limit-${environment}`,
+      rules: [
+        {
+          action: "allow",
+          expression: '(http.request.uri.path == "/healthz" or http.request.uri.path == "/livez")',
+          description: "Health/liveness probes exempt",
+        },
+        {
+          action: "block",
+          expression: `(http.request.count.by("cf.connecting_ip", 60) > ${authLimitPerMinute} and http.request.uri.path matches "^/api/auth")`,
+          description: `Auth endpoints: ${authLimitPerMinute} req/min per IP`,
+        },
+        {
+          action: "block",
+          expression: `(http.request.count.by("cf.connecting_ip", 60) > ${globalLimitPerMinute})`,
+          description: `Global: ${globalLimitPerMinute} req/min per IP`,
+        },
+      ],
+    },
+    notes: [
+      "Apply at G3/G6 with explicit approval only; confirm namespace_id uniqueness in the account before deploying.",
+      "The binding enforces at the serving edge location; the zone ruleset is the account-global per-IP layer once a zone exists.",
+      "Without the binding the Worker falls back to a per-isolate limiter (best-effort backstop, never distributed protection).",
+      "Rollback: remove the [[ratelimits]] binding and redeploy the previous Worker version; delete the zone ruleset by its generated name only.",
+    ],
+  };
+}
+
+/**
  * OpenTunnel plan descriptor. Hosted mode = vendor relay dependency (terms
  * verified at G3); self-hosted requires the user's own qualified host +
  * MySQL-compatible DB (env names only — values never embedded).

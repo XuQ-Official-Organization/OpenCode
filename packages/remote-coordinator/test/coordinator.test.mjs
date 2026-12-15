@@ -49,10 +49,24 @@ test("registry validation and eligibility", () => {
 });
 
 test("independence requires no shared account/region/host", () => {
-  assert.equal(areIndependent(rec(), rec({ id: "p2", account: "acc-b", region: "us", hostId: "h2" })), true);
+  const full = (over = {}) => rec({ networkPath: "net-a", storageSystem: "store-a", ...over });
+  assert.equal(areIndependent(full(), full({ id: "p2", account: "acc-b", region: "us", hostId: "h2", networkPath: "net-b", storageSystem: "store-b" })), true);
   assert.equal(areIndependent(rec(), rec({ id: "p2" })), false); // same account
   assert.equal(areIndependent(rec(), rec({ id: "p2", account: "acc-b", hostId: "h2" })), false); // same region
   assert.equal(areIndependent(rec(), rec()), false); // same id
+});
+
+test("independence fails closed on missing/empty failure-domain evidence (§7 B4)", () => {
+  const full = (over = {}) => rec({ networkPath: "net-a", storageSystem: "store-a", ...over });
+  const peer = { id: "p2", account: "acc-b", region: "us", hostId: "h2", networkPath: "net-b", storageSystem: "store-b" };
+  assert.equal(areIndependent(full(), rec({ id: "p2", account: "acc-b", region: "us", hostId: "h2" })), false); // peer missing network/storage evidence
+  assert.equal(areIndependent(rec(full()), rec({ ...peer, networkPath: undefined })), false);
+  assert.equal(areIndependent(full(), full({ ...peer, storageSystem: "" })), false); // empty = unknown
+  assert.equal(areIndependent(full(), full({ ...peer, networkPath: "net-a" })), false); // shared network path
+  assert.equal(areIndependent(full(), full({ ...peer, storageSystem: "store-a" })), false); // shared storage
+  assert.equal(areIndependent(null, full(peer)), false);
+  assert.equal(areIndependent(full(), undefined), false);
+  assert.equal(areIndependent(full({ hostId: undefined }), full(peer)), false);
 });
 
 // ---------- scheduler (WS-05) ----------
@@ -110,6 +124,33 @@ test("promotion allowed only with full layered proof", () => {
   assert.equal(host.allowed, true);
   const noSnap = evaluatePromotion({ guardProof: true, ingressRevoked: true, epochIncremented: true });
   assert.equal(noSnap.allowed, false);
+});
+
+test("promotion freshness: stale/future/missing proof timestamps fail closed when freshness requested (§7 B3)", () => {
+  const NOW = 1_700_001_000_000;
+  const fresh = {
+    guardProof: true, guardProofAt: NOW - 1_000,
+    ingressRevoked: true, ingressRevokedAt: NOW - 500,
+    epochIncremented: true, epochIncrementedAt: NOW,
+    snapshotVerified: true, snapshotVerifiedAt: NOW - 2_000,
+  };
+  const opts = { now: NOW, maxProofAgeMs: 60_000 };
+  assert.equal(evaluatePromotion(fresh, opts).allowed, true);
+  // Stale guard attestation replayed into a later decision: denied.
+  assert.equal(evaluatePromotion({ ...fresh, guardProofAt: NOW - 120_000 }, opts).allowed, false);
+  // Any single stale relied-upon proof blocks promotion.
+  assert.equal(evaluatePromotion({ ...fresh, snapshotVerifiedAt: NOW - 61_000 }, opts).allowed, false);
+  // Future-dated proofs are not fresh.
+  assert.equal(evaluatePromotion({ ...fresh, epochIncrementedAt: NOW + 1 }, opts).allowed, false);
+  // Freshness requested but timestamps absent: denied.
+  const noTs = { guardProof: true, ingressRevoked: true, epochIncremented: true, snapshotVerified: true };
+  assert.equal(evaluatePromotion(noTs, opts).allowed, false);
+  // Timestamps present but window/options malformed: denied.
+  assert.equal(evaluatePromotion(fresh, { now: NOW }).allowed, false);
+  assert.equal(evaluatePromotion(fresh, { maxProofAgeMs: 60_000 }).allowed, false);
+  assert.equal(evaluatePromotion({ ...fresh, guardProofAt: "now" }, opts).allowed, false);
+  // hostProof path: fresh host proof satisfies inability even if guard stale.
+  assert.equal(evaluatePromotion({ ...fresh, hostProof: true, hostProofAt: NOW - 10, guardProofAt: NOW - 999_999 }, opts).allowed, true);
 });
 
 test("promotion: truthy non-boolean proofs and malformed input fail closed (fencing hardening)", () => {
@@ -250,6 +291,40 @@ test("revoked worker cannot claim leases", () => {
   l.validateAndAuthorize("t1", T);
   assert.equal(l.revokeWorker("w-bad", T + 1).ok, true);
   assert.equal(l.acquireLease("t1", "w-bad", "L", 60_000, T + 2).ok, false);
+  l.close();
+});
+
+test("acquireLease: missing worker cannot claim (nullable-subquery fail-open regression)", () => {
+  const l = freshLedger();
+  mkTask(l);
+  l.validateAndAuthorize("t1", T);
+  // "w-ghost" was never enrolled. The old subquery
+  // "(SELECT revoked_at FROM workers WHERE worker_id=?) IS NULL" evaluated
+  // NULL → TRUE for a nonexistent worker, allowing ANY id to claim.
+  assert.equal(l.acquireLease("t1", "w-ghost", "L-ghost", 60_000, T + 2).ok, false);
+  assert.equal(l.getTask("t1").state, "SCHEDULED");
+  assert.equal(l.getTask("t1").lease_id, null);
+  // Status of the real worker still works.
+  assert.equal(l.acquireLease("t1", "w-primary", "L-ok", 60_000, T + 3).ok, true);
+  l.close();
+});
+
+test("lease-expiry: expired lease cannot checkpoint, complete, or startRunning (sweep not run)", () => {
+  const l = freshLedger();
+  mkTask(l);
+  l.validateAndAuthorize("t1", T);
+  assert.equal(l.acquireLease("t1", "w-primary", "L1", 1_000, T).ok, true);
+  const expired = T + 2_000; // lease_expires_at = T+1000, now strictly past
+  // Expired (1ms past) lease must not mutate even without expireLeases().
+  assert.equal(l.checkpoint("t1", "L1", "w-primary", "cp://late", expired).ok, false);
+  assert.equal(l.complete("t1", "L1", "w-primary", "res://late", expired).ok, false);
+  if (typeof l.startRunning === "function") {
+    // If startRunning exists and guards expiry, it must also refuse.
+    // (If it currently lacks the guard, the assertion documents the bug and
+    // the fix below enforces expiry in #fencedWrite / startRunning.)
+    assert.equal(l.startRunning("t1", "L1", "w-primary", expired).ok, false);
+  }
+  assert.equal(l.getTask("t1").state, "LEASED");
   l.close();
 });
 

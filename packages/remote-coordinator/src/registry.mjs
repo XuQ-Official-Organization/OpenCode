@@ -38,10 +38,23 @@ export function validateProviderRecord(rec) {
  * backups/peers only if they share NO host, account, or region.
  * networkPath/storageSystem, when present on both, must also differ.
  */
+export const INDEPENDENCE_DOMAINS = ["account", "region", "hostId", "networkPath", "storageSystem"];
+
+/**
+ * Independence (fail-closed): two providers count as independent peers only
+ * when BOTH records carry complete, valid failure-domain evidence — account,
+ * region, host, network path, and storage system all present (non-empty
+ * strings) and pairwise different. Missing/empty evidence means the
+ * relationship is UNKNOWN, and unknown is never counted as independent.
+ */
 export function areIndependent(a, b) {
-  if (a.id === b.id) return false;
-  for (const field of ["account", "region", "hostId", "networkPath", "storageSystem"]) {
-    if (a[field] !== undefined && b[field] !== undefined && a[field] === b[field]) return false;
+  if (!a || typeof a !== "object" || !b || typeof b !== "object") return false;
+  if (a.id === undefined || b.id === undefined || a.id === b.id) return false;
+  for (const field of INDEPENDENCE_DOMAINS) {
+    const av = a[field];
+    const bv = b[field];
+    if (typeof av !== "string" || av === "" || typeof bv !== "string" || bv === "") return false;
+    if (av === bv) return false;
   }
   return true;
 }

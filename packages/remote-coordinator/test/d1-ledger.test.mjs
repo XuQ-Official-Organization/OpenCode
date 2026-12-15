@@ -61,6 +61,28 @@ test("D1Ledger: idempotent create + exactly one CAS claimant", async () => {
   assert.equal(c2.ok, false);
 });
 
+test("D1Ledger: missing worker cannot claim lease (nullable-subquery fail-open regression)", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask(), T);
+  await l.validateAndAuthorize("t1", T);
+  // "w-ghost" never enrolled → must fail (old subquery NULL IS NULL → true).
+  assert.equal((await l.acquireLease("t1", "w-ghost", "L-ghost", 60_000, T + 2)).ok, false);
+  assert.equal((await l.getTask("t1")).state, "SCHEDULED");
+  assert.equal((await l.getTask("t1")).lease_id, null);
+  assert.equal((await l.acquireLease("t1", "w-primary", "L-ok", 60_000, T + 3)).ok, true);
+});
+
+test("D1Ledger: expired lease cannot mutate task without sweep", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask(), T);
+  await l.validateAndAuthorize("t1", T);
+  assert.equal((await l.acquireLease("t1", "w-primary", "L1", 1_000, T)).ok, true);
+  const expired = T + 2_000; // lease expired at T+1000
+  assert.equal((await l.checkpoint("t1", "L1", "w-primary", "cp://late", expired)).ok, false);
+  assert.equal((await l.complete("t1", "L1", "w-primary", "res://late", expired)).ok, false);
+  assert.equal((await l.getTask("t1")).state, "LEASED");
+});
+
 test("D1Ledger: sensitive op (push) gated by one-time approval", async () => {
   const l = await freshD1Ledger();
   await l.createTask(mkTask({ operation: "push" }), T);

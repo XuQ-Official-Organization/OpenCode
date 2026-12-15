@@ -55,7 +55,12 @@ export function createR2Adapter({ accountId, bucket, accessKeyId, secretAccessKe
     throw new TypeError("R2 adapter requires accountId, bucket, accessKeyId, secretAccessKey (inject via secret store)");
   }
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("R2 adapter timeoutMs must be a positive number");
-  const keyUrl = (key) => `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key.split("/").map(encodeURIComponent).join("/")}`;
+  // Strict RFC 3986 segment encoding for SigV4 canonical URIs: only
+  // unreserved characters (A-Za-z0-9 - _ . ~) pass through; encodeURIComponent
+  // additionally leaves ! * ' ( ) unescaped, which S3 canonicalization
+  // requires percent-encoded — encode those too (uppercase hex).
+  const encodeSegment = (seg) => encodeURIComponent(seg).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  const keyUrl = (key) => `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key.split("/").map(encodeSegment).join("/")}`;
 
   async function send(method, key, body = Buffer.alloc(0), consume = null) {
     const url = keyUrl(key);

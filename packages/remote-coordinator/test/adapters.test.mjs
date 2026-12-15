@@ -74,6 +74,28 @@ test("R2 SigV4 signer: deterministic signature, canonical format for fixed input
   assert.equal(a.headers["x-amz-date"], "20261215T000000Z");
 });
 
+test("R2 SigV4: canonical request pins special-character key encoding and payload hash (§7 B8)", async () => {
+  // Drive the adapter with a hostile key shape and capture what was signed.
+  const seen = [];
+  const fakeFetch = async (url, init) => {
+    seen.push({ url, init });
+    return { ok: true, status: 200, headers: new Map(), text: async () => "" };
+  };
+  const r2 = createR2Adapter({ accountId: "acc123", bucket: "backups", accessKeyId: "AK", secretAccessKey: "SK", fetchImpl: fakeFetch });
+  await r2.putObject("dir a/b+c!d'e(f)*g.enc", Buffer.from("ciphertext"));
+  const url = seen[0].url;
+  // Space, +, !, ', (, ) must be percent-encoded; "/" separators preserved.
+  assert.match(url, /\/backups\/dir%20a\/b%2Bc%21d%27e%28f%29%2Ag\.enc$/);
+  // Recompute the canonical-request shape from the actual request URL/headers.
+  const signed = signR2Request({ method: "PUT", url, body: Buffer.from("ciphertext"), accessKeyId: "AK", secretAccessKey: "SK", now: new Date(seen[0].init.headers["x-amz-date"].replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, "$1-$2-$3T$4:$5:$6.000Z")) });
+  assert.equal(signed.canonicalRequest.split("\n")[1], new URL(url).pathname);
+  assert.match(signed.canonicalRequest, /x-amz-content-sha256:[a-f0-9]{64}/);
+  assert.equal(signed.headers.Authorization.includes("SignedHeaders=host;x-amz-content-sha256;x-amz-date"), true);
+  // sha256("ciphertext") payload hash is the canonical request's last line.
+  const { createHash } = await import("node:crypto");
+  assert.equal(signed.canonicalRequest.split("\n").at(-1), createHash("sha256").update("ciphertext").digest("hex"));
+});
+
 test("R2 adapter: PUT signs and sends bytes; 404 GET maps to null; errors typed", async () => {
   const seen = [];
   const fakeFetch = async (url, init) => {

@@ -24,7 +24,14 @@ test("worker: /healthz probes real upstream; missing/wrong auth 401; authorized 
   // Audit 7.1: health reflects actual upstream, not "worker handler is running".
   const health = await handleRequest(new Request("https://ing.example/healthz"), env, fakeFetch);
   assert.equal(health.status, 200);
-  assert.equal((await health.json()).status, "ok");
+  const hj = await health.json();
+  assert.equal(hj.status, "ok");
+  assert.equal(hj.ready, true);
+
+  // Liveness never probes upstream and needs no origin configured (§7 B5).
+  const live = await handleRequest(new Request("https://ing.example/livez"), {}, async () => { throw new Error("must not be called"); });
+  assert.equal(live.status, 200);
+  assert.equal((await live.json()).liveness, true);
 
   const noauth = await handleRequest(new Request("https://ing.example/api/info"), env, fakeFetch);
   assert.equal(noauth.status, 401);
@@ -87,6 +94,24 @@ function fakeR2() {
     async deleteObject(key) { store.delete(key); return { ok: true }; },
   };
 }
+
+test("worker: edge rate-limit binding enforced when configured; binding error falls back to bounded isolate limiter (§7 B7)", async () => {
+  const req = (ip) => new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer tok", "cf-connecting-ip": ip } });
+  const okFetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
+  // Binding denies → 429 before auth/upstream.
+  let upstreamCalls = 0;
+  const denied = await handleRequest(req("203.0.113.1"), { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal", EDGE_RATE_LIMITER: { limit: async () => ({ success: false }) } }, async (...a) => { upstreamCalls++; return okFetch(...a); });
+  assert.equal(denied.status, 429);
+  assert.equal(upstreamCalls, 0);
+  // Binding allows → proxied normally.
+  const allowed = await handleRequest(req("203.0.113.2"), { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal", EDGE_RATE_LIMITER: { limit: async () => ({ success: true }) } }, okFetch);
+  assert.equal(allowed.status, 200);
+  // Binding throws → bounded isolate fallback (max 1): first passes, second 429, never fail-open.
+  const throwing = { limit: async () => { throw new Error("binding down"); } };
+  const env = { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal", EDGE_RATE_LIMITER: throwing, RATE_LIMIT_MAX: "1" };
+  assert.equal((await handleRequest(req("203.0.113.3"), env, okFetch)).status, 200);
+  assert.equal((await handleRequest(req("203.0.113.3"), env, okFetch)).status, 429);
+});
 
 test("backupToR2/restoreFromR2: ciphertext-only roundtrip with integrity verification", async () => {
   const dir = mkdtempSync(join(tmpdir(), "r2bk-"));

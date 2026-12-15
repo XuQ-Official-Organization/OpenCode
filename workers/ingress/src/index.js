@@ -97,11 +97,15 @@ function originPolicyViolation(request, env) {
 export async function handleRequest(request, env = {}, fetchImpl = fetch) {
   const url = new URL(request.url);
 
-  // /healthz FIRST (before auth/rate-limit): liveness probes must not need
-  // credentials, but the probe still verifies the real upstream so an
-  // unauthenticated 200 never masks a dead daemon.
+  // Health contract (§7 B5): GET /livez = Worker liveness only (never probes
+  // upstream). GET /healthz = readiness: probes the real upstream and only
+  // reports ok/ready when the daemon responds — an unauthenticated 200 never
+  // masks a dead daemon. Both precede auth/rate-limit (probe traffic).
+  if (request.method === "GET" && url.pathname === "/livez") {
+    return json({ status: "ok", liveness: true, service: "opencode-ingress-worker" });
+  }
   if (request.method === "GET" && url.pathname === "/healthz") {
-    if (!env.ORIGIN_URL) return json({ status: "degraded", reason: "origin_not_configured", service: "opencode-ingress-worker" }, 503);
+    if (!env.ORIGIN_URL) return json({ status: "degraded", ready: false, reason: "origin_not_configured", service: "opencode-ingress-worker" }, 503);
     const origin = env.ORIGIN_URL.replace(/\/$/, "");
     const healthPath = env.ORIGIN_HEALTH_PATH ?? "/api/info";
     const timeoutMs = positiveNumber(env.UPSTREAM_TIMEOUT_MS ?? 5_000, 5_000);
@@ -110,15 +114,33 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       const up = await fetchImpl(origin + healthPath, { method: "GET", signal: ctrl.signal, redirect: "manual" });
       clearTimeout(timer);
-      if (!up.ok) return json({ status: "degraded", reason: "upstream_unhealthy", upstreamStatus: up.status, service: "opencode-ingress-worker" }, 502);
-      return json({ status: "ok", upstream: true, service: "opencode-ingress-worker" });
+      if (!up.ok) return json({ status: "degraded", ready: false, reason: "upstream_unhealthy", upstreamStatus: up.status, service: "opencode-ingress-worker" }, 502);
+      return json({ status: "ok", ready: true, upstream: true, service: "opencode-ingress-worker" });
     } catch (e) {
-      return json({ status: "degraded", reason: "upstream_unreachable", service: "opencode-ingress-worker" }, 502);
+      return json({ status: "degraded", ready: false, reason: "upstream_unreachable", service: "opencode-ingress-worker" }, 502);
     }
   }
 
   const clientKey = request.headers.get("cf-connecting-ip") ?? "unknown";
-  if (rateLimited(clientKey, { max: positiveNumber(env.RATE_LIMIT_MAX ?? 120, 120) })) {
+  // Rate limiting (§7 B7): when the edge binding is configured it is the
+  // enforcement layer (with the zone http_ratelimit ruleset from
+  // buildRateLimitPlan as the account-global layer). The isolate-local Map
+  // below is ONLY a best-effort backstop for when no binding is configured
+  // (e.g. local tests) — it is per-isolate and is never claimed as
+  // distributed protection. A binding error falls back to the bounded
+  // isolate limiter rather than failing open.
+  let limited = false;
+  if (env.EDGE_RATE_LIMITER && typeof env.EDGE_RATE_LIMITER.limit === "function") {
+    try {
+      const verdict = await env.EDGE_RATE_LIMITER.limit({ key: clientKey });
+      limited = !verdict?.success;
+    } catch {
+      limited = rateLimited(clientKey, { max: positiveNumber(env.RATE_LIMIT_MAX ?? 120, 120) });
+    }
+  } else {
+    limited = rateLimited(clientKey, { max: positiveNumber(env.RATE_LIMIT_MAX ?? 120, 120) });
+  }
+  if (limited) {
     return json({ error: "rate_limited" }, 429);
   }
 
