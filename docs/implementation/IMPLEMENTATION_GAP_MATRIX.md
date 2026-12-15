@@ -79,3 +79,41 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 - [x] CI remote-verified (WS-15) — GitHub check run `test` completed/success on PR #6 head `f4cda106` (Actions run 49496920980, 2026-12-15T08:24:01Z, verified via API); local rehearsal runner `bin/staging-rehearsal.mjs` PASS (suite + CLI scenarios). Note: each new head re-triggers CI
 - [ ] Security review — partial (redaction/auth tests); independent review pending
 - [ ] Staging verification / production approval / deployment / post-deploy — G3–G6, not authorized
+
+
+## Canonical master-prompt workstream checklist (30) — mapped
+
+| # | Workstream | Status (evidence) | Blocker/gate |
+|---|---|---|---|
+| 1 | Architecture reconciliation | PARTIAL (this doc + matrix) | none |
+| 2 | Repository integration plan | PARTIAL (`ARCHITECTURE_RECONCILIATION_AND_INTEGRATION_PLAN.md`, conflict-aware, no-merge) | none |
+| 3 | GitHub source implementation | PARTIAL (L2-L3local, CI green) | real-provider/runtime gates |
+| 4 | GitHub App authentication | PARTIAL (RS256 JWT + real exchange code L2; no live App key) | C3/G3 |
+| 5 | Credential broker | PARTIAL (server-side approval+atomic consume, replay denied) L2 | C3/G3 |
+| 6 | Durable task ledger | PARTIAL (SQLite L3local, D1 adapter L2) | real D1 L3 |
+| 7 | SQLite session ownership | PARTIAL (single-writer guards/restore rules) L2 | real daemon G2 |
+| 8 | D1 implementation | PARTIAL (adapter+migration+parity tests) L2 | CF `auxqent@gmail.com` + staging |
+| 9 | R2 implementation | PARTIAL (encrypted upload/download/verify code) L2 | staging |
+| 10 | Worker ingress | PARTIAL (auth/healthz-probes-upstream/1MiB cap/WS pass-through code) L2 | staging |
+| 11 | Tunnel configuration | PARTIAL (config generator targets ingress :8080, refuses :4096) L1-L2 | staging node+CF |
+| 12 | DNS and stable endpoint | NOT IMPLEMENTED | domain decision + CF auth |
+| 13 | OpenCode runtime | NOT IMPLEMENTED (real pinned Linux daemon) | G2 node |
+| 14 | Supervisor | PARTIAL (preflight sha256, STARTING->ready probe, restart budget) L2 | real daemon G2 |
+| 15 | Scheduler | PARTIAL L2 | live feeds |
+| 16 | Provider registry | PARTIAL L2 | live feeds |
+| 17 | Provider qualification | PARTIAL (compute.mjs measured qualification) L2 | real node reports |
+| 18 | Fencing | PARTIAL (epoch CAS + evaluator; host-proof missing) L2 | G2 host proof |
+| 19 | Backup and restore | PARTIAL (encrypted+verified local; remote wiring L2) | staging |
+| 20 | Monitoring | PARTIAL (fail-closed/quotaTrend) L2 | live probers |
+| 21 | Quota enforcement | PARTIAL L2 | live quota |
+| 22 | Security | PARTIAL (auth/redaction/bounds/replay guards; review pending) | indep. review+staging |
+| 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
+| 24 | CI | VERIFIED (PR #6 head green; local 75 pass) | keep green per head |
+| 25 | Local integration tests | VERIFIED (75 pass, composed stack/ingress/backup) | — |
+| 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
+| 27 | Production readiness | NOT IMPLEMENTED | staging+review |
+| 28 | Deployment | NOT IMPLEMENTED | explicit approval |
+| 29 | Post-deployment verification | NOT IMPLEMENTED | deploy |
+| 30 | Operational documentation | PARTIAL (runbook/onboarding/blueprint/matrix/reconciliation) | live ops evidence |
+
+Source-of-truth reconciliation: see `docs/implementation/ARCHITECTURE_RECONCILIATION_AND_INTEGRATION_PLAN.md`.
