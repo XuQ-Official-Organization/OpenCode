@@ -34,18 +34,22 @@ export function validateProviderRecord(rec) {
 }
 
 /**
- * Independence rule (Selection doc §4): two providers count as independent
- * backups/peers only if they share NO host, account, or region.
- * networkPath/storageSystem, when present on both, must also differ.
+ * Independence rule (Selection doc §4 + Master Prompt §5.4): two providers
+ * count as independent backups/peers only if validated failure-domain
+ * evidence shows they share NO account, region, host, network path, storage
+ * system, or control plane, and no upstream dependency.
  */
-export const INDEPENDENCE_DOMAINS = ["account", "region", "hostId", "networkPath", "storageSystem"];
+export const INDEPENDENCE_DOMAINS = ["account", "region", "hostId", "networkPath", "storageSystem", "controlPlane"];
 
 /**
  * Independence (fail-closed): two providers count as independent peers only
  * when BOTH records carry complete, valid failure-domain evidence — account,
- * region, host, network path, and storage system all present (non-empty
- * strings) and pairwise different. Missing/empty evidence means the
- * relationship is UNKNOWN, and unknown is never counted as independent.
+ * region, host, network path, storage system, and control plane all present
+ * (non-empty strings) and pairwise different, plus upstreamDependencies
+ * present on both as arrays of non-empty strings with NO shared entry (an
+ * explicitly empty array asserts "no upstream dependencies" and is disjoint
+ * with any other set). Missing/malformed evidence means the relationship is
+ * UNKNOWN, and unknown is never counted as independent.
  */
 export function areIndependent(a, b) {
   if (!a || typeof a !== "object" || !b || typeof b !== "object") return false;
@@ -55,6 +59,17 @@ export function areIndependent(a, b) {
     const bv = b[field];
     if (typeof av !== "string" || av === "" || typeof bv !== "string" || bv === "") return false;
     if (av === bv) return false;
+  }
+  const ua = a.upstreamDependencies;
+  const ub = b.upstreamDependencies;
+  if (!Array.isArray(ua) || !Array.isArray(ub)) return false;
+  const seen = new Set();
+  for (const d of ua) {
+    if (typeof d !== "string" || d.trim() === "") return false;
+    seen.add(d);
+  }
+  for (const d of ub) {
+    if (typeof d !== "string" || d.trim() === "" || seen.has(d)) return false;
   }
   return true;
 }

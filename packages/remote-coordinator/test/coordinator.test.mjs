@@ -49,15 +49,15 @@ test("registry validation and eligibility", () => {
 });
 
 test("independence requires no shared account/region/host", () => {
-  const full = (over = {}) => rec({ networkPath: "net-a", storageSystem: "store-a", ...over });
-  assert.equal(areIndependent(full(), full({ id: "p2", account: "acc-b", region: "us", hostId: "h2", networkPath: "net-b", storageSystem: "store-b" })), true);
+  const full = (over = {}) => rec({ networkPath: "net-a", storageSystem: "store-a", controlPlane: "cp-a", upstreamDependencies: ["up-a1"], ...over });
+  assert.equal(areIndependent(full(), full({ id: "p2", account: "acc-b", region: "us", hostId: "h2", networkPath: "net-b", storageSystem: "store-b", controlPlane: "cp-b", upstreamDependencies: ["up-b1"] })), true);
   assert.equal(areIndependent(rec(), rec({ id: "p2" })), false); // same account
   assert.equal(areIndependent(rec(), rec({ id: "p2", account: "acc-b", hostId: "h2" })), false); // same region
   assert.equal(areIndependent(rec(), rec()), false); // same id
 });
 
 test("independence fails closed on missing/empty failure-domain evidence (§7 B4)", () => {
-  const full = (over = {}) => rec({ networkPath: "net-a", storageSystem: "store-a", ...over });
+  const full = (over = {}) => rec({ networkPath: "net-a", storageSystem: "store-a", controlPlane: "cp-a", upstreamDependencies: ["up-a1"], ...over });
   const peer = { id: "p2", account: "acc-b", region: "us", hostId: "h2", networkPath: "net-b", storageSystem: "store-b" };
   assert.equal(areIndependent(full(), rec({ id: "p2", account: "acc-b", region: "us", hostId: "h2" })), false); // peer missing network/storage evidence
   assert.equal(areIndependent(rec(full()), rec({ ...peer, networkPath: undefined })), false);
@@ -67,6 +67,20 @@ test("independence fails closed on missing/empty failure-domain evidence (§7 B4
   assert.equal(areIndependent(null, full(peer)), false);
   assert.equal(areIndependent(full(), undefined), false);
   assert.equal(areIndependent(full({ hostId: undefined }), full(peer)), false);
+});
+
+test("independence requires disjoint control plane and upstream dependencies (§5.4)", () => {
+  const a = rec({ networkPath: "net-a", storageSystem: "store-a", controlPlane: "cp-a", upstreamDependencies: ["up-a1", "up-shared-base"] });
+  const peer = { id: "p2", account: "acc-b", region: "us", hostId: "h2", networkPath: "net-b", storageSystem: "store-b", controlPlane: "cp-b", upstreamDependencies: ["up-b1"] };
+  assert.equal(areIndependent(a, rec(peer)), true);
+  assert.equal(areIndependent(a, rec({ ...peer, controlPlane: undefined })), false); // missing control-plane evidence = unknown
+  assert.equal(areIndependent(a, rec({ ...peer, controlPlane: "cp-a" })), false); // shared control plane
+  assert.equal(areIndependent(a, rec({ ...peer, upstreamDependencies: undefined })), false); // missing upstream evidence = unknown
+  assert.equal(areIndependent(a, rec({ ...peer, upstreamDependencies: "up-b1" })), false); // malformed (non-array)
+  assert.equal(areIndependent(a, rec({ ...peer, upstreamDependencies: ["up-b1", "up-shared-base"] })), false); // one shared upstream dependency defeats independence
+  assert.equal(areIndependent(a, rec({ ...peer, upstreamDependencies: [""] })), false); // empty identifier = no evidence
+  assert.equal(areIndependent(a, rec({ ...peer, upstreamDependencies: [] })), true); // explicit empty is disjoint
+  assert.equal(areIndependent(rec({ ...a, upstreamDependencies: [] }), rec({ ...peer, upstreamDependencies: [] })), true);
 });
 
 // ---------- scheduler (WS-05) ----------
