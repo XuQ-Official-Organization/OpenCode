@@ -9,6 +9,7 @@
 // in tests, the real OpenCode daemon arrives at G2/G3).
 
 import { createServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import { connect as netConnect } from "node:net";
 import { createHash, timingSafeEqual } from "node:crypto";
 
@@ -19,7 +20,12 @@ function tokenEquals(provided, expected) {
   return timingSafeEqual(a, b);
 }
 
-export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", authToken, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch } = {}) {
+export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", authToken, tls = null, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch } = {}) {
+  // tls: { key, cert } (PEM strings/Buffers from the node's secret store).
+  // When provided, the public side terminates TLS here and forwards plain
+  // HTTP to the loopback daemon. Without tls the server is plain HTTP and
+  // MUST sit behind a tunnel/TLS terminator (validateEndpointConfig enforces
+  // https/wss at the endpoint level) — tests use both modes explicitly.
   if (!Number.isInteger(upstreamPort) || upstreamPort < 1) throw new TypeError("upstreamPort required");
   if (!authToken || typeof authToken !== "string") throw new TypeError("authToken required (inject via secret store)");
   const hits = new Map(); // ip -> [timestamps]
@@ -36,7 +42,7 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     return h.startsWith("Bearer ") && tokenEquals(h.slice(7), authToken);
   }
 
-  const server = createServer(async (req, res) => {
+  const requestHandler = async (req, res) => {
     const url = new URL(req.url, "http://ingress.local");
     if (req.method === "GET" && url.pathname === "/healthz") {
       res.writeHead(200, { "Content-Type": "application/json" });
@@ -67,7 +73,9 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       res.writeHead(502, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "upstream_unavailable", detail: String(e?.message ?? e) }));
     }
-  });
+  };
+
+  const server = tls ? createHttpsServer({ key: tls.key, cert: tls.cert }, requestHandler) : createServer(requestHandler);
 
   // WebSocket upgrade: auth first, then raw pipe to upstream (no HTTP parsing).
   server.on("upgrade", (req, socket) => {
