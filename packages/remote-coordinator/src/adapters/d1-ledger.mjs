@@ -1,0 +1,209 @@
+// D1-backed ledger (WS-06/WS-08): the same durable-ledger semantics as
+// ledger.mjs (SQLite) driven over the Cloudflare D1 adapter. Every write is
+// a single-statement CAS whose success is decided by meta.changes (D1 does
+// not roll back on zero-row UPDATEs — documented platform behavior).
+// Evidence: LEVEL 2 locally (tests run the identical SQL/CAS flows against a
+// local SQLite-backed D1 transport double). LEVEL 3 requires a real D1
+// database + credentials (G3); the atomicity/concurrency model must be
+// re-verified there (primary sessions for fencing reads, batch() = one
+// transaction). The session SQLite DB is NEVER stored in D1 — single-writer
+// invariant from the architecture is preserved.
+
+import { SCHEMA_STATEMENTS, SENSITIVE_OPERATIONS } from "../ledger.mjs";
+
+export class D1Ledger {
+  constructor(d1) {
+    if (!d1 || typeof d1.query !== "function" || typeof d1.batch !== "function") {
+      throw new TypeError("D1Ledger requires a D1 adapter with query/batch");
+    }
+    this.d1 = d1;
+  }
+
+  /** Apply schema (idempotent DDL, one batch transaction). */
+  async init() {
+    await this.d1.batch(SCHEMA_STATEMENTS.map((sql) => ({ sql })));
+    return { ok: true, statements: SCHEMA_STATEMENTS.length };
+  }
+
+  async #q(sql, params = []) {
+    return this.d1.query(sql, params);
+  }
+
+  async audit(at, actor, event, { taskId = null, workerId = null, epoch = null, detail = null } = {}) {
+    await this.#q(
+      "INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json) VALUES (?,?,?,?,?,?,?)",
+      [at, actor, event, taskId, workerId, epoch, detail ? JSON.stringify(detail) : null],
+    );
+  }
+
+  async enrollWorker({ workerId, providerId, kind, arch, now }) {
+    await this.#q(
+      "INSERT INTO workers (worker_id, provider_id, kind, arch, enrolled_at) VALUES (?,?,?,?,?)",
+      [workerId, providerId, kind, arch, now],
+    );
+    await this.audit(now, "coordinator", "worker.enroll", { workerId });
+    return { ok: true };
+  }
+
+  async revokeWorker(workerId, now) {
+    const { meta } = await this.#q("UPDATE workers SET revoked_at=? WHERE worker_id=? AND revoked_at IS NULL", [now, workerId]);
+    return { ok: meta?.changes === 1, changes: meta?.changes ?? 0 };
+  }
+
+  async getEpoch() {
+    const { results } = await this.#q("SELECT epoch, writer_worker_id, lease_expires_at FROM writer_epoch WHERE id=1");
+    return results[0] ?? null;
+  }
+
+  async createTask(t, now) {
+    await this.#q(
+      `INSERT INTO tasks (task_id, idempotency_key, repo_owner, repo_name, branch, base_commit,
+                           operation, state, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?, 'CREATED', ?, ?)
+       ON CONFLICT(idempotency_key) DO NOTHING`,
+      [t.taskId, t.idempotencyKey, t.repoOwner, t.repoName, t.branch, t.baseCommit, t.operation, now, now],
+    );
+    const { results } = await this.#q("SELECT task_id, state FROM tasks WHERE idempotency_key=?", [t.idempotencyKey]);
+    await this.audit(now, "coordinator", "task.create", { taskId: results[0].task_id, detail: { idempotencyKey: t.idempotencyKey } });
+    return { taskId: results[0].task_id, state: results[0].state };
+  }
+
+  async getTask(taskId) {
+    const { results } = await this.#q("SELECT * FROM tasks WHERE task_id=?", [taskId]);
+    return results[0] ?? null;
+  }
+
+  async validateAndAuthorize(taskId, now) {
+    const row = await this.getTask(taskId);
+    if (!row) return { ok: false };
+    const sensitive = SENSITIVE_OPERATIONS.has(row.operation);
+    const to = sensitive ? "PENDING_APPROVAL" : "SCHEDULED";
+    if (row.state === "CREATED") {
+      await this.#q("UPDATE tasks SET state='VALIDATED', updated_at=? WHERE task_id=?", [now, taskId]);
+    }
+    const cur = await this.getTask(taskId);
+    if (cur.state !== "VALIDATED") return { ok: false, state: cur.state };
+    await this.#q("UPDATE tasks SET state=?, updated_at=? WHERE task_id=?", [to, now, taskId]);
+    await this.audit(now, "coordinator", sensitive ? "task.pending_approval" : "task.authorized", { taskId });
+    return { ok: true, state: to, sensitive };
+  }
+
+  async requestApproval(taskId, approvalId, requestedBy, now) {
+    const row = await this.getTask(taskId);
+    if (!row) throw new Error("task not found");
+    await this.#q(
+      "INSERT INTO approvals (approval_id, task_id, operation, requested_by, requested_at) VALUES (?,?,?,?,?) ON CONFLICT(task_id, operation) DO NOTHING",
+      [approvalId, taskId, row.operation, requestedBy, now],
+    );
+    await this.audit(now, requestedBy, "approval.request", { taskId });
+    return { ok: true };
+  }
+
+  async decideApproval(approvalId, decision, decidedBy, now) {
+    const { meta } = await this.#q(
+      "UPDATE approvals SET decision=?, decided_by=?, decided_at=? WHERE approval_id=? AND decision IS NULL",
+      [decision, decidedBy, now, approvalId],
+    );
+    if (meta?.changes !== 1) return { ok: false, changes: 0 };
+    const { results } = await this.#q("SELECT task_id FROM approvals WHERE approval_id=?", [approvalId]);
+    const taskId = results[0].task_id;
+    await this.audit(now, decidedBy, "approval.decision", { taskId, detail: { decision } });
+    await this.#q(
+      "UPDATE tasks SET state=?, updated_at=? WHERE task_id=? AND state='PENDING_APPROVAL'",
+      [decision === "approved" ? "SCHEDULED" : "CANCELLED", now, taskId],
+    );
+    return { ok: true, changes: 1, taskId };
+  }
+
+  /** Atomic CAS claim — exactly one claimant observes meta.changes===1. */
+  async acquireLease(taskId, workerId, leaseId, ttlMs, now) {
+    const { meta } = await this.#q(
+      `UPDATE tasks SET state='LEASED', worker_id=?, lease_id=?, lease_expires_at=?,
+          heartbeat_at=?, fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1),
+          attempt_count=attempt_count+1, updated_at=?
+       WHERE task_id=? AND state='SCHEDULED'
+         AND (SELECT revoked_at FROM workers WHERE worker_id=?) IS NULL`,
+      [workerId, leaseId, now + ttlMs, now, now, taskId, workerId],
+    );
+    const ok = meta?.changes === 1;
+    await this.audit(now, workerId, ok ? "lease.acquire" : "lease.acquire_rejected", { taskId, workerId });
+    return { ok, changes: meta?.changes ?? 0 };
+  }
+
+  async renewLease(taskId, leaseId, workerId, ttlMs, now) {
+    const { meta } = await this.#q(
+      `UPDATE tasks SET lease_expires_at=?, heartbeat_at=?, updated_at=?
+       WHERE task_id=? AND lease_id=? AND worker_id=? AND state IN ('LEASED','RUNNING')
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)`,
+      [now + ttlMs, now, now, taskId, leaseId, workerId],
+    );
+    return { ok: meta?.changes === 1, changes: meta?.changes ?? 0 };
+  }
+
+  async #fenced(taskId, workerId, now, event, sql, params) {
+    const { meta } = await this.#q(sql, params);
+    const ok = meta?.changes === 1;
+    const ep = await this.getEpoch();
+    await this.audit(now, workerId, ok ? event : "fencing.reject", { taskId, workerId, epoch: ep?.epoch ?? null });
+    return { ok, changes: meta?.changes ?? 0 };
+  }
+
+  checkpoint(taskId, leaseId, workerId, ref, now) {
+    return this.#fenced(taskId, workerId, now, "task.checkpoint",
+      `UPDATE tasks SET state='CHECKPOINTED', checkpoint_ref=?, heartbeat_at=?, updated_at=?
+       WHERE task_id=? AND lease_id=? AND worker_id=?
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)`,
+      [ref, now, now, taskId, leaseId, workerId]);
+  }
+
+  complete(taskId, leaseId, workerId, resultRef, now) {
+    return this.#fenced(taskId, workerId, now, "task.complete",
+      `UPDATE tasks SET state='SUCCEEDED', result_ref=?, updated_at=?
+       WHERE task_id=? AND lease_id=? AND worker_id=?
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
+         AND state IN ('LEASED','RUNNING','CHECKPOINTED')`,
+      [resultRef, now, taskId, leaseId, workerId]);
+  }
+
+  startRunning(taskId, leaseId, workerId, now) {
+    return this.#fenced(taskId, workerId, now, "task.start",
+      `UPDATE tasks SET state='RUNNING', updated_at=?
+       WHERE task_id=? AND lease_id=? AND worker_id=? AND state='LEASED'
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)`,
+      [now, taskId, leaseId, workerId]);
+  }
+
+  async incrementEpoch(expectedEpoch, writerWorkerId, leaseExpiresAt, now) {
+    const { meta } = await this.#q(
+      "UPDATE writer_epoch SET epoch=epoch+1, writer_worker_id=?, lease_expires_at=?, updated_at=? WHERE id=1 AND epoch=?",
+      [writerWorkerId, leaseExpiresAt, now, expectedEpoch],
+    );
+    const ok = meta?.changes === 1;
+    if (ok) await this.audit(now, "coordinator", "fencing.increment", { workerId: writerWorkerId, epoch: expectedEpoch + 1 });
+    return { ok, changes: meta?.changes ?? 0, epoch: ok ? expectedEpoch + 1 : (await this.getEpoch())?.epoch };
+  }
+
+  async expireLeases(now) {
+    const { meta } = await this.#q(
+      `UPDATE tasks SET state=CASE WHEN attempt_count>=max_attempts THEN 'DEAD_LETTER' ELSE 'SCHEDULED' END,
+          worker_id=NULL, lease_id=NULL, lease_expires_at=NULL, updated_at=?
+       WHERE state IN ('LEASED','RUNNING') AND lease_expires_at < ?`,
+      [now, now],
+    );
+    if ((meta?.changes ?? 0) > 0) await this.audit(now, "coordinator", "lease.expire_sweep", { detail: { count: meta.changes } });
+    return { changes: meta?.changes ?? 0 };
+  }
+
+  async recordQuota(providerId, resource, used, limitValue, now) {
+    await this.#q(
+      "INSERT INTO quota_records (provider_id, resource, used, limit_value, recorded_at) VALUES (?,?,?,?,?) ON CONFLICT(provider_id, resource) DO UPDATE SET used=excluded.used, limit_value=excluded.limit_value, recorded_at=excluded.recorded_at",
+      [providerId, resource, used, limitValue, now],
+    );
+    return { ok: true };
+  }
+
+  async auditEvents(event) {
+    const { results } = await this.#q("SELECT * FROM audit_log WHERE event=? ORDER BY seq", [event]);
+    return results;
+  }
+}
