@@ -1,0 +1,124 @@
+// Authenticated peer-node store factory (WS-08/WS-13, §3.3) — the no-card
+// remote backup path (see docs/implementation/NO_R2_STORAGE_AND_BACKUP.md).
+// This factory builds the authenticated peer object that backupToPeer /
+// restoreFromPeer (src/adapters/backup-remote.mjs) require
+// ({ authenticated: true, peerId, putObject, getObject, headObject }),
+// backed by an injected transport. Identity binding and the
+// areIndependent failure-domain gate are enforced by backupToPeer itself;
+// this layer enforces authenticated transport construction, so an
+// unauthenticated peer cannot be built by accident.
+//
+// Authentication is fail-closed: a non-empty authHeader (supplied by the
+// caller from the secret store, never from chat) is required and presented
+// on every transport call. The header is never logged and never embedded
+// in errors or results. Keys never leave the coordinator; the peer only
+// ever sees AES-256-GCM ciphertext, stored under a `peer/<peerId>/`
+// namespace. Manifest objectKeys stay relative (`backups/<id>.enc.json`),
+// so a ciphertext copy copied to another qualified peer's namespace
+// restores through that peer's store.
+//
+// Transport contract (all async):
+//   put(key, bytes, { authorization, meta }) -> anything (ignored)
+//   head(key, { authorization })             -> { size } | number | null
+//   get(key, { authorization })              -> Buffer | Uint8Array | null
+// Transports signal failure by throwing; a numeric `status` on the error
+// is preserved on the PeerBackupError. Retry policy is the transport's
+// concern. Evidence level: LEVEL 2 (authenticated transport double in
+// tests) until qualified G2 nodes exist; no real network peer is claimed.
+
+export class PeerBackupError extends Error {
+  constructor(message, { status = null } = {}) {
+    super(message);
+    this.name = "PeerBackupError";
+    this.status = status ?? null;
+  }
+}
+
+const SAFE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+function assertSafeKey(key) {
+  if (
+    typeof key !== "string" || key.length === 0 || key.startsWith("/") || key.includes("..") ||
+    key.split("/").some((segment) => !SAFE_SEGMENT.test(segment))
+  ) {
+    throw new TypeError("peer object key must be a safe relative path");
+  }
+}
+
+function wrapTransportError(op, e) {
+  // Never embed the transport's original message: it could echo request
+  // details. Surface only the operation and a numeric status if present.
+  const status = e && Number.isFinite(e.status) ? e.status : null;
+  return new PeerBackupError(
+    `peer-node ${op} failed${status === null ? "" : ` (status ${status})`}`,
+    { status },
+  );
+}
+
+/**
+ * Build an authenticated peer store satisfying the backupToPeer contract.
+ * `peerId` must equal the peer node record's id passed to backupToPeer;
+ * `authHeader` comes from the secret store by the caller.
+ */
+export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
+  if (
+    !transport || typeof transport.put !== "function" ||
+    typeof transport.head !== "function" || typeof transport.get !== "function"
+  ) {
+    throw new TypeError("peer store requires a transport with put/head/get functions");
+  }
+  if (typeof peerId !== "string" || !SAFE_SEGMENT.test(peerId) || peerId.includes("..")) {
+    throw new TypeError("peerId must be a safe single path segment");
+  }
+  if (typeof authHeader !== "string" || authHeader.trim() === "" || /[\r\n\0]/.test(authHeader)) {
+    throw new TypeError("peer store requires a non-empty authHeader from the secret store (fail closed: no unauthenticated peer copies)");
+  }
+  const authorization = authHeader;
+  const namespace = (key) => {
+    assertSafeKey(key);
+    return `peer/${peerId}/${key}`;
+  };
+
+  return Object.freeze({
+    authenticated: true,
+    peerId,
+    async putObject(key, bytes, meta) {
+      if (!Buffer.isBuffer(bytes) && !(bytes instanceof Uint8Array)) {
+        throw new TypeError("peer putObject requires byte payload");
+      }
+      const namespacedKey = namespace(key);
+      try {
+        await transport.put(namespacedKey, bytes, { authorization, meta });
+      } catch (e) {
+        throw wrapTransportError("put", e);
+      }
+      return { ok: true, size: bytes.length };
+    },
+    async headObject(key) {
+      const namespacedKey = namespace(key);
+      let result;
+      try {
+        result = await transport.head(namespacedKey, { authorization });
+      } catch (e) {
+        throw wrapTransportError("head", e);
+      }
+      if (result === null || result === undefined) return null;
+      if (typeof result === "number" && Number.isFinite(result)) return { size: result };
+      if (Number.isFinite(result.size)) return { size: result.size };
+      throw new PeerBackupError("peer-node head returned a malformed result");
+    },
+    async getObject(key) {
+      const namespacedKey = namespace(key);
+      let result;
+      try {
+        result = await transport.get(namespacedKey, { authorization });
+      } catch (e) {
+        throw wrapTransportError("get", e);
+      }
+      if (result === null || result === undefined) return null;
+      if (Buffer.isBuffer(result)) return result;
+      if (result instanceof Uint8Array) return Buffer.from(result);
+      throw new PeerBackupError("peer-node get returned a non-byte result");
+    },
+  });
+}

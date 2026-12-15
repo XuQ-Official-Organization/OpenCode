@@ -81,6 +81,8 @@ The system must keep functioning with **no** external object-storage service:
 ## Related code
 
 - `src/backup.mjs` (encrypt/verify/retain), `src/adapters/backup-remote.mjs`
-  (`backupToPeer`/`restoreFromPeer` contract plus optional legacy R2 path), 
+  (`backupToPeer`/`restoreFromPeer` contract plus optional legacy R2 path),
+  `src/adapters/backup-peer.mjs` (`createPeerNodeStore` factory: authenticated
+  peer objects over an injected transport, fail-closed `authHeader`),
   `src/deploy-plan.mjs` (no required R2 step),
   `workers/ingress/wrangler.toml` (no default R2 binding).
