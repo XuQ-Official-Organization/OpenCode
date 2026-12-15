@@ -21,10 +21,10 @@ function makeDb(path, value) {
   db.prepare("INSERT INTO state(value) VALUES (?)").run(value);
   db.close();
 }
-function memoryPeer() {
+function memoryPeer(peerId) {
   const objects = new Map();
   return {
-    authenticated: true,
+    authenticated: true, peerId,
     async putObject(key, bytes) { objects.set(key, Buffer.from(bytes)); },
     async headObject(key) { const b = objects.get(key); return b ? { size: b.length } : null; },
     async getObject(key) { const b = objects.get(key); return b ? Buffer.from(b) : null; },
@@ -37,18 +37,19 @@ test("peer backup transfers ciphertext only, proves independent domains, and res
   try {
     const source = join(dir, "source.sqlite"), target = join(dir, "restored.sqlite");
     makeDb(source, "session-state-secret");
-    const key = randomBytes(32), localNode = identity("node-local", "local"), peerNode = identity("node-peer", "peer"), peer = memoryPeer();
+    const key = randomBytes(32), localNode = identity("node-local", "local"), peerNode = identity("node-peer", "peer"), peer = memoryPeer(peerNode.id);
     const manifest = await backupToPeer({
       sourceDbPath: source, workDir: join(dir, "backups"), key, peer, localNode, peerNode,
       snapshotId: "snapshot-001", writerWorkerId: "worker-1", fencingEpoch: 7, now: 1000,
     });
-    assert.equal(manifest.remoteVerified, true);
+    assert.equal(manifest.remoteVerified, false);
+    assert.equal(manifest.transportReadbackVerified, true);
     assert.equal(manifest.peerId, peerNode.id);
     assert.equal(existsSync(join(dir, "backups", "snapshot-001.peer.enc.json")), true);
     const remote = peer.objects.get(manifest.objectKey);
     assert.ok(remote);
     assert.equal(remote.includes(Buffer.from("session-state-secret")), false);
-    const restored = await restoreFromPeer({ peer, localNode: peerNode, peerNode: localNode, manifest, key, targetDbPath: target });
+    const restored = await restoreFromPeer({ peer, localNode, peerNode, manifest, key, targetDbPath: target });
     assert.equal(restored.restoreVerified, true);
     const db = new DatabaseSync(target, { readOnly: true });
     try { assert.equal(db.prepare("SELECT value FROM state").get().value, "session-state-secret"); }
@@ -68,7 +69,7 @@ test("peer backup refuses missing authentication and shared failure domains befo
       localNode, peerNode: sameDomain, snapshotId: "snapshot-002", writerWorkerId: "worker-1", fencingEpoch: 1, now: 1000,
     };
     await assert.rejects(() => backupToPeer(args), /failure domains are not proven independent/);
-    await assert.rejects(() => backupToPeer({ ...args, peer: { ...counted, authenticated: false }, peerNode: identity("node-c", "other") }), /authenticated transport/);
+    await assert.rejects(() => backupToPeer({ ...args, peer: { ...counted, authenticated: false, peerId: "node-c" }, peerNode: identity("node-c", "other") }), /authenticated transport/);
     assert.equal(calls, 0);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -78,13 +79,13 @@ test("peer restore rejects tampered ciphertext and leaves destination absent", a
   try {
     const source = join(dir, "source.sqlite"), target = join(dir, "restored.sqlite");
     makeDb(source, "untampered");
-    const key = randomBytes(32), localNode = identity("node-local", "local"), peerNode = identity("node-peer", "peer"), peer = memoryPeer();
+    const key = randomBytes(32), localNode = identity("node-local", "local"), peerNode = identity("node-peer", "peer"), peer = memoryPeer(peerNode.id);
     const manifest = await backupToPeer({
       sourceDbPath: source, workDir: join(dir, "backups"), key, peer, localNode, peerNode,
       snapshotId: "snapshot-003", writerWorkerId: "worker-1", fencingEpoch: 2, now: 1000,
     });
     peer.objects.set(manifest.objectKey, Buffer.from('{"iv":"AA==","tag":"AA==","ciphertext":"AA=="}'));
-    await assert.rejects(() => restoreFromPeer({ peer, localNode: peerNode, peerNode: localNode, manifest, key, targetDbPath: target }));
+    await assert.rejects(() => restoreFromPeer({ peer, localNode, peerNode, manifest, key, targetDbPath: target }));
     assert.equal(existsSync(target), false);
     assert.equal(existsSync(`${target}.restore.tmp`), false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
