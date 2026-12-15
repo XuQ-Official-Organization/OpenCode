@@ -109,9 +109,9 @@ function approval(over = {}) {
   return { operation: "push", decision: "approved", decidedBy: "user", decidedAt: T, expiresAt: T + 300_000, ...over };
 }
 function req(over = {}) {
-  return { operation: "push", repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", environment: "staging", ...over };
+  return { operation: "push", repoOwner: "o", repoName: "r", repositoryId: 424242, branch: "main", baseCommit: "abc", environment: "staging", ...over };
 }
-const scope = { repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", environment: "staging" };
+const scope = { repoOwner: "o", repoName: "r", repositoryId: 424242, branch: "main", baseCommit: "abc", environment: "staging" };
 
 test("broker: only approved, in-scope, unexpired, unconsumed approvals pass", () => {
   assert.equal(validateTokenRequest({ approval: approval(), scope, request: req(), now: T }).allowed, true);
@@ -126,6 +126,11 @@ test("broker: only approved, in-scope, unexpired, unconsumed approvals pass", ()
   assert.equal(validateTokenRequest({ approval: approval(), scope: { ...scope, branch: undefined }, request: req(), now: T }).reason, "scope-missing-field:branch");
   assert.equal(validateTokenRequest({ approval: approval(), scope, request: req({ environment: undefined }), now: T }).reason, "request-missing-field:environment");
   assert.equal(validateTokenRequest({ approval: approval({ expiresAt: undefined }), scope, request: req(), now: T }).reason, "approval-missing-field:expiresAt");
+  // exact repository-ID binding: renamable owner/name strings are not enough
+  assert.equal(validateTokenRequest({ approval: approval(), scope: { ...scope, repositoryId: undefined }, request: req(), now: T }).reason, "scope-missing-field:repositoryId");
+  assert.equal(validateTokenRequest({ approval: approval(), scope, request: req({ repositoryId: undefined }), now: T }).reason, "request-missing-field:repositoryId");
+  assert.equal(validateTokenRequest({ approval: approval(), scope, request: req({ repositoryId: 777 }), now: T }).reason, "scope-mismatch:repositoryId");
+  assert.equal(validateTokenRequest({ approval: approval(), scope, request: req({ repositoryId: "424242" }), now: T }).reason, "request-missing-field:repositoryId");
 });
 
 test("broker token refs are scoped metadata; secrets redacted from text", () => {

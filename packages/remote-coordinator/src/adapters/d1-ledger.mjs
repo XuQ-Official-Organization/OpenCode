@@ -56,12 +56,15 @@ export class D1Ledger {
   }
 
   async createTask(t, now) {
+    if (t.repositoryId != null && !(Number.isInteger(t.repositoryId) && t.repositoryId > 0)) {
+      throw new TypeError("repositoryId must be a positive integer when provided");
+    }
     await this.#q(
-      `INSERT INTO tasks (task_id, idempotency_key, repo_owner, repo_name, branch, base_commit,
+      `INSERT INTO tasks (task_id, idempotency_key, repo_owner, repo_name, repository_id, branch, base_commit,
                            operation, state, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?, 'CREATED', ?, ?)
+       VALUES (?,?,?,?,?,?,?,?, 'CREATED', ?, ?)
        ON CONFLICT(idempotency_key) DO NOTHING`,
-      [t.taskId, t.idempotencyKey, t.repoOwner, t.repoName, t.branch, t.baseCommit, t.operation, now, now],
+      [t.taskId, t.idempotencyKey, t.repoOwner, t.repoName, t.repositoryId ?? null, t.branch, t.baseCommit, t.operation, now, now],
     );
     const { results } = await this.#q("SELECT task_id, state FROM tasks WHERE idempotency_key=?", [t.idempotencyKey]);
     await this.audit(now, "coordinator", "task.create", { taskId: results[0].task_id, detail: { idempotencyKey: t.idempotencyKey } });
@@ -97,7 +100,7 @@ export class D1Ledger {
     const row = await this.getTask(taskId);
     if (!row) throw new Error("task not found");
     const scope = {
-      repoOwner: row.repo_owner, repoName: row.repo_name, branch: row.branch,
+      repoOwner: row.repo_owner, repoName: row.repo_name, repositoryId: row.repository_id ?? null, branch: row.branch,
       baseCommit: row.base_commit, environment,
     };
     await this.#q(

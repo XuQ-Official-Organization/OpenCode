@@ -13,11 +13,11 @@ import { Ledger } from "../src/ledger.mjs";
 const T = 1_700_000_700_000;
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const privatePem = privateKey.export({ type: "pkcs8", format: "pem" });
-const request = { operation: "push", repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", environment: "staging" };
+const request = { operation: "push", repoOwner: "o", repoName: "r", repositoryId: 101, branch: "main", baseCommit: "abc", environment: "staging" };
 
 function ledgerWithApproval({ decision = "approved", expiresAt = T + 300_000 } = {}) {
   const l = new Ledger(":memory:");
-  l.createTask({ taskId: "t1", idempotencyKey: "k1", repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", operation: "push" }, T);
+  l.createTask({ taskId: "t1", idempotencyKey: "k1", repoOwner: "o", repoName: "r", repositoryId: 101, branch: "main", baseCommit: "abc", operation: "push" }, T);
   l.validateAndAuthorize("t1", T); // sensitive -> PENDING_APPROVAL
   l.requestApproval("t1", "appr-1", "coordinator", T, { environment: "staging", expiresAt });
   if (decision) l.decideApproval("appr-1", decision, "user", T);
@@ -105,6 +105,27 @@ test("broker mint: approved ledger approval exchanges JWT; second mint is replay
     (e) => e instanceof BrokerError && /consumed|denied/.test(e.message),
   );
   assert.equal(seen.length, 1);
+});
+
+test("broker mint: repository_ids derived from approved scope; caller override refused without consuming", async () => {
+  const ledger = ledgerWithApproval();
+  const seen = [];
+  const broker = createGitHubAppBroker({
+    appId: "12345", privateKey: privatePem, ledger, nowFn: () => T,
+    fetchImpl: async (url, init) => { seen.push({ url, init }); return new Response(JSON.stringify({ token: "ghs_test_token_value", expires_at: "2026-12-15T01:00:00Z" }), { status: 201, headers: { "content-type": "application/json" } }); },
+  });
+  // Caller tries to widen the token to a different repository: refused, no
+  // network call, and the approval is NOT burned by the caller's mistake.
+  await assert.rejects(
+    () => broker.mintInstallationToken({ installationId: 42, repositoryIds: [999], approvalId: "appr-1", request }),
+    (e) => e instanceof BrokerError && e.kind === "AUTH" && /repository-ids-mismatch/.test(e.message),
+  );
+  assert.equal(seen.length, 0);
+  // No caller repositoryIds at all: body still scoped to the approved repo (101).
+  const r = await broker.mintInstallationToken({ installationId: 42, approvalId: "appr-1", request });
+  assert.equal(r.token, "ghs_test_token_value");
+  assert.equal(seen.length, 1);
+  assert.deepEqual(JSON.parse(seen[0].init.body).repository_ids, [101]);
 });
 
 test("broker mint: GitHub 401 surfaces as AUTH BrokerError without leaking token material", async () => {

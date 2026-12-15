@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS workers (
 CREATE TABLE IF NOT EXISTS tasks (
   task_id TEXT PRIMARY KEY,
   idempotency_key TEXT NOT NULL UNIQUE,
-  repo_owner TEXT NOT NULL, repo_name TEXT NOT NULL, branch TEXT NOT NULL, base_commit TEXT NOT NULL,
+  repo_owner TEXT NOT NULL, repo_name TEXT NOT NULL, repository_id INTEGER, branch TEXT NOT NULL, base_commit TEXT NOT NULL,
   operation TEXT NOT NULL, data_class TEXT NOT NULL DEFAULT 'code',
   state TEXT NOT NULL CHECK (state IN ('CREATED','VALIDATED','AUTHORIZED','PENDING_APPROVAL','APPROVED',
     'SCHEDULED','LEASED','RUNNING','CHECKPOINTED','SUCCEEDED','FAILED','CANCELLED','DEAD_LETTER','FREE_QUOTA_EXHAUSTED')),
@@ -82,6 +82,9 @@ export class Ledger {
     for (const [col, ddl] of [["scope_json", "TEXT"], ["expires_at", "INTEGER"], ["consumed_at", "INTEGER"]]) {
       if (!cols.includes(col)) this.db.exec(`ALTER TABLE approvals ADD COLUMN ${col} ${ddl}`);
     }
+    // Forward-migrate tasks missing the exact repository-ID binding column.
+    const taskCols = this.db.prepare("PRAGMA table_info(tasks)").all().map((c) => c.name);
+    if (!taskCols.includes("repository_id")) this.db.exec("ALTER TABLE tasks ADD COLUMN repository_id INTEGER");
   }
 
   close() { this.db.close(); }
@@ -120,13 +123,16 @@ export class Ledger {
 
   /** Idempotent creation: duplicate idempotency_key returns the existing task. */
   createTask(t, now) {
+    if (t.repositoryId != null && !(Number.isInteger(t.repositoryId) && t.repositoryId > 0)) {
+      throw new TypeError("repositoryId must be a positive integer when provided");
+    }
     return this.#tx(() => {
       this.db.prepare(
-        `INSERT INTO tasks (task_id, idempotency_key, repo_owner, repo_name, branch, base_commit,
+        `INSERT INTO tasks (task_id, idempotency_key, repo_owner, repo_name, repository_id, branch, base_commit,
                             operation, state, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?, 'CREATED', ?, ?)
+         VALUES (?,?,?,?,?,?,?,?, 'CREATED', ?, ?)
          ON CONFLICT(idempotency_key) DO NOTHING`,
-      ).run(t.taskId, t.idempotencyKey, t.repoOwner, t.repoName, t.branch, t.baseCommit, t.operation, now, now);
+      ).run(t.taskId, t.idempotencyKey, t.repoOwner, t.repoName, t.repositoryId ?? null, t.branch, t.baseCommit, t.operation, now, now);
       const row = this.db.prepare("SELECT task_id, state FROM tasks WHERE idempotency_key=?").get(t.idempotencyKey);
       this.audit(now, "coordinator", "task.create", { taskId: row.task_id, detail: { idempotencyKey: t.idempotencyKey } });
       return { taskId: row.task_id, state: row.state };
@@ -175,7 +181,7 @@ export class Ledger {
     if (!row) throw new Error("task not found");
     // Server-side scope binding captured from the task record at request time.
     const scope = {
-      repoOwner: row.repo_owner, repoName: row.repo_name, branch: row.branch,
+      repoOwner: row.repo_owner, repoName: row.repo_name, repositoryId: row.repository_id ?? null, branch: row.branch,
       baseCommit: row.base_commit, environment,
     };
     return this.#tx(() => {

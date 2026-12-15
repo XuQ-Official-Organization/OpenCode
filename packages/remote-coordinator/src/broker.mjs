@@ -11,9 +11,9 @@ export const DEFAULT_TOKEN_TTL_MS = 15 * 60 * 1000; // short-lived by policy
 /**
  * Validate a token request against an approval record.
  * approval: { operation, decision, decidedBy, decidedAt, expiresAt }
- * request:  { operation, repoOwner, repoName, branch, baseCommit, environment }
- * scope:    { repoOwner, repoName, branch, baseCommit, environment } from approval
- * The approval binds actor/action/target/repo/branch/base SHA/env/risk/expiry
+ * request:  { operation, repoOwner, repoName, repositoryId, branch, baseCommit, environment }
+ * scope:    { repoOwner, repoName, repositoryId, branch, baseCommit, environment } from approval
+ * The approval binds actor/action/target/repo-owner+name+numeric-ID/branch/base SHA/env/risk/expiry
  * and is consumed once (consumed flag set by caller after successful mint).
  */
 /**
@@ -38,6 +38,9 @@ export function approvalFromRecord(record) {
 }
 
 const present = (v) => typeof v === "string" ? v.length > 0 : v != null;
+// Exact repository binding uses GitHub's numeric repository ID: owner/name
+// strings alone are renamable and therefore insufficient for token minting.
+const validRepositoryId = (v) => Number.isInteger(v) && v > 0;
 
 /**
  * Strict validation (audit 6.2): every bound field must be present and equal.
@@ -65,6 +68,9 @@ export function validateTokenRequest({ approval, scope, request, now, consumed =
     if (!present(request[f])) return deny(`request-missing-field:${f}`);
     if (request[f] !== scope[f]) return deny(`scope-mismatch:${f}`);
   }
+  if (!validRepositoryId(scope.repositoryId)) return deny("scope-missing-field:repositoryId");
+  if (!validRepositoryId(request.repositoryId)) return deny("request-missing-field:repositoryId");
+  if (request.repositoryId !== scope.repositoryId) return deny("scope-mismatch:repositoryId");
   if (SENSITIVE_OPERATIONS.has(request.operation) && !approval.decidedBy) return deny("sensitive-op-requires-named-approver");
   return { allowed: true, reason: "ok" };
 }
@@ -74,10 +80,10 @@ export function validateTokenRequest({ approval, scope, request, now, consumed =
  * Returns metadata safe to log; the secret itself is caller-held and must
  * never enter logs/audit detail.
  */
-export function issueBrokerTokenRef({ taskId, operation, repoOwner, repoName, branch, baseCommit, now, ttlMs = DEFAULT_TOKEN_TTL_MS }) {
+export function issueBrokerTokenRef({ taskId, operation, repoOwner, repoName, repositoryId, branch, baseCommit, now, ttlMs = DEFAULT_TOKEN_TTL_MS }) {
   return {
     tokenRef: "brk_" + randomBytes(12).toString("hex"),
-    taskId, operation, repoOwner, repoName, branch, baseCommit,
+    taskId, operation, repoOwner, repoName, repositoryId, branch, baseCommit,
     issuedAt: now, expiresAt: now + ttlMs,
     scope: "repo-scoped",
   };

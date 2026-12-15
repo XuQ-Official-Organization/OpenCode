@@ -91,14 +91,19 @@ export function createGitHubAppBroker({
       if (!verdict.allowed) {
         throw new BrokerError(`broker policy denied token mint: ${verdict.reason}`, { kind: "AUTH" });
       }
+      // Repository binding is server-derived from the approved ledger scope.
+      // A caller-supplied repositoryIds list is honored only when it exactly
+      // matches that scope; anything else is refused before consumption.
+      if (repositoryIds != null && !(Array.isArray(repositoryIds) && repositoryIds.length === 1 && repositoryIds[0] === scope.repositoryId)) {
+        throw new BrokerError("broker policy denied token mint: repository-ids-mismatch", { kind: "AUTH" });
+      }
       const used = await ledger.consumeApproval(approvalId, now);
       if (!used?.ok) {
         throw new BrokerError("broker policy denied token mint: approval-already-consumed", { kind: "AUTH" });
       }
       if (!installationId) throw new TypeError("installationId required");
       const { jwt } = createAppJwt({ appId, privateKey, now: nowFn() });
-      const body = { permissions };
-      if (Array.isArray(repositoryIds) && repositoryIds.length) body.repository_ids = repositoryIds;
+      const body = { permissions, repository_ids: [scope.repositoryId] };
 
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);

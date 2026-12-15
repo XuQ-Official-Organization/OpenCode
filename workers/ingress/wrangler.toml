@@ -1,20 +1,85 @@
-# Cloudflare Worker config — PREPARED ONLY (no resources exist).
-# Fill account_id / routes ONLY at G3 (staging) / G6 (production) approval.
-# Account identity (user-owned): auxqent@gmail.com — never commit tokens here.
+# Cloudflare Worker ingress config — PREPARED ONLY (no resources exist).
+# Fill account_id / routes / D1/R2 bindings ONLY at G3 (staging) / G6 (production) approval.
+# Target account: auxqent@gmail.com (ID 70b7e76c34c4b61ce0a861be747ddb43).
+# Worker hostname alone is NOT authentication; every non-health route requires
+# Bearer (INGRESS_TOKEN) or Basic (OPENCODE_BASIC_PASSWORD/_USERNAME) constant-time.
+
 name = "opencode-ingress"
 main = "src/index.js"
 compatibility_date = "2026-12-15"
 workers_dev = false
 
+# ===== Environment variables (placeholders — fill at G3/G6) =====
 [vars]
-# Placeholder origin (tunnel hostname / private origin URL set at G3).
+# Origin = authenticated ingress on the compute node (reached via tunnel).
+# Must be HTTPS/WSS tunnel hostname (not raw IP) for real deployment.
 ORIGIN_URL = "https://origin.example.invalid"
+# Health endpoint path on the upstream origin (default /api/info)
+ORIGIN_HEALTH_PATH = "/api/info"
+# Upstream fetch timeout in milliseconds; bounds the fetch until response
+# headers arrive (worker defaults: healthz 5s, proxy 30s), then streaming continues.
+UPSTREAM_TIMEOUT_MS = "15000"
+# Optional comma-separated incoming-Host allow-list (empty = any configured host).
+ALLOWED_HOSTS = ""
+# Body size cap (default 1 MiB)
+MAX_BODY_BYTES = "1048576"
+# Per-isolate rate limit max requests per window (best-effort; authoritative in rate_limit_rules)
 RATE_LIMIT_MAX = "120"
 
-# Secrets (set via `wrangler secret put INGRESS_TOKEN` at G3; never in git):
-#   INGRESS_TOKEN — bearer token clients present; origin enforces its own too.
+# ===== Secrets (set via `wrangler secret put` at G3/G6; NEVER in git) =====
+#   INGRESS_TOKEN           — bearer token clients present; origin enforces its own too
+#   OPENCODE_BASIC_PASSWORD — pairing-compat Basic auth password
+#   OPENCODE_BASIC_USERNAME — optional Basic username (default "opencode")
+
+# ===== D1 Database binding (staging) — G3: `wrangler d1 create oc-ledger-staging` =====
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "oc-ledger-staging"
+# database_id = "<uuid-from-create>"
+# preview_database_id = "<uuid-for-preview>"
+
+# ===== R2 Bucket binding (staging) — G3: `wrangler r2 bucket create oc-backups-staging` =====
+# [[r2_buckets]]
+# binding = "BACKUPS"
+# bucket_name = "oc-backups-staging"
+# preview_bucket_name = "oc-backups-staging-preview"
+
+# ===== Cloudflare Rate-Limiting Rules (authoritative; deploy at G3) =====
+# These rules are defined here as a manifest; they are applied via
+# `wrangler rulesets deploy` or the dashboard. They DO NOT go in vars.
 #
-# Routes (custom domain route requires a Cloudflare zone + user approval):
+# Rule 1: Global request rate limit (per client IP)
+# [rulesets]
+# phase = "http_ratelimit"
+# name = "opencode-rate-limit"
+# [[rulesets.rules]]
+# action = "block"
+# expression = "(http.request.count.by(\"cf.connecting_ip\", 60) > 120)"
+# description = "Global: 120 req/min per IP"
+#
+# Rule 2: Auth endpoint stricter limit
+# [[rulesets.rules]]
+# action = "block"
+# expression = "(http.request.count.by(\"cf.connecting_ip\", 60) > 10 and http.request.uri.path matches \"^/api/auth\")"
+# description = "Auth: 10 req/min per IP"
+#
+# Rule 3: Healthz exempt (no limit)
+# [[rulesets.rules]]
+# action = "allow"
+# expression = "(http.request.uri.path == \"/healthz\")"
+# description = "Healthz: unlimited"
+
+# ===== Custom Domain Route (requires Cloudflare zone + user approval) =====
 # [[routes]]
 # pattern = "oc.example.com/*"
 # zone_name = "example.com"
+
+# ===== Observability (enabled at G3) =====
+# [observability.logs]
+# enabled = true
+# head_sampling_rate = 0.1
+# invocation_logs = true
+
+# [observability.traces]
+# enabled = true
+# head_sampling_rate = 0.05

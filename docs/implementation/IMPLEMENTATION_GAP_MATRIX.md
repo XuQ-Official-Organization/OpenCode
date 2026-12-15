@@ -40,7 +40,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **75 tests, 75 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
+`npm test` in `packages/remote-coordinator/`: **83 tests, 83 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -89,12 +89,12 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 2 | Repository integration plan | PARTIAL (`ARCHITECTURE_RECONCILIATION_AND_INTEGRATION_PLAN.md`, conflict-aware, no-merge) | none |
 | 3 | GitHub source implementation | PARTIAL (L2-L3local, CI green) | real-provider/runtime gates |
 | 4 | GitHub App authentication | PARTIAL (RS256 JWT + real exchange code L2; no live App key) | C3/G3 |
-| 5 | Credential broker | PARTIAL (server-side approval+atomic consume, replay denied) L2 | C3/G3 |
+| 5 | Credential broker | PARTIAL (server-side approval+atomic consume, replay denied; exact numeric repository-ID binding enforced scope↔request, fails closed when absent; token repository_ids server-derived from approved scope, caller override refused) L2 | C3/G3 |
 | 6 | Durable task ledger | PARTIAL (SQLite L3local, D1 adapter L2) | real D1 L3 |
 | 7 | SQLite session ownership | PARTIAL (single-writer guards/restore rules) L2 | real daemon G2 |
 | 8 | D1 implementation | PARTIAL (adapter+migration+parity tests) L2 | CF `auxqent@gmail.com` + staging |
 | 9 | R2 implementation | PARTIAL (encrypted upload/download/verify code) L2 | staging |
-| 10 | Worker ingress | PARTIAL (auth/healthz-probes-upstream/1MiB cap/WS pass-through code) L2 | staging |
+| 10 | Worker ingress | PARTIAL (auth/healthz-probes-upstream/1MiB cap/WS upgrade pass-through after auth/upstream timeout bounded to headers so streaming survives/HTTPS-origin + ALLOWED_HOSTS policy/rate-limit manifest) L2 | staging |
 | 11 | Tunnel configuration | PARTIAL (config generator targets ingress :8080, refuses :4096) L1-L2 | staging node+CF |
 | 12 | DNS and stable endpoint | NOT IMPLEMENTED | domain decision + CF auth |
 | 13 | OpenCode runtime | NOT IMPLEMENTED (real pinned Linux daemon) | G2 node |
@@ -108,8 +108,8 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 21 | Quota enforcement | PARTIAL L2 | live quota |
 | 22 | Security | PARTIAL (auth/redaction/bounds/replay guards; review pending) | indep. review+staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (PR #6 head green; local 75 pass) | keep green per head |
-| 25 | Local integration tests | VERIFIED (75 pass, composed stack/ingress/backup) | — |
+| 24 | CI | VERIFIED (PR #6 head green; local 83 pass) | keep green per head |
+| 25 | Local integration tests | VERIFIED (83 pass, composed stack/ingress/backup) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |
 | 28 | Deployment | NOT IMPLEMENTED | explicit approval |
