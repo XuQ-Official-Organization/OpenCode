@@ -1931,3 +1931,132 @@ However, no complete provider set has yet been proven to satisfy every requireme
 - Tailscale Personal plan users/devices/resources and non-commercial terms: https://tailscale.com/pricing
 - Cloudflare R2 Standard free allowance: https://developers.cloudflare.com/r2/pricing/
 - OpenCode official server, pairing, authentication, Docker, and persistence: https://opencode.ai/docs/cli/web/
+
+
+# Eleventh research pass — orchestration, ephemeral compute, and new sponsored compute leads
+
+Research date: 2026-12-15
+
+## 1. Major finding: Cloudflare Workflows adds a useful durable orchestration layer
+
+Cloudflare Workflows is available on Workers Free and Paid. The current official limits page (updated 8 December 2026) documents these Workers Free limits:
+- 100,000 Workflow executions per day shared with the Workers daily request limit.
+- 3,000 Workflow steps per day.
+- 10 ms CPU time per step.
+- Unlimited wall-clock duration per step while waiting on network I/O or other asynchronous operations.
+- 100 MB maximum persisted state per Workflow instance.
+- 1 MB maximum event payload and non-stream step result.
+- 100 concurrent Workflow instances per account.
+- 100 queued instances per second creation rate; up to 100,000 queued instances.
+- 3-day retention for completed Workflow instance state and logs.
+- Up to 365 days for `step.sleep`; waiting instances do not consume concurrency slots.
+- A Workflow can continue indefinitely as long as each step and total step limits are respected.
+
+The pricing page states that Workflows is included in Workers Free, but free limits are finite; usage above included CPU, requests, storage, and steps can be billed. The announced Workflows steps/storage billing began 10 August 2026, so this must not be treated as an unlimited free orchestration service. Enforce usage budgets and configure spending protections before any deployment. A spending limit is not assumed to cover every possible storage charge or service dimension; inspect the current billing controls.
+
+**Best federation role:** durable task state machine, wait/retry timers, provider health wait states, human approval pauses, webhook/event continuation, and dispatch coordination. It should not execute OpenCode or arbitrary repository code. Keep the authoritative task ledger in a separately durable database/table and persist only compact workflow state/references.
+
+Official sources:
+- https://developers.cloudflare.com/workflows/reference/limits/
+- https://developers.cloudflare.com/workflows/reference/pricing/
+
+## 2. Cloudflare Containers: burst compute, not an always-on free worker pool
+
+Cloudflare's current public pricing page lists a free Containers allowance of 25 GiB-hours of memory, 375 vCPU-minutes, 200 GB-hours of disk, and 1 TB of network egress for the listed North America/Europe category. Paid rates apply beyond included amounts.
+
+The included CPU time is only 375 vCPU-minutes per month (about 12.5 vCPU-minutes per day averaged across a 30-day month). The 25 GiB-hours of memory is about 0.83 GiB-hours per day averaged across the month. These quantities are far below the continuous compute required for an always-on OpenCode server. They may be useful for short disposable tasks or controlled experiments, but not as a persistent daemon or meaningful 24/7 coding worker.
+
+**Decision:** classify Containers as limited burst/experiment capacity only. Do not deploy persistent OpenCode there under a strict $0 policy unless the plan's current quotas and no-overage behavior are verified and a hard stop is enforced before any paid usage.
+
+Official pricing: https://www.cloudflare.com/plans/
+
+## 3. VPSDime — new sponsorship lead for an additional compute node
+
+Official page: https://vpsdime.com/free-vps
+
+VPSDime invites open-source projects and technical communities to apply for sponsored VPS infrastructure. The application is individually reviewed, with requested plan size and continuation dependent on project quality, public activity, and available sponsorship capacity. The page asks applicants to explain the project, beneficiaries, workload, and what sponsorship enables.
+
+**Assessment:** this is a genuine additional sponsored-compute lead and worth retaining in the candidate pool. However, the public page does not promise approval, a specific CPU/RAM/disk allocation, a fixed duration, no-card account creation, persistent disk behavior, backup/restore, SLA, or permission for a private authenticated OpenCode coding endpoint. No host selection can be made from the public marketing page alone.
+
+**Written confirmation gate:** ask whether a sponsored VPS can run a private, password-protected OpenCode server and isolated worker processes; whether there is any card/billing account requirement; whether there are overages or paid fallback; exact resources and region; disk persistence; backup responsibility; cancellation notice; and export/restore procedure. Do not submit an application or accept an offer without user approval.
+
+## 4. VPSFree.io — no-card is real, but unsuitable as a persistent OpenCode node
+
+Official pages:
+- https://vpsfree.io/
+- https://vpsfree.io/terms
+
+The service advertises no credit card and no KYC, with an email-only free plan. The current free instance is an LXC container with 1 vCPU capped at 30%, 192 MB RAM plus 64 MB swap, 3 GB NVMe, 30 Mbit/s network, shared IPv4 with 20 assigned ports, and a 10-day lifetime. Renewal requires another sponsor/advertising step; the alternative extension is paid. Expired servers are stopped and later deleted. The terms say no backups, no uptime guarantee, no customer support, and allow provider resource limits. The terms also state that free servers may not be available in all countries and cannot be claimed/accessed using VPNs/proxies or similar masking tools.
+
+**Assessment:** this is not a viable OpenCode server or reliable worker. 192 MB RAM is far below the planned 2–4 GB baseline; 10-day expiry, manual sponsor renewal, no backup, no SLA, and country/anti-masking restrictions conflict with persistent unattended 24/7 use. It is not suitable even as a critical fallback. It could be considered only for a disposable low-resource experiment if eligibility and use terms are confirmed, never for important data or secrets.
+
+## 5. Updated role allocation matrix
+
+| Service | Federated role | Free-tier limit / key caveat | Decision |
+|---|---|---|---|
+| Cloudflare Workers Free | API gateway, auth, routing, webhook ingress | 100k requests/day, 10 ms CPU per invocation, 128 MB memory | Core control plane candidate |
+| Cloudflare Workflows Free | Durable orchestration, wait/retry/approval state machine | 3k steps/day, 10 ms CPU/step, 1 GB-month storage allowance, 3-day completed-state retention; overage may bill | Core orchestration candidate with strict budget |
+| Cloudflare Queues Free | Event transport and dispatch | 10k operations/day; 24-hour message retention; 128 KB message; 15-minute consumer wall time | Transport only; never canonical ledger |
+| Cloudflare D1 / SQLite-backed Durable Objects | Task ledger and coordination metadata | Free quotas; storage/reads/writes are bounded; no live OpenCode session DB sharing | Canonical control-plane metadata candidate |
+| Cloudflare Containers | Disposable short-lived test/burst jobs | 375 vCPU-minutes and 25 GiB-hours memory/month in listed free allowance | Experiment/burst only |
+| GitHub Actions public runners | CI, tests, build, static analysis | 4-core/16-GB/14-GB SSD standard Linux VM; ephemeral; public repo usage free; max job duration applies | Strong ephemeral compute |
+| Simafri sponsored VPS | Persistent app-facing server or worker if approved | 2 vCPU/4 GB/50 GB, nightly backups advertised; eligibility/use scope still blocked | Strong conditional persistent node |
+| VPSDime sponsored VPS | Additional independent worker or standby | Individual approval; exact resources and terms unspecified | New conditional compute lead |
+| FOSSVPS | Additional community worker | 2 vCPU/4 GiB/64 GiB HDD; no SLA and donor expiry/availability | Community fallback, not guaranteed |
+| VPSFree.io | Disposable sandbox only | 192 MB RAM, 10-day expiry, no backups/SLA | Exclude from production topology |
+| R2 | Encrypted artifacts and snapshots | Free storage/operation allowances are finite; not the only backup copy | Secondary storage candidate |
+| Tailscale Personal | Private node connectivity | $0 only within current Personal/non-commercial eligibility and resource limits | Conditional network layer |
+
+## 6. A better task placement strategy
+
+Use the cheapest suitable execution class, not a single universal worker:
+
+- **Class A — control events:** Workers Free; validate webhook signatures, authenticate, check policy, write a task record, enqueue a small message.
+- **Class B — durable waits:** Workflows Free; wait for approval, provider availability, scheduled retry, or a callback. Persist only compact identifiers and references.
+- **Class C — short CI/build tasks:** GitHub Actions public runners; run tests, lint, typecheck, dependency audit, artifact build, checksum.
+- **Class D — long coding tasks:** qualified persistent sponsored/community VPS nodes; use isolated worktrees/containers and strict resource/time limits.
+- **Class E — burst tests:** Cloudflare Containers only while the free allowance remains and no billable overage can occur.
+- **Class F — backup/export:** encrypted local-to-node snapshots and independent object-storage copies; verify clean restore.
+- **Class G — inference:** quota-aware free endpoints, with per-provider budgets and hard stop at zero.
+
+A task may move between execution classes only when its state is serializable and its side effects are known. Do not attempt to migrate a live interactive terminal, filesystem process, or OpenCode session between unrelated runners as if it were stateless. Checkpoint code, logs, patches, and task metadata; restart from a safe checkpoint on the next node.
+
+## 7. Free-quota accounting and fail-closed design
+
+Maintain a quota ledger per provider/service with:
+- daily/monthly included quota and reset timezone;
+- observed usage and conservative projected usage;
+- remaining budget and alert thresholds;
+- billing status and whether a payment method is attached;
+- service-specific overage behavior;
+- auto-upgrade and paid fallback state;
+- provider status, donor expiry, and renewal date.
+
+Rules:
+1. Treat the provider's published included quota as a hard maximum, not a target.
+2. Reserve headroom for recovery, health checks, and backup writes.
+3. Stop new work before reaching the free limit.
+4. Never rely solely on billing alerts; use application-level admission control.
+5. If a service can bill beyond its free allocation and there is no enforceable hard stop, exclude it from the strict-$0 production path.
+6. A user-visible "zero cost" status requires evidence from provider billing/usage records, not just a free-tier label.
+7. If any provider requires a card, paid balance, minimum spend, or auto-renewing credit, mark it non-qualifying even if the current invoice is zero.
+
+## 8. Updated conclusion after eleventh pass
+
+The federated design becomes more practical when Cloudflare Workflows is added as a durable orchestration engine: it can wait for approvals and provider events without holding a compute VM awake, within a finite free quota. GitHub Actions can provide substantial ephemeral test/build compute. Cloudflare Containers adds a small burst allowance, but its published free CPU/memory totals are far too small for a 24/7 OpenCode daemon. VPSDime is a new conditional sponsored-VPS lead; VPSFree.io is explicitly unsuitable for persistent production due to tiny resources, 10-day expiry, no backups, and no SLA.
+
+The system still requires at least one qualified persistent OpenCode server and ideally a second independent sponsored/community compute node. Those nodes must be confirmed for no-card/no-overage/private workload/persistence/backup/restore. No complete combination has yet been qualified.
+
+**No host selected.** No application submitted, no account created, no payment method/billing enabled, no infrastructure provisioned, no DNS/secrets changed, no deployment/merge, and no Termux/Bridge changes.
+
+## 9. Source register — eleventh pass
+
+- Cloudflare Workflows Free limits and retention: https://developers.cloudflare.com/workflows/reference/limits/
+- Cloudflare Workflows pricing, included quotas, and overage billing: https://developers.cloudflare.com/workflows/reference/pricing/
+- Cloudflare Containers, Durable Objects, Workflows, and other free-tier pricing: https://www.cloudflare.com/plans/
+- VPSDime open-source VPS sponsorship: https://vpsdime.com/free-vps
+- VPSFree.io free-plan specifications: https://vpsfree.io/
+- VPSFree.io terms: no card/KYC, sponsor renewal, 10-day expiry, no backups, no SLA, country and VPN/proxy restrictions: https://vpsfree.io/terms
+- Cloudflare Workers limits: https://developers.cloudflare.com/workers/platform/limits/
+- Cloudflare Queues limits: https://developers.cloudflare.com/queues/platform/limits/
+- GitHub Actions public runner specifications: https://docs.github.com/en/actions/reference/runners/github-hosted-runners
