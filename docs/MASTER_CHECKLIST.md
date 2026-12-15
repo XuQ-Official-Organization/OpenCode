@@ -116,10 +116,41 @@ Legend: [ ] Not started · [~] In progress · [x] Verified complete · [!] Block
 
 ## Current verified status
 
-- Repository identified: verified.
-- Initial development branch created: verified.
-- Documentation foundation: initial plan committed; complete review and acceptance still pending.
-- Pre-coding research/decision gates: not passed.
-- Application implementation: intentionally blocked until pre-coding gates are accepted.
-- Application implementation: not started / not verified.
-- Tests, staging, security review, and production release: not started / not verified.
+Verified 2026-12-16 (Phase 0 discovery pass). Canonical detailed tracker:
+`docs/implementation/IMPLEMENTATION_GAP_MATRIX.md` (OpenCode-impl worktree,
+WS-01..WS-17, evidence levels L0 designed → L5 production-verified).
+This section previously claimed implementation was "not started"; that was
+stale and is corrected here against executed evidence.
+
+- Repository `XuQ-Official-Organization/OpenCode` identified: verified.
+- Three local worktrees: `work/OpenCode` (bridge), `work/OpenCode-impl`
+  (remote-coordinator), `work/OpenCode-research` (architecture docs).
+- Termux Bridge (`bridge/`, branch `feat/termux-one-time-bridge`):
+  implemented — GitHub Device Flow enrollment, encrypted credential/task
+  stores, replay journal, multi-repository discovery, read-only
+  `auth diagnose`. Polling/queueing/execution remain DISABLED by design.
+  Tests: 202 pass, 0 fail (local run, 2026-12-16).
+- Remote Coordinator (`packages/remote-coordinator/`, branch
+  `feat/remote-coordinator`): implemented at evidence level L1–L2
+  (registry, scheduler, SQLite + D1 ledger, fencing, backup/restore,
+  authenticated ingress, credential broker, quota, monitor, supervisor,
+  Hermes adapter + dispatcher). Tests: 167 pass, 0 fail (local run,
+  2026-12-16). CI green on PR #6.
+- Architecture/research docs (17 files): design-complete (L0); PRs #2–#5
+  open draft (stacked docs chain). PR #1 (bridge) and PR #6
+  (coordinator) open draft; nothing merged.
+- Local OpenCode Server running: `opencode-new serve` on
+  `127.0.0.1:4096` (v2.5.1-termux) under runit supervision; unauthenticated
+  health/root probes return HTTP 200 (loopback-only) — auth enforcement
+  must be re-verified before any network exposure.
+- Hermes Agent v0.23.6 (canary) installed and gateway running; adapter
+  targets the documented CLI one-shot surface. Real pinned-runtime
+  execution (L3) not yet run.
+- Blocked on user-provided resources/approval: G2 external Linux node
+  (device ARM64 binary unsuitable as server), G3 Cloudflare/GitHub App
+  credentials (staging; R2 excluded — no payment card), WS-14 Android
+  device verification, and all staging/production gates (G4–G6).
+- Security follow-ups: server password previously written to
+  `opencode-server.log` and stored plaintext in `service.json` — rotation
+  requires explicit approval (secret change); external MCP servers
+  (github/cloudflare/firecrawl) are enabled in opencode/hermes config.
