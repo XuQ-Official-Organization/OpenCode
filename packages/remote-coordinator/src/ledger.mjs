@@ -146,16 +146,21 @@ export class Ledger {
     return this.#tx(() => {
       const row = this.getTask(taskId);
       if (!row) return { ok: false };
-      const sensitive = SENSITIVE_OPERATIONS.has(row.operation);
-      const to = sensitive ? "PENDING_APPROVAL" : "SCHEDULED";
       if (row.state === "CREATED") {
-        this.db.prepare("UPDATE tasks SET state='VALIDATED', updated_at=? WHERE task_id=?").run(now, taskId);
+        this.db.prepare("UPDATE tasks SET state='VALIDATED', updated_at=? WHERE task_id=? AND state='CREATED'").run(now, taskId);
       }
+      // Atomic VALIDATED -> SCHEDULED/PENDING_APPROVAL in one CASE statement:
+      // no read-modify-write window between validation and routing.
+      const list = [...SENSITIVE_OPERATIONS].map((v) => `'${v}'`).join(",");
+      const r = this.db.prepare(
+        `UPDATE tasks SET state=CASE WHEN operation IN (${list}) THEN 'PENDING_APPROVAL' ELSE 'SCHEDULED' END,
+            updated_at=? WHERE task_id=? AND state='VALIDATED'`,
+      ).run(now, taskId);
+      if (Number(r.changes) !== 1) return { ok: false, state: this.getTask(taskId)?.state ?? null };
       const cur = this.getTask(taskId);
-      if (cur.state !== "VALIDATED") return { ok: false, state: cur.state };
-      this.db.prepare("UPDATE tasks SET state=?, updated_at=? WHERE task_id=?").run(to, now, taskId);
+      const sensitive = SENSITIVE_OPERATIONS.has(cur.operation);
       this.audit(now, "coordinator", sensitive ? "task.pending_approval" : "task.authorized", { taskId });
-      return { ok: true, state: to, sensitive };
+      return { ok: true, state: cur.state, sensitive };
     });
   }
 
