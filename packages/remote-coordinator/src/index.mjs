@@ -17,3 +17,5 @@ export { createR2Adapter, signR2Request, R2AdapterError } from "./adapters/cloud
 export { D1Ledger } from "./adapters/d1-ledger.mjs";
 export { SCHEMA_STATEMENTS } from "./ledger.mjs";
 export { evaluateNodeQualification, canServeRole, planNodeDrain, NODE_ROLES } from "./compute.mjs";
+export { createLedgerBackedDaemonHandler } from "./daemon-stub.mjs";
+export { backupToR2, restoreFromR2 } from "./adapters/backup-remote.mjs";
