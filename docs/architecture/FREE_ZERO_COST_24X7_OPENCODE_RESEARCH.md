@@ -1505,3 +1505,121 @@ Confirmed design facts:
 - is*hosting Hosting for Good sponsorship: https://ishosting.com/en/for-good
 - Official OpenCode server, pairing, password, Docker volumes and readiness: https://opencode.ai/docs/cli/web/
 - Third-party free compute grant discovery index (not authoritative eligibility evidence): https://yesloot.com/best/open-source-programs
+
+
+# Eighth research pass — community VPS, social-project infrastructure, and sponsorship reality check
+
+Research date: 2026-12-15
+
+## 1. FOSSVPS — community-donated VPS (new compute candidate)
+
+Official site: https://fossvps.org/
+
+The live programme currently lists:
+- 2 vCPU
+- 4 GiB RAM
+- 64 GiB HDD
+- Debian, Ubuntu, or Alpine
+- NAT IPv4 plus IPv6 (/128 or /96 depending on location); public IPv4 is very limited
+- Several donor-provided locations with stated end dates
+- Free/open-source developers only; white-hat use; no commercial use; no excessive CPU, disk, or bandwidth
+- Explicitly no SLA; community reputation in LowEndTalk/LowEndSpirit is part of trust and allocation.
+
+As of the live page, listed location sponsorship end dates include Germany Frankfurt to 1 February 2028, Moldova Chisinau to 30 January 2027, and Los Angeles to 21 December 2026. Donor dates can change; they are not a guaranteed server lease.
+
+**Assessment:** The advertised 2 vCPU/4 GiB/64 GiB allocation is close to the minimum practical target for a modest single-user OpenCode server, but disk is HDD rather than NVMe and network is NAT/IPv6 with limited IPv4. The programme is community-donated, not a provider-backed SLA. Its public page does not explicitly establish that signup requires no card, does not document a guaranteed allocation, and expects a trusted forum reputation. It is therefore a **conditional community lead**, not a production selection.
+
+**Compatibility concern:** Do not assume NAT/IPv6 works with OpenCode Android connectivity. Test direct IPv6 reachability from the user's mobile and Wi-Fi networks, then evaluate a permitted private overlay only after reading FOSSVPS acceptable-use rules. Do not deploy a VPN, tunnel, proxy, or relay if donor terms prohibit it. If only IPv6 is available, confirm DNS AAAA, TLS, Android network path, and server app behavior.
+
+**Decision:** Keep as an alternate candidate, subject to no-card confirmation, community admission, active donor capacity, acceptable-use permission, and measured connectivity. Do not attempt duplicate forum accounts or artificial reputation.
+
+## 2. BlueServers Social Support Program — worldwide, but organization/team only
+
+Official page: https://blueservers.com/free-dedicated-server
+
+The provider currently says the programme supports universities, research groups, registered non-profits, and open-source projects worldwide. It is explicitly for organizations and teams, not personal websites or individual projects. It requires a non-commercial project, live project/audience evidence, clear technical justification, and public sponsor acknowledgment. Most approved projects receive a VPS starting at 1 vCPU / 1 GB RAM; dedicated hardware is considered only if a VPS is demonstrably insufficient. It is provided for one year and reviewed annually for renewal. The application asks for an organization-domain email, organization identity, maintainer profile, project URL, audience size and evidence, hosting gap, resource justification, and acknowledgment URL.
+
+**Assessment:** Geographic availability includes worldwide applicants, which is positive for a Philippines-based project. However, it does not establish no-card enrollment, and the minimum advertised 1 GB RAM is below the preferred 4 GB baseline. More importantly, the organization/team and live-audience requirements are not proven for the current OpenCode repository. This is not an honest fit for a private personal server unless the actual project independently qualifies and the provider approves the intended server use.
+
+**Decision:** Secondary lead only. Do not apply as a university, nonprofit, or team unless that status is true and can be verified. Do not fabricate audience numbers or organization email.
+
+## 3. Fondation Simafri — clarified technical fit and scope
+
+Official programme: https://www.simafri.com/uk/free-vps-for-open-source-projects/
+
+The programme advertises 2 vCPU, 4 GB ECC RAM, 50 GB mirrored NVMe, Linux choice, monitoring, system updates, nightly encrypted off-server backups with seven-day history, HTTPS certificates, and DDoS filtering in front of the demo. It says the server is free while the project remains alive, subject to available stock. The stated use cases are an online demo, documentation, or forum. The programme requires a recognized open-source license, active commits, a named maintainer, a real server need, no commercial offer on the server, and a sponsor line in the README and project site.
+
+After 12 months without a commit, it gives three months' notice. If the acknowledgment line is removed and not restored after notification, the server can stop within 30 days. The Foundation says it will restore one of seven nightly backups on request.
+
+**Assessment:** Best documented managed-host candidate so far in terms of disk type, backup, and operational support. Still not an approved fit for a private OpenCode App endpoint: the stated server scope is project demo/docs/forum, not arbitrary private coding-agent compute. The Foundation must confirm in writing that the actual use is allowed and clarify whether OpenCode's interactive API/WebSocket endpoint is within the demo use. Do not disguise private use as a public demo.
+
+## 4. Dataforest Cloud — sponsorship credits, not an unconditional free VM
+
+Official page: https://cloud.dataforest.net/en/sponsoring
+
+Dataforest says it supports actively maintained public open-source projects with a free license, NGOs/non-profits, indie developers, students and research. Applicants email project links, maintainers, purpose, status, resource sizes/location, and duration. What is granted is **token credit** for Dataforest products; scope and duration are agreed per project.
+
+**Assessment:** Potentially useful if the sponsor explicitly grants enough credit to cover a defined service without requiring a payment method, and provides a no-overage hard stop. Credits are not cash and do not automatically mean a permanent zero-cost server. Ask whether an account can be created with no card and whether resources stop at zero balance without any billable fallback.
+
+## 5. Vultr Open Source credits — useful only if the project qualifies and billing risk is contained
+
+Official page: https://discover.vultr.com/open-source-credits
+
+Vultr currently advertises $500/year Starter credits for repositories with 100+ stars, with possible exceptions based on adoption evidence. Eligibility requires a public repository, OSI-approved license, commits in the past 90 days, and adoption evidence. Credits last 12 months; renewal requires a new application. Credits apply to core cloud products but not GPU services. A Vultr logo/link attribution is requested.
+
+**Assessment:** This is a finite credit grant, not a permanent free tier. The page does not establish no-card signup or automatic prevention of charges after credits expire. Do not count it as strict zero-cost hosting unless Vultr confirms in writing that account billing can be disabled/hard-capped and no card is required. Do not add a payment method or provision resources to test it.
+
+## 6. Strict no-card ranking after eighth pass
+
+| Candidate | Compute | Storage | Duration / support | No-card confirmed? | Intended OpenCode server use | Current status |
+|---|---|---|---|---|---|---|
+| Fondation Simafri Open Source | 2 vCPU / 4 GB | 50 GB mirrored NVMe | While project active; managed, monitoring, updates, 7-day offsite backup | Not separately stated on this programme page | Public demo/docs/forum only as written; private app endpoint needs written approval | Best managed-host lead; scope gate blocked |
+| FOSSVPS | 2 vCPU / 4 GiB | 64 GiB HDD | Donor-supported, no SLA, location end dates | Not established | OSS developer use; network and server use need confirmation | Community alternate |
+| BlueServers | Usually starts 1 vCPU / 1 GB; larger by justification | Not specified | One year, annual review | Not established | Non-commercial organization/team projects; audience evidence required | Secondary, eligibility gap |
+| Dataforest Cloud | Allocation negotiated | Depends on product | Sponsorship credit scope/duration negotiated | Not established | OSS/indie projects may apply | Credit lead, not confirmed free VM |
+| Vultr OSS | Flexible paid infrastructure | Product-dependent | $500/year Starter at 100+ stars; 12 months | Not established | Eligible public OSS with adoption evidence | Finite credit; excluded from strict $0 until no-bill guarantee |
+| Simafri ordinary VPS | 0.5 vCPU / 512 MB | 5 GB NVMe | Conditions/attribution; no fixed expiry claim | Yes, no card advertised | Project-specific restrictions; not cleared | Too small for primary |
+| is*hosting Hosting for Good | Unknown | Unknown | 12 months renewable annually | Not established | OSI OSS or registered nonprofit | Sponsor lead, details pending |
+
+## 7. Critical project-readiness and truthfulness gate
+
+A hosting grant is not a loophole for misrepresenting the project. Before any sponsorship application:
+- Confirm the repository actually contains the software/project to be hosted.
+- Choose an OSI-approved license only after project-owner decision and code/provenance review.
+- Establish real project activity and a named maintainer.
+- State the intended server use accurately: OpenCode server, private authenticated app endpoint, project demo/docs, or a combination.
+- Do not claim university, nonprofit, NGO, team, users, traffic, audience, adoption, or public demo status unless verified.
+- Obtain provider confirmation of allowed long-running processes, API/WebSocket traffic, private repository access, authentication, backups, data ownership, and account/payment requirements.
+- Treat a sponsor's free allocation as revocable and build export/restore before relying on it.
+
+Current repository baseline on `main` remains a minimal 10-byte README with no established license or implementation from the inspected root listing. This does not satisfy any of the above eligibility gates yet.
+
+## 8. Revised server acceptance thresholds
+
+For the first single-user OpenCode server, use these planning thresholds (not provider promises):
+- **Preferred minimum:** 2 vCPU, 4 GB RAM, 40–50 GB persistent SSD/NVMe.
+- **Hard floor for a controlled experiment only:** 1 vCPU, 2 GB RAM, 20 GB persistent SSD, with concurrency disabled and resource monitoring. This is not the target for a reliable multi-agent environment.
+- **Storage:** persistent across reboot/redeploy, exportable, sufficient for repositories/worktrees/session DB/backups; avoid a provider where backup space consumes the only 5 GB disk.
+- **Network:** stable outbound internet, secure inbound private access, Android reachability, TLS, WebSocket/SSE compatibility, no requirement for public raw port.
+- **Operations:** process supervisor, restart policy, logs, disk alerts, backup/restore access, and documented support/escalation.
+- **Billing:** no payment instrument, no billable fallback, no auto-upgrade, no overage, and a documented stop-at-zero policy.
+- **Exit:** export all data and restore elsewhere without vendor lock-in.
+
+## 9. Updated research conclusion
+
+There are now several real sponsorship/community paths, but none has been proven to meet all strict constraints and allow the intended private OpenCode Server workload:
+- Simafri Foundation is the best managed technical package, but its stated use scope is demo/docs/forum.
+- FOSSVPS offers adequate advertised RAM/CPU/disk, but has no SLA, donor end dates, limited IPv4, and no explicit no-card confirmation.
+- BlueServers accepts worldwide organizations/projects but requires a real team/project/audience and does not state no-card.
+- Dataforest and Vultr offer negotiated or finite credits, not guaranteed zero-billing infrastructure.
+
+**No host is selected.** The project remains in research/qualification. No applications, account creation, card entry, provisioning, DNS change, secrets, Termux, or Bridge state were modified.
+
+## 10. Source register — eighth pass
+
+- Fondation Simafri Open Source VPS: https://www.simafri.com/uk/free-vps-for-open-source-projects/
+- BlueServers Social Support Program and conditions: https://blueservers.com/free-dedicated-server
+- FOSSVPS community VPS specs, donor locations and no-SLA rule: https://fossvps.org/
+- Dataforest sponsorship credit programme: https://cloud.dataforest.net/en/sponsoring
+- Vultr Open Source Credits eligibility and expiry: https://discover.vultr.com/open-source-credits
+- is*hosting Hosting for Good: https://ishosting.com/en/for-good
