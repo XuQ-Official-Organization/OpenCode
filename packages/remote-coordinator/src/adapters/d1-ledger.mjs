@@ -206,22 +206,35 @@ export class D1Ledger {
     // quota is RECORDED for the worker's provider, refuse at CRITICAL+
     // (>=85% on any resource). The planner remains the fail-closed gate for
     // unknown state; this ensures recorded exhaustion is never leased past.
-    const { meta } = await this.#q(
-      `UPDATE tasks SET state='LEASED', worker_id=?, lease_id=?, lease_expires_at=?,
-          heartbeat_at=?, fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1),
-          attempt_count=attempt_count+1, updated_at=?
-       WHERE task_id=? AND state='SCHEDULED'
-         AND EXISTS (SELECT 1 FROM workers WHERE worker_id=? AND revoked_at IS NULL)
-         AND NOT EXISTS (
-           SELECT 1 FROM quota_records q JOIN workers w ON w.worker_id=?
-           WHERE q.provider_id=w.provider_id AND q.limit_value > 0
-             AND q.used * 100 >= q.limit_value * 85
-         )`,
-      [workerId, leaseId, now + ttlMs, now, now, taskId, workerId, workerId],
-    );
-    const ok = meta?.changes === 1;
-    await this.audit(now, workerId, ok ? "lease.acquire" : "lease.acquire_rejected", { taskId, workerId });
-    return { ok, changes: meta?.changes ?? 0 };
+    // Atomic claim+audit: both statements commit in one D1 batch. The audit
+    // event is derived inside the second statement from whether this lease
+    // actually landed on the task, so a crash cannot leave a lease without
+    // its audit row (parity with the SQLite ledger transaction).
+    const results = await this.d1.batch([
+      {
+        sql: `UPDATE tasks SET state='LEASED', worker_id=?, lease_id=?, lease_expires_at=?,
+            heartbeat_at=?, fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1),
+            attempt_count=attempt_count+1, updated_at=?
+         WHERE task_id=? AND state='SCHEDULED'
+           AND EXISTS (SELECT 1 FROM workers WHERE worker_id=? AND revoked_at IS NULL)
+           AND NOT EXISTS (
+             SELECT 1 FROM quota_records q JOIN workers w ON w.worker_id=?
+             WHERE q.provider_id=w.provider_id AND q.limit_value > 0
+               AND q.used * 100 >= q.limit_value * 85
+           )`,
+        params: [workerId, leaseId, now + ttlMs, now, now, taskId, workerId, workerId],
+      },
+      {
+        sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
+              SELECT ?, ?,
+                CASE WHEN EXISTS (SELECT 1 FROM tasks WHERE task_id=? AND lease_id=? AND worker_id=? AND state='LEASED')
+                     THEN 'lease.acquire' ELSE 'lease.acquire_rejected' END,
+                ?, ?, (SELECT epoch FROM writer_epoch WHERE id=1), NULL`,
+        params: [now, workerId, taskId, leaseId, workerId, taskId, workerId],
+      },
+    ]);
+    const changes = results?.[0]?.meta?.changes ?? 0;
+    return { ok: changes === 1, changes };
   }
 
   async renewLease(taskId, leaseId, workerId, ttlMs, now) {

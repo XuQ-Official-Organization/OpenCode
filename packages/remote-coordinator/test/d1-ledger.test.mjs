@@ -70,6 +70,8 @@ test("D1Ledger: missing worker cannot claim lease (nullable-subquery fail-open r
   assert.equal((await l.getTask("t1")).state, "SCHEDULED");
   assert.equal((await l.getTask("t1")).lease_id, null);
   assert.equal((await l.acquireLease("t1", "w-primary", "L-ok", 60_000, T + 3)).ok, true);
+  assert.equal((await l.auditEvents("lease.acquire_rejected")).length, 1);
+  assert.equal((await l.auditEvents("lease.acquire")).length, 1);
 });
 
 test("D1Ledger: expired lease cannot mutate task without sweep", async () => {
