@@ -99,12 +99,30 @@ test("worker: per-client rate limit returns 429 (isolate backstop)", async () =>
   assert.equal(limited.status, 429);
 });
 
-// Streamed body-cap enforcement (prompt §8 C1: size enforced BEFORE buffering
-// completes — a chunked body with no Content-Length must be rejected while
-// streaming, and the upstream must never be contacted).
-test("worker: streamed oversize body -> 413 while streaming, upstream untouched", async () => {
+// True bounded streaming (§3.4): the body is piped through a counting
+// transform into the upstream fetch (never buffered whole). The chunk that
+// crosses the cap is not forwarded — the stream errors, the fetch rejects,
+// and the handler maps that to 413. The upstream sees at most `cap` bytes
+// and never a complete oversize body.
+test("worker: streamed oversize body -> 413 while streaming; crossing chunk never forwarded", async () => {
   let hits = 0;
-  const countingFetch = async () => { hits++; return new Response("x", { status: 200 }); };
+  let received = 0;
+  let fetchError = null;
+  const readingFetch = async (url, init) => {
+    hits++;
+    try {
+      const reader = init.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        received += value.byteLength;
+      }
+    } catch (e) {
+      fetchError = e;
+      throw e;
+    }
+    return new Response("x", { status: 200 });
+  };
   const env = { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal", MAX_BODY_BYTES: "1024" };
   const stream = new ReadableStream({
     start(c) {
@@ -119,14 +137,17 @@ test("worker: streamed oversize body -> 413 while streaming, upstream untouched"
     body: stream,
     duplex: "half",
   });
-  const res = await handleRequest(req, env, countingFetch);
+  const res = await handleRequest(req, env, readingFetch);
   assert.equal(res.status, 413);
-  assert.equal(hits, 0);
+  assert.equal((await res.json()).error, "payload_too_large");
+  assert.equal(hits, 1);
+  assert.equal(received, 600); // first chunk only; crossing chunk withheld
+  assert.match(fetchError?.message ?? "", /payload_too_large/);
 });
 
 test("worker: streamed undersize body forwarded byte-exact", async () => {
   let seenBody = null;
-  const recordingFetch = async (url, init) => { seenBody = init.body; return new Response("ok", { status: 200 }); };
+  const recordingFetch = async (url, init) => { seenBody = await new Response(init.body).text(); return new Response("ok", { status: 200 }); };
   const env = { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal", MAX_BODY_BYTES: "1024" };
   const stream = new ReadableStream({
     start(c) {
@@ -143,7 +164,40 @@ test("worker: streamed undersize body forwarded byte-exact", async () => {
   });
   const res = await handleRequest(req, env, recordingFetch);
   assert.equal(res.status, 200);
-  assert.equal(new TextDecoder().decode(seenBody), "hello stream");
+  assert.equal(seenBody, "hello stream");
+});
+
+test("worker: never-ending streamed body is aborted at the cap; source cancelled, bounded memory", async () => {
+  let cancelled = false;
+  let received = 0;
+  const env = { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal", MAX_BODY_BYTES: "1024" };
+  // A source that would enqueue forever: a buffering implementation would
+  // hang/OOM here; true streaming must abort at the cap and cancel it.
+  const stream = new ReadableStream({
+    pull(c) { c.enqueue(new TextEncoder().encode("x".repeat(512))); },
+    cancel() { cancelled = true; },
+  });
+  const req = new Request("https://ing.example/api/info", {
+    method: "POST",
+    headers: { Authorization: "Bearer t" },
+    body: stream,
+    duplex: "half",
+  });
+  const readingFetch = async (url, init) => {
+    const reader = init.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+    }
+    return new Response("x", { status: 200 });
+  };
+  const res = await handleRequest(req, env, readingFetch);
+  assert.equal(res.status, 413);
+  assert.ok(received <= 1024, `upstream received ${received} bytes (cap 1024)`);
+  // Cancellation propagates through the pipe; give it a tick to land.
+  for (let i = 0; i < 20 && !cancelled; i++) await new Promise((r) => setImmediate(r));
+  assert.equal(cancelled, true);
 });
 
 test("worker: auth scheme is case-insensitive; malformed numeric limits fall back to secure defaults", async () => {
@@ -155,9 +209,17 @@ test("worker: auth scheme is case-insensitive; malformed numeric limits fall bac
   assert.equal(lower.status, 200);
 
   // The invalid cap must not become unlimited (NaN comparisons): the
-  // 1 MiB default still rejects an oversize streamed body.
-  let hits = 0;
-  const countingFetch = async () => { hits++; return new Response("x", { status: 200 }); };
+  // 1 MiB default still aborts an oversize streamed body mid-stream.
+  let received = 0;
+  const readingFetch = async (url, init) => {
+    const reader = init.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+    }
+    return new Response("x", { status: 200 });
+  };
   const chunk = new TextEncoder().encode("x".repeat(600_000));
   const stream = new ReadableStream({
     start(c) { c.enqueue(chunk); c.enqueue(chunk); c.close(); },
@@ -168,9 +230,9 @@ test("worker: auth scheme is case-insensitive; malformed numeric limits fall bac
     body: stream,
     duplex: "half",
   });
-  const res = await handleRequest(req, env, countingFetch);
+  const res = await handleRequest(req, env, readingFetch);
   assert.equal(res.status, 413);
-  assert.equal(hits, 0);
+  assert.equal(received, 600_000); // <= default cap; crossing chunk withheld
 });
 
 test("worker: readiness probe aborts a stalled upstream and returns degraded", async () => {

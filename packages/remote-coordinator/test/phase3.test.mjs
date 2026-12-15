@@ -72,15 +72,25 @@ test("worker: healthz degraded on unhealthy/unreachable/missing origin; data rou
   );
   assert.equal(downRoute.status, 502);
 
-  // 1 MiB cap parity (audit 7.1)
+  // Body cap parity (§3.4 true streaming): a reading fetch pumps the
+  // counting transform; the crossing chunk errors the stream, the fetch
+  // rejects, and the handler answers 413 (never a buffered pre-check).
   let upstreamHits = 0;
   const big = await handleRequest(
     new Request("https://ing.example/api/info", { method: "POST", headers: { Authorization: "Bearer t" }, body: "x".repeat(2000) }),
     { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal", MAX_BODY_BYTES: "100" },
-    async () => { upstreamHits++; return new Response("ok"); },
+    async (url, init) => {
+      upstreamHits++;
+      const reader = init.body.getReader();
+      for (;;) {
+        const { done } = await reader.read();
+        if (done) break;
+      }
+      return new Response("ok");
+    },
   );
   assert.equal(big.status, 413);
-  assert.equal(upstreamHits, 0);
+  assert.equal(upstreamHits, 1);
 });
 
 // ---------- R2 backup wiring (fake R2 double; L2 only) ----------

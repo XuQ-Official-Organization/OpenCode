@@ -182,38 +182,47 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
   headers.delete("host");
   const init = { method: request.method, headers, redirect: "manual" };
 
+  // True bounded streaming (§3.4): the request body is piped through a
+  // counting transform straight into the upstream fetch — never buffered
+  // whole in the isolate, so isolate memory stays O(chunk), not O(body).
+  // The chunk that crosses the cap is NOT forwarded: the transform errors
+  // the stream instead, which aborts the pending upstream fetch and is
+  // mapped to 413 below. A declared Content-Length over the cap is still
+  // refused before any fetch. Honest trade-off: with streaming the upstream
+  // may receive up to `cap` bytes before the abort lands — it never
+  // receives a complete oversize body, and the node-local ingress
+  // independently enforces the same cap while reading (defense in depth).
+  let bodyCap = null;
+  let oversize = false;
   if (!isUpgrade && !["GET", "HEAD"].includes(request.method)) {
     const cap = positiveNumber(env.MAX_BODY_BYTES ?? MAX_BODY_BYTES, MAX_BODY_BYTES);
+    bodyCap = cap;
     const declared = Number(request.headers.get("content-length") ?? 0);
     if (declared > cap) return json({ error: "payload_too_large", maxBodyBytes: cap }, 413);
-    // Enforce the cap WHILE streaming (prompt §8 C1: before buffering):
-    // a chunked body without Content-Length must never be fully buffered
-    // before the limit is applied. Doubles without a readable stream fall
-    // back to arrayBuffer + post-read length check.
-    let buf;
-    if (request.body?.getReader) {
-      const reader = request.body.getReader();
-      const chunks = [];
+    if (typeof request.body?.pipeThrough === "function") {
       let total = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        total += value.byteLength;
-        if (total > cap) {
-          try { await reader.cancel(); } catch { /* ignore */ }
-          return json({ error: "payload_too_large", maxBodyBytes: cap }, 413);
-        }
-        chunks.push(value);
-      }
-      const joined = new Uint8Array(total);
-      let off = 0;
-      for (const ch of chunks) { joined.set(ch, off); off += ch.byteLength; }
-      buf = joined.buffer;
-    } else {
-      buf = await request.arrayBuffer();
+      const counting = new TransformStream({
+        transform(chunk, controller) {
+          total += chunk.byteLength;
+          if (total > cap) {
+            oversize = true;
+            controller.error(new Error("payload_too_large"));
+            return;
+          }
+          controller.enqueue(chunk);
+        },
+      });
+      init.body = request.body.pipeThrough(counting);
+      // undici requires duplex:"half" for streamed bodies; other runtimes
+      // ignore the unknown init member (WebIDL dictionary semantics).
+      init.duplex = "half";
+    } else if (request.body) {
+      // Doubles without a readable stream: bounded read + post-read check.
+      // Never taken by the Workers runtime, where bodies are streams.
+      const buf = await request.arrayBuffer();
       if (buf.byteLength > cap) return json({ error: "payload_too_large", maxBodyBytes: cap }, 413);
+      init.body = buf;
     }
-    init.body = buf;
   }
 
   // Timeout bounds the fetch until response headers arrive; cleared right
@@ -232,6 +241,10 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
     upstream = await fetchImpl(target, init);
   } catch (e) {
     clearTimeout(timer);
+    // A request-body stream errored by the counting transform surfaces as
+    // a fetch rejection before upstream headers arrive: that is our own
+    // cap enforcement, not an upstream outage — answer 413, not 502.
+    if (oversize) return json({ error: "payload_too_large", maxBodyBytes: bodyCap }, 413);
     return json({ error: "upstream_unavailable" }, 502);
   }
   clearTimeout(timer);
