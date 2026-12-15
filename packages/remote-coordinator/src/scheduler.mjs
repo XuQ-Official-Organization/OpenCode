@@ -1,0 +1,59 @@
+// Capability-aware workload scheduler (WS-05). Pure placement logic:
+// given a workload and measured provider capabilities, return eligible
+// placements or explicit rejection reasons. Never invents availability,
+// never selects paid-class providers, never migrates unsafe workloads.
+
+import { isAssignable } from "./quota.mjs";
+import { STRICT_FORBIDDEN_CLASSES } from "./registry.mjs";
+
+export const WORKLOAD_KINDS = new Set(["server", "worker", "ci", "backup", "monitoring", "recovery"]);
+
+/**
+ * Provider capability shape (measured/reported, never marketed):
+ * { id, freeClass, healthy, persistentDisk, supportsDaemon, sleepPolicy,
+ *   quotaState, archOk, daemonCapable }
+ */
+export function evaluatePlacement(workload, providers) {
+  if (!WORKLOAD_KINDS.has(workload.kind)) throw new TypeError(`unknown workload kind: ${workload.kind}`);
+  const needsDaemon = workload.kind === "server" || workload.kind === "worker";
+  const selected = [];
+  const rejections = [];
+
+  for (const p of providers) {
+    const reasons = [];
+    if (STRICT_FORBIDDEN_CLASSES.has(p.freeClass)) reasons.push("cost-policy: forbidden free class");
+    if (!p.healthy) reasons.push("unhealthy");
+    if (!isAssignable(p.quotaState)) reasons.push(`quota:${p.quotaState}`);
+    if (needsDaemon) {
+      if (!p.supportsDaemon) reasons.push("runtime: cannot run long-lived daemon");
+      if (!p.persistentDisk) reasons.push("storage: no persistent disk");
+      if (p.sleepPolicy !== "none") reasons.push("sleep: provider suspends idle processes");
+      if (!p.archOk) reasons.push("cpu: arch/flags incompatible with pinned build");
+    }
+    if (workload.kind === "server" && !p.daemonCapable) reasons.push("server-role requires daemon-capable node");
+    if (workload.kind === "backup" && !p.persistentDisk && p.storageKind !== "object") {
+      reasons.push("backup requires durable object storage");
+    }
+    if (reasons.length === 0) selected.push(p.id);
+    else rejections.push({ id: p.id, reasons });
+  }
+  return { selected, rejections, degraded: selected.length === 0 };
+}
+
+/**
+ * Migration safety (WS-05/WS-07): the session-writer ("server" kind) is never
+ * relocated by the scheduler on quota/health signals alone — promotion goes
+ * through the fencing specification. Task work may move only with a checkpoint.
+ */
+export function migrationPlan(workload, placement) {
+  if (workload.kind === "server") {
+    return { action: "PAUSE_AND_ALERT", reason: "writer relocation requires fencing protocol, not scheduler migration" };
+  }
+  if (!workload.checkpointRef) {
+    return { action: "PAUSE", reason: "no checkpoint available; unsafe to migrate" };
+  }
+  if (placement.selected.length === 0) {
+    return { action: "PAUSE", reason: "no eligible destination" };
+  }
+  return { action: "REASSIGN", destination: placement.selected[0] };
+}
