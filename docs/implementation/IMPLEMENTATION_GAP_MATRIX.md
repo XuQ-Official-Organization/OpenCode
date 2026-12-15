@@ -108,7 +108,7 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 21 | Quota enforcement | PARTIAL (planner fail-closed on unknown quota state in all 5 states; ledger dispatch backstop refuses lease acquisition at recorded CRITICAL+ in both ledgers, rejections audited) L2 | live quota |
 | 22 | Security | PARTIAL (auth/redaction/bounds/replay/separation-of-duties guards; audit_log append-only triggers in both ledgers; review pending) | indep. review+staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (PR #6 head green; local 150 pass; workflow triggers cover packages/remote-coordinator/**, workers/ingress/**, migrations/d1/** + syntax-check step for Worker and all coordinator sources) | keep green per head |
+| 24 | CI | VERIFIED (PR #6 head green; local 150 pass; workflow triggers cover packages/remote-coordinator/**, workers/ingress/**, migrations/**, docs/**, .github/** + syntax-check step for Worker and all coordinator sources + zero-dependency gate (strict-$0 supply chain) + dependency-free secret-scan step over tracked files with values never printed) | keep green per head |
 | 25 | Local integration tests | VERIFIED (150 pass, composed stack/ingress/backup) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |

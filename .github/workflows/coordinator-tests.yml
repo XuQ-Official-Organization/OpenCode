@@ -4,15 +4,17 @@ on:
     paths:
       - "packages/remote-coordinator/**"
       - "workers/ingress/**"
-      - "migrations/d1/**"
-      - ".github/workflows/coordinator-tests.yml"
+      - "migrations/**"
+      - "docs/**"
+      - ".github/**"
   push:
     branches: ["feat/remote-coordinator"]
     paths:
       - "packages/remote-coordinator/**"
       - "workers/ingress/**"
-      - "migrations/d1/**"
-      - ".github/workflows/coordinator-tests.yml"
+      - "migrations/**"
+      - "docs/**"
+      - ".github/**"
 permissions:
   contents: read
 jobs:
@@ -29,6 +31,17 @@ jobs:
           for f in packages/remote-coordinator/src/*.mjs packages/remote-coordinator/src/adapters/*.mjs packages/remote-coordinator/bin/*.mjs; do
             node --check "$f"
           done
+      - name: Zero-dependency gate (strict-$0 supply chain; any dependency addition requires explicit review)
+        run: |
+          node --input-type=module -e "
+            import { readFileSync } from 'node:fs';
+            const p = JSON.parse(readFileSync('packages/remote-coordinator/package.json', 'utf8'));
+            const deps = { ...(p.dependencies ?? {}), ...(p.devDependencies ?? {}) };
+            if (Object.keys(deps).length > 0) { console.error('FAIL: dependencies are forbidden by policy:', deps); process.exit(1); }
+            console.log('zero dependencies verified');
+          "
+      - name: Secret scan (tracked files; matched values are never printed)
+        run: node .github/scripts/secret-scan.mjs
       - name: Run coordinator unit tests (no deploy, no secrets)
         working-directory: packages/remote-coordinator
         run: npm test
