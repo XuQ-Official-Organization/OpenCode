@@ -19,3 +19,5 @@ export { SCHEMA_STATEMENTS } from "./ledger.mjs";
 export { evaluateNodeQualification, canServeRole, planNodeDrain, NODE_ROLES } from "./compute.mjs";
 export { createLedgerBackedDaemonHandler } from "./daemon-stub.mjs";
 export { backupToR2, restoreFromR2 } from "./adapters/backup-remote.mjs";
+export { createGitHubAppBroker, createAppJwt, verifyAppJwt, BrokerError } from "./adapters/github-app-broker.mjs";
+export { buildCloudflaredConfig, buildOpenTunnelPlan } from "./tunnel-config.mjs";
