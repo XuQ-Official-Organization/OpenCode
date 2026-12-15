@@ -93,6 +93,22 @@ performs no live writes itself.
 5. Rollback: redeploy previous Worker version; D1 rollback = forward-fix
    migration (ledger is append/audit-oriented); R2 objects are immutable
    ciphertext — delete by key only with approval.
+6. Public endpoint decision (resolve BEFORE step 3; account currently has
+   zero zones and the Worker manifest sets `workers_dev = false`, so no
+   reachable public endpoint exists yet):
+   - **A (preferred):** add a user-owned domain as a Cloudflare zone, route
+     the Worker via custom domain, generate the tunnel CNAME with
+     `buildDnsPlan`, and apply the zone rate-limit ruleset from
+     `buildRateLimitPlan`. Stable hostname; all changes gated at G3.
+   - **B (staging-only interim):** enable `workers_dev` on a staging-named
+     Worker (`<name>.<account-subdomain>.workers.dev`) with tunnel origin
+     still authenticated at ingress. Throwaway, non-stable URL — acceptable
+     for L4 probes only, never production pairing.
+   - **C (no public endpoint):** LAN/tailnet-only access to the local
+     ingress; no tunnel/DNS/Worker exposure. Simplest trust boundary, but
+     Android remote use depends on that private network being up.
+   Record the chosen option in the change evidence; switching options is a
+   new gated change, not an in-place edit.
 
 ## 5. Incident response
 - **Quota CRITICAL/EXHAUSTED**: scheduler stops new assignments
@@ -113,6 +129,17 @@ performs no live writes itself.
   reproduced): treat as exposed; rotate only with explicit approval, then
   scrub the log. Rotation procedure: generate new secret in store -> restart
   daemon with new env -> verify Android pairing -> revoke old -> scrub logs.
+- Deployment credential model (least privilege; prepare at G3, never widen
+  the broad membership token): one scoped API token per environment,
+  account-scoped to `70b7e76c…` only, with the minimum product permissions
+  actually used (Workers Scripts Edit on the named staging/prod Worker, D1
+  Edit on the named database, R2 Edit on the named bucket — nothing else),
+  injected via the secret store / `wrangler secret put`, never in git or
+  chat. Review/CI permissions stay separate from deploy permissions.
+  Zero Trust Access is not enabled on this account (read-only probed
+  2026-12-15, HTTP 403); bearer-authenticated ingress operates independently
+  of it. Enabling Access is an account-owner dashboard decision — treat it
+  as defense-in-depth only, never as a substitute for ingress auth.
 - Sensitive ops (push/PR/merge/release/deploy/prod-data/secrets/paid-AI/MCP)
   require ledger-recorded, one-time, scope-bound approval. GitHub token
   permissions are server-derived by approved operation (`resolveTokenPermissions`);
