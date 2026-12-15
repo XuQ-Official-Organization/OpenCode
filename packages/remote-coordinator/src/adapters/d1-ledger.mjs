@@ -37,11 +37,16 @@ export class D1Ledger {
   }
 
   async enrollWorker({ workerId, providerId, kind, arch, now }) {
-    await this.#q(
-      "INSERT INTO workers (worker_id, provider_id, kind, arch, enrolled_at) VALUES (?,?,?,?,?)",
-      [workerId, providerId, kind, arch, now],
-    );
-    await this.audit(now, "coordinator", "worker.enroll", { workerId });
+    await this.d1.batch([
+      {
+        sql: "INSERT INTO workers (worker_id, provider_id, kind, arch, enrolled_at) VALUES (?,?,?,?,?)",
+        params: [workerId, providerId, kind, arch, now],
+      },
+      {
+        sql: "INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json) VALUES (?,?,?,?,?,?,?)",
+        params: [now, "coordinator", "worker.enroll", null, workerId, null, null],
+      },
+    ]);
     return { ok: true };
   }
 
@@ -59,15 +64,22 @@ export class D1Ledger {
     if (t.repositoryId != null && !(Number.isInteger(t.repositoryId) && t.repositoryId > 0)) {
       throw new TypeError("repositoryId must be a positive integer when provided");
     }
-    await this.#q(
-      `INSERT INTO tasks (task_id, idempotency_key, repo_owner, repo_name, repository_id, branch, base_commit,
+    await this.d1.batch([
+      {
+        sql: `INSERT INTO tasks (task_id, idempotency_key, repo_owner, repo_name, repository_id, branch, base_commit,
                            operation, state, created_at, updated_at)
        VALUES (?,?,?,?,?,?,?,?, 'CREATED', ?, ?)
        ON CONFLICT(idempotency_key) DO NOTHING`,
-      [t.taskId, t.idempotencyKey, t.repoOwner, t.repoName, t.repositoryId ?? null, t.branch, t.baseCommit, t.operation, now, now],
-    );
+        params: [t.taskId, t.idempotencyKey, t.repoOwner, t.repoName, t.repositoryId ?? null, t.branch, t.baseCommit, t.operation, now, now],
+      },
+      {
+        sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
+              SELECT ?, 'coordinator', 'task.create', task_id, NULL, NULL, ?
+              FROM tasks WHERE idempotency_key=?`,
+        params: [now, JSON.stringify({ idempotencyKey: t.idempotencyKey }), t.idempotencyKey],
+      },
+    ]);
     const { results } = await this.#q("SELECT task_id, state FROM tasks WHERE idempotency_key=?", [t.idempotencyKey]);
-    await this.audit(now, "coordinator", "task.create", { taskId: results[0].task_id, detail: { idempotencyKey: t.idempotencyKey } });
     return { taskId: results[0].task_id, state: results[0].state };
   }
 
@@ -82,17 +94,29 @@ export class D1Ledger {
     if (row.state === "CREATED") {
       await this.#q("UPDATE tasks SET state='VALIDATED', updated_at=? WHERE task_id=? AND state='CREATED'", [now, taskId]);
     }
-    // Atomic VALIDATED -> SCHEDULED/PENDING_APPROVAL in one CASE statement.
+    // Atomic VALIDATED -> SCHEDULED/PENDING_APPROVAL in one CASE statement,
+    // with its audit row in the same batch (audit only lands when the
+    // guarded post-state is present at this call's timestamp).
     const list = [...SENSITIVE_OPERATIONS].map((v) => `'${v}'`).join(",");
-    const { meta } = await this.#q(
-      `UPDATE tasks SET state=CASE WHEN operation IN (${list}) THEN 'PENDING_APPROVAL' ELSE 'SCHEDULED' END,
+    const results = await this.d1.batch([
+      {
+        sql: `UPDATE tasks SET state=CASE WHEN operation IN (${list}) THEN 'PENDING_APPROVAL' ELSE 'SCHEDULED' END,
           updated_at=? WHERE task_id=? AND state='VALIDATED'`,
-      [now, taskId],
-    );
-    if (meta?.changes !== 1) return { ok: false, state: (await this.getTask(taskId))?.state ?? null };
+        params: [now, taskId],
+      },
+      {
+        sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
+              SELECT ?, 'coordinator',
+                CASE WHEN state='PENDING_APPROVAL' THEN 'task.pending_approval' ELSE 'task.authorized' END,
+                task_id, NULL, NULL, NULL
+              FROM tasks WHERE task_id=? AND updated_at=? AND state IN ('SCHEDULED','PENDING_APPROVAL')`,
+        params: [now, taskId, now],
+      },
+    ]);
+    const changes = results?.[0]?.meta?.changes ?? 0;
+    if (changes !== 1) return { ok: false, state: (await this.getTask(taskId))?.state ?? null };
     const cur = await this.getTask(taskId);
     const sensitive = SENSITIVE_OPERATIONS.has(cur.operation);
-    await this.audit(now, "coordinator", sensitive ? "task.pending_approval" : "task.authorized", { taskId });
     return { ok: true, state: cur.state, sensitive };
   }
 
@@ -103,11 +127,16 @@ export class D1Ledger {
       repoOwner: row.repo_owner, repoName: row.repo_name, repositoryId: row.repository_id ?? null, branch: row.branch,
       baseCommit: row.base_commit, environment,
     };
-    await this.#q(
-      "INSERT INTO approvals (approval_id, task_id, operation, requested_by, requested_at, scope_json, expires_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(task_id, operation) DO NOTHING",
-      [approvalId, taskId, row.operation, requestedBy, now, JSON.stringify(scope), expiresAt],
-    );
-    await this.audit(now, requestedBy, "approval.request", { taskId });
+    await this.d1.batch([
+      {
+        sql: "INSERT INTO approvals (approval_id, task_id, operation, requested_by, requested_at, scope_json, expires_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(task_id, operation) DO NOTHING",
+        params: [approvalId, taskId, row.operation, requestedBy, now, JSON.stringify(scope), expiresAt],
+      },
+      {
+        sql: "INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json) VALUES (?,?,?,?,?,?,?)",
+        params: [now, requestedBy, "approval.request", taskId, null, null, null],
+      },
+    ]);
     return { ok: true };
   }
 
