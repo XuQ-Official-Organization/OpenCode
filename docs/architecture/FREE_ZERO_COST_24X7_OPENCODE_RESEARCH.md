@@ -1623,3 +1623,100 @@ There are now several real sponsorship/community paths, but none has been proven
 - Dataforest sponsorship credit programme: https://cloud.dataforest.net/en/sponsoring
 - Vultr Open Source Credits eligibility and expiry: https://discover.vultr.com/open-source-credits
 - is*hosting Hosting for Good: https://ishosting.com/en/for-good
+
+
+# Ninth research pass — additional sponsorship routes and Android protocol qualification
+
+Research date: 2026-12-15
+
+## 1. ASCS Cloud Community Compute Grants — deadline already passed
+
+Official announcement: https://cloud.ascsonoway.com/blog/free-game-server-and-open-source-grants/
+
+ASCS Cloud announced ten grants of CAD $600 each (CAD $6,000 total) for open-source projects, non-profits, community groups, and solo developers. The credit lasts 12 months, is non-transferable and non-cash, and is limited to Tier 1 best-effort capacity with no SLA and no backups. Applications closed on 4 December 2026; awards are scheduled for 18 December 2026. A separate free game-server offer exists, but paid add-ons are available.
+
+**Assessment:** This is a finite cloud-credit grant, not a permanent no-cost VPS. The application deadline has passed as of this research date. Do not plan around receiving an award, and do not enable billing or paid add-ons. If an award is announced publicly, recheck the complete terms, card requirement, account billing behavior, resource specifications, workload permission, and hard-stop behavior before considering it.
+
+## 2. Enzonic Project Grants — promising new sponsored-host lead, still unqualified
+
+Official page: https://enzonic.com/grants
+
+Enzonic says it sponsors servers for public projects in exchange for visible attribution. Eligible examples include actively developed public GitHub repositories, bots, and communities with a real and growing audience. Private projects are expressly excluded. Resources are set per project and are shown before accepting the grant. The page separately advertises a general free plan waitlist with no card, but that statement must not be assumed to apply to the sponsored grant's account flow or to guarantee an allocated server.
+
+**Assessment:** This is a potentially relevant sponsorship lead if OpenCode itself becomes a genuine public, actively developed project and the server is genuinely used to serve that project. The current repository readiness and audience requirements remain unproven. The provider page does not establish exact sponsored CPU/RAM/disk, persistence, backup, renewal, no-card application, server process limits, or whether a private authenticated OpenCode coding endpoint is allowed.
+
+**Gate:** Ask for written confirmation of all those terms before applying or accepting. Do not misrepresent a private personal server as public project hosting.
+
+## 3. Servers Are Up — free workspace management is not free compute
+
+Official page: https://serversareup.com/open-source
+
+The open-source maintainer page offers a free workspace/management layer for one registered machine, but explicitly states that the cloud provider continues to bill for infrastructure and transfer. Any sponsorship fee or credit is confirmed separately in writing.
+
+**Assessment:** Exclude as a compute host under the strict $0 requirement. It may be useful later as a management tool only if the actual compute is already available at no cost and the additional management/security trade-offs are acceptable. Do not mistake free management for a free VPS.
+
+## 4. NLnet — grant funding route, not a hosting provider
+
+Official funding page: https://nlnet.nl/funding/
+
+NLnet advertises grants of EUR 5,000–50,000 for qualifying open-source/open-internet work. It accepts applications from individuals and organizations in principle, but each fund has its own scope. The Restack fund focuses on open internet infrastructure, user autonomy, security, and related technologies; its page says AI-related projects are generally out of scope except for a specific exception. Calls have deadlines on the 3rd of every odd month, and all funded software/hardware outcomes must be published under a recognized free/open-source license.
+
+**Assessment:** This is a possible future funding path only if the project has a genuine open-internet infrastructure contribution that matches an active fund. It is not a free VM allocation, not guaranteed funding, and not an immediate answer to the no-card hosting problem. Do not reshape or misdescribe the project merely to fit a grant.
+
+## 5. Updated strict-$0 interpretation
+
+The following distinctions are now mandatory in the provider matrix:
+
+- **Free compute allocation:** provider supplies a running VM/server with no payment instrument and no billable fallback.
+- **Sponsored compute:** provider grants a server after project review; duration, renewal, and allowed workload may be conditional.
+- **Cloud credits:** finite account balance; not permanent zero-cost compute and potentially unsafe if billing can continue after credits.
+- **Free management plane:** software/workspace is free while the underlying VM remains billable.
+- **Free trial:** temporary resource that expires; not a 24/7 production host.
+- **Community-donated VPS:** may have no SLA, donor end dates, NAT/network constraints, and revocable capacity.
+
+Only the first two categories can potentially qualify, and only after written confirmation of no-card signup, no overage, no paid fallback, persistent disk, allowed workload, and export/restore.
+
+## 6. Android client/server compatibility — exact app identity is a release gate
+
+The current OpenCode mobile connection documentation describes more than one client/server protocol generation. One client guide documents API v1 host/password connection and API v2 QR/pairing flows, with API v2 pairing requiring a sufficiently recent server. Another mobile guide describes local-network, VPN, tunnel, and manual host/password paths.
+
+**Important limitation:** These guides do not, by themselves, prove compatibility with the exact Google Play Store app installed by the user. The exact Play Store package identity, app version, server version, and protocol must be captured before choosing a deployment command or pairing method. Do not assume that a similarly named third-party OpenCode Mobile client is the same app.
+
+Before any production migration, test with a disposable server and non-sensitive repository:
+1. Record the installed Android app's exact package name, version, and publisher.
+2. Identify the OpenCode server major/minor version and supported API.
+3. Verify host/password or pairing support using that exact app.
+4. Verify TLS, WebSocket/SSE, CORS/origin, background/resume, and reconnect behavior over mobile data and Wi-Fi.
+5. Restart/redeploy the server and confirm sessions, configuration, and paired access persist as expected.
+6. Change the server password only in a controlled test and verify the documented session invalidation behavior.
+7. Confirm that the app does not require the Android device or Termux to host the process.
+
+Do not expose a public unauthenticated port or use a public relay until the threat model, provider terms, and exact app compatibility have passed review.
+
+## 7. Corrected provider disposition
+
+| Lead | What it actually supplies | Strict $0 permanent host? | Current decision |
+|---|---|---|---|
+| ASCS Cloud compute grant | CAD $600 credit for 12 months; no SLA/backups; deadline passed | No | Monitor award announcement only; not a current application path |
+| Enzonic project grant | Sponsored server with project-specific resources; public project and attribution required | Not yet established | New conditional lead; ask written questions first |
+| Servers Are Up | Free management workspace for a machine the user already owns; provider still bills compute | No | Exclude as compute host |
+| NLnet | Research/open-source grant funding | No direct server | Long-term funding lead only |
+| UFO.Hosting | Up to 3-month trial VPS | No | Temporary test only; exclude as permanent host |
+| FreeVPS | Donor-funded NAT VPS; low-resource options and no SLA | Not production-qualified | Community fallback research only |
+
+## 8. Research conclusion after ninth pass
+
+No provider has yet been verified to meet all of the following simultaneously: no card, no payment, no overage, no paid fallback, persistent storage, sufficient compute, always-on permission, private authenticated OpenCode API/WebSocket use, Android compatibility, and recoverable backups.
+
+Enzonic is the newest sponsorship lead worth a written policy check, but its public-project requirement and unspecified resource/backup terms prevent selection. ASCS Cloud is already past its grant deadline and provides finite credits, while Servers Are Up charges the underlying infrastructure account. NLnet is a potential grant path only for a qualifying open-internet contribution.
+
+**No host is selected. No application or account was created. No card, billing, infrastructure, DNS, secret, production setting, Termux installation, or Bridge state was changed.**
+
+## 9. Source register — ninth pass
+
+- ASCS Cloud community compute grants, credit duration, no-SLA/no-backup terms, and closed application deadline: https://cloud.ascsonoway.com/blog/free-game-server-and-open-source-grants/
+- Enzonic project grants, eligibility, private-project exclusion, per-project resource allocation, and free-plan waitlist: https://enzonic.com/grants
+- Servers Are Up open-source sponsorship and explicit underlying provider billing: https://serversareup.com/open-source
+- NLnet grants, amount, deadlines, licensing, and active fund scope: https://nlnet.nl/funding/
+- OpenCode Mobile connection guide (protocol/client compatibility reference; not proof of the user's exact Play Store app): https://opencode-mobile.github.io/opencode-mobile-docs/connecting/
+- OpenCode Mobile setup guide (protocol and remote-network paths; exact installed app still must be identified): https://www.getopencode.app/docs/getting-started/
