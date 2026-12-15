@@ -1126,3 +1126,185 @@ This reduces domain costs, public exposure, identity middleware complexity and t
 - OpenRouter free models: https://openrouter.ai/collections/free-models/
 - OpenRouter pricing: https://openrouter.ai/pricing/
 
+
+
+# Fifth research pass — durable recovery, task state, monitoring, and project priority change
+
+Research date: 2026-12-15
+
+## 1. Explicit project priority decision: defer the Termux Bridge
+
+**Decision:** The OpenCode Termux Bridge is formally deferred. It is not deleted, reset, migrated, or modified. Preserve its repository, branch, PR, local Termux files, credentials, sessions, and current working state as a fallback/recovery asset.
+
+**Reason:** The immediate dependency is a dependable, persistent OpenCode Server that the OpenCode Android App can connect to consistently. Building advanced orchestration, agent workflows, and model-comparison capabilities on top of an unreliable or battery-/OS-suspended local server would create a fragile foundation. The Bridge is not the current critical path.
+
+**New critical path:**
+1. Select a genuinely $0 host that passes the no-payment-instrument and persistent-storage gates.
+2. Verify the exact OpenCode server version against the installed Android app's supported connection/pairing protocol.
+3. Establish private, authenticated connectivity from Android.
+4. Prove persistent sessions/configuration across process restart and host restart.
+5. Prove backup restore and task recovery after forced interruption.
+6. Establish monitoring and a documented recovery runbook.
+7. Only after these gates pass, resume Bridge integration and the AI capability program intended to compete with the user's Fable 5.2 and Astra 6.3 benchmarks.
+
+The Fable 5.2/Astra 6.3 comparison is a future evaluation target, not a claim that hosting alone creates equivalent model intelligence. Server reliability is a prerequisite for fair capability testing, not a substitute for model quality.
+
+## 2. Backup and restore technology assessment
+
+| Tool | Useful role | Strengths | Constraints / decision |
+|---|---|---|---|
+| restic | Encrypted, deduplicated server backup | Mature snapshot/restore model; supports common local and object-storage backends; suitable for scheduled backups | Storage backend still has to be genuinely free. Test ARM64 binary/package availability and restore on target host. Candidate primary backup engine. |
+| Kopia | Encrypted snapshot repository | Supports local, S3-compatible, cloud-drive and repository-server backends; content-addressed storage and snapshot history | Documentation explicitly says the storage provider must be provisioned and may cost money. Good alternative, not free storage by itself. |
+| rclone | Transfer/copy/check between storage endpoints | Broad backend support; copy/check/cryptcheck; useful for offsite copy and migration | `sync` can delete destination files to mirror source. Prefer `copy` plus integrity checks for initial backup; never bidirectional-sync live databases or secrets. |
+| Syncthing | Device-to-device file replication | Useful for non-database artifacts and versioned copies | Not a backup by itself; conflicts and simultaneous edits are possible; versioning only archives changes received from another device. Never use as live SQLite multi-writer replication. |
+| Borg | Encrypted, deduplicated backup | Strong backup design and repository integrity model | Verify platform/ARM64 compatibility and remote repository operations; do not assume Android Termux support is operationally equivalent to Linux server. |
+| GitHub releases/artifacts | Exported configuration, source, manifests, recovery bundles | Convenient distribution and audit trail | Not a private database or unlimited backup target; artifact retention/size/access policies apply. Never upload credentials, session DBs, private workspaces or raw secrets. |
+
+**Recommended backup design:** use restic as the first candidate for encrypted point-in-time backups, with an independent second copy only after a free storage destination is verified. Keep Git as source control for code, not as the only backup for OpenCode sessions or task state. Keep a local server snapshot plus an offsite encrypted copy; if no genuinely free offsite backend passes the gates, label the design as having a single-copy risk rather than pretending it is resilient.
+
+Backup scope must include OpenCode session/state data, global configuration and custom agents/commands/skills, project-level `.opencode/` configuration, repository working trees and Git metadata, orchestrator/task state, service definitions, and encrypted credential material where export is supported and safe. Exclude transient caches and rebuildable dependencies where practical. Secrets must be encrypted before leaving the host.
+
+**Mandatory restore drill:** create a backup, verify repository integrity, restore into a clean isolated directory/host, verify checksums and file permissions, start a test server without exposing it publicly, confirm sessions/projects are readable, then record measured RPO/RTO. A successful backup job without a tested restore is not a verified backup.
+
+## 3. Durable task queue and state architecture
+
+Do not treat a transient queue message as the authoritative task record. Use a durable task ledger with an outbox/dispatch pattern:
+
+- Persist task intent and immutable task ID before acknowledging an inbound webhook or user request.
+- Store repository identity, owner/installation, branch/base SHA, actor, task class, risk, requested capabilities, approval state, payload digest, timestamps, retry count, lease owner, and audit events.
+- Use explicit states: `received`, `validated`, `awaiting_approval`, `queued`, `leased`, `running`, `checkpointing`, `succeeded`, `failed`, `cancelled`, `expired`, `needs_reconciliation`.
+- A worker obtains a time-limited lease. If it dies, lease expiry allows a recovery controller to requeue only after checking the last checkpoint and external side effects.
+- Every action needs an idempotency key. Webhook delivery, queue retries, and worker restart must not duplicate commits, comments, deployments, or messages.
+- Use a transactional outbox: write the task-state change and dispatch intent in one database transaction; a dispatcher publishes the outbox event and marks it delivered. This prevents the “database committed but queue publish lost” gap.
+- Maintain a dead-letter/review state for exhausted retries. Never silently discard failed tasks.
+- Approval must bind exact action, repository, branch, target environment, risk, actor, expiry, and payload digest. Revalidate immediately before execution; an approval for one payload cannot authorize a modified payload.
+- Require human review before write-capable actions. No autonomous merge, deployment, production mutation, secret rotation, or paid-service activation.
+
+### Storage/queue choices
+
+**SQLite on the server:** best initial single-host task ledger if there is one active writer and durable local disk. WAL mode improves reader/writer concurrency but does not make SQLite a multi-host distributed database. Keep database files on local persistent disk, not a network filesystem. Use SQLite Online Backup API or a consistent application-level backup; do not copy only the main DB file while WAL writes are active.
+
+**Cloudflare D1 + Queues:** possible serverless control-plane option, not a replacement for the OpenCode compute host. Queue Free currently documents 10,000 operations/day, 128 KB messages, 100 retries, 24-hour free retention, and 15-minute consumer wall time. Queue retention is too short to be the sole durable task ledger. Store task truth in D1 (or server DB), put only task IDs and minimal metadata in queue messages, and implement replay/reconciliation from the ledger. Keep an internal budget below provider limits and stop dispatch before any paid overage. Never put secrets or full repository content in queue messages.
+
+**Cezar:** current upstream describes file-backed state under `.ai/cezar/`, worktree-per-task, queued tasks, workflow gates and human approval nodes. It is a promising orchestration candidate, but file-backed state requires its own backup/locking/recovery validation. Its documentation also identifies OpenCode backend as experimental and says it ignores `allowedTools`; OpenCode's own permission config applies. Therefore, do not assume Cezar's tool restrictions are a security boundary. Run only in a non-privileged sandbox and test approval bypasses before any real integration.
+
+## 4. Worker execution and isolation
+
+- One task = one dedicated Git worktree and isolated working directory.
+- Separate OS users or containers for the OpenCode server, orchestration controller, task workers, backup agent, and CI runner.
+- Never mount the server's credential directory into untrusted task workers.
+- Workers receive only task-scoped repository credentials and only the permissions needed for the approved operation.
+- Network egress should be denied by default or allowlisted where feasible; prevent access to cloud instance metadata, private control-plane endpoints, and other tenants' workspaces.
+- Enforce CPU, memory, process, disk, execution-time and concurrency limits.
+- Pin container images and agent versions; scan dependencies; keep immutable logs of tool invocations and approval decisions.
+- A Docker container is process/filesystem isolation, not a complete hostile-code security boundary. Stronger sandboxing such as gVisor or microVMs may add complexity and resource cost; test availability and overhead on the chosen host before relying on them.
+- Never run untrusted pull-request code on a privileged self-hosted GitHub Actions runner. Keep CI workers separate from the OpenCode host and its credentials.
+
+## 5. Recovery, failover, and high availability
+
+A single free VM is a single point of failure. It can provide persistent service, but it cannot honestly promise high availability. No verified $0 active-active architecture with durable storage, sufficient compute, no card, no overage risk, and an uptime SLA has been established.
+
+**Recommended first release: single primary + cold recovery**
+1. One primary server with persistent disk.
+2. Automated encrypted snapshots to an independently verified destination.
+3. Infrastructure and configuration documented as reproducible, version-pinned manifests.
+4. A cold-standby restore procedure, not a permanently running second VM.
+5. External uptime checks and alerting.
+6. After restart, reconciliation scans all nonterminal tasks; stale leases are expired, incomplete tasks move to `needs_reconciliation`, and only safe/idempotent tasks are requeued.
+7. Require manual confirmation for any task whose external side effects are uncertain.
+
+Warm standby or active-active should be considered only if a second no-cost host and storage path are proven and split-brain prevention is designed. Do not replicate a live SQLite database by file sync. Use one authoritative writer or a database designed for multi-node coordination.
+
+Define recovery objectives before claiming reliability:
+- RPO target: maximum acceptable lost task/session data.
+- RTO target: maximum acceptable time to restore service.
+- Restore test frequency and measured duration.
+- Backup age threshold that blocks new write tasks.
+- Host/region loss procedure and owner notification path.
+
+## 6. Monitoring and alerts — verified free candidates
+
+**UptimeRobot Free:** current official page says 50 monitors, 5-minute checks, email and mobile-app push alerts, and one hosted status page; no credit card required. Suitable for external HTTP/port reachability checks. It does not prove the OpenCode app can authenticate, load a project, or resume a session. Add a separate authenticated synthetic check only if it can be implemented without exposing credentials.
+
+**Better Stack Free:** current documentation/pricing says 10 monitors/heartbeats and a status page, with email/Slack alerts; the getting-started documentation says no credit card. Useful alternative, but its free plan is described for personal projects in pricing copy; confirm eligibility before business use.
+
+**Internal health checks:** monitor process liveness, authenticated readiness, disk capacity, memory, CPU, queue age, oldest pending task, worker leases, backup age, backup verification, failed login rate, TLS expiry, and provider quota exhaustion. A 200 response from a public landing page is not proof that OpenCode is ready.
+
+Alert policy:
+- Critical: server unavailable, auth failure spike, disk nearly full, backup missing/invalid, database integrity failure, task queue stalled, restore test failed.
+- Warning: high resource use, provider quota near limit, worker lease repeatedly expiring, task backlog age increasing.
+- Notifications should use email/mobile push on free tiers; do not rely on SMS/voice credits or paid integrations.
+
+## 7. OpenCode server and Android app compatibility gate
+
+Current official OpenCode Web documentation describes password-protected server access, QR/code pairing, and `opencode serve` for shared/remote hosts. It currently documents default ports that differ by platform/version and a remote-pairing option that can expose the server through OpenTunnel. Do not hardcode port 4096 or assume the installed app's pairing protocol matches current documentation.
+
+Before choosing the host:
+- Record the exact OpenCode Android app version and server binary version.
+- Pin the server version; do not use `latest` for production.
+- Confirm app/server protocol compatibility and pairing behavior using a disposable test profile.
+- Prefer private networking (Tailscale if eligible) or the official pairing mechanism after security review.
+- Never expose a raw OpenCode port to the public internet.
+- Verify password/session rotation behavior, CORS/origin policy, WebSocket/SSE streaming, reconnect behavior, and Android background/resume behavior.
+- Validate a long-running session after app close/reopen and network change.
+- Confirm that server restart preserves sessions and that a client reconnect does not create duplicate or orphaned tasks.
+
+## 8. Updated architecture decision
+
+The target architecture is now divided into layers:
+
+1. **Mobile client:** OpenCode Android App; connection/pairing only, not the compute dependency.
+2. **Private access layer:** Tailscale or compatible private tunnel, with authenticated OpenCode server pairing and no public raw port.
+3. **Persistent OpenCode server:** pinned version, supervisor-managed, durable disk, readiness and resource checks.
+4. **Orchestration/control plane:** Cezar remains a candidate, not yet selected; workflow approval gates and task queue.
+5. **Task ledger:** SQLite single-host initial option or D1-backed control plane; queue is transport, not source of truth.
+6. **Isolated workers:** per-task worktrees, least privilege, bounded execution, separate credentials.
+7. **Model adapters:** explicit allowlist of genuinely free inference options, hard daily limits, no paid fallback.
+8. **Backup/recovery:** restic candidate, independent encrypted copy, integrity verification and restore drills.
+9. **Observability:** external uptime monitoring plus internal health/queue/backup metrics.
+10. **Governance/security:** human approval, immutable audit trail, no self-approval for sensitive actions, no automatic merge/deploy/production writes.
+
+## 9. Updated implementation checklist and gates
+
+| Workstream | Required evidence | Status |
+|---|---|---|
+| Termux Bridge deferral | Decision documented; no destructive changes | Documented / deferred |
+| Host eligibility | $0, no-card, persistent disk, no overage exposure, adequate ARM64/x86 compute | Research candidate only |
+| Android pairing | Exact app/server compatibility and reconnect test | Not tested |
+| Persistent server | Restart/host reboot/session survival test | Not provisioned |
+| Durable task ledger | Schema, leases, idempotency, outbox, DLQ/reconciliation tests | Architecture specified |
+| Orchestrator | Cezar security and OpenCode compatibility test | Candidate only |
+| Worker isolation | Threat model and escape/credential-isolation tests | Architecture specified |
+| Backup | Encrypted snapshot + integrity check + clean restore drill | Not implemented |
+| Failover | Cold restore runbook and measured RPO/RTO | Not tested |
+| Monitoring | External uptime + internal authenticated readiness and alerts | Candidate only |
+| AI inference | Model/tool-call tests, privacy review, quotas, zero-paid-fallback test | Not tested |
+| Production readiness | Security review, load/recovery tests, owner approval | Blocked by all above |
+
+No service was provisioned, no payment instrument was added, no paid feature enabled, no credential or Termux data changed, and no PR merged or deployment performed during this research pass.
+
+## 10. Source register — fifth pass
+
+### Backup and storage
+- Kopia repository backends and storage-provider responsibility: https://kopia.io/docs/repositories/
+- Kopia architecture (encryption, deduplication, content-addressed snapshots): https://kopia.io/docs/advanced/architecture/
+- rclone commands and sync/copy behavior: https://rclone.org/docs/
+- Syncthing file versioning behavior: https://docs.syncthing.net/users/versioning.html
+
+### Task durability and databases
+- SQLite WAL behavior and checkpointing: https://www.sqlite.org/wal.html
+- SQLite Online Backup API: https://sqlite.org/backup.html
+- Cloudflare Queues limits: https://developers.cloudflare.com/queues/platform/limits/
+- Cloudflare Queues pricing and free operations/retention: https://developers.cloudflare.com/queues/platform/pricing/
+
+### Orchestration and OpenCode
+- Cezar repository and architecture: https://github.com/open-mercato/cezar
+- Cezar workflow features and human approval: https://github.com/open-mercato/cezar/blob/main/docs/site/content/docs/03-features/workflows-and-skills/index.mdx
+- Cezar agent backend reference and OpenCode security caveat: https://github.com/open-mercato/cezar/blob/main/docs/reference.md
+- OpenCode remote server, pairing and serve documentation: https://opencode.ai/docs/cli/web
+
+### Monitoring
+- UptimeRobot Free plan and limits: https://uptimerobot.com/free-uptime-monitoring/
+- UptimeRobot Free eligibility: https://help.uptimerobot.com/en/articles/11604710-who-should-use-uptimerobot-s-free-plan
+- Better Stack free plan: https://betterstack.com/docs/uptime/monitoring-start/
+- Better Stack pricing: https://betterstack.com/pricing
