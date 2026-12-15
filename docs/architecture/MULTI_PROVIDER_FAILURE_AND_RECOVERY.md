@@ -3,7 +3,7 @@
 **Document:** `docs/architecture/MULTI_PROVIDER_FAILURE_AND_RECOVERY.md`
 **Date:** 2026-12-15
 **Branch:** `docs/final-multi-provider-architecture` · **Status:** Design completed · Tests not run (every procedure below is a *design* until its drill in Document 3 passes)
-**Golden rules:** (1) Integrity over availability — ambiguous ownership ⇒ fail closed. (2) Monitoring detects; procedures recover. (3) A backup is UNVERIFIED until restoration succeeds. (4) The ledger (fencing token) is the only promotion authority.
+**Golden rules:** (1) Integrity over availability — ambiguous ownership ⇒ fail closed. (2) Monitoring detects; procedures recover — monitoring is not failover, and failover is not disaster recovery. (3) A backup is UNVERIFIED until restoration succeeds — backup creation is not proof of recoverability. (4) The ledger epoch is the promotion *authority*, but a fencing token alone does **not** isolate a stale node (corrected at finalization): promotion additionally requires demonstrable inability via guard/host termination + ingress revocation (`SPLIT_BRAIN_AND_FENCING_SPECIFICATION.md` §3), failing which the system must `FAIL_CLOSED_NO_PROMOTE`.
 
 ---
 
@@ -34,7 +34,7 @@
 ### F1 Primary compute provider outage
 - **Detection:** monitors fail ingress + node probes; agent heartbeat stops; other providers unaffected.
 - **Containment:** scheduler stops new placements on primary; writer lease left to expire (no forced seizure before expiry — prevents split-brain with a merely partitioned primary).
-- **Recovery:** after lease expiry (or explicit human revocation with fencing increment), execute promotion protocol (Doc 1 §7): restore latest *verified* snapshot on standby's own disks → start pinned server with same password → repoint ingress → ledger records token F+1. Old primary, if it revives, finds stale token on first fenced write and must refuse service; its divergent state is quarantined.
+- **Recovery (CORRECTED):** after lease expiry (or recorded human revocation), promotion requires Fencing Spec §3 proof: former primary demonstrably unable to serve/write (L2 guard-attested stop *or* L3 host-termination proof) **and** ingress revoked (L4) **and** epoch CAS-incremented. Only then: restore latest *verified* snapshot on standby's own disks → start pinned server with same injected password → cutover stable endpoint (Doc 11) → audit. **Lease expiry alone never suffices.** If proof is unavailable the outcome is `FAIL_CLOSED_NO_PROMOTE` + human page — the old primary, if revived, presents a stale epoch, refuses the writer role via its guard, and its divergent DB is quarantined (a ledger-token check alone would *not* have stopped its local writes — that earlier implication is withdrawn).
 - **Data-loss risk:** ≤ snapshot interval for sessions; ledger intact.
 - **User-visible:** app shows connection failure during outage window; after promotion, existing pairing works (same password); sessions resume from snapshot point.
 
@@ -54,7 +54,7 @@
 ### F4 Network tunnel / relay outage
 - **Detection:** external monitors fail while node-local `/api/info` (mesh path) succeeds.
 - **Containment:** node keeps serving via mesh for admin; no security posture change (never fall back to public unauthenticated :4096 — there is no such fallback in this design).
-- **Recovery:** restart/repair relay (`cloudflared` or OpenTunnel relay process); if relay host is lost, rebuild relay from config-as-code on standby/another qualified host; repoint route. Self-hosted relay preferred precisely to keep this recovery inside our control.
+- **Recovery:** restart/repair relay (`cloudflared` or OpenTunnel relay process); if relay host is lost, rebuild relay from config-as-code on standby/another qualified host; repoint route. **Corrected hosting note:** a self-hosted OpenTunnel relay needs its own qualified host + MySQL-compatible DB (upstream `docs/server.md`); co-locating it with the server node keeps recovery "in our control" but correlates relay+node failures. The hosted relay instead depends on the vendor's Fly.io/PlanetScale deployment (terms UNVERIFIED). Choose per Doc 11 §4 at G1/G2 — never describe either as independent free infrastructure without its host qualified.
 - **Data-loss risk:** none. **User-visible:** app cannot connect (explicit error); remote state intact on recovery.
 
 ### F5 DNS failure
@@ -111,14 +111,14 @@
 - **Exit procedure:** provision replacement node (any qualified provider) → restore latest verified snapshot → integrity + smoke tests → rotate all credentials the old provider touched → repoint ingress → revoke old node everywhere → post-mortem. Rehearsed as T28 before production approval.
 - **User-visible:** outage duration = sum of step recoveries; status updates at each step boundary.
 
-## 4. Failover rules (normative)
+## 4. Failover rules (normative, as corrected)
 
-1. Only the ledger grants ownership (lease + fencing token). No manual "start the standby" shortcuts.
-2. Lease expiry (or explicit human revocation recorded in ledger) precedes any fencing increment.
-3. Promotion requires a VERIFIED snapshot (restore-test passed for that generation).
-4. A revived old primary with a stale token must refuse writes and phone home for re-enrolment as standby — never resume as writer silently.
+1. Only the ledger grants ownership (lease + epoch CAS increment). No manual "start the standby" shortcuts.
+2. Lease expiry (or recorded human revocation) precedes any fencing increment — **and** promotion additionally requires Fencing Spec §3 demonstrable-inability proof (guard/host stop + ingress revocation). Without proof: `FAIL_CLOSED_NO_PROMOTE`.
+3. Promotion requires a VERIFIED snapshot (restore-test passed for that generation, correct epoch lineage).
+4. A revived old primary presenting a stale epoch must refuse the writer role (guard-enforced), quarantine its divergent DB, and re-enter only via fresh snapshot restore as standby — never resume as writer silently. (Token *detection* is ledger+L2-guard behaviour; the token alone stops nothing local.)
 5. Worker failover never touches session-DB ownership; only task leases move.
-6. Any failover during a network partition defaults to *no failover* (minority stays read-only/paused).
+6. Any failover during a network partition defaults to *no failover* until §3 proof exists (minority self-fences via guard; safe outage beats split-brain).
 
 ## 5. Consistency and reconciliation after recovery
 
