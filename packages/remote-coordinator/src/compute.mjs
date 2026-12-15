@@ -30,22 +30,31 @@ export function evaluateNodeQualification(node, req = {}) {
   const failures = [];
   const warnings = [];
   if (!node || typeof node !== "object") return { qualified: false, failures: ["node record missing"], warnings };
-  if (!R.allowedArch.includes(node.arch)) failures.push(`arch not supported for pinned build: ${node.arch}`);
+  const identOk = (v) => typeof v === "string" && v.trim() !== "";
+  if (!Array.isArray(R.allowedArch) || !R.allowedArch.includes(node.arch)) failures.push(`arch not supported for pinned build: ${node.arch}`);
   if (node.binaryKind !== R.requiredBinaryKind) {
     failures.push(`binary kind must be ${R.requiredBinaryKind} (got: ${node.binaryKind}) — Android/other builds cannot run as the Linux server`);
   }
   if (node.arch === "x64" && Array.isArray(node.cpuFlags)) {
-    for (const f of R.requiredCpuFlagsX64) {
-      if (!node.cpuFlags.includes(f)) failures.push(`missing required x64 CPU flag: ${f}`);
+    if (!Array.isArray(R.requiredCpuFlagsX64)) {
+      failures.push("invalid x64 CPU flag requirement");
+    } else {
+      for (const f of R.requiredCpuFlagsX64) {
+        if (!node.cpuFlags.includes(f)) failures.push(`missing required x64 CPU flag: ${f}`);
+      }
     }
   } else if (node.arch === "x64") {
     failures.push("x64 CPU flags unreported — cannot qualify without measurement");
   }
   if (R.requirePersistentDisk && node.persistentDisk !== true) failures.push("no persistent disk");
-  if (typeof node.diskGb !== "number" || node.diskGb < R.minDiskGb) failures.push(`persistent disk ${node.diskGb}GB < required ${R.minDiskGb}GB`);
+  // Finite measurements only: NaN/Infinity disk sizes and a malformed
+  // minDiskGb requirement must never read as satisfying the threshold
+  // (NaN < min is false — the classic fail-open comparison trap).
+  if (!Number.isFinite(R.minDiskGb) || R.minDiskGb <= 0) failures.push("invalid disk requirement");
+  else if (typeof node.diskGb !== "number" || !Number.isFinite(node.diskGb) || node.diskGb < R.minDiskGb) failures.push(`persistent disk ${node.diskGb}GB < required ${R.minDiskGb}GB`);
   if (R.requireDaemonAllowed && node.daemonAllowed !== true) failures.push("provider does not permit long-lived daemons (serverless/sleeping runtimes rejected)");
   if (R.requireNoSleep && node.sleepPolicy !== "none") failures.push(`node sleeps/suspends idle processes: ${node.sleepPolicy}`);
-  if (!node.account || !node.region || !node.hostId) failures.push("account/region/hostId required (independence tracking)");
+  if (!identOk(node.account) || !identOk(node.region) || !identOk(node.hostId)) failures.push("account/region/hostId required (independence tracking)");
   // Strict-$0 cost policy is part of qualification, not merely scheduling:
   // a forbidden or unknown free class can never qualify a node, and a node
   // already recorded at CRITICAL+ quota cannot serve a role.

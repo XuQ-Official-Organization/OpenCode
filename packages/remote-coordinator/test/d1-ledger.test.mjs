@@ -175,6 +175,15 @@ test("qualification: sleeping/serverless/ephemeral/too-small nodes rejected", ()
   assert.equal(evaluateNodeQualification(node({ persistentDisk: false })).qualified, false);
   assert.equal(evaluateNodeQualification(node({ diskGb: 2 })).qualified, false);
   assert.equal(evaluateNodeQualification(node({ account: undefined })).qualified, false);
+  // Finite-measurement discipline: NaN/Infinity never satisfy thresholds,
+  // whitespace identities are no evidence, malformed req overrides fail
+  // closed instead of throwing or silently lowering the bar.
+  assert.equal(evaluateNodeQualification(node({ diskGb: Number.NaN })).qualified, false);
+  assert.equal(evaluateNodeQualification(node({ diskGb: Infinity })).qualified, false);
+  assert.equal(evaluateNodeQualification(node({ account: "  " })).qualified, false);
+  assert.equal(evaluateNodeQualification(node(), { minDiskGb: Number.NaN }).qualified, false);
+  assert.equal(evaluateNodeQualification(node(), { allowedArch: "arm64" }).qualified, false);
+  assert.equal(evaluateNodeQualification(node({ arch: "x64", cpuFlags: ["sse4_2", "popcnt", "avx", "avx2"] }), { requiredCpuFlagsX64: 42 }).qualified, false);
 });
 
 test("qualification: strict-$0 forbidden/unknown free classes and non-assignable quota rejected", () => {
