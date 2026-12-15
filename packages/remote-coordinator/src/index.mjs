@@ -8,3 +8,6 @@ export { sha256Hex, snapshotSqlite, encryptBytes, decryptBytes, createEncryptedB
 export { deriveProviderStates, stateForProvider, classifyFailure, DEFAULT_PROBE_TTL_MS } from "./monitor.mjs";
 export { buildLaunchPlan, preflight, launch, PINNED_OPENCODE_VERSION } from "./supervisor.mjs";
 export { validateTokenRequest, issueBrokerTokenRef, redactSecrets, DEFAULT_TOKEN_TTL_MS } from "./broker.mjs";
+export { createSupervisor } from "./supervisor.mjs";
+export { planRetention } from "./backup.mjs";
+export { validateEndpointConfig, routesIndependent } from "./ingress.mjs";
