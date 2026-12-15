@@ -70,13 +70,16 @@ function requireDefaultSpawn() {
 
 /**
  * Terminate a child gracefully: SIGTERM, wait up to graceMs for exit, then
- * SIGKILL and wait again up to graceMs. Resolves only once exit is observed
- * (or grace expires twice); `forced` reports whether SIGKILL was needed.
- * Doubles without exit events cannot be observed — SIGTERM is sent and the
- * call returns immediately (previous fire-and-forget behavior).
+ * SIGKILL and wait again up to graceMs. Returns { forced, exitObserved }:
+ * `forced` = SIGKILL escalation was needed; `exitObserved` = an "exit" event
+ * was actually seen. Callers MUST fail closed when exitObserved is false:
+ * never report STOPPED, never drop the child reference, never start a new
+ * generation while the old process may still exist (prompt §7 B1).
+ * A null child is vacuously confirmed (nothing to terminate); a child with
+ * no observable exit event can never be confirmed.
  */
 async function terminateChild(c, graceMs) {
-  if (!c) return { forced: false };
+  if (!c) return { forced: false, exitObserved: true };
   const observable = typeof c.once === "function" || typeof c.on === "function";
   // Register the exit listener BEFORE signaling: a cooperative child may
   // exit synchronously inside kill(), and the event must not be missed.
@@ -89,14 +92,14 @@ async function terminateChild(c, graceMs) {
     });
   }
   try { c.kill?.("SIGTERM"); } catch { /* already gone */ }
-  if (!observable) return { forced: false };
+  if (!observable) return { forced: false, exitObserved: false };
   const wait = (ms) => new Promise((res) => setTimeout(res, ms));
   await Promise.race([waitExit, wait(graceMs)]);
-  if (exited) return { forced: false };
+  if (exited) return { forced: false, exitObserved: true };
   try { c.kill?.("SIGKILL"); } catch { /* already gone */ }
   await Promise.race([waitExit, wait(graceMs)]);
   // forced = SIGKILL escalation was required (child ignored SIGTERM).
-  return { forced: true };
+  return { forced: true, exitObserved: exited };
 }
 
 /**
@@ -111,6 +114,12 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
   let child = null;
   let restarts = 0;
   let ready = false;
+  // Exit-confirmation tracking (prompt §7 B1): childExited is set only by the
+  // supervisor's own "exit" handler. While a stop is unconfirmed the child
+  // reference is RETAINED and state stays STOPPING so start() refuses a new
+  // generation. stopInFlight memoizes concurrent stop() calls.
+  let childExited = false;
+  let stopInFlight = null;
   const events = [];
   const record = (event, detail = {}) => events.push({ event, at: Date.now(), ...detail });
 
@@ -122,6 +131,12 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
     get ready() { return ready; },
 
     start() {
+      if (state === "STOPPING") {
+        // Fail closed: a previous child may still exist. Refusing here is what
+        // prevents overlapping process generations (prompt §7 B1).
+        record("start.refused", { reason: "child-exit-unconfirmed" });
+        throw new Error("cannot start: previous child termination is unconfirmed (state STOPPING); retry stop() until exit is observed");
+      }
       if (state !== "STOPPED" && state !== "CRASHED") throw new Error(`cannot start from state ${state}`);
       if (state === "CRASHED" && restarts >= maxRestarts) {
         record("start.refused", { reason: "restart-budget-exhausted", restarts, maxRestarts });
@@ -133,8 +148,10 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
       if (state === "CRASHED") restarts += 1;
       state = "STARTING";
       ready = false;
+      childExited = false;
       child = spawnImpl(plan.binaryPath, plan.argv, { stdio: "inherit" });
       child.on?.("exit", (code) => {
+        childExited = true;
         if (state === "RUNNING" || state === "STARTING") {
           state = "CRASHED";
           ready = false;
@@ -174,9 +191,18 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
       }
       // Readiness timeout: fail closed — terminate the never-ready child
       // (bounded: SIGTERM, then SIGKILL after shutdownGraceMs if ignored).
-      await terminateChild(child, shutdownGraceMs);
-      if (state === "STARTING") state = "CRASHED";
+      // If exit cannot be confirmed the child reference is RETAINED and the
+      // state stays STOPPING, so start() refuses a new generation (§7 B1).
+      const term = await terminateChild(child, shutdownGraceMs);
       ready = false;
+      if (!term.exitObserved && !childExited) {
+        if (state === "STARTING") state = "STOPPING";
+        record("ready.timeout", { reason: lastReason, exitObserved: false });
+        return { ready: false, reason: "ready-timeout-exit-unconfirmed", detail: lastReason };
+      }
+      child = null;
+      childExited = false;
+      if (state === "STARTING") state = "CRASHED";
       record("ready.timeout", { reason: lastReason });
       return { ready: false, reason: "ready-timeout", detail: lastReason };
     },
@@ -218,19 +244,43 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
 
     async stop() {
       if (state === "STOPPED") return { ok: true, alreadyStopped: true };
-      ready = false;
-      state = "STOPPING";
-      const c = child;
-      const stoppedPid = c?.pid ?? null;
-      // Graceful shutdown: state remains STOPPING until exit is observed
-      // (SIGTERM, escalating to SIGKILL after shutdownGraceMs). The
-      // supervisor must never report STOPPED while the child still runs —
-      // snapshot restore and single-writer guarantees depend on it.
-      const { forced } = await terminateChild(c, shutdownGraceMs);
-      child = null;
-      state = "STOPPED";
-      record("process.stopped", { pid: stoppedPid, forced });
-      return { ok: true, forced };
+      // Concurrent stop() calls share one termination (§7 B1): exactly one
+      // SIGTERM/SIGKILL sequence is issued per stop generation.
+      if (stopInFlight) return stopInFlight;
+      stopInFlight = (async () => {
+        ready = false;
+        const wasCrashed = state === "CRASHED";
+        state = "STOPPING";
+        const c = child;
+        const stoppedPid = c?.pid ?? null;
+        // Already-exited child (CRASHED path or exit handler already ran):
+        // exit is confirmed by definition — no signaling needed.
+        if (wasCrashed || childExited) {
+          child = null;
+          childExited = false;
+          state = "STOPPED";
+          record("process.stopped", { pid: stoppedPid, forced: false, exitObserved: true });
+          return { ok: true, forced: false, exitObserved: true };
+        }
+        // Graceful shutdown: state remains STOPPING until exit is observed
+        // (SIGTERM, escalating to SIGKILL after shutdownGraceMs). The
+        // supervisor must never report STOPPED while the child may still
+        // run — snapshot restore and single-writer guarantees depend on it.
+        const { forced, exitObserved } = await terminateChild(c, shutdownGraceMs);
+        if (!exitObserved) {
+          // FAIL CLOSED (§7 B1): retain the child reference, stay STOPPING,
+          // refuse new starts. A retry stop() re-signals the same child.
+          // No overlapping process generations are ever spawned.
+          record("process.stop_unconfirmed", { pid: stoppedPid, forced });
+          return { ok: false, forced, exitObserved: false, reason: "child-exit-unconfirmed" };
+        }
+        child = null;
+        childExited = false;
+        state = "STOPPED";
+        record("process.stopped", { pid: stoppedPid, forced, exitObserved: true });
+        return { ok: true, forced, exitObserved: true };
+      })();
+      try { return await stopInFlight; } finally { stopInFlight = null; }
     },
   };
 }

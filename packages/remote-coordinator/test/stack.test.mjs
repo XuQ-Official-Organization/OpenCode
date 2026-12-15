@@ -46,7 +46,7 @@ test("composed stack: approve on A -> snapshot -> restore on B -> HTTPS ingress 
     lA.enrollWorker({ workerId: "w1", providerId: "node-a", kind: "primary", arch: "arm64", now: T });
     lA.createTask({ taskId: "t1", idempotencyKey: "k1", repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", operation: "push" }, T);
     assert.equal(lA.validateAndAuthorize("t1", T).state, "PENDING_APPROVAL");
-    lA.requestApproval("t1", "appr-1", "user", T);
+    lA.requestApproval("t1", "appr-1", "coordinator", T);
     lA.decideApproval("appr-1", "approved", "user", T + 1);
     assert.equal(lA.acquireLease("t1", "w1", "L1", 600_000, T + 2).ok, true);
     lA.close();

@@ -142,3 +142,35 @@ test("broker token refs are scoped metadata; secrets redacted from text", () => 
   assert.ok(!clean.includes("hunter2"));
   assert.ok(clean.includes("[REDACTED-GITHUB-TOKEN]"));
 });
+
+// ---------- separation of duties (prompt §7 B2) ----------
+test("broker: self-approval denied; distinct approver allowed", () => {
+  const approval = { operation: "push", decision: "approved", decidedBy: "alice", requestedBy: "alice", decidedAt: T, expiresAt: T + 300_000 };
+  const scope = { repoOwner: "o", repoName: "r", repositoryId: 424242, branch: "main", baseCommit: "abc", environment: "staging" };
+  const request = { operation: "push", ...scope };
+  assert.equal(validateTokenRequest({ approval, scope, request, now: T }).reason, "self-approval");
+  assert.equal(validateTokenRequest({ approval: { ...approval, requestedBy: "coordinator" }, scope, request, now: T }).allowed, true);
+});
+
+test("ledger: self-approval rejected at decision time; distinct approver succeeds; self-rejection allowed", () => {
+  const l = new Ledger(":memory:");
+  l.enrollWorker({ workerId: "w1", providerId: "node-a", kind: "primary", arch: "arm64", now: T });
+  const mk = (taskId, key) => l.createTask({ taskId, idempotencyKey: key, repoOwner: "o", repoName: "r", repositoryId: 101, branch: "main", baseCommit: "abc", operation: "push" }, T);
+  mk("t1", "k-sa");
+  l.validateAndAuthorize("t1", T);
+  l.requestApproval("t1", "appr-sa", "alice", T, { environment: "staging", expiresAt: T + 300_000 });
+  const self = l.decideApproval("appr-sa", "approved", "alice", T + 1);
+  assert.equal(self.ok, false);
+  assert.equal(self.reason, "self-approval");
+  assert.equal(l.getTask("t1").state, "PENDING_APPROVAL");
+  assert.ok(l.auditEvents("approval.decision_rejected").length >= 1);
+  assert.equal(l.decideApproval("appr-sa", "approved", "bob", T + 2).ok, true);
+  assert.equal(l.getTask("t1").state, "SCHEDULED");
+  // Self-rejection (requester withdrawing their own request) remains allowed.
+  mk("t2", "k-sb");
+  l.validateAndAuthorize("t2", T);
+  l.requestApproval("t2", "appr-sb", "alice", T, { environment: "staging", expiresAt: T + 300_000 });
+  assert.equal(l.decideApproval("appr-sb", "rejected", "alice", T + 1).ok, true);
+  assert.equal(l.getTask("t2").state, "CANCELLED");
+  l.close();
+});

@@ -56,6 +56,10 @@ export function validateTokenRequest({ approval, scope, request, now, consumed =
   for (const f of ["operation", "decidedBy"]) {
     if (!present(approval[f])) return deny(`approval-missing-field:${f}`);
   }
+  // Separation of duties (prompt §7 B2): the requester may never approve
+  // their own request. Ledger records always carry requested_by; synthetic
+  // approvals without it are still bound by the ledger-level guard.
+  if (present(approval.requestedBy) && approval.requestedBy === approval.decidedBy) return deny("self-approval");
   if (!Number.isFinite(approval.decidedAt)) return deny("approval-missing-field:decidedAt");
   if (!Number.isFinite(approval.expiresAt)) return deny("approval-missing-field:expiresAt");
   if (!Number.isFinite(now)) return deny("missing-now");

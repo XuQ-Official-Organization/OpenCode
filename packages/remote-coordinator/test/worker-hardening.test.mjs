@@ -98,3 +98,50 @@ test("worker: per-client rate limit returns 429 (isolate backstop)", async () =>
   const limited = await handleRequest(mk(), env, okFetch);
   assert.equal(limited.status, 429);
 });
+
+// Streamed body-cap enforcement (prompt §8 C1: size enforced BEFORE buffering
+// completes — a chunked body with no Content-Length must be rejected while
+// streaming, and the upstream must never be contacted).
+test("worker: streamed oversize body -> 413 while streaming, upstream untouched", async () => {
+  let hits = 0;
+  const countingFetch = async () => { hits++; return new Response("x", { status: 200 }); };
+  const env = { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal", MAX_BODY_BYTES: "1024" };
+  const stream = new ReadableStream({
+    start(c) {
+      c.enqueue(new TextEncoder().encode("x".repeat(600)));
+      c.enqueue(new TextEncoder().encode("y".repeat(600)));
+      c.close();
+    },
+  });
+  const req = new Request("https://ing.example/api/info", {
+    method: "POST",
+    headers: { Authorization: "Bearer t" },
+    body: stream,
+    duplex: "half",
+  });
+  const res = await handleRequest(req, env, countingFetch);
+  assert.equal(res.status, 413);
+  assert.equal(hits, 0);
+});
+
+test("worker: streamed undersize body forwarded byte-exact", async () => {
+  let seenBody = null;
+  const recordingFetch = async (url, init) => { seenBody = init.body; return new Response("ok", { status: 200 }); };
+  const env = { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal", MAX_BODY_BYTES: "1024" };
+  const stream = new ReadableStream({
+    start(c) {
+      c.enqueue(new TextEncoder().encode("hello "));
+      c.enqueue(new TextEncoder().encode("stream"));
+      c.close();
+    },
+  });
+  const req = new Request("https://ing.example/api/info", {
+    method: "POST",
+    headers: { Authorization: "Bearer t" },
+    body: stream,
+    duplex: "half",
+  });
+  const res = await handleRequest(req, env, recordingFetch);
+  assert.equal(res.status, 200);
+  assert.equal(new TextDecoder().decode(seenBody), "hello stream");
+});

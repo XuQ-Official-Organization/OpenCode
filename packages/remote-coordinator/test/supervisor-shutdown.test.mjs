@@ -79,18 +79,73 @@ test("stop: child ignoring SIGTERM is escalated to SIGKILL after grace, forced=t
   assert.equal(ev.forced, true);
 });
 
-test("stop: child that never exits even on SIGKILL does not hang forever", async () => {
+// Multi-listener child double: supports several "exit" subscribers (like a
+// real ChildProcess), exits only when emitExit is called by the test.
+function lateExitChild(pid = 5252) {
   const handlers = {};
-  const immortal = {
-    pid: 5252,
+  return {
+    pid,
     signals: [],
-    on(ev, fn) { handlers[ev] = fn; },
-    kill(sig) { this.signals.push(sig); /* never exits */ },
+    on(ev, fn) { (handlers[ev] ??= []).push(fn); },
+    kill(sig) { this.signals.push(sig); /* never exits on its own */ },
+    emitExit(code) { for (const fn of handlers.exit ?? []) fn(code); },
   };
-  const sup = await runningSupervisor(immortal, 60);
+}
+
+test("stop: unconfirmable child fails closed — STOPPING retained, start refused, late-exit retry succeeds", async () => {
+  const child = lateExitChild();
+  const sup = await runningSupervisor(child, 60);
   const res = await sup.stop();
-  assert.deepEqual(immortal.signals, ["SIGTERM", "SIGKILL"]);
-  assert.equal(res.ok, true);
+  assert.deepEqual(child.signals, ["SIGTERM", "SIGKILL"]);
+  assert.equal(res.ok, false);
   assert.equal(res.forced, true);
+  assert.equal(res.exitObserved, false);
+  assert.equal(res.reason, "child-exit-unconfirmed");
+  assert.equal(sup.state, "STOPPING"); // never falsely STOPPED while child may run
+  assert.ok(sup.events.some((e) => e.event === "process.stop_unconfirmed"));
+  // Overlapping generation refused while termination is unconfirmed (§7 B1).
+  assert.throws(() => sup.start(), /unconfirmed/);
+  // Late exit arrives (SIGKILL eventually lands): retry stop() finalizes.
+  child.emitExit(137);
+  const res2 = await sup.stop();
+  assert.equal(res2.ok, true);
+  assert.equal(sup.state, "STOPPED");
+});
+
+test("stop: concurrent stop() calls share one termination (single signal sequence)", async () => {
+  const child = stubbornChild();
+  const sup = await runningSupervisor(child, 60);
+  const [a, b] = await Promise.all([sup.stop(), sup.stop()]);
+  assert.deepEqual(child.signals, ["SIGTERM", "SIGKILL"]);
+  assert.equal(a.ok, true);
+  assert.equal(b.ok, true);
+  assert.equal(a.forced, true);
+  assert.equal(b.forced, true);
+  assert.equal(sup.state, "STOPPED");
+});
+
+test("start: concurrent start while RUNNING is refused (no overlapping generations)", async () => {
+  const sup = await runningSupervisor(coopChild(), 500);
+  assert.throws(() => sup.start(), /cannot start from state RUNNING/);
+  await sup.stop();
+  assert.equal(sup.state, "STOPPED");
+});
+
+test("waitReady: readiness timeout with unconfirmable child fails closed (no unsafe restart)", async () => {
+  const child = lateExitChild();
+  const sup = createSupervisor({
+    plan, spawnImpl: () => child, preflightImpl: okPreflight,
+    healthProbe: async () => { throw new Error("connect ECONNREFUSED"); },
+    shutdownGraceMs: 60,
+  });
+  sup.start();
+  const r = await sup.waitReady({ timeoutMs: 120, intervalMs: 10 });
+  assert.equal(r.ready, false);
+  assert.equal(r.reason, "ready-timeout-exit-unconfirmed");
+  assert.equal(sup.state, "STOPPING");
+  assert.throws(() => sup.start(), /unconfirmed/);
+  child.emitExit(1);
+  const s = await sup.stop();
+  assert.equal(s.ok, true);
   assert.equal(sup.state, "STOPPED");
 });

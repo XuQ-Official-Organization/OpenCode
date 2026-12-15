@@ -75,6 +75,11 @@ Account: `auxqent@gmail.com` (user-owned/confirmed). Scoped token only.
   daemon with new env -> verify Android pairing -> revoke old -> scrub logs.
 - Sensitive ops (push/PR/merge/release/deploy/prod-data/secrets/paid-AI/MCP)
   require ledger-recorded, one-time, scope-bound approval. Audit is metadata-only.
+  Separation of duties: the requester may never approve their own request
+  (enforced at ledger decision time in both ledgers and again at broker
+  validation; rejections are audited). Self-rejection (withdrawing your own
+  request) remains allowed. Lease renewal after expiry is rejected in both
+  ledgers (ownership is lost at expiry; the sweep reschedules).
 
 ## 7. Promoting evidence levels
 L2 (local tests) -> L3 (this runbook §0 + composed stack) -> L4 (real staging

@@ -142,8 +142,33 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
     const cap = Number(env.MAX_BODY_BYTES ?? MAX_BODY_BYTES);
     const declared = Number(request.headers.get("content-length") ?? 0);
     if (declared > cap) return json({ error: "payload_too_large", maxBodyBytes: cap }, 413);
-    const buf = await request.arrayBuffer();
-    if (buf.byteLength > cap) return json({ error: "payload_too_large", maxBodyBytes: cap }, 413);
+    // Enforce the cap WHILE streaming (prompt §8 C1: before buffering):
+    // a chunked body without Content-Length must never be fully buffered
+    // before the limit is applied. Doubles without a readable stream fall
+    // back to arrayBuffer + post-read length check.
+    let buf;
+    if (request.body?.getReader) {
+      const reader = request.body.getReader();
+      const chunks = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > cap) {
+          try { await reader.cancel(); } catch { /* ignore */ }
+          return json({ error: "payload_too_large", maxBodyBytes: cap }, 413);
+        }
+        chunks.push(value);
+      }
+      const joined = new Uint8Array(total);
+      let off = 0;
+      for (const ch of chunks) { joined.set(ch, off); off += ch.byteLength; }
+      buf = joined.buffer;
+    } else {
+      buf = await request.arrayBuffer();
+      if (buf.byteLength > cap) return json({ error: "payload_too_large", maxBodyBytes: cap }, 413);
+    }
     init.body = buf;
   }
 

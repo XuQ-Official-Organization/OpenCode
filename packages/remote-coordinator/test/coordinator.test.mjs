@@ -158,7 +158,7 @@ test("sensitive op (push) requires approval before scheduling", () => {
   assert.equal(v.sensitive, true);
   const claim = l.acquireLease("t1", "w-primary", "L", 60_000, T);
   assert.equal(claim.ok, false); // cannot claim while pending approval
-  l.requestApproval("t1", "appr-1", "user", T);
+  l.requestApproval("t1", "appr-1", "coordinator", T);
   const d = l.decideApproval("appr-1", "approved", "user", T + 1);
   assert.equal(d.ok, true);
   assert.equal(l.getTask("t1").state, "SCHEDULED");
@@ -255,5 +255,17 @@ test("quota records persist; audit trail is append-only in practice", () => {
   assert.equal(row.used, 42);
   assert.equal(row.limit_value, 100);
   assert.ok(l.auditEvents("task.create").length >= 1);
+  l.close();
+});
+
+test("lease renewal after expiry is rejected (prompt §7 B3); boundary inclusive", () => {
+  const l = freshLedger();
+  mkTask(l);
+  l.validateAndAuthorize("t1", T);
+  assert.equal(l.acquireLease("t1", "w-primary", "lease-x", 1_000, T).ok, true);
+  // Boundary: lease_expires_at (T+1000) >= now (T+1000) — still renewable.
+  assert.equal(l.renewLease("t1", "lease-x", "w-primary", 1_000, T + 1_000).ok, true);
+  // New expiry is T+2000; renewal at T+2001 must fail closed (no resurrection).
+  assert.equal(l.renewLease("t1", "lease-x", "w-primary", 1_000, T + 2_001).ok, false);
   l.close();
 });

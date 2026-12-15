@@ -67,7 +67,7 @@ test("D1Ledger: sensitive op (push) gated by one-time approval", async () => {
   const v = await l.validateAndAuthorize("t1", T);
   assert.equal(v.state, "PENDING_APPROVAL");
   assert.equal((await l.acquireLease("t1", "w-primary", "L", 60_000, T)).ok, false);
-  await l.requestApproval("t1", "appr-1", "user", T);
+  await l.requestApproval("t1", "appr-1", "coordinator", T);
   assert.equal((await l.decideApproval("appr-1", "approved", "user", T + 1)).ok, true);
   assert.equal((await l.getTask("t1")).state, "SCHEDULED");
   assert.equal((await l.decideApproval("appr-1", "rejected", "user", T + 2)).ok, false); // one-time
@@ -153,4 +153,29 @@ test("drain: writer never drain-migrated; checkpointed reassigns; uncheckpointed
   assert.equal(byId.srv, "PAUSE_AND_ALERT");
   assert.equal(byId["w-ok"], "REASSIGN_AFTER_CHECKPOINT");
   assert.equal(byId["w-nocp"], "PAUSE");
+});
+
+test("D1Ledger: lease renewal after expiry rejected (prompt §7 B3 parity)", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask(), T);
+  await l.validateAndAuthorize("t1", T);
+  assert.equal((await l.acquireLease("t1", "w-primary", "lease-x", 1_000, T)).ok, true);
+  // Expired (expiry T+1000 < now T+1500): renewal must fail closed.
+  assert.equal((await l.renewLease("t1", "lease-x", "w-primary", 1_000, T + 1_500)).ok, false);
+  // Unexpired renewal still works.
+  assert.equal((await l.renewLease("t1", "lease-x", "w-primary", 1_000, T + 500)).ok, true);
+});
+
+test("D1Ledger: self-approval rejected in CAS; distinct approver succeeds (prompt §7 B2 parity)", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask({ operation: "push" }), T);
+  await l.validateAndAuthorize("t1", T);
+  assert.equal((await l.getTask("t1")).state, "PENDING_APPROVAL");
+  await l.requestApproval("t1", "appr-self", "alice", T, { environment: "staging", expiresAt: T + 300_000 });
+  const self = await l.decideApproval("appr-self", "approved", "alice", T + 1);
+  assert.equal(self.ok, false);
+  assert.equal(self.reason, "self-approval");
+  assert.equal((await l.getTask("t1")).state, "PENDING_APPROVAL");
+  assert.equal((await l.decideApproval("appr-self", "approved", "bob", T + 2)).ok, true);
+  assert.equal((await l.getTask("t1")).state, "SCHEDULED");
 });

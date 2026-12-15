@@ -131,11 +131,25 @@ export class D1Ledger {
   }
 
   async decideApproval(approvalId, decision, decidedBy, now) {
+    // Separation of duties (§7 B2) enforced in the CAS itself: a self-APPROVAL
+    // matches zero rows (self-rejection/withdrawal remains allowed). The
+    // failure reason is classified by a follow-up read; the CAS remains
+    // authoritative (D1 has no interactive transaction here).
     const { meta } = await this.#q(
-      "UPDATE approvals SET decision=?, decided_by=?, decided_at=? WHERE approval_id=? AND decision IS NULL",
-      [decision, decidedBy, now, approvalId],
+      `UPDATE approvals SET decision=?, decided_by=?, decided_at=? WHERE approval_id=? AND decision IS NULL
+         AND (? <> 'approved' OR requested_by IS NULL OR requested_by <> ?)`,
+      [decision, decidedBy, now, approvalId, decision, decidedBy],
     );
-    if (meta?.changes !== 1) return { ok: false, changes: 0 };
+    if (meta?.changes !== 1) {
+      const { results } = await this.#q("SELECT requested_by, decision FROM approvals WHERE approval_id=?", [approvalId]);
+      const row = results[0];
+      const reason = !row ? "approval-not-found" : row.decision != null ? "already-decided"
+        : (decision === "approved" && row.requested_by === decidedBy) ? "self-approval" : "already-decided";
+      if (reason === "self-approval") {
+        await this.audit(now, decidedBy, "approval.decision_rejected", { detail: { approvalId, reason } });
+      }
+      return { ok: false, changes: 0, reason };
+    }
     const { results } = await this.#q("SELECT task_id FROM approvals WHERE approval_id=?", [approvalId]);
     const taskId = results[0].task_id;
     await this.audit(now, decidedBy, "approval.decision", { taskId, detail: { decision } });
@@ -165,11 +179,14 @@ export class D1Ledger {
   }
 
   async renewLease(taskId, leaseId, workerId, ttlMs, now) {
+    // Lease-expiry enforcement (§7 B3), parity with ledger.mjs: an expired
+    // lease may not be resurrected by renewal (inclusive boundary).
     const { meta } = await this.#q(
       `UPDATE tasks SET lease_expires_at=?, heartbeat_at=?, updated_at=?
        WHERE task_id=? AND lease_id=? AND worker_id=? AND state IN ('LEASED','RUNNING')
-         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)`,
-      [now + ttlMs, now, now, taskId, leaseId, workerId],
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
+         AND lease_expires_at >= ?`,
+      [now + ttlMs, now, now, taskId, leaseId, workerId, now],
     );
     return { ok: meta?.changes === 1, changes: meta?.changes ?? 0 };
   }

@@ -183,7 +183,7 @@ test("backup -> restore into fresh directory yields a working ledger (DR drill, 
     assert.equal(task.state, "PENDING_APPROVAL");
     assert.equal(task.operation, "push");
     // approval flow still enforced on the restored copy
-    l2.requestApproval("t9", "appr-dr", "user", T + 1);
+    l2.requestApproval("t9", "appr-dr", "coordinator", T + 1);
     assert.equal(l2.decideApproval("appr-dr", "approved", "user", T + 2).ok, true);
     assert.equal(l2.getTask("t9").state, "SCHEDULED");
     l2.close();

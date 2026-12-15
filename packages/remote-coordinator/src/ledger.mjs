@@ -216,10 +216,20 @@ export class Ledger {
 
   decideApproval(approvalId, decision, decidedBy, now) {
     return this.#tx(() => {
+      const existing = this.db.prepare("SELECT requested_by, decision FROM approvals WHERE approval_id=?").get(approvalId);
+      if (!existing) return { ok: false, changes: 0, reason: "approval-not-found" };
+      if (existing.decision != null) return { ok: false, changes: 0, reason: "already-decided" };
+      // Separation of duties (§7 B2): the requester may never APPROVE their
+      // own request. Self-rejection (withdrawing own request) is safe and
+      // allowed. Rejection is audited; the task stays PENDING_APPROVAL.
+      if (decision === "approved" && existing.requested_by != null && existing.requested_by === decidedBy) {
+        this.audit(now, decidedBy, "approval.decision_rejected", { detail: { approvalId, reason: "self-approval" } });
+        return { ok: false, changes: 0, reason: "self-approval" };
+      }
       const r = this.db.prepare(
         "UPDATE approvals SET decision=?, decided_by=?, decided_at=? WHERE approval_id=? AND decision IS NULL",
       ).run(decision, decidedBy, now, approvalId);
-      if (Number(r.changes) !== 1) return { ok: false, changes: 0 };
+      if (Number(r.changes) !== 1) return { ok: false, changes: 0, reason: "already-decided" };
       const appr = this.db.prepare("SELECT task_id FROM approvals WHERE approval_id=?").get(approvalId);
       this.audit(now, decidedBy, "approval.decision", { taskId: appr.task_id, detail: { decision } });
       if (decision === "approved") {
@@ -253,11 +263,15 @@ export class Ledger {
   }
 
   renewLease(taskId, leaseId, workerId, ttlMs, now) {
+    // Lease-expiry enforcement (§7 B3): an expired lease may not be
+    // resurrected by renewal — ownership is lost at expiry (the sweep
+    // reschedules it). Boundary is inclusive, matching expireLeases (< now).
     const r = this.db.prepare(
       `UPDATE tasks SET lease_expires_at=?, heartbeat_at=?, updated_at=?
        WHERE task_id=? AND lease_id=? AND worker_id=? AND state IN ('LEASED','RUNNING')
-         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)`,
-    ).run(now + ttlMs, now, now, taskId, leaseId, workerId);
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
+         AND lease_expires_at >= ?`,
+    ).run(now + ttlMs, now, now, taskId, leaseId, workerId, now);
     return { ok: Number(r.changes) === 1, changes: Number(r.changes) };
   }
 
