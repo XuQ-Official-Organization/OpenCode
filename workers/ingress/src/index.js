@@ -202,10 +202,14 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
 
   // Timeout bounds the fetch until response headers arrive; cleared right
   // after so long-lived streaming/SSE bodies are not aborted mid-stream.
+  // The client's own cancellation signal is linked too: a disconnect before
+  // upstream headers aborts the pending fetch instead of leaving it running.
   const timeoutMs = positiveNumber(env.UPSTREAM_TIMEOUT_MS ?? 30_000, 30_000);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  init.signal = ctrl.signal;
+  const signals = [ctrl.signal];
+  if (request.signal) signals.push(request.signal);
+  init.signal = typeof AbortSignal.any === "function" ? AbortSignal.any(signals) : ctrl.signal;
 
   let upstream;
   try {

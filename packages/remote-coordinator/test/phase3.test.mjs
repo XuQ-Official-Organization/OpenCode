@@ -113,6 +113,22 @@ test("worker: edge rate-limit binding enforced when configured; binding error fa
   assert.equal((await handleRequest(req("203.0.113.3"), env, okFetch)).status, 429);
 });
 
+test("worker: client cancellation before upstream headers aborts the pending fetch (§7 B6)", async () => {
+  const client = new AbortController();
+  let sawAbortSignal = false;
+  const hangingFetch = (_url, init) => new Promise((_resolve, reject) => {
+    sawAbortSignal = Boolean(init.signal);
+    init.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+  });
+  const env = { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal" };
+  const req = new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer tok" }, signal: client.signal });
+  const pending = handleRequest(req, env, hangingFetch);
+  client.abort();
+  const res = await pending;
+  assert.equal(sawAbortSignal, true);
+  assert.equal(res.status, 502);
+});
+
 test("backupToR2/restoreFromR2: ciphertext-only roundtrip with integrity verification", async () => {
   const dir = mkdtempSync(join(tmpdir(), "r2bk-"));
   try {
