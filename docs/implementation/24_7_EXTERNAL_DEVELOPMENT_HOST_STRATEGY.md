@@ -140,3 +140,88 @@ The host is not considered ready until evidence demonstrates:
 - Purchase or paid activation: not approved.
 - Cloudflare resource creation or staging writes: not approved.
 - Next action: complete a provider comparison against the actual OpenCode runtime requirements and return a recommendation with verified official sources, total cost, risks, and a temporary shutdown plan.
+
+## 8. Deep provider qualification and corrected recommendation (2026-12-16)
+
+### 8.1 Project policy discovered in source
+
+The provider recommendation must follow the repository's actual node-qualification policy, not a generic paid-VPS comparison:
+
+- `packages/remote-coordinator/src/compute.mjs` requires a Linux binary, architecture in the allowed set (arm64 or x64), persistent disk of at least 20 GB, daemon permission, no idle sleep/suspend, and measured identity/failure-domain data.
+- `packages/remote-coordinator/src/registry.mjs` defines free-service classes A-I and explicitly forbids E/G/H/I under strict zero-paid-service policy. A node outside the allowed free classes cannot qualify.
+- The x64 path additionally requires measured SSE4.2, popcnt, AVX, and AVX2 flags. The arm64 path does not use that x64 flag list.
+- `packages/remote-coordinator/README.md` specifies Node.js >=24 and built-in `node:sqlite`.
+- The pinned OpenCode runtime in `src/supervisor.mjs` is 2.5.1.
+- `docs/implementation/NO_R2_STORAGE_AND_BACKUP.md` makes R2 optional/disabled and requires encrypted local snapshots plus encrypted copies on independently qualified nodes.
+
+Therefore, the earlier DigitalOcean $48 compute / $57.60 with weekly backup recommendation is **superseded** for the current strict-$0 architecture. It remains a paid alternative only if the user explicitly changes the zero-paid-service constraint and approves a budget.
+
+### 8.2 Official-source comparison
+
+| Provider / tier | Verified official facts | Qualification result for this project |
+|---|---|---|
+| Oracle Cloud Always Free Ampere A1 | Up to 2 OCPUs + 12 GB RAM total; 200 GB combined boot/block storage and five volume backups; Linux Arm images; home-region-only. Oracle documents idle reclamation when the 7-day CPU p95, network, and (A1) memory conditions are all below 20%. Home-region capacity can be unavailable. | **Best zero-compute-cost candidate to test**, conditional on region/account/A1 capacity and exact runtime qualification. Not a dependable sole 24/7 host because of idle reclamation and no Always Free support SLA. |
+| Google Cloud Free Tier e2-micro | One non-preemptible e2-micro in selected US regions only; 30 GB-month standard persistent disk; 1 GB/month outbound transfer. Free trial credits end after 90 days and trial resources are stopped if not upgraded. | Not suitable as primary host: 1 GB RAM and US-only free-tier regions are poor fit for this workload and Philippines latency. Could only be considered for a narrowly scoped low-resource experiment after cost/network checks. |
+| AWS EC2 Free Tier | Current Free Tier page describes $100 signup credit plus up to $100 more, for up to six months; eligibility is limited to listed instance types and free-tier limits. | Time-limited trial/credits, not a persistent always-free server commitment. Not selected. |
+| Fly.io Free | Current pricing lists $5/month included usage, requires a credit card, and switches to pay-as-you-go when the allowance is used. Persistent volumes are billed separately; volumes are local to one host and not automatically replicated. | Not a strict-$0 unlimited VM. Not suitable as the required no-billing primary or independent recovery peer without explicit spend approval. |
+| DigitalOcean Basic Singapore | Official price table lists 8 GiB RAM / 4 vCPU / 160 GiB SSD at $48/month and 5,000 GiB transfer. Weekly backups add 20% of Droplet cost ($9.60), or $57.60/month before taxes/other add-ons. Its 99.99% SLA applies to infrastructure-level Droplet availability and excludes application/configuration failures. | Technically credible paid fallback, but disallowed by the current strict-$0 policy unless the user explicitly approves changing that policy and a spend cap. |
+| Hetzner CCX13 Singapore | Official page lists 2 dedicated AMD vCPU, 8 GB RAM, 80 GB storage; official June 2026 price table lists $63.49/month excluding IPv4. Singapore Cloud advertises 99.9% uptime and 0.5 TB included outbound traffic for the relevant entry range. | Strong dedicated-CPU paid fallback, but disallowed by strict-$0. SLA is lower than DigitalOcean's published Droplet SLA; storage and backup/IPv4 costs need inclusion in a final quote. |
+
+Official references (checked 2026-12-16):
+- Oracle Always Free limits and idle reclamation: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+- Oracle Free Tier eligibility, payment verification, support and account conditions: https://www.oracle.com/apac/cloud/free/faq/
+- Google Cloud Free Tier limits and supported e2-micro regions: https://docs.cloud.google.com/free/docs/free-cloud-features
+- Google Free Trial closure after 90 days / credits exhausted: https://docs.cloud.google.com/free/docs/free-cloud-features
+- AWS current Free Tier duration and limits: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html
+- Fly.io pricing and $5 allowance: https://fly.io/pricing/
+- Fly Volumes persistence and non-replication: https://fly.io/volumes/
+- DigitalOcean Basic plan pricing: https://www.digitalocean.com/pricing/droplets
+- DigitalOcean backup pricing: https://docs.digitalocean.com/products/backups/details/pricing/
+- DigitalOcean Droplet SLA and exclusions: https://www.digitalocean.com/sla/cpu-droplets
+- Hetzner Singapore Cloud features and SLA: https://www.hetzner.com/cloud-singapore/
+- Hetzner Singapore price adjustment: https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/
+- Node.js Linux arm64 platform support: https://github.com/nodejs/node/blob/main/BUILDING.md
+- OpenCode v2.5.1 release and Linux ARM64 artifact: https://github.com/anomalyco/opencode/releases
+- OpenCode remote server pairing/password behavior: https://opencode.ai/docs/cli/web/
+
+### 8.3 Runtime compatibility assessment
+
+Oracle A1 is technically plausible:
+- The official OpenCode v2.5.1 release lists a Linux ARM64 (aarch64, glibc) artifact.
+- Node.js lists GNU/Linux arm64 as Tier 1, subject to supported kernel/glibc baselines.
+- Oracle A1 supports Ubuntu and Oracle Linux images.
+- The project permits arm64 and Node.js >=24, so there is no architecture-level blocker identified from the reviewed sources.
+
+This is **documentary compatibility only**, not a passing installation test. The exact pinned OpenCode binary, Node 24 runtime, SQLite module, coordinator tests, supervisor lifecycle, and Android pairing must be tested on a real A1 node before qualification can be upgraded.
+
+### 8.4 Important topology limitation
+
+One Oracle A1 VM can provide up to 2 OCPUs and 12 GB RAM and is the best candidate for a zero-compute-cost primary development host. However, splitting the allowance into two VMs in the same tenancy does not satisfy the repository's strict independence test: the VMs share account and control-plane failure domains. The registry requires separate account, region, host, network path, storage system, control plane, and disjoint upstream dependencies before two nodes count as independent.
+
+Google's free e2-micro is in US regions and has only 1 GB RAM; its current free-tier egress allowance is 1 GB/month. It is not yet a verified full OpenCode standby. Consequently, a genuinely independent primary/standby recovery topology has **not** been demonstrated under strict-$0 constraints.
+
+### 8.5 Corrected decision
+
+**Zero-cost candidate ranking:**
+1. Oracle Cloud Always Free Ampere A1 — strongest technical candidate for a single temporary development host; conditional and reclaimable.
+2. Google Cloud e2-micro — free but too constrained and geographically poor for primary/standby OpenCode use.
+3. AWS EC2 Free Tier — time-limited credits/free-tier window, not a long-term always-free host.
+4. Fly.io Free allowance — usage-credit model with card requirement and separately billed persistent storage; not a strict-$0 VM guarantee.
+
+**Reliability conclusion:** No reviewed provider currently proves both (a) strict $0 ongoing cost and (b) reliable, non-reclaimable 24/7 Linux VM service with a fully independent recovery peer. Therefore do not label any option “verified 24/7 reliable” or “production-ready.”
+
+**Practical recommendation:** Oracle A1 is the top candidate for a controlled, temporary qualification experiment only, if the user accepts its documented reclamation/no-SLA risk. It must not become the sole durable copy of sessions or task state. If uninterrupted availability and independent failover are mandatory, the project must either obtain another genuinely independent zero-cost node that passes qualification, or the user must explicitly authorize a paid-host exception with a hard cap and cancellation date. No such exception is currently authorized.
+
+### 8.6 Remaining verification gates
+
+Before Oracle A1 can be marked CONDITIONALLY QUALIFIED or provisioned:
+1. Confirm the exact Oracle home-region selection, account eligibility, current terms, and A1 availability without upgrading or creating resources.
+2. Verify no unexpected paid network/IP/backup charges can arise under the chosen configuration; configure budget/quota guardrails where available.
+3. Test ARM64 Ubuntu image, Node.js 24, OpenCode 2.5.1, SQLite, coordinator tests, and the supervisor.
+4. Measure memory/CPU/disk/network under representative Session 1 workload.
+5. Verify authenticated remote pairing and secure ingress; keep daemon loopback-bound behind the approved ingress.
+6. Verify encrypted snapshot, restore, and off-host copy. Do not claim HA until the independent peer satisfies every failure-domain field.
+7. Provide a host-loss recovery procedure and test it.
+8. Obtain explicit user approval before account signup if not already present, VM provisioning, paid upgrade, or any chargeable resource.
+
+No account, VM, paid service, production resource, staging resource, or secret was created or changed during this research.
