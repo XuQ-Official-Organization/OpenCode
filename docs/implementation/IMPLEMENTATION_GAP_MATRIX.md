@@ -40,7 +40,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **83 tests, 83 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
+`npm test` in `packages/remote-coordinator/`: **86 tests, 86 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -92,7 +92,7 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 5 | Credential broker | PARTIAL (server-side approval+atomic consume, replay denied; exact numeric repository-ID binding enforced scope↔request, fails closed when absent; token repository_ids server-derived from approved scope, caller override refused) L2 | C3/G3 |
 | 6 | Durable task ledger | PARTIAL (SQLite L3local, D1 adapter L2) | real D1 L3 |
 | 7 | SQLite session ownership | PARTIAL (single-writer guards/restore rules) L2 | real daemon G2 |
-| 8 | D1 implementation | PARTIAL (adapter+migration+parity tests) L2 | CF `auxqent@gmail.com` + staging |
+| 8 | D1 implementation | PARTIAL (adapter+migration+parity tests; migration file regenerated from canonical SCHEMA_STATEMENTS and verified: applies cleanly, column parity, full approval flow on migration-only DB) L2 | CF `auxqent@gmail.com` + staging |
 | 9 | R2 implementation | PARTIAL (encrypted upload/download/verify code) L2 | staging |
 | 10 | Worker ingress | PARTIAL (auth/healthz-probes-upstream/1MiB cap/WS upgrade pass-through after auth/upstream timeout bounded to headers so streaming survives/HTTPS-origin + ALLOWED_HOSTS policy/rate-limit manifest) L2 | staging |
 | 11 | Tunnel configuration | PARTIAL (config generator targets ingress :8080, refuses :4096) L1-L2 | staging node+CF |
@@ -106,10 +106,10 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 19 | Backup and restore | PARTIAL (encrypted+verified local; remote wiring L2) | staging |
 | 20 | Monitoring | PARTIAL (fail-closed/quotaTrend) L2 | live probers |
 | 21 | Quota enforcement | PARTIAL L2 | live quota |
-| 22 | Security | PARTIAL (auth/redaction/bounds/replay guards; review pending) | indep. review+staging |
+| 22 | Security | PARTIAL (auth/redaction/bounds/replay guards; audit_log append-only triggers in both ledgers; review pending) | indep. review+staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (PR #6 head green; local 83 pass) | keep green per head |
-| 25 | Local integration tests | VERIFIED (83 pass, composed stack/ingress/backup) | — |
+| 24 | CI | VERIFIED (PR #6 head green; local 86 pass) | keep green per head |
+| 25 | Local integration tests | VERIFIED (86 pass, composed stack/ingress/backup) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |
 | 28 | Deployment | NOT IMPLEMENTED | explicit approval |

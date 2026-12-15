@@ -55,6 +55,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
   at INTEGER NOT NULL, actor TEXT NOT NULL, event TEXT NOT NULL,
   task_id TEXT, worker_id TEXT, fencing_epoch INTEGER, detail_json TEXT
 );
+CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
 CREATE TABLE IF NOT EXISTS snapshots (
   snapshot_id TEXT PRIMARY KEY, task_id TEXT, writer_worker_id TEXT NOT NULL,
   fencing_epoch INTEGER NOT NULL, object_key TEXT NOT NULL UNIQUE, sha256 TEXT NOT NULL,

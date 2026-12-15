@@ -1,4 +1,4 @@
--- D1 ledger schema v1 (generated from packages/remote-coordinator/src/ledger.mjs SCHEMA_STATEMENTS)
+-- D1 ledger schema v1 (GENERATED from SCHEMA_STATEMENTS in packages/remote-coordinator/src/ledger.mjs — do not hand-edit; regenerate via the migration test generator).
 -- Apply: wrangler d1 execute <db> --file=migrations/d1/0001_init.sql (staging/production GATED: G3/G6 approval)
 -- Rollback: ALTER TABLE/DROP only in staging with approval; production rollback is forward-fix (append-only ledger).
 -- NOTE: this is the COORDINATION ledger only. The OpenCode session SQLite DB stays node-local (one-writer invariant).
@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS approvals (
   operation TEXT NOT NULL, requested_by TEXT NOT NULL, requested_at INTEGER NOT NULL,
   decision TEXT CHECK (decision IN ('approved','rejected')),
   decided_by TEXT, decided_at INTEGER,
+  scope_json TEXT, expires_at INTEGER, consumed_at INTEGER,
   UNIQUE (task_id, operation)
 );
 
@@ -51,6 +52,10 @@ CREATE TABLE IF NOT EXISTS audit_log (
   at INTEGER NOT NULL, actor TEXT NOT NULL, event TEXT NOT NULL,
   task_id TEXT, worker_id TEXT, fencing_epoch INTEGER, detail_json TEXT
 );
+
+CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
+
+CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
 
 CREATE TABLE IF NOT EXISTS snapshots (
   snapshot_id TEXT PRIMARY KEY, task_id TEXT, writer_worker_id TEXT NOT NULL,
