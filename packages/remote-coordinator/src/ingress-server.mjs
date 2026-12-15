@@ -161,7 +161,8 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       : undefined;
     // Upstream timeout bounds the fetch until response headers arrive
     // (parity with the Worker), then clears so streaming/SSE bodies are
-    // never aborted mid-stream. A client disconnect before headers also
+    // never aborted mid-stream. A client disconnect before headers (or
+    // mid-body, via the retained close handler below) also
     // aborts the pending upstream request instead of leaving it running.
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), upstreamTimeoutMs);
@@ -188,7 +189,10 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       return;
     }
     clearTimeout(timer);
-    res.off("close", onClientClose);
+    // Keep the client-close abort linked through the response phase too
+    // (not just until headers): a mid-body disconnect aborts the upstream
+    // fetch explicitly, in addition to pipeline() destroying the source
+    // stream when the destination closes. Removed in the finally below.
     // Stream the upstream response instead of buffering it whole: SSE and
     // other long-lived/chunked daemon responses must reach the client as
     // they are produced, not after the daemon finishes.
@@ -213,12 +217,14 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
         res.end();
       }
     } catch (e) {
-      if (!res.headersSent) {
+      if (!res.headersSent && !res.destroyed && !res.writableEnded) {
         res.writeHead(502, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "upstream_unavailable" }));
-      } else {
+      } else if (!res.writableEnded) {
         res.destroy(e);
       }
+    } finally {
+      res.off("close", onClientClose);
     }
   };
 

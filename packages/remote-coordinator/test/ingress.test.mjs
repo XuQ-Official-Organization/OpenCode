@@ -112,6 +112,45 @@ test("ingress: streamed upstream response reaches client before upstream complet
   }
 });
 
+test("ingress: client disconnect mid-stream cancels the upstream response (no orphaned upstream, §5.2)", async () => {
+  let signalUpstreamClose;
+  const upstreamClosed = new Promise((resolve) => { signalUpstreamClose = resolve; });
+  const upstream = createServer((req, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+    res.write("data: first\n\n");
+    // Hold the stream open indefinitely; only a propagated disconnect ends it.
+    res.on("close", () => signalUpstreamClose());
+  });
+  await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
+  const ing = createIngressServer({ upstreamPort: upstream.address().port, authToken: "test-token-123" });
+  const port = await ing.listen(0);
+  const client = new AbortController();
+  try {
+    const resp = await fetch(`http://127.0.0.1:${port}/events`, {
+      headers: { Authorization: "Bearer test-token-123" },
+      signal: client.signal,
+    });
+    assert.equal(resp.status, 200);
+    const reader = resp.body.getReader();
+    const first = await reader.read();
+    assert.match(new TextDecoder().decode(first.value), /first/);
+    // Client vanishes mid-stream (body still open upstream): the ingress must
+    // cancel the upstream response instead of leaving it streaming to nobody.
+    client.abort();
+    await reader.cancel().catch(() => {});
+    const outcome = await Promise.race([
+      upstreamClosed.then(() => "closed"),
+      new Promise((resolve) => setTimeout(() => resolve("timeout"), 3_000)),
+    ]);
+    assert.equal(outcome, "closed");
+  } finally {
+    client.abort();
+    await ing.close();
+    upstream.closeAllConnections?.();
+    upstream.close();
+  }
+});
+
 test("ingress: websocket upgrade without auth is rejected with 401 at socket level", async () => {
   const up = await startStubUpstream();
   const ing = createIngressServer({ upstreamPort: up.port, authToken: "test-token-123" });
