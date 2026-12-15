@@ -6,6 +6,7 @@
 // claim is made until then. The token is caller-supplied and never logged.
 
 import { classifyFailure } from "../monitor.mjs";
+import { redactSecrets } from "../redact.mjs";
 
 export class D1AdapterError extends Error {
   constructor(message, { kind, status, cause } = {}) {
@@ -49,14 +50,19 @@ export function createD1Adapter({ accountId, databaseId, apiToken, fetchImpl = f
         const body = await res.json().catch(() => null);
         clearTimeout(timer);
         if (!res.ok || body?.success === false) {
-          const msg = body?.errors?.[0]?.message ?? `D1 HTTP ${res.status}`;
+          // Upstream error text is provider-controlled: redact before it can
+          // reach logs/reports via this error's message.
+          const msg = redactSecrets(body?.errors?.[0]?.message ?? `D1 HTTP ${res.status}`);
           throw new D1AdapterError(msg, { kind: classifyFailure(new Error(msg)), status: res.status });
         }
         return body.result;
       } catch (e) {
         clearTimeout(timer);
-        lastErr = e instanceof D1AdapterError ? e : new D1AdapterError(String(e?.message ?? e), {
-          kind: e?.name === "AbortError" ? "NETWORK" : classifyFailure(e), cause: e,
+        // Redact message AND the retained cause: a raw cause error object
+        // would re-leak the same text to anyone logging err.cause.
+        lastErr = e instanceof D1AdapterError ? e : new D1AdapterError(redactSecrets(String(e?.message ?? e)), {
+          kind: e?.name === "AbortError" ? "NETWORK" : classifyFailure(e),
+          cause: Object.assign(new Error(redactSecrets(String(e?.message ?? e))), { name: e?.name ?? "Error" }),
         });
         if (!idempotent || attempt >= retries) throw lastErr;
         // Exponential backoff for idempotent retries (health/read probes):

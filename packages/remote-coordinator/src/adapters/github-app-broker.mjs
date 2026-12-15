@@ -9,7 +9,8 @@
 // returned to the caller only and must never be logged (see redactSecrets).
 
 import { createSign, createVerify } from "node:crypto";
-import { validateTokenRequest, approvalFromRecord, redactSecrets, resolveTokenPermissions } from "../broker.mjs";
+import { validateTokenRequest, approvalFromRecord, resolveTokenPermissions } from "../broker.mjs";
+import { redactSecrets } from "../redact.mjs";
 import { classifyFailure } from "../monitor.mjs";
 
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
@@ -137,8 +138,12 @@ export function createGitHubAppBroker({
         });
       } catch (e) {
         clearTimeout(timer);
-        throw new BrokerError(`GitHub token exchange network error: ${e?.message ?? e}`, {
-          kind: e?.name === "AbortError" ? "NETWORK" : classifyFailure(e), cause: e,
+        // Redact message AND retained cause (the JWT rides in the
+        // Authorization header of this request; a raw cause would re-leak).
+        const cleanMsg = redactSecrets(String(e?.message ?? e));
+        throw new BrokerError(`GitHub token exchange network error: ${cleanMsg}`, {
+          kind: e?.name === "AbortError" ? "NETWORK" : classifyFailure(e),
+          cause: Object.assign(new Error(cleanMsg), { name: e?.name ?? "Error" }),
         });
       }
       // Bounded response read (timeout still armed): a token response is

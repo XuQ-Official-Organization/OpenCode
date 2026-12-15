@@ -131,11 +131,6 @@ export function issueBrokerTokenRef({ taskId, operation, repoOwner, repoName, re
   };
 }
 
-/** Redact anything token-shaped before it reaches logs/reports. */
-export function redactSecrets(text) {
-  if (typeof text !== "string") return text;
-  return text
-    .replace(/(gh[pousr]_[A-Za-z0-9_]{10,})/g, "[REDACTED-GITHUB-TOKEN]")
-    .replace(/(brk_[A-Za-z0-9]{8,})/g, "[REDACTED-BROKER-REF]")
-    .replace(/(password\s*[:=]\s*)\S+/gi, "$1[REDACTED]");
-}
+// Redaction lives in redact.mjs (import-cycle-free for all layers);
+// re-exported here so the established broker public API is unchanged.
+export { redactSecrets } from "./redact.mjs";

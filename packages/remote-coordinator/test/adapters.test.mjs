@@ -167,6 +167,45 @@ test("R2 adapter: bounded idempotent retry — network/503 retried, 4xx never, e
   assert.equal(n4, 3);
 });
 
+test("adapters: upstream error text and retained causes are secret-redacted before surfacing", async () => {
+  // D1: provider-controlled errors[0].message must never carry secrets through.
+  const d1 = createD1Adapter({
+    accountId: "a", databaseId: "d", apiToken: "t", timeoutMs: 1000,
+    fetchImpl: async () => ({ ok: false, status: 401, json: async () => ({ success: false, errors: [{ message: "upstream rejected Bearer fakeD1SecretValue7 api_key=fakeD1ApiKeyValue7" }] }) }),
+  });
+  await assert.rejects(
+    () => d1.query("SELECT 1"),
+    (e) => e instanceof D1AdapterError && !e.message.includes("fakeD1SecretValue7") && !e.message.includes("fakeD1ApiKeyValue7"),
+  );
+  // D1 network path: thrown message AND retained cause are both redacted.
+  const d1net = createD1Adapter({
+    accountId: "a", databaseId: "d", apiToken: "t", timeoutMs: 1000,
+    fetchImpl: async () => { throw new Error("dial failed token=fakeD1NetSecret7"); },
+  });
+  await assert.rejects(
+    () => d1net.query("SELECT 1"),
+    (e) => e instanceof D1AdapterError && !e.message.includes("fakeD1NetSecret7") && !String(e.cause?.message ?? "").includes("fakeD1NetSecret7"),
+  );
+  // R2: upstream response body text (echoed SigV4 material) is redacted.
+  const r2body = createR2Adapter({
+    accountId: "acc123", bucket: "backups", accessKeyId: "AK", secretAccessKey: "SK", retryBaseDelayMs: 0,
+    fetchImpl: async () => ({ ok: false, status: 403, headers: new Map(), text: async () => "denied Signature=fakeR2SignatureValue7 Credential=fakeR2CredValue7/x" }),
+  });
+  await assert.rejects(
+    () => r2body.deleteObject("x"),
+    (e) => e instanceof R2AdapterError && !e.message.includes("fakeR2SignatureValue7") && !e.message.includes("fakeR2CredValue7"),
+  );
+  // R2 network path: fetch error text is redacted in the surfaced message.
+  const r2net = createR2Adapter({
+    accountId: "acc123", bucket: "backups", accessKeyId: "AK", secretAccessKey: "SK", retryBaseDelayMs: 0,
+    fetchImpl: async () => { throw new Error("connection reset Bearer fakeR2NetSecret7"); },
+  });
+  await assert.rejects(
+    () => r2net.getObject("snap.enc"),
+    (e) => e instanceof R2AdapterError && !e.message.includes("fakeR2NetSecret7"),
+  );
+});
+
 test("R2 adapter: timeout abort is distinguished from network error (§5.5)", async () => {
   const hanging = (_url, init) => new Promise((_resolve, reject) => {
     init.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });

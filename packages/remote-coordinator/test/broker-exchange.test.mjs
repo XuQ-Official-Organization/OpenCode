@@ -170,6 +170,21 @@ test("broker mint: GitHub 401 surfaces as AUTH BrokerError without leaking token
   );
 });
 
+test("broker mint: network error text redacted (message and cause) before surfacing", async () => {
+  const broker = createGitHubAppBroker({
+    appId: "12345", privateKey: privatePem, ledger: ledgerWithApproval(), nowFn: () => T,
+    fetchImpl: async () => { throw new Error("connect failed Authorization=Bearer fakeJwtLikeSecret7 token=fakeNetSecret7"); },
+  });
+  await assert.rejects(
+    () => broker.mintInstallationToken({ installationId: 42, approvalId: "appr-1", request }),
+    (e) => e instanceof BrokerError
+      && !e.message.includes("fakeJwtLikeSecret7")
+      && !e.message.includes("fakeNetSecret7")
+      && !String(e.cause?.message ?? "").includes("fakeJwtLikeSecret7")
+      && !String(e.cause?.message ?? "").includes("fakeNetSecret7"),
+  );
+});
+
 // ---------- tunnel configs (audit 7.4: tunnel -> ingress 8080, never daemon 4096) ----------
 test("cloudflared config: loopback ingress origin enforced, daemon port refused, 404 catch-all", () => {
   const ok = buildCloudflaredConfig({ tunnelId: "tid-1", hostname: "oc.example.com" });

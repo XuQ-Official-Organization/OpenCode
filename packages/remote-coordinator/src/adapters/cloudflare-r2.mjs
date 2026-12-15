@@ -6,6 +6,7 @@
 // credentials/bucket — G3-gated; no claim until tested against R2.
 
 import { createHash, createHmac } from "node:crypto";
+import { redactSecrets } from "../redact.mjs";
 
 const sha256Hex = (data) => createHash("sha256").update(data).digest("hex");
 const hmac = (key, data) => createHmac("sha256", key).update(data).digest();
@@ -107,7 +108,10 @@ export function createR2Adapter({ accountId, bucket, accessKeyId, secretAccessKe
         const res = await fetchImpl(url, { method, headers, body: method === "GET" || method === "HEAD" ? undefined : body, signal: ctrl.signal });
         if (!res.ok && res.status !== 404) {
           const text = await res.text().catch(() => "");
-          const err = new R2AdapterError(`R2 ${method} ${key} failed: HTTP ${res.status} ${text.slice(0, 200)}`, { status: res.status });
+          // Upstream body text is provider-controlled: redact token-shaped
+          // material (e.g. echoed Signature/Credential fields) before it
+          // reaches logs/reports via this error's message.
+          const err = new R2AdapterError(`R2 ${method} ${key} failed: HTTP ${res.status} ${redactSecrets(text.slice(0, 200))}`, { status: res.status });
           if (RETRYABLE_STATUSES.has(res.status) && attempt < attempts - 1) { lastErr = err; continue; }
           throw err;
         }
@@ -119,7 +123,7 @@ export function createR2Adapter({ accountId, bucket, accessKeyId, secretAccessKe
         lastErr = new R2AdapterError(
           timedOut
             ? `R2 ${method} ${key} timeout after ${timeoutMs}ms`
-            : `R2 ${method} ${key} network error: ${e?.message ?? e}`,
+            : `R2 ${method} ${key} network error: ${redactSecrets(String(e?.message ?? e))}`,
         );
         if (attempt < attempts - 1) continue;
         throw lastErr;

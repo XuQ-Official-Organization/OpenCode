@@ -150,6 +150,35 @@ test("broker token refs are scoped metadata; secrets redacted from text", () => 
   assert.ok(!clean.includes("ghp_1234567890abcd"));
   assert.ok(!clean.includes("hunter2"));
   assert.ok(clean.includes("[REDACTED-GITHUB-TOKEN]"));
+
+  // Extended shapes: auth schemes, JWT, SigV4 Credential/Signature, generic
+  // key=value secrets (quoted + bare), URL userinfo, AWS key id, private-key
+  // block. Fragments are joined so no literal secret shape lands in this
+  // file (the CI secret-scan must stay clean on fixtures).
+  const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ0ZXN0In0.fakeSignaturePart";
+  const akid = "AKIA" + "FAKEFAKEFAKE1234";
+  const pk = "-----" + "BEGIN PRIVATE KEY" + "-----" + "\nFAKEKEYMATERIAL\n" + "-----" + "END PRIVATE KEY" + "-----";
+  const sha = "a".repeat(40);
+  const dirty = [
+    "Authorization: Bearer fakeBearerSecretValue1",
+    "Basic Zm9vOmJhcg==",
+    jwt,
+    `Credential=${akid}/20261215/auto/s3/aws4_request, Signature=fakeSignatureValue123`,
+    "api_key=fakeApiKeyValue9",
+    'password: "quoted pass phrase"',
+    "https://user:fakePass123@nas.example.com/path",
+    pk,
+    `commit ${sha} merged`,
+  ].join("\n");
+  const cleaned = redactSecrets(dirty);
+  for (const secret of ["fakeBearerSecretValue1", "Zm9vOmJhcg", "eyJhbGciOiJIUzI1NiJ9", "fakeSignatureValue123", akid, "fakeApiKeyValue9", "quoted pass phrase", "fakePass123", "FAKEKEYMATERIAL"]) {
+    assert.ok(!cleaned.includes(secret), `redaction leaked a secret value (len ${secret.length})`);
+  }
+  assert.ok(cleaned.includes("Bearer [REDACTED]"));
+  assert.ok(cleaned.includes("[REDACTED-JWT]"));
+  assert.ok(cleaned.includes("[REDACTED-PRIVATE-KEY]"));
+  assert.ok(cleaned.includes(sha)); // bare commit SHA is not secret-shaped: untouched
+  assert.ok(cleaned.includes("https://[REDACTED]@nas.example.com/path"));
 });
 
 // ---------- separation of duties (prompt §7 B2) ----------

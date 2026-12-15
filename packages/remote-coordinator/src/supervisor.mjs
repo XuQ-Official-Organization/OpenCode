@@ -7,6 +7,7 @@
 import { existsSync, readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { decryptBytes, sha256Hex } from "./backup.mjs";
+import { redactSecrets } from "./redact.mjs";
 
 export const PINNED_OPENCODE_VERSION = "2.5.1"; // official release 2026-12-09 (research baseline)
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -33,14 +34,14 @@ export function preflight(plan, { binaryExists = existsSync, runVersion } = {}) 
   try {
     reported = String(runner(plan.binaryPath)).trim();
   } catch (e) {
-    return { ok: false, reason: "version-probe-failed", detail: String(e?.message ?? e) };
+    return { ok: false, reason: "version-probe-failed", detail: redactSecrets(String(e?.message ?? e)) };
   }
   // Match the pinned version as a standalone version token, not as a
   // substring: "12.5.1" and "2.5.10" must not satisfy an expected "2.5.1".
   const escapedVersion = String(plan.version).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const versionPattern = new RegExp(`(?<![0-9.])v?${escapedVersion}(?![0-9]|\\.[0-9])`);
   if (!versionPattern.test(reported)) {
-    return { ok: false, reason: "version-mismatch", expected: plan.version, reported };
+    return { ok: false, reason: "version-mismatch", expected: plan.version, reported: redactSecrets(reported) };
   }
   // Trusted artifact identity: when a pin is supplied, the binary bytes must match.
   if (plan.expectedSha256) {
@@ -48,7 +49,7 @@ export function preflight(plan, { binaryExists = existsSync, runVersion } = {}) 
     try {
       digest = sha256Hex(readFileSync(plan.binaryPath));
     } catch (e) {
-      return { ok: false, reason: "checksum-probe-failed", detail: String(e?.message ?? e) };
+      return { ok: false, reason: "checksum-probe-failed", detail: redactSecrets(String(e?.message ?? e)) };
     }
     if (digest !== plan.expectedSha256) {
       return { ok: false, reason: "checksum-mismatch", expected: plan.expectedSha256, actual: digest };
@@ -176,7 +177,7 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
         if (state === "RUNNING" || state === "STARTING") {
           state = "CRASHED";
           ready = false;
-          record("process.error", { message: String(err?.message ?? err), restarts });
+          record("process.error", { message: redactSecrets(String(err?.message ?? err)), restarts });
         }
       });
       // Audit 6.4: spawned != RUNNING. State stays STARTING until waitReady()
@@ -206,7 +207,7 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
           }
           lastReason = `status:${r?.status ?? "unknown"}`;
         } catch (e) {
-          lastReason = String(e?.message ?? e);
+          lastReason = redactSecrets(String(e?.message ?? e));
         }
         await new Promise((res) => setTimeout(res, intervalMs));
       }
@@ -235,7 +236,7 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
         const r = await healthProbe(probeUrl);
         return { healthy: r?.ok === true, status: r?.status ?? null };
       } catch (e) {
-        return { healthy: false, reason: String(e?.message ?? e) };
+        return { healthy: false, reason: redactSecrets(String(e?.message ?? e)) };
       }
     },
 
