@@ -10,6 +10,26 @@ export const ADAPTER_OPERATIONS = [
   "quota", "classifyFailure",
 ];
 
+import { redactSecrets } from "./redact.mjs";
+
+/**
+ * Redacted copy of an impl-thrown error: prototype (instanceof), name, and
+ * any kind/status fields are preserved; message, stack, and cause chain are
+ * secret-redacted so provider-controlled error text cannot leak through the
+ * contract boundary. Non-Error throwables are wrapped in a redacted Error.
+ */
+function redactedErrorCopy(e, depth = 0) {
+  if (!e || typeof e.message !== "string") return new Error(redactSecrets(String(e?.message ?? e)));
+  const copy = Object.create(Object.getPrototypeOf(e));
+  Object.assign(copy, e);
+  copy.message = redactSecrets(e.message);
+  if (typeof e.stack === "string") copy.stack = redactSecrets(e.stack);
+  if (depth < 3 && "cause" in e && e.cause && typeof e.cause === "object" && typeof e.cause.message === "string") {
+    copy.cause = redactedErrorCopy(e.cause, depth + 1);
+  }
+  return copy;
+}
+
 export class UnsupportedCapability extends Error {
   constructor(adapterId, op) {
     super(`adapter ${adapterId} does not declare capability: ${op}`);
@@ -32,7 +52,11 @@ export function createAdapter({ id, providerId, capabilities = {}, impl = {} }) 
     handle[op] = async (...args) => {
       if (!declared.includes(op)) throw new UnsupportedCapability(id, op);
       if (typeof impl[op] !== "function") throw new UnsupportedCapability(id, op);
-      return impl[op](...args);
+      try {
+        return await impl[op](...args);
+      } catch (e) {
+        throw redactedErrorCopy(e);
+      }
     };
   }
   return handle;

@@ -372,6 +372,31 @@ test("adapter contract: undeclared capability fails closed, declared delegates",
   const bare = createAdapter({ id: "a-bare", providerId: "p2", capabilities: { health: true }, impl: { health: async () => ({}) } });
   assert.equal(adapterEligibleForScheduling(bare), false);
   assert.throws(() => createAdapter({ id: "x", providerId: "p", capabilities: { teleport: true } }), TypeError);
+
+  // Impl error text is redacted at the contract boundary while the typed
+  // error identity (instanceof / kind / status) and cause chain survive.
+  class TypedAdapterError extends Error {
+    constructor(message) {
+      super(message);
+      this.name = "TypedAdapterError";
+      this.kind = "AUTH";
+      this.status = 401;
+      this.cause = new Error("cause token=fakeCauseSecret7");
+    }
+  }
+  const leaky = createAdapter({
+    id: "leaky", providerId: "p3",
+    capabilities: { health: true },
+    impl: { health: async () => { throw new TypedAdapterError("Bearer fakeImplSecret7 rejected"); } },
+  });
+  await assert.rejects(
+    () => leaky.health(),
+    (e) => e instanceof TypedAdapterError
+      && e.kind === "AUTH" && e.status === 401
+      && !e.message.includes("fakeImplSecret7")
+      && !String(e.cause?.message ?? "").includes("fakeCauseSecret7")
+      && !String(e.stack ?? "").includes("fakeImplSecret7"),
+  );
 });
 
 test("quota records persist; audit trail is append-only in practice", () => {
