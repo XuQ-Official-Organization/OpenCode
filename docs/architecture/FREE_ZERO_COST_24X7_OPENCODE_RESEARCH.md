@@ -1308,3 +1308,98 @@ No service was provisioned, no payment instrument was added, no paid feature ena
 - UptimeRobot Free eligibility: https://help.uptimerobot.com/en/articles/11604710-who-should-use-uptimerobot-s-free-plan
 - Better Stack free plan: https://betterstack.com/docs/uptime/monitoring-start/
 - Better Stack pricing: https://betterstack.com/pricing
+
+
+# Sixth research pass — strict no-card host discovery and final zero-cost feasibility
+
+Research date: 2026-12-15
+
+## 1. New discovery: Simafri Free VPS (no-card candidate, not yet qualified)
+
+Official provider page: https://www.simafri.com/en/free-vps/
+
+The provider currently advertises a free VPS with:
+- No credit card and no invoice.
+- No fixed expiry date, described as always-on/no sleep while required attribution remains on the project homepage.
+- 0.5 vCPU, 512 MB RAM plus 1 GB swap.
+- 5 GB mirrored NVMe storage.
+- Root/SSH access and Docker/Docker Compose.
+- Public IPv6; the provider's front end serves websites over IPv4/HTTP(S).
+- One VPS per owned/verified domain; project must be presented and selected; waiting list applies.
+- Required “Powered by Simafri VPS” and project-page links must remain on the homepage.
+- Use limited to the described project; proxies, VPNs, traffic relays, scanning, spam and mining are prohibited.
+- Server can be suspended if required attribution is removed or prohibited use is detected; after notice/deadline, data may eventually be deleted.
+
+**Assessment:** This is the strongest newly discovered strict no-card VPS lead, but it is not qualified as the primary OpenCode host. 512 MB RAM and 0.5 vCPU are far below the preferred compute target for a persistent coding-agent server plus concurrent project workloads. Swap is not equivalent to RAM and can make interactive workloads very slow. The 5 GB disk also leaves little headroom for repositories, worktrees, session history, logs and backups. Public IPv6 connectivity and Android network compatibility must be tested. The required domain and public attribution are additional conditions; do not assume a domain is free or already available.
+
+**Permitted next step:** evaluate the public terms and resource fit only. Do not apply, create an account, submit a project/domain, accept terms, or deploy unless the user explicitly approves. This lead may be useful as a low-resource status/health endpoint or emergency notification relay only if the provider confirms that use is within the submitted project's scope; do not use it as a proxy/tunnel because the terms prohibit proxies, VPNs and traffic relays.
+
+## 2. Other strict no-card hosting candidates
+
+**HelioHost:** community/nonprofit shared web hosting, not a verified root VPS. Its public overview describes shared full-stack web hosting and community support, but this does not establish permission or technical ability to run a persistent OpenCode daemon, Docker, custom system service, or long-running process. Treat as website hosting only unless current account-level documentation explicitly confirms daemon capability and policy.
+
+**Generic “free VPS” lists:** third-party comparison pages are discovery aids, not proof. Do not treat a provider as eligible until its own terms establish no-card enrollment, persistent compute, durable storage, no forced sleep, background daemon permission, network access compatible with the Android app, and no hidden domain/attribution/payment requirement.
+
+## 3. Revised host eligibility matrix
+
+| Candidate | No-card claim | Always-on claim | Persistent storage | OpenCode suitability | Decision |
+|---|---|---|---|---|---|
+| OCI Always Free A1 | No: most signups require credit/debit card | VM can run continuously; idle reclamation applies | Yes, generous Always Free block storage | Strongest compute candidate | Excluded under strict no-card rule unless user explicitly changes that requirement |
+| Google Cloud e2-micro | Billing account required | VM can run continuously within free limits | Yes, 30 GB standard PD | Weak 1 GB RAM/1 GB monthly egress | Excluded under no-billing-account rule |
+| Northflank Sandbox | Valid payment method required | Advertises always-on sandbox | Persistent volume cost/allowance needs verification | Unqualified | Excluded under strict no-card rule |
+| Simafri Free VPS | Provider says no card | Provider says no sleep/no expiry while attribution and conditions remain | 5 GB mirrored NVMe | Likely too constrained for primary agent server; requires protocol/network test | Conditional low-resource candidate; not qualified |
+| HelioHost | Public overview does not establish card requirements | Not established for daemon processes | Shared hosting storage, not VPS disk | No root/systemd/Docker proof | Not a server candidate yet |
+| Cloudflare Workers Free | No card for basic free plan generally | Event-driven serverless, not a persistent process | Managed state limits, not a VM disk | Cannot host the long-running OpenCode server process | Control-plane only |
+| GitHub Actions | Depends on account/repo plan; public standard runner minutes are free | Jobs terminate; not an always-on daemon | Ephemeral runner storage | CI only | Not a server candidate |
+| Render/Koyeb free | Varies by account | Free service sleeps/scales to zero | Persistent disk not free/available as needed | Not suitable | Excluded |
+
+## 4. What “100% totally zero free” can and cannot mean
+
+The design can enforce **zero user charges** through:
+- no payment card/account billing requirement;
+- no trial-credit dependency;
+- no paid upgrades, add-ons, domains, storage, egress, AI APIs or alerting;
+- provider hard quotas and internal usage ceilings;
+- fail-closed behavior when limits are reached;
+- no paid fallback model or automatic top-up.
+
+However, zero monetary cost does not guarantee a 24/7 service-level agreement. A provider can suspend a free account, reclaim an idle instance, change its free offer, run out of capacity, or terminate a service. Therefore the project can target best-effort always-on operation and automated recovery, but cannot honestly promise guaranteed 100% uptime from free-tier infrastructure without a provider-backed SLA.
+
+## 5. Recommended next technical qualification tests
+
+For Simafri or any newly discovered no-card host, require a disposable test before considering production:
+1. Confirm the service is available to a Philippines-based applicant and whether a custom domain is mandatory.
+2. Confirm terms permit a private OpenCode API/server for the exact project and do not classify the connection as a prohibited proxy/VPN/relay.
+3. Confirm inbound IPv6 TCP is reachable from the Android mobile network; test from both mobile data and Wi-Fi.
+4. Install only a pinned OpenCode server build in an isolated test environment; do not import production credentials or private repositories.
+5. Measure idle and active RAM, CPU, disk growth, restart time, and OOM behavior; verify whether 512 MB + swap is viable even for server-only use.
+6. Test Android app authentication, WebSocket/SSE streaming, reconnect after network change, and session continuity after process restart.
+7. Test persistent disk behavior across host maintenance/reboot and account suspension policy.
+8. Verify backup/export is possible and that data can be restored elsewhere.
+9. Confirm no billing, paid upgrade, domain purchase, or hidden charge is required to retain the server.
+10. If any gate fails, reject it as primary hosting; do not try to evade provider limits or terms.
+
+## 6. Revised decision
+
+No candidate yet satisfies all strict requirements simultaneously:
+- no card/payment instrument;
+- no billing account;
+- adequate compute for OpenCode and future agent workloads;
+- persistent disk;
+- always-on/no sleep;
+- permitted remote app connectivity;
+- stable capacity and recovery;
+- no domain/attribution requirement that introduces an indirect cost;
+- no paid dependency for inference or operations.
+
+**Current best path:** keep searching for a legitimate no-card compute sponsor/community program with enough RAM and persistent disk, while retaining the architecture as provider-neutral. Simafri is added as a test-only lead, not selected. OCI remains the technical benchmark but is not eligible under the user's strict no-card constraint. Do not lower the target to a weak host merely to claim “server online”.
+
+## 7. Source register — sixth pass
+
+- Simafri Free VPS specifications, eligibility, attribution, project review, waiting list, suspension and prohibited uses: https://www.simafri.com/en/free-vps/
+- HelioHost nonprofit/shared hosting overview: https://heliohost.org/
+- Oracle Always Free resources, capacity and idle reclamation: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+- Oracle signup payment-card requirement: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm
+- Google Cloud Compute free tier: https://cloud.google.com/products/compute
+- Cloudflare Workers Free and Paid limits: https://developers.cloudflare.com/workers/platform/pricing/
+- OpenCode standalone server and Android app connection documentation: https://www.getopencode.app/docs/getting-started/
