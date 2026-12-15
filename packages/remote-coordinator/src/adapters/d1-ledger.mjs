@@ -76,16 +76,21 @@ export class D1Ledger {
   async validateAndAuthorize(taskId, now) {
     const row = await this.getTask(taskId);
     if (!row) return { ok: false };
-    const sensitive = SENSITIVE_OPERATIONS.has(row.operation);
-    const to = sensitive ? "PENDING_APPROVAL" : "SCHEDULED";
     if (row.state === "CREATED") {
-      await this.#q("UPDATE tasks SET state='VALIDATED', updated_at=? WHERE task_id=?", [now, taskId]);
+      await this.#q("UPDATE tasks SET state='VALIDATED', updated_at=? WHERE task_id=? AND state='CREATED'", [now, taskId]);
     }
+    // Atomic VALIDATED -> SCHEDULED/PENDING_APPROVAL in one CASE statement.
+    const list = [...SENSITIVE_OPERATIONS].map((v) => `'${v}'`).join(",");
+    const { meta } = await this.#q(
+      `UPDATE tasks SET state=CASE WHEN operation IN (${list}) THEN 'PENDING_APPROVAL' ELSE 'SCHEDULED' END,
+          updated_at=? WHERE task_id=? AND state='VALIDATED'`,
+      [now, taskId],
+    );
+    if (meta?.changes !== 1) return { ok: false, state: (await this.getTask(taskId))?.state ?? null };
     const cur = await this.getTask(taskId);
-    if (cur.state !== "VALIDATED") return { ok: false, state: cur.state };
-    await this.#q("UPDATE tasks SET state=?, updated_at=? WHERE task_id=?", [to, now, taskId]);
+    const sensitive = SENSITIVE_OPERATIONS.has(cur.operation);
     await this.audit(now, "coordinator", sensitive ? "task.pending_approval" : "task.authorized", { taskId });
-    return { ok: true, state: to, sensitive };
+    return { ok: true, state: cur.state, sensitive };
   }
 
   async requestApproval(taskId, approvalId, requestedBy, now) {
