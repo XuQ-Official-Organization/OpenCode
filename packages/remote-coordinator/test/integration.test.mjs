@@ -135,6 +135,15 @@ test("ingress validation: https+auth+loopback required; public/plaintext refused
   const interim = validateEndpointConfig({ scheme: "wss", hostname: "trycloudflare.com", authRequired: true, daemonBind: "loopback" });
   assert.equal(interim.ok, true);
   assert.ok(interim.warnings.some((w) => w.includes("BLOCKED role 11")));
+
+  // Fail-closed discipline: unspecified daemon bind, malformed hostname/port
+  // and unsafe stableDomain are refused (no silent pass on missing fields).
+  assert.equal(validateEndpointConfig({ scheme: "https", hostname: "oc.example.com", authRequired: true }).ok, false);
+  assert.equal(validateEndpointConfig({ scheme: "https", hostname: "bad host.example.com", authRequired: true, daemonBind: "loopback" }).ok, false);
+  assert.equal(validateEndpointConfig({ scheme: "https", hostname: "oc.example.com", authRequired: true, daemonBind: "loopback", port: 70000 }).ok, false);
+  assert.equal(validateEndpointConfig({ scheme: "https", hostname: "oc.example.com", authRequired: true, daemonBind: "loopback", port: Number.NaN }).ok, false);
+  assert.equal(validateEndpointConfig({ scheme: "https", hostname: "oc.example.com", authRequired: true, daemonBind: "loopback", stableDomain: "https://evil.example.com" }).ok, false);
+  assert.equal(validateEndpointConfig({ scheme: "https", hostname: "oc.example.com", authRequired: true, daemonBind: "loopback", port: 8443, stableDomain: "oc.example.com" }).ok, true);
 });
 
 test("routes on the same host/provider are not independent failover", () => {
@@ -142,6 +151,15 @@ test("routes on the same host/provider are not independent failover", () => {
   assert.equal(routesIndependent({ tunnelHostId: "th1" }, { tunnelHostId: "th1" }), false);
   assert.equal(routesIndependent({ computeHostId: "h1" }, { computeHostId: "h1" }), false);
   assert.equal(routesIndependent({ providerId: "p1" }, { providerId: "p1" }), false);
+  // Fail-closed: no identity evidence (or whitespace-only ids) never counts
+  // as independent failover; trimmed shared ids still collide.
+  assert.equal(routesIndependent({}, {}), false);
+  assert.equal(routesIndependent({ tunnelHostId: "th1" }, {}), false);
+  assert.equal(routesIndependent({ tunnelHostId: "  " }, { tunnelHostId: "th2" }), false);
+  assert.equal(routesIndependent(null, { tunnelHostId: "th2" }), false);
+  assert.equal(routesIndependent({ tunnelHostId: " th1 " }, { tunnelHostId: "th1" }), false);
+  const sameRoute = { tunnelHostId: "th1" };
+  assert.equal(routesIndependent(sameRoute, sameRoute), false);
 });
 
 // ---------- integration: restart recovery + backup/restore of the real ledger (WS-06/08/13) ----------
