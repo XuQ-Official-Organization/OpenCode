@@ -40,6 +40,31 @@ function hasControlOrWhitespace(value) {
   return typeof value !== "string" || value.length === 0 || /[\0\r\n]/.test(value);
 }
 
+/** Extract the version token from `hermes --version` output. Pure. */
+export function parseHermesVersion(versionOutput) {
+  if (typeof versionOutput !== "string") return null;
+  const match = versionOutput.match(/Hermes Agent v?(\d+\.\d+\.\d+[^\s·]*)/);
+  return match ? match[1] : null;
+}
+
+/**
+ * Discovery/compatibility gate (design doc §Discovery): the installed
+ * runtime version must EXACTLY match the coordinator-pinned expected
+ * version. Missing/unparseable/mismatched evidence fails closed.
+ */
+export function verifyHermesRuntime({ versionOutput, expectedVersion } = {}) {
+  const errors = [];
+  if (typeof expectedVersion !== "string" || !/^\d+\.\d+\.\d+[^\s]*$/.test(expectedVersion)) {
+    errors.push("expectedVersion must be a pinned Hermes version token (e.g. 0.23.6+canary.20261204T064749Z)");
+  }
+  const version = parseHermesVersion(versionOutput);
+  if (version === null) errors.push("could not parse Hermes version from `--version` output — runtime unverified");
+  else if (errors.length === 0 && version !== expectedVersion) {
+    errors.push(`Hermes version mismatch: installed ${version} !== pinned ${expectedVersion} — refusing (re-qualify the pinned build first)`);
+  }
+  return { ok: errors.length === 0, version, expectedVersion: expectedVersion ?? null, errors };
+}
+
 /**
  * Build a validated Hermes one-shot invocation. Pure; returns
  * { ok:false, errors } instead of throwing on bad policy input.

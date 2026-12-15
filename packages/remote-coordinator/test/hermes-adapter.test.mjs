@@ -8,6 +8,8 @@ import {
   parseHermesOutput,
   classifyHermesOutcome,
   createHermesRunner,
+  parseHermesVersion,
+  verifyHermesRuntime,
 } from "../src/hermes-adapter.mjs";
 
 const validInput = {
@@ -157,6 +159,19 @@ test("hermes runner: hard timeout escalates SIGTERM->SIGKILL; abort signal cance
   assert.equal(cancelled.outcome, "cancelled");
   assert.equal(cancelled.cancelled, true);
   assert.ok(cancellable.signals.includes("SIGTERM"));
+});
+
+test("hermes discovery: version parsing + exact pin verification fail closed", () => {
+  const out = "Hermes Agent v0.23.6+canary.20261204T064749Z (2026.9.24) · canary";
+  assert.equal(parseHermesVersion(out), "0.23.6+canary.20261204T064749Z");
+  assert.equal(parseHermesVersion("garbage"), null);
+  assert.equal(parseHermesVersion(undefined), null);
+  assert.equal(verifyHermesRuntime({ versionOutput: out, expectedVersion: "0.23.6+canary.20261204T064749Z" }).ok, true);
+  assert.equal(verifyHermesRuntime({ versionOutput: out, expectedVersion: "0.24.0" }).ok, false);
+  assert.equal(verifyHermesRuntime({ versionOutput: "nope", expectedVersion: "0.23.6" }).ok, false);
+  assert.equal(verifyHermesRuntime({ versionOutput: out }).ok, false);
+  assert.equal(verifyHermesRuntime({ versionOutput: out, expectedVersion: "latest" }).ok, false);
+  assert.equal(verifyHermesRuntime().ok, false);
 });
 
 test("hermes runner: hand-built invocations with forbidden flags or no safe-mode refused", async () => {
