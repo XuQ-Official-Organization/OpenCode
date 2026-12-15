@@ -61,7 +61,7 @@ test("peer backup refuses missing authentication and shared failure domains befo
   const dir = mkdtempSync(join(tmpdir(), "opencode-peer-refuse-"));
   try {
     const source = join(dir, "source.sqlite"); makeDb(source, "safe");
-    const localNode = identity("node-a", "same"), sameDomain = identity("node-b", "same"), peer = memoryPeer();
+    const localNode = identity("node-a", "same"), sameDomain = identity("node-b", "same"), peer = memoryPeer(sameDomain.id);
     let calls = 0;
     const counted = { ...peer, async putObject(...args) { calls++; return peer.putObject(...args); } };
     const args = {
