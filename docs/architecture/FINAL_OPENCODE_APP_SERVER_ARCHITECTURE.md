@@ -6,6 +6,16 @@
 **Companion execution specification:** `docs/architecture/FINAL_REMOTE_SERVER_EXECUTION_PLAN.md`  
 **Research basis:** `docs/architecture/FREE_ZERO_COST_24X7_OPENCODE_RESEARCH.md`, Passes 1–24.
 
+## 0. Strict project boundary — OpenCode App Server only
+
+This repository's architecture and implementation scope is exclusively the **remote server service for the official OpenCode Android App** and the infrastructure required to operate that service. The Android app is the client; the OpenCode Server is the remote runtime.
+
+**Explicitly out of scope:** Claude Fable 5.2, Astra 6.3, their model capabilities, model-building or model-training work, benchmark parity, separate agent products, and any roadmap or dependency for those initiatives. They are independent projects and must not be bundled into this server architecture, implementation plan, acceptance criteria, release gates, or completion claims.
+
+The only model-related functionality in scope is the configuration and secure use of providers already supported by OpenCode itself, when required for ordinary OpenCode operation and permitted by the user's strict cost/privacy policy. This does not authorize building a separate model platform, enabling paid inference, or implementing Fable/Astra-related features.
+
+No Fable/Astra milestone is a prerequisite for this server. No server milestone is a claim that either separate initiative has been implemented. Keep their repositories, code, credentials, infrastructure, and documentation separate.
+
 > This document defines the target system to build. It does not claim that a compute provider has been qualified, that Android compatibility has been device-tested, or that any server is deployed. Strict $0 and guaranteed uninterrupted 24/7 are not simultaneously proven by the available provider evidence.
 
 ## 1. Architecture decisions
