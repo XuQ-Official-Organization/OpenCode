@@ -180,3 +180,64 @@ test("ingress health contract: /livez liveness without upstream; /healthz readin
     await ing.close();
   }
 });
+
+test("ingress request streaming: first chunk reaches daemon before client finishes; chunked overflow capped (§7 B6)", async () => {
+  let sawFirst;
+  const firstSeen = new Promise((resolve) => { sawFirst = resolve; });
+  let firstSeenTimer;
+  const timedFirstSeen = Promise.race([
+    firstSeen,
+    new Promise((_, reject) => { firstSeenTimer = setTimeout(() => reject(new Error("first chunk was buffered instead of streamed")), 3_000); }),
+  ]);
+  const observed = [];
+  const upstream = createServer((req, res) => {
+    const chunks = [];
+    req.on("data", (chunk) => {
+      chunks.push(chunk);
+      if (observed.length === 0) { observed.push(chunk.toString()); sawFirst(); }
+    });
+    req.on("end", () => {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ body: Buffer.concat(chunks).toString() }));
+    });
+  });
+  await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
+  const ing = createIngressServer({ upstreamPort: upstream.address().port, authToken: "tok", maxBodyBytes: 64 });
+  const port = await ing.listen(0);
+  let controller;
+  try {
+    const stream = new ReadableStream({
+      start(c) { controller = c; },
+    });
+    const responsePromise = fetch(`http://127.0.0.1:${port}/api/echo`, {
+      method: "POST",
+      headers: { Authorization: "Bearer tok", "Content-Type": "text/plain" },
+      body: stream,
+      duplex: "half",
+    });
+    controller.enqueue(new TextEncoder().encode("first-"));
+    await timedFirstSeen;
+    clearTimeout(firstSeenTimer);
+    assert.deepEqual(observed, ["first-"]);
+    controller.enqueue(new TextEncoder().encode("second"));
+    controller.close();
+    const response = await responsePromise;
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).body, "first-second");
+
+    const tooBigStream = new ReadableStream({
+      start(c) { c.enqueue(new TextEncoder().encode("x".repeat(65))); c.close(); },
+    });
+    const tooBig = await fetch(`http://127.0.0.1:${port}/api/echo`, {
+      method: "POST",
+      headers: { Authorization: "Bearer tok", "Content-Type": "text/plain" },
+      body: tooBigStream,
+      duplex: "half",
+    });
+    assert.equal(tooBig.status, 413);
+  } finally {
+    await ing.close();
+    upstream.closeAllConnections?.();
+    upstream.close();
+  }
+});

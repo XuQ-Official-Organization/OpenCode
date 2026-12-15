@@ -117,23 +117,30 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       return res.end(JSON.stringify({ error: "unauthorized" }));
     }
     // Proxy to loopback upstream (daemon never binds publicly).
-    // Body-size cap: refuse oversized payloads before buffering them.
+    // Refuse oversized declared payloads immediately. Other request bodies
+    // stream to the daemon with backpressure instead of being buffered whole;
+    // the counting generator enforces the same cap for chunked/undeclared
+    // bodies and aborts the exchange on overflow.
     const declared = Number(req.headers["content-length"] ?? 0);
     if (declared > maxBodyBytes) {
       res.writeHead(413, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ error: "payload_too_large", maxBodyBytes }));
     }
-    const chunks = [];
-    let total = 0;
-    for await (const c of req) {
-      total += c.length;
-      if (total > maxBodyBytes) {
-        res.writeHead(413, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ error: "payload_too_large", maxBodyBytes }));
-      }
-      chunks.push(c);
-    }
-    const body = chunks.length ? Buffer.concat(chunks) : undefined;
+    let bodyTooLarge = false;
+    const needsBody = !["GET", "HEAD"].includes(req.method);
+    const body = needsBody
+      ? Readable.toWeb(Readable.from((async function* () {
+        let total = 0;
+        for await (const c of req) {
+          total += c.length;
+          if (total > maxBodyBytes) {
+            bodyTooLarge = true;
+            throw new Error("request-body-cap-exceeded");
+          }
+          yield c;
+        }
+      })()))
+      : undefined;
     // Upstream timeout bounds the fetch until response headers arrive
     // (parity with the Worker), then clears so streaming/SSE bodies are
     // never aborted mid-stream. A client disconnect before headers also
@@ -147,15 +154,18 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       up = await fetchImpl(`http://${upstreamHostForUrl}:${upstreamPort}${url.pathname}${url.search}`, {
         method: req.method,
         headers: { "content-type": req.headers["content-type"] ?? "application/json" },
-        body: ["GET", "HEAD"].includes(req.method) ? undefined : body,
+        body,
+        duplex: "half",
         signal: ctrl.signal,
       });
     } catch {
       clearTimeout(timer);
       res.off("close", onClientClose);
       if (!res.writableEnded) {
-        res.writeHead(502, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ error: "upstream_unavailable" }));
+        res.writeHead(bodyTooLarge ? 413 : 502, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify(bodyTooLarge
+          ? { error: "payload_too_large", maxBodyBytes }
+          : { error: "upstream_unavailable" }));
       }
       return;
     }

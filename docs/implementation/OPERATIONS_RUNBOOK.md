@@ -44,8 +44,9 @@ binary exists and reports the pinned version. Android binaries always refuse.
 - Node side: daemon binds loopback only (`opencode serve --hostname 127.0.0.1`
   via supervisor). Public side: authenticated ingress (`ingress-server.mjs`,
   bearer/basic + rate-limit + optional TLS; upstream host must be loopback;
-  HTTP responses stream rather than buffer, WebSocket upgrade bytes are
-  preserved) or Cloudflare Worker (`workers/ingress`) in front of a tunnel
+  HTTP request and response bodies stream with backpressure rather than
+  buffering whole payloads, WebSocket upgrade bytes are preserved) or
+  Cloudflare Worker (`workers/ingress`) in front of a tunnel
   origin.
 - Tunnel: generate config with `buildCloudflaredConfig` (loopback origin
   enforced); user runs `cloudflared tunnel route dns` (their account). Tunnel
