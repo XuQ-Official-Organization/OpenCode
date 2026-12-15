@@ -83,6 +83,11 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
   }
 
   const requestHandler = async (req, res) => {
+    // Client aborts surface as stream errors. Capture them at the boundary:
+    // an unhandled incoming-message error would otherwise escape as an
+    // uncaught exception before the proxied-body generator is pulled.
+    req.on("error", () => {});
+    res.on("error", () => {});
     const url = new URL(req.url, "http://ingress.local");
     if (req.method === "GET" && url.pathname === "/livez") {
       // Liveness: this process is up. Deliberately does NOT probe upstream.
@@ -161,7 +166,7 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     } catch {
       clearTimeout(timer);
       res.off("close", onClientClose);
-      if (!res.writableEnded) {
+      if (!res.writableEnded && !res.destroyed) {
         res.writeHead(bodyTooLarge ? 413 : 502, { "Content-Type": "application/json" });
         return res.end(JSON.stringify(bodyTooLarge
           ? { error: "payload_too_large", maxBodyBytes }
@@ -204,7 +209,12 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     }
   };
 
-  const server = tls ? createHttpsServer({ key: tls.key, cert: tls.cert }, requestHandler) : createServer(requestHandler);
+  const safeRequestHandler = (req, res) => {
+    Promise.resolve(requestHandler(req, res)).catch(() => {
+      try { if (!res.writableEnded) res.destroy(); } catch { /* socket already gone */ }
+    });
+  };
+  const server = tls ? createHttpsServer({ key: tls.key, cert: tls.cert }, safeRequestHandler) : createServer(safeRequestHandler);
 
   // WebSocket upgrade: auth first, then raw pipe to upstream (no HTTP parsing).
   server.on("upgrade", (req, socket, head) => {

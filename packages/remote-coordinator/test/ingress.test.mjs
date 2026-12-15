@@ -12,7 +12,12 @@ import { createIngressServer } from "../src/ingress-server.mjs";
 async function startStubUpstream() {
   const server = createServer(async (req, res) => {
     const chunks = [];
-    for await (const c of req) chunks.push(c);
+    try {
+      for await (const c of req) chunks.push(c);
+    } catch {
+      if (!res.writableEnded) res.destroy();
+      return;
+    }
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({
       upstream: true,
@@ -178,6 +183,27 @@ test("ingress health contract: /livez liveness without upstream; /healthz readin
     assert.equal(hj.reason, "upstream_unreachable");
   } finally {
     await ing.close();
+  }
+});
+
+test("ingress cancellation: client disconnect mid-upload does not crash ingress (§7 B6)", async () => {
+  const up = await startStubUpstream();
+  const ing = createIngressServer({ upstreamPort: up.port, authToken: "tok" });
+  const port = await ing.listen(0);
+  try {
+    const socket = netConnect(port, "127.0.0.1");
+    await new Promise((resolve, reject) => { socket.once("connect", resolve); socket.once("error", reject); });
+    socket.write(
+      "POST /api/echo HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer tok\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n",
+    );
+    socket.destroy();
+    await new Promise((r) => setTimeout(r, 150));
+    const live = await fetch(`http://127.0.0.1:${port}/livez`);
+    assert.equal(live.status, 200);
+  } finally {
+    await ing.close();
+    up.server.closeAllConnections?.();
+    up.server.close();
   }
 });
 
