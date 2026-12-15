@@ -385,3 +385,300 @@ All vendor policy and pricing links below should be rechecked at implementation 
 - Wemux (Apache-2.0): https://github.com/wemux-ai/wemux
 - OpenCode server container reference (license not identified in inspected metadata): https://github.com/icco/opencode-server
 - Agent client ecosystem index: https://github.com/arach/awesome-agent-clients
+
+
+---
+
+# Research Addendum — 2026-12-15 (Second Pass)
+
+This addendum deepens the provider comparison, corrects several quota details against current official pages, and expands the public-project review. It supersedes conflicting quota figures in the first-pass matrix above.
+
+## A. Corrected free-tier limits and provider fit
+
+### Cloudflare
+
+| Product | Verified free allowance / boundary | Correct interpretation |
+|---|---|---|
+| Workers Free | 100,000 requests/day; 10 ms CPU per invocation; 128 MB memory; 5 Cron Triggers/account | Suitable for lightweight webhooks, auth checks, event normalization and scheduled pings. Not suitable for compiling, running OpenCode or long-running agent loops. |
+| Queues Free | 10,000 operations/day; 24-hour message retention (not configurable on Free); 128 KB max message; max 100 retries; 15-minute consumer wall time | Transport/retry layer only. Persist task state in a separate durable database before acknowledging a message. A queue message must never be the only copy of a task. |
+| D1 Free | 5 million rows read/day; 100,000 rows written/day; 5 GB total storage/account; up to 10 databases | Good for compact task metadata, event IDs, approvals and audit indexes. Not for Git repositories, OpenCode session DB, or large logs. Daily quota exhaustion causes requests to fail rather than providing unlimited free capacity. |
+| R2 Standard Free | 10 GB-month storage; 1 million Class A ops/month; 10 million Class B ops/month; free egress | Useful for bounded encrypted backup copies. The free tier applies to Standard storage, not Infrequent Access. Monitor storage and operation counts; never assume unlimited retention. |
+
+Official references:
+- Workers limits: https://developers.cloudflare.com/workers/platform/limits/
+- Queues limits: https://developers.cloudflare.com/queues/platform/limits/
+- Queues pricing: https://developers.cloudflare.com/queues/platform/pricing/
+- D1 pricing: https://developers.cloudflare.com/d1/platform/pricing/
+- R2 pricing: https://developers.cloudflare.com/r2/pricing/
+
+### GitHub Actions
+
+For GitHub Free accounts, GitHub's current billing documentation lists 2,000 minutes/month for standard hosted runners, 500 MB artifact storage and 10 GB cache storage per repository. Public repositories using standard GitHub-hosted runners are free. Self-hosted runner usage is free from GitHub's billing perspective, but the machine hosting the runner still costs resources and is not magically supplied by GitHub.
+
+A standard job has a 6-hour maximum execution time. This is not a persistent daemon guarantee. A self-hosted runner attached to the OCI VM could execute jobs, but that consumes the same VM capacity and adds a security boundary; do not let untrusted PR workflows run on a privileged persistent runner.
+
+Official references:
+- Actions billing: https://docs.github.com/en/billing/concepts/product-billing/github-actions
+- Actions limits: https://docs.github.com/en/actions/reference/limits
+
+### Google Cloud Free Tier — secondary candidate, not the main OpenCode host
+
+Google documents one non-preemptible e2-micro VM per month, 30 GB-month standard persistent disk and 1 GB/month outbound transfer, but only in three US regions: Oregon (us-west1), Iowa (us-central1), and South Carolina (us-east1). The free usage is time-based and sufficient for one e2-micro VM to run for the month's hours.
+
+Important restrictions:
+- A Cloud Billing account is required even to access the Free Tier.
+- A paid billing account can be charged for overages; a free-trial billing account has trial-credit coverage and can be suspended after the trial period if not upgraded.
+- The e2-micro is a very small shared-core VM with approximately 1 GB RAM. It is suitable for a tiny proxy, health monitor, or lightweight webhook relay, not a comfortable multi-agent coding host.
+- 1 GB/month outbound data is restrictive for mobile remote use, cloning repositories, and streaming agent output.
+- The free VM is only available in the listed US regions, so latency from the Philippines will be higher than a nearby region.
+
+Decision: **Do not choose GCP e2-micro as the primary OpenCode agent host.** It may be useful for a minimal health-check/proxy experiment only if billing is configured with a hard no-overage posture and the user accepts the billing-account requirement. Because the user's rule is strictly zero payment risk, do not create a GCP billing account or VM without explicit approval and a verified no-charge configuration.
+
+Official references:
+- Free Cloud features: https://docs.cloud.google.com/free/docs/free-cloud-features
+- Billing account requirement: https://docs.cloud.google.com/billing/docs
+
+### Oracle Cloud Always Free — strongest persistent compute candidate, but not guaranteed
+
+Official Always Free resources currently include:
+- A1 Ampere compute: 1,500 OCPU-hours and 9,000 GB-hours per month, equivalent to 2 OCPUs and 12 GB RAM total for an Always Free tenancy.
+- Up to 200 GB Always Free block-volume storage, shared across eligible boot/block volumes.
+- Compute must be provisioned in the tenancy's home region.
+- A1 capacity can be unavailable in the home region; the console can return an out-of-host-capacity error.
+- Idle compute can be reclaimed if the VM meets Oracle's stated CPU, network, and (for A1) memory utilization criteria for a 7-day period.
+- Sign-up commonly requires a phone number and credit card. Oracle says the card is not charged unless the user upgrades, but the account setup still requires a payment instrument for most users.
+- A $300 / 30-day trial credit is separate from Always Free. Never build the architecture on the temporary credit.
+
+The idle-reclamation rule is a material reliability risk. Do not attempt to defeat it with artificial CPU/network load or misleading monitoring traffic. Use the host for genuine work only, keep encrypted backups, and assume it may be reclaimed. If the account requires an upgrade, payment, or non-free shape to obtain capacity, stop.
+
+Decision: **Primary candidate for a free pilot, not a guaranteed 24/7 production host.**
+
+Official references:
+- Always Free resources and idle reclamation: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+- Free Tier and trial: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm
+
+## B. OpenCode's current remote-server behavior and data preservation
+
+Current official docs:
+- Remote web/server: https://opencode.ai/docs/cli/web
+- Configuration: https://opencode.ai/docs/config
+
+Important current behavior:
+- OpenCode's web UI is served from the same server as the TUI and is password-protected.
+- The documented `opencode pair` flow creates a one-time link that expires after five minutes; paired sessions remain signed in until the server password changes.
+- The documented remote-pair option uses OpenTunnel (`opencode pair --remote`) and explicitly warns that it exposes the server to the internet. It uses end-to-end encryption and requires the server password.
+- A custom OpenTunnel relay can be configured. A separate Cloudflare Tunnel/reverse-proxy design is possible in principle, but Android app pairing, URL, WebSocket and auth compatibility must be tested before selecting it. Do not assume a generic HTTP tunnel automatically behaves exactly like OpenCode's pairing relay.
+- Official Docker image: `ghcr.io/anomalyco/opencode:<version>`. Pin an exact version.
+- The image entrypoint is `opencode`; use `serve` and bind to `0.0.0.0` inside the container.
+- Mount `/root/.local/share/opencode` persistently; it contains the session database. Without this mount, sessions are lost when the container is removed.
+- Mount `/root/.config/opencode` persistently to retain global configuration.
+- Mount the workspace separately and preserve Git metadata/worktrees.
+- Set a stable `OPENCODE_PASSWORD` through a secret mechanism. Do not allow a random generated password to change on every restart if paired clients must remain connected.
+- Readiness check documented by OpenCode: authenticated `GET /api/info`.
+
+**Migration inventory must include more than the repository clone.** Preserve and verify:
+1. OpenCode data/session DB and attachments.
+2. Global config, agents, commands, skills, plugins and MCP definitions.
+3. Project-level `opencode.json(c)` and `.opencode/` folders.
+4. Provider login state and credentials (encrypted; never print).
+5. Git repositories, uncommitted changes, branches, tags, remotes, submodules and worktrees.
+6. Bridge credential envelope, config, inventory, task store and audit state.
+7. Existing OpenCode service definitions and environment settings.
+8. Android pairing and server URL details (re-pair only after a verified cloud cutover).
+
+Do not copy Termux absolute paths blindly: Linux paths, UID/GID, file permissions, symlinks and ARM64 compatibility must be mapped deliberately. A verified archive + checksum + restore test is mandatory before cutover.
+
+## C. Expanded public repository review
+
+### C.1 Cezar — strongest first candidate for orchestration evaluation
+
+Repository: https://github.com/open-mercato/cezar  
+License: MIT  
+Observed repository activity: pushed 2026-12-15; README describes OpenCode, Codex, Claude Code, Pi and other coding agents, local or server deployment.
+
+Why it is relevant:
+- Responsive control cockpit intended for phone use.
+- Supports multiple agent CLIs using existing CLI logins.
+- Task queues and one Git worktree per task.
+- Workflow YAML with agent steps, shell checks, retries and gates.
+- Scheduled automations and GitHub issue/PR event triggers.
+- Human approval nodes are documented in its workflow feature matrix.
+- Tasks and configuration are stored as plain files in `.ai/cezar/`, rather than requiring a separate database.
+- Child tasks, live task progress, diff review and draft PR workflow.
+
+Risks and required review:
+- It also offers an Autonomous mode that deliberately runs without pausing for user input. Keep it off and verify that approval gates cannot be bypassed through API, workflow nodes, or task configuration.
+- It runs shell commands and agent CLIs. Treat it as code execution infrastructure; isolate worktrees and OS permissions.
+- "Uses your own CLI login" does not make inference free or prove the login method is permitted for unattended server use. Verify provider terms and token refresh behavior.
+- Its cloud sandbox/hosted options are not evidence of a permanently free VM.
+- Review webhook signature validation, authentication, remote access, secrets, and update policy before deployment.
+
+Decision: **Prototype in an isolated branch/container after the OpenCode server pilot; do not replace the official OpenCode server.** It may become the orchestration/UI layer if its approval behavior passes security tests.
+
+### C.2 Wemux — strong worker/control-plane architecture reference
+
+Repository: https://github.com/wemux-ai/wemux  
+License: Apache-2.0 community edition.
+
+Observed capabilities:
+- Worker-first model: control plane plans/routes/reviews; code runs on worker machines.
+- Isolated Git worktrees, worker daemons and multi-node mesh.
+- BYOK via supported agent runtimes including OpenCode.
+- Web/mobile clients and collaboration.
+- The README explicitly separates community self-hosted code from hosted commercial services such as hosted model gateway, billing and hosted cloud-node pool.
+
+Decision: **Use as architecture reference and possible later self-hosted worker layer.** Its larger control-plane/database/object-storage footprint is likely too heavy for the initial free pilot. Do not confuse open-source self-hosting with free hosted compute or free inference.
+
+### C.3 Optio — workflow/orchestration candidate
+
+Repository: https://github.com/jonwiggins/optio  
+License: MIT.  
+Observed metadata: active repository, OpenCode listed among supported agent harnesses.
+
+Potential value:
+- Event and schedule-triggered agent workflows.
+- Persistent agents and worktree-oriented execution.
+- Useful alternative to Cezar for orchestration experiments.
+
+Decision: **Keep as second candidate.** Do not deploy alongside Cezar initially; choose one orchestration layer to avoid duplicate schedulers, queues and agent processes.
+
+### C.4 Agent Deck — investigate as a Vibe Kanban successor
+
+Repository: https://github.com/the-niresh/agent-deck  
+The repository describes itself as a maintained, self-hosted fork of Vibe Kanban after upstream announced sunset. It restores the kanban board, includes community changes, supports agent workspaces, and emphasizes review before pushing.
+
+Potential value:
+- Self-hosted task board and isolated workspaces.
+- Mobile-oriented review/control workflow.
+- May be a lighter alternative if only task planning/review is needed.
+
+Risks:
+- It is a fork with independent maintenance; inspect recent commits, releases, security posture, license, and compatibility.
+- Avoid running its task executor and Cezar simultaneously in the first deployment.
+- Confirm no autonomous push/merge path is enabled.
+
+Decision: **Evaluate as a UI/workspace alternative, not as the primary OpenCode server.**
+
+### C.5 Vibe Kanban — upstream sunset; do not adopt new
+
+Repository: https://github.com/BloopAI/vibe-kanban  
+Its current README states that Vibe Kanban is sunsetting. It supports OpenCode among other coding agents, but upstream lifecycle risk makes it a poor foundation for a new long-lived deployment.
+
+Decision: **Do not select upstream Vibe Kanban for the new system.** Prefer evaluating Agent Deck if its fork is demonstrably maintained.
+
+### C.6 OpenWork — useful but not the primary remote OpenCode App server
+
+Repository: https://github.com/different-ai/openwork  
+The desktop application/core is MIT-licensed, and the repository includes an OpenCode-based server. However, the `ee/` tree (OpenWork Den organization control plane, MCP gateway and inference) uses a separate OpenWork EE License; the README describes subscription conditions for production use above the stated small-organization allowance.
+
+Potential value:
+- Skills and MCP sharing.
+- OpenCode-powered desktop workflow.
+- Self-hosted team control plane.
+- Could be useful later if the user wants an organization capability layer.
+
+Decision: **Do not use its EE control-plane features in a strict $0 plan without license/eligibility review.** Its desktop app is not a replacement for the official Android OpenCode client.
+
+### C.7 icco/opencode-server — deployment reference only
+
+Repository: https://github.com/icco/opencode-server  
+README shows an amd64/arm64 container, OpenChamber UI, and a single persistent `/data` volume with a startup guard that refuses to run if the volume is not mounted. The README also keeps the OpenCode port internal to its Compose network.
+
+Repository metadata did not identify a license during inspection.
+
+Decision: **Use only as a conceptual reference until a license is clearly present. Do not copy code or images into a production build without license confirmation and security review.**
+
+### C.8 Awesome Agent Clients — discovery index, not a vetted dependency list
+
+Repository: https://github.com/arach/awesome-agent-clients  
+The README reports a large categorized directory covering agent dashboards, mobile clients, orchestration, async task runners, sandboxes, policy/review gates and model routers.
+
+Decision: Use it to discover candidates by category, then verify each project's source, license, activity, security and compatibility. Do not install the entire ecosystem or treat star counts as quality evidence.
+
+## D. Revised technology selection
+
+| Layer | First choice | Alternative | Reason |
+|---|---|---|---|
+| Persistent compute | OCI A1 Always Free pilot | No verified equivalent zero-cost persistent VM found for this workload | Best free RAM/CPU allowance; material idle reclaim and capacity risks |
+| Lightweight secondary monitor | Cloudflare Worker | GitHub Actions scheduled workflow | Small request/event work only |
+| Event queue | Cloudflare Queues | GitHub webhook + D1 inbox pattern | Queue is transport only; 24h free retention requires durable task record elsewhere |
+| Durable metadata | D1 | SQLite on VM + encrypted backups | D1 useful for shared edge state; SQLite is simpler if only one host and durable disk |
+| Backup object storage | R2 Standard within free quota | Encrypted GitHub Release artifact for tiny backups (not ideal for secrets) | R2 has predictable included allowance; keep backup encrypted |
+| Private remote ingress | Official OpenCode pairing/OpenTunnel first | Cloudflare Tunnel + Access after Android compatibility test | Preserve supported app pairing and avoid public port exposure |
+| OpenCode runtime | Official `ghcr.io/anomalyco/opencode:<pinned-version>` | Native pinned binary under systemd | Official image simplifies persistent mounts and ARM64 testing |
+| Orchestration | Cezar isolated pilot | Optio or Agent Deck, one at a time | Cezar has OpenCode integration, workflows, schedules, worktrees and human-approval node |
+| Agent worker isolation | Separate unprivileged Linux user + worktree/container | Wemux worker architecture later | Keep untrusted code away from control plane and credentials |
+| Model inference | Free-only allowlist, quota pause | Local model on existing always-on hardware (none assumed) | Free APIs are rate-limited and privacy terms vary |
+| Android control | Official OpenCode Android App | Cezar responsive UI as supplemental cockpit | Preserve requested OpenCode App experience |
+
+## E. Strict $0 safeguards — implementation requirements
+
+A $0 architecture must prevent accidental billing, not merely estimate that the bill will be zero.
+
+1. **No paid account upgrade.** OCI account stays Free Tier. Do not upgrade to Pay As You Go to bypass capacity errors.
+2. **No trial-credit dependency.** Trial credits are temporary and do not count as permanent free infrastructure.
+3. **No paid fallback.** Model router must reject all model IDs not on the approved free allowlist.
+4. **No auto top-up.** Disable prepaid credit purchase and automatic reload.
+5. **No scale-up.** Do not resize to paid shapes or add paid block volumes, IPs, load balancers, databases or egress.
+6. **Usage circuit breakers.** Alert at 70% and 90% of free allowance; pause nonessential work at 90%; fail closed at the hard cap.
+7. **Billing state audit.** Before provisioning, capture the provider's resource cost/Always Free label and billing account status. After provisioning, inspect cost/usage dashboards regularly.
+8. **No artificial idle-policy evasion.** Never run fake load to evade provider reclamation.
+9. **No hidden commercial dependency.** Confirm hosted features, API gateways, managed inference and hosted worker pools are not silently required by open-source tooling.
+10. **No sensitive inference on unsuitable free terms.** Private source, secrets, personal data and proprietary code remain local/private unless the user explicitly approves a provider's data-use terms.
+11. **No auto-execution.** All external writes remain gated by an explicit, scoped approval.
+12. **No single-copy backup.** At least one encrypted copy remains in Termux and one verified remote copy before cutover.
+
+## F. Updated decision — what "24/7 free" can honestly mean
+
+The realistic goal is:
+
+- **24/7 endpoint attempt:** server process is intended to remain running on an eligible free VM.
+- **Best-effort availability:** service may still be reclaimed, interrupted, quota-blocked, region-capacity constrained or provider-suspended.
+- **Always-on automation only while host and model quota are available:** queued work resumes after recovery; no promise that the agent is continuously thinking.
+- **No guarantee of unlimited model usage:** free APIs are capped; tasks may pause.
+- **No guarantee of zero personal data trade-off:** some free AI tiers have weaker data protections.
+- **No guarantee of free-tier permanence:** provider can change terms, eligibility, capacity or limits.
+
+If the user means literal 100% uptime with no interruption and unlimited agent work, no current free-tier combination meets that requirement. The honest choices are: accept best-effort free hosting, use owned always-on hardware with electricity/network costs, or pay for a server/SLA. This plan prioritizes the user's strict $0 rule and preserves the current Termux environment.
+
+## G. Additional implementation checklist
+
+| ID | Work item | Acceptance evidence | State |
+|---|---|---|---|
+| INF-016 | Confirm OCI Free Tier eligibility | Console shows A1 Always Free eligibility and home-region availability; no upgrade | Not started |
+| INF-017 | Evaluate GCP e2-micro only as a proxy | Billing-account and egress risks documented; no VM created without approval | Not started |
+| INF-018 | Test OpenCode Android remote pairing | Android app connects via supported pairing flow over secure remote access | Not started |
+| INF-019 | Cezar security/approval proof | Test API/workflow/autonomous bypass attempts; prove approval gate is mandatory | Not started |
+| INF-020 | Compare Cezar vs Optio vs Agent Deck | Feature, resource, license, security, maintenance and mobile review matrix | Not started |
+| INF-021 | Validate free-only inference policy | Exhaust quota in test; router pauses and never falls back to paid model | Not started |
+| INF-022 | Verify no-billing posture | Resource tags/labels, account tier, usage guardrails and no paid fallback documented | Not started |
+| INF-023 | Termux restore drill | Backup restored to separate target and all hashes/session/worktree checks pass | Not started |
+
+## H. Updated source register
+
+### Official provider and OpenCode documentation
+- OCI Always Free: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+- OCI Free Tier: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm
+- Google Cloud Free Tier features and regions: https://docs.cloud.google.com/free/docs/free-cloud-features
+- Google Cloud billing account requirement: https://docs.cloud.google.com/billing/docs
+- Cloudflare Workers limits: https://developers.cloudflare.com/workers/platform/limits/
+- Cloudflare Queues limits: https://developers.cloudflare.com/queues/platform/limits/
+- Cloudflare Queues pricing: https://developers.cloudflare.com/queues/platform/pricing/
+- Cloudflare D1 pricing: https://developers.cloudflare.com/d1/platform/pricing/
+- Cloudflare R2 pricing: https://developers.cloudflare.com/r2/pricing/
+- GitHub Actions billing: https://docs.github.com/en/billing/concepts/product-billing/github-actions
+- GitHub Actions limits: https://docs.github.com/en/actions/reference/limits
+- OpenCode remote server and pairing: https://opencode.ai/docs/cli/web
+- OpenCode configuration: https://opencode.ai/docs/config
+- OpenRouter free models and limits: https://openrouter.ai/collections/free-models/
+- Gemini API rate limits and pricing: https://ai.google.dev/gemini-api/docs/rate-limits and https://ai.google.dev/gemini-api/docs/pricing
+
+### Public repositories reviewed
+- Cezar (MIT): https://github.com/open-mercato/cezar
+- Optio (MIT): https://github.com/jonwiggins/optio
+- Wemux (Apache-2.0): https://github.com/wemux-ai/wemux
+- Agent Deck (self-hosted Vibe Kanban fork): https://github.com/the-niresh/agent-deck
+- Vibe Kanban (sunsetting upstream): https://github.com/BloopAI/vibe-kanban
+- OpenWork (MIT core; EE-licensed `ee/` subtree): https://github.com/different-ai/openwork
+- OpenCode server container reference (license not identified in inspected metadata): https://github.com/icco/opencode-server
+- Agent client ecosystem index: https://github.com/arach/awesome-agent-clients
