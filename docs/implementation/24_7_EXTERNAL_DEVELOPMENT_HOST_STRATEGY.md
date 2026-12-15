@@ -64,6 +64,45 @@ Initial secondary-source reading:
 
 These are discovery sources only. Before recommending a provider, validate current details from its official pricing, free-tier, compute, network, and acceptable-use documentation. Do not assume a free app-hosting tier is equivalent to a persistent Linux VPS.
 
+
+### 4.1 Oracle Cloud Always Free — focused assessment (researched 2026-12-16)
+
+**Preliminary result: technically promising, but not yet approved or guaranteed suitable for uninterrupted 24/7 use.**
+
+Official Oracle documentation currently lists the following Always Free Ampere A1 allowance in the tenancy's home region:
+
+- Up to **2 OCPUs and 12 GB RAM total** on Arm-based `VM.Standard.A1.Flex`. These can be assigned to one VM or split across two.
+- **200 GB total block-volume capacity** shared across boot and attached volumes; a default boot volume is approximately 50 GB, so the remaining capacity is limited.
+- Up to **10 TB/month outbound transfer** is listed in Oracle's Always Free resources.
+- Always Free resources do not expire merely because the 30-day promotional trial ends, provided the resources stay within Always Free limits.
+- The $300 promotional credit is separate, time-limited (up to 30 days), and must not be treated as a continuing free compute allowance.
+
+Official references:
+- Always Free resources and compute limits: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+- Free Tier terms and trial: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm
+- Oracle Free Tier FAQ: https://www.oracle.com/cloud/free/faq/
+- Oracle regions: https://www.oracle.com/cloud/public-cloud-regions/
+- Signup requirements and home-region rule: https://docs.oracle.com/en-us/iaas/Content/GSG/Tasks/signingup_topic-Sign_Up_for_Free_Oracle_Cloud_Promotion.htm
+
+**Architecture compatibility:** OpenCode's official documentation states Linux ARM64 support, so an Ampere A1 ARM64 VM is a plausible runtime target. This does not yet prove that this project's exact pinned OpenCode V2 build, native dependencies, Node/Bun tooling, or all coordinator components work on A1. A clean ARM64 installation and integration test are mandatory before adoption.
+- Official OpenCode docs: https://opencode.ai/docs/
+- Official OpenCode repository: https://github.com/anomalyco/opencode
+
+**Region choice is a critical, irreversible signup decision.** Oracle says Always Free compute must be provisioned in the tenancy's home region, and the home region cannot be changed after signup. Oracle's currently published Asia-Pacific commercial region list includes Singapore and Malaysia (Kulai), but does not list a Philippines region. For a user in the Philippines, Singapore is a sensible first latency candidate and Malaysia a secondary candidate; actual latency and whether Ampere A1 Always Free capacity is available must be measured/confirmed. Do not create an account or select a home region until the user has reviewed this choice.
+- Oracle region list: https://www.oracle.com/cloud/public-cloud-regions/
+- Oracle signup/home-region guidance: https://docs.oracle.com/en-us/iaas/Content/GSG/Tasks/signingup_topic-Sign_Up_for_Free_Oracle_Cloud_Promotion.htm
+
+**Important availability risk:** Oracle reserves the right to reclaim Always Free compute instances it classifies as idle. The current documented test is whether, over a 7-day period, CPU utilization at the 95th percentile is below 20%, network utilization is below 20%, and (for A1) memory utilization is below 20%. Therefore Always Free must not be represented as guaranteed uptime or as a contractual 24/7 production service. Do not try to evade reclamation by generating artificial load. The system must tolerate host loss, keep durable backups/checkpoints outside the VM, and support recovery or migration.
+- Oracle idle reclamation policy: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+
+**Signup and support risks:**
+- Oracle says most users need a mobile number and a credit card for account verification. It may place a small temporary authorization hold; Oracle says the card is not charged unless the account is upgraded. Some debit cards with major credit-card network logos and no PIN requirement may work, but acceptance is not guaranteed.
+- Free Tier availability and compute capacity are subject to regional and account eligibility. An `out of host capacity` error can prevent VM creation even when the allowance exists.
+- Free Tier has no SLA; Always Free-only users are not eligible for Oracle Support service requests.
+- Oracle permits one Free Trial/Always Free account per person. Do not attempt duplicate accounts or workaround signup checks.
+
+**Recommendation:** Keep Oracle as the leading **free-first candidate**, with Singapore as the initial region to investigate, but do not call it the final 24/7 host yet. Before provisioning, verify the selected home region, A1 capacity, account eligibility, public ingress/IP costs, current terms, and ARM64 compatibility. If Oracle's idle reclamation or no-SLA risk is unacceptable, compare a small paid VPS with a hard user-approved spending cap and explicit cancellation date. No account creation, resource provisioning, upgrade, or payment is authorized by this assessment.
+
 ## 5. Non-negotiable constraints
 
 - No purchase, subscription, paid resource activation, or billing commitment without the user's explicit approval.
