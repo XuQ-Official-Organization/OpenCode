@@ -18,6 +18,11 @@ export const WORKLOAD_KINDS = new Set(["server", "worker", "ci", "backup", "moni
  * coordinator admits trials explicitly and feeds the outcome back as
  * events. Absent circuitState means no breaker evidence was supplied
  * (live wiring must supply it; absence is not evidence of health).
+ * workloadClasses, when declared (e.g. a registry record wired straight
+ * into placement), must be a non-empty array containing the workload
+ * kind — malformed or mismatched declarations are rejected fail-closed.
+ * When absent, the measured capability flags above govern (back-compat
+ * for capability-shaped records).
  */
 export function evaluatePlacement(workload, providers) {
   if (!WORKLOAD_KINDS.has(workload?.kind)) throw new TypeError(`unknown workload kind: ${workload?.kind}`);
@@ -33,6 +38,10 @@ export function evaluatePlacement(workload, providers) {
     const reasons = [];
     if (!FREE_CLASSES.has(p.freeClass)) reasons.push("cost-policy: unknown free class");
     else if (STRICT_FORBIDDEN_CLASSES.has(p.freeClass)) reasons.push("cost-policy: forbidden free class");
+    if (p.workloadClasses !== undefined) {
+      if (!Array.isArray(p.workloadClasses) || p.workloadClasses.length === 0) reasons.push("capability: malformed workloadClasses");
+      else if (!p.workloadClasses.includes(workload.kind)) reasons.push(`capability: workload class ${workload.kind} not supported`);
+    }
     if (!p.healthy) reasons.push("unhealthy");
     if (p.circuitState === "OPEN") reasons.push("circuit-open");
     else if (p.circuitState === "HALF_OPEN") reasons.push("circuit-half-open");

@@ -446,6 +446,21 @@ test("scheduler: unknown free class, malformed provider records, and negative lo
   assert.deepEqual(r.selected, ["ok", "negative-load"]);
 });
 
+test("scheduler: declared workloadClasses gate placement when present (absent field keeps measured-flag behavior)", () => {
+  const r = evaluatePlacement({ kind: "worker" }, [
+    cap({ id: "worker-ok", workloadClasses: ["worker", "ci"] }),
+    cap({ id: "backup-only", workloadClasses: ["backup"] }),
+    cap({ id: "malformed", workloadClasses: "worker" }),
+    cap({ id: "empty", workloadClasses: [] }),
+    cap({ id: "measured-only" }),
+  ]);
+  assert.ok(r.selected.includes("worker-ok"));
+  assert.ok(r.selected.includes("measured-only"));
+  assert.ok(r.rejections.some((x) => x.id === "backup-only" && x.reasons.includes("capability: workload class worker not supported")));
+  assert.ok(r.rejections.some((x) => x.id === "malformed" && x.reasons.includes("capability: malformed workloadClasses")));
+  assert.ok(r.rejections.some((x) => x.id === "empty" && x.reasons.includes("capability: malformed workloadClasses")));
+});
+
 test("circuit breaker: consecutive failures open, success resets, cooldown half-opens, failed trial re-opens (§6)", () => {
   const f = (at) => ({ at, ok: false });
   const s = (at) => ({ at, ok: true });

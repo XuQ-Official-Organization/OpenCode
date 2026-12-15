@@ -40,7 +40,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **150 tests, 150 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
+`npm test` in `packages/remote-coordinator/`: **151 tests, 151 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -99,7 +99,7 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 12 | DNS and stable endpoint | PARTIAL (pure `buildDnsPlan` generator: proxied CNAME to `<tunnelId>.cfargotunnel.com`, injection-refusing validation, rollback = delete that exact record; live record creation GATED G3) L2 | domain decision + G3 approval |
 | 13 | OpenCode runtime | NOT IMPLEMENTED (real pinned Linux daemon) | G2 node |
 | 14 | Supervisor | PARTIAL (preflight sha256, STARTING->ready probe, restart budget, bounded graceful shutdown: STOPPING until exit observed, SIGTERM→SIGKILL escalation; unconfirmed stop fails closed — child ref retained, state stays STOPPING, start refused, concurrent stop() memoized to one signal sequence; spawn-level `error` events transition to CRASHED instead of wedging STARTING) L2 | real daemon G2 |
-| 15 | Scheduler | PARTIAL (capability/quota/health fail-closed placement; unknown/missing free class and malformed provider records rejected, negative load treated as unmeasured; least-loaded-first fair ordering by activeTasks with unmeasured last; no paid fallback; circuit-breaker gating: OPEN/HALF_OPEN/malformed circuitState rejected, CLOSED admitted, trials admitted only by explicit coordinator policy never placement) L2 | live feeds |
+| 15 | Scheduler | PARTIAL (capability/quota/health fail-closed placement; unknown/missing free class and malformed provider records rejected, negative load treated as unmeasured; least-loaded-first fair ordering by activeTasks with unmeasured last; no paid fallback; circuit-breaker gating: OPEN/HALF_OPEN/malformed circuitState rejected, CLOSED admitted, trials admitted only by explicit coordinator policy never placement; declared workloadClasses enforced when present (malformed/mismatched fail closed, absent keeps measured-flag behavior)) L2 | live feeds |
 | 16 | Provider registry | PARTIAL (areIndependent fail-closed: requires complete valid account/region/host/networkPath/storageSystem/controlPlane evidence on BOTH records, pairwise different, plus upstreamDependencies present on both with no shared entry (explicit empty = disjoint); missing/malformed/empty = unknown ≠ independent) L2 | live feeds |
 | 17 | Provider qualification | PARTIAL (compute.mjs measured qualification) L2 | real node reports |
 | 18 | Fencing | PARTIAL (epoch CAS + evaluator requiring strict ===true layered proofs, malformed input fails closed FAIL_CLOSED_NO_PROMOTE; optional freshness enforcement: when {now, maxProofAgeMs} supplied (or *At timestamps present) every relied-upon proof must be fresh — stale/future/missing/malformed denied; provenance remains G3 wiring obligation; host-proof missing) L2 | G2 host proof |
@@ -108,8 +108,8 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 21 | Quota enforcement | PARTIAL (planner fail-closed on unknown quota state in all 5 states; ledger dispatch backstop refuses lease acquisition at recorded CRITICAL+ in both ledgers, rejections audited) L2 | live quota |
 | 22 | Security | PARTIAL (auth/redaction/bounds/replay/separation-of-duties guards; audit_log append-only triggers in both ledgers; review pending) | indep. review+staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (PR #6 head green; local 150 pass; workflow triggers cover packages/remote-coordinator/**, workers/ingress/**, migrations/**, docs/**, .github/** + syntax-check step for Worker and all coordinator sources + zero-dependency gate (strict-$0 supply chain) + dependency-free secret-scan step over tracked files with values never printed) | keep green per head |
-| 25 | Local integration tests | VERIFIED (150 pass, composed stack/ingress/backup) | — |
+| 24 | CI | VERIFIED (PR #6 head green; local 151 pass; workflow triggers cover packages/remote-coordinator/**, workers/ingress/**, migrations/**, docs/**, .github/** + syntax-check step for Worker and all coordinator sources + zero-dependency gate (strict-$0 supply chain) + dependency-free secret-scan step over tracked files with values never printed) | keep green per head |
+| 25 | Local integration tests | VERIFIED (151 pass, composed stack/ingress/backup) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |
 | 28 | Deployment | PARTIAL (pure `buildDeploymentPlan` generator: ordered gated steps with exact per-environment approval phrase + per-step rollback, protected-resource and cross-environment names refused, target-account pinned; live deployment NOT IMPLEMENTED) L2(code) | explicit approval |
