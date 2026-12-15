@@ -37,6 +37,28 @@ export function stateForProvider(states, providerId) {
   return states.get(providerId) ?? { healthy: false, quotaState: "UNAVAILABLE", probeAgeMs: null, source: "no-probe" };
 }
 
+/**
+ * Quota trend projection (WS-12): linear fit over recent {at, used} samples
+ * for one resource; returns burn rate and projected exhaustion time, or
+ * nulls when there is insufficient/flat data. Pure — feeding it real samples
+ * is the live prober's job (G3); projections never become NORMAL by default.
+ */
+export function quotaTrend(samples, { limit } = {}) {
+  const pts = (samples ?? []).filter((s) => Number.isFinite(s.at) && Number.isFinite(s.used)).sort((a, b) => a.at - b.at);
+  if (pts.length < 2 || !Number.isFinite(limit) || limit <= 0) {
+    return { burnPerMs: null, projectedExhaustionAt: null, samples: pts.length };
+  }
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const dt = last.at - first.at;
+  if (dt <= 0) return { burnPerMs: null, projectedExhaustionAt: null, samples: pts.length };
+  const burnPerMs = (last.used - first.used) / dt;
+  if (burnPerMs <= 0) return { burnPerMs, projectedExhaustionAt: null, samples: pts.length };
+  const remaining = limit - last.used;
+  const projectedExhaustionAt = remaining <= 0 ? last.at : Math.round(last.at + remaining / burnPerMs);
+  return { burnPerMs, projectedExhaustionAt, samples: pts.length };
+}
+
 /** Classify a failure for audit/recovery routing (WS-03 classifyFailure). */
 export function classifyFailure(err) {
   const msg = String(err?.message ?? err ?? "");
