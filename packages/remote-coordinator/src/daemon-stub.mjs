@@ -7,6 +7,22 @@
 
 import { PINNED_OPENCODE_VERSION } from "./supervisor.mjs";
 
+// Least-exposure projection: fencing internals (lease_id, lease expiry,
+// checkpoint refs, heartbeat) are never returned over the daemon API —
+// a caller holding a lease id could otherwise impersonate the writer in
+// fenced ledger writes if this surface were ever wired to a real API.
+const PUBLIC_TASK_FIELDS = [
+  "task_id", "operation", "state", "worker_id", "attempt_count",
+  "repo_owner", "repo_name", "repository_id", "branch", "base_commit",
+  "result_ref", "created_at", "updated_at",
+];
+
+function publicTask(row) {
+  const out = {};
+  for (const field of PUBLIC_TASK_FIELDS) out[field] = row[field] ?? null;
+  return out;
+}
+
 export function createLedgerBackedDaemonHandler(ledger) {
   return async (req, res) => {
     const url = new URL(req.url, "http://daemon.local");
@@ -36,7 +52,7 @@ export function createLedgerBackedDaemonHandler(ledger) {
           return res.end(JSON.stringify({ error: "task_not_found" }));
         }
         res.writeHead(200, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ task }));
+        return res.end(JSON.stringify({ task: publicTask(task) }));
       }
       res.writeHead(404, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "not_found" }));

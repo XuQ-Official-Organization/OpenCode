@@ -1,6 +1,8 @@
 // Backup core (WS-08/WS-13): consistent SQLite snapshot -> sha256 manifest ->
 // AES-256-GCM encryption -> verified restore. Purely local/file-based here;
-// the storage adapters (R2/B2) plug in at G3 and receive only ciphertext.
+// remote copies (no-card peer-node encrypted copies — see
+// docs/implementation/NO_R2_STORAGE_AND_BACKUP.md; R2 is optional/disabled
+// legacy only) receive only ciphertext.
 // A snapshot is NEVER marked verified until restore+hash-check succeeds.
 
 import { DatabaseSync } from "node:sqlite";

@@ -103,6 +103,11 @@ test("composed stack: approve on A -> snapshot -> restore on B -> HTTPS ingress 
 
     const one = await httpsGet(port, "/api/tasks/t1", "stack-token");
     assert.equal(one.body.task.state, "SUCCEEDED");
+    // Least exposure: fencing internals never leave the daemon stub.
+    assert.equal(one.body.task.lease_id, undefined);
+    assert.equal(one.body.task.lease_expires_at, undefined);
+    assert.equal(one.body.task.checkpoint_ref, undefined);
+    assert.equal(one.body.task.result_ref, "res://stack");
     assert.equal((await httpsGet(port, "/api/tasks/nope", "stack-token")).status, 404);
   } finally {
     if (ing) await ing.close();
