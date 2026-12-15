@@ -250,41 +250,61 @@ export class D1Ledger {
     return { ok: meta?.changes === 1, changes: meta?.changes ?? 0 };
   }
 
-  async #fenced(taskId, workerId, now, event, sql, params) {
-    const { meta } = await this.#q(sql, params);
-    const ok = meta?.changes === 1;
-    const ep = await this.getEpoch();
-    await this.audit(now, workerId, ok ? event : "fencing.reject", { taskId, workerId, epoch: ep?.epoch ?? null });
-    return { ok, changes: meta?.changes ?? 0 };
+  async #fenced(taskId, leaseId, workerId, now, event, sql, params, successSql, successParams) {
+    // Atomic mutation+audit in one D1 batch (parity with the SQLite ledger
+    // transaction): the audit event is derived in the second statement from
+    // whether the guarded post-state actually landed.
+    const results = await this.d1.batch([
+      { sql, params },
+      {
+        sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
+              SELECT ?, ?,
+                CASE WHEN EXISTS (
+                  SELECT 1 FROM tasks WHERE task_id=? AND lease_id=? AND worker_id=?
+                    AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
+                    AND ${successSql}
+                ) THEN ? ELSE 'fencing.reject' END,
+                ?, ?, (SELECT epoch FROM writer_epoch WHERE id=1), NULL`,
+        params: [now, workerId, taskId, leaseId, workerId, ...successParams, event, taskId, workerId],
+      },
+    ]);
+    const changes = results?.[0]?.meta?.changes ?? 0;
+    return { ok: changes === 1, changes };
   }
 
   checkpoint(taskId, leaseId, workerId, ref, now) {
-    return this.#fenced(taskId, workerId, now, "task.checkpoint",
+    return this.#fenced(taskId, leaseId, workerId, now, "task.checkpoint",
       `UPDATE tasks SET state='CHECKPOINTED', checkpoint_ref=?, heartbeat_at=?, updated_at=?
        WHERE task_id=? AND lease_id=? AND worker_id=?
          AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
          AND state IN ('LEASED','RUNNING')
          AND lease_expires_at >= ?`,
-      [ref, now, now, taskId, leaseId, workerId, now]);
+      [ref, now, now, taskId, leaseId, workerId, now],
+      "state='CHECKPOINTED' AND checkpoint_ref=? AND heartbeat_at=? AND updated_at=?",
+      [ref, now, now]);
   }
 
   complete(taskId, leaseId, workerId, resultRef, now) {
-    return this.#fenced(taskId, workerId, now, "task.complete",
+    return this.#fenced(taskId, leaseId, workerId, now, "task.complete",
       `UPDATE tasks SET state='SUCCEEDED', result_ref=?, updated_at=?
        WHERE task_id=? AND lease_id=? AND worker_id=?
          AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
          AND state IN ('LEASED','RUNNING','CHECKPOINTED')
          AND lease_expires_at >= ?`,
-      [resultRef, now, taskId, leaseId, workerId, now]);
+      [resultRef, now, taskId, leaseId, workerId, now],
+      "state='SUCCEEDED' AND result_ref=? AND updated_at=?",
+      [resultRef, now]);
   }
 
   startRunning(taskId, leaseId, workerId, now) {
-    return this.#fenced(taskId, workerId, now, "task.start",
+    return this.#fenced(taskId, leaseId, workerId, now, "task.start",
       `UPDATE tasks SET state='RUNNING', updated_at=?
        WHERE task_id=? AND lease_id=? AND worker_id=? AND state='LEASED'
          AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
          AND lease_expires_at >= ?`,
-      [now, taskId, leaseId, workerId, now]);
+      [now, taskId, leaseId, workerId, now],
+      "state='RUNNING' AND updated_at=?",
+      [now]);
   }
 
   /** Cancel from any non-terminal state (parity with SQLite Ledger.cancel). */

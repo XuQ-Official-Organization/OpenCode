@@ -85,6 +85,24 @@ test("D1Ledger: expired lease cannot mutate task without sweep", async () => {
   assert.equal((await l.getTask("t1")).state, "LEASED");
 });
 
+test("D1Ledger: fenced mutation+audit are atomic — audit failure rolls back the transition", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask(), T);
+  await l.validateAndAuthorize("t1", T);
+  assert.equal((await l.acquireLease("t1", "w-primary", "L1", 60_000, T)).ok, true);
+  const originalBatch = l.d1.batch.bind(l.d1);
+  l.d1.batch = async (statements) => {
+    if (statements.length > 1 && statements.some((s) => /INSERT INTO audit_log/i.test(s.sql))) {
+      throw new Error("simulated audit failure");
+    }
+    return originalBatch(statements);
+  };
+  await assert.rejects(() => l.checkpoint("t1", "L1", "w-primary", "cp://atomic", T + 10), /simulated audit failure/);
+  assert.equal((await l.getTask("t1")).state, "LEASED");
+  assert.equal((await l.getTask("t1")).checkpoint_ref, null);
+  l.d1.batch = originalBatch;
+});
+
 test("D1Ledger: sensitive op (push) gated by one-time approval", async () => {
   const l = await freshD1Ledger();
   await l.createTask(mkTask({ operation: "push" }), T);
