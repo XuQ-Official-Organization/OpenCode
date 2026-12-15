@@ -172,3 +172,27 @@ test("worker: auth scheme is case-insensitive; malformed numeric limits fall bac
   assert.equal(res.status, 413);
   assert.equal(hits, 0);
 });
+
+test("worker: readiness probe aborts a stalled upstream and returns degraded", async () => {
+  let observedSignal;
+  const stalledFetch = (url, init) => {
+    observedSignal = init.signal;
+    return new Promise((_, reject) => {
+      init.signal.addEventListener("abort", () => {
+        reject(Object.assign(new Error("probe timed out"), { name: "AbortError" }));
+      }, { once: true });
+    });
+  };
+  const env = {
+    ORIGIN_URL: "https://origin.internal",
+    UPSTREAM_TIMEOUT_MS: "10",
+  };
+  const res = await handleRequest(
+    new Request("https://ing.example/healthz"),
+    env,
+    stalledFetch,
+  );
+  assert.equal(res.status, 502);
+  assert.equal((await res.json()).ready, false);
+  assert.equal(observedSignal.aborted, true);
+});
