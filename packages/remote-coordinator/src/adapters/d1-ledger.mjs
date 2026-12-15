@@ -62,7 +62,7 @@ export class D1Ledger {
       {
         sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
               SELECT ?, 'coordinator', 'worker.revoke', NULL, worker_id, NULL, NULL
-              FROM workers WHERE worker_id=? AND revoked_at=?`,
+              FROM workers WHERE worker_id=? AND revoked_at=? AND changes()=1`,
         params: [now, workerId, now],
       },
     ]);
