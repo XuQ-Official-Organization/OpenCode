@@ -135,5 +135,10 @@ parser/classifier (malformed output never counts as success) +
 injected-spawn runner (`shell:false`, bounded output, run-budget timeout
 and AbortSignal cancellation with SIGTERM->SIGKILL escalation,
 secret-redacted output/stderr). Exported from `src/index.mjs`; 7 unit
-tests with a process double. Remaining: dispatch-time ledger/quota/
-approval wiring and real pinned-runtime execution (L3, approved env).
+tests with a process double. Dispatch wiring (`createHermesDispatcher`)
+is implemented: invocation policy -> quota-assignable -> ledger task ->
+sensitive-op approval atomically consumed pre-spawn (replay denied) ->
+enrolled-worker lease + startRunning -> runner -> fenced ledger complete
+only on Hermes success (failures leave the lease to the expiry sweep);
+denials are audit-logged and never spawn. Remaining: real pinned-runtime
+execution (L3, approved env).

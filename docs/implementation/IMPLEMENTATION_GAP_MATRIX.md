@@ -31,7 +31,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
 | WS-14 | Android integration | UNVERIFIED | AN-01…06 specified, NOT RUN; needs user's physical device + app build | User device |
 | WS-15 | CI/CD & release validation | PARTIAL (CI **verified**) | `.github/workflows/coordinator-tests.yml` (tests only, no deploy) — check run `test` completed/success on PR #6 heads via API (2026-12-15; e.g. Actions run 49489276803, 16s). Zero npm dependencies. Local rehearsal runner PASS. Remaining: Android/real-provider suites at G2/G3 | G2/G3 suites |
 | WS-16 | Documentation & operations | PARTIAL | 16 architecture docs (PR #5) + gap matrix/blueprint/onboarding + **`OPERATIONS_RUNBOOK.md`** (CLI, backup/DR drill, ingress/tunnel, Cloudflare staging sequence, incident response incl. `FAIL_CLOSED_NO_PROMOTE`, secret rotation procedure) + `NO_R2_STORAGE_AND_BACKUP.md` + `HERMES_AGENT_INTEGRATION.md` | WS-01…13 live ops at G3+ |
-| WS-17 | Hermes Agent integration | PARTIAL (adapter L2; real execution NOT IMPLEMENTED) | Mandatory subsystem. Design in `docs/implementation/HERMES_AGENT_INTEGRATION.md` (local Hermes v0.23.6 canary CLI surface verified: `chat --query-file --oneshot`, kanban SQLite board, `pause` emergency stop; no invented APIs). Adapter implemented: `src/hermes-adapter.mjs` — pure `buildHermesInvocation` (explicit toolset allow-list, policy model/provider tokens, always `--safe-mode`, `--yolo/--api-key/--base-url` refused, query via file only), `parseHermesOutput`/`classifyHermesOutcome` (malformed output never success), injected-spawn runner (`shell:false`, bounded output, run-budget timeout + abort cancel with SIGTERM->SIGKILL, secret-redacted surfaces, no credential copying into `~/.hermes/.env`) + discovery gate (`parseHermesVersion`/`verifyHermesRuntime`: exact pinned-version match required, unparseable/mismatched refused); exported from `src/index.mjs`. Tests L2 with process double (8 tests in hermes-adapter.test.mjs). Real Hermes execution, ledger wiring at dispatch, and MCP/toolset semantics on a pinned build remain L3+ (approved env only) | L3 approval + pinned runtime qualification |
+| WS-17 | Hermes Agent integration | PARTIAL (adapter L2; real execution NOT IMPLEMENTED) | Mandatory subsystem. Design in `docs/implementation/HERMES_AGENT_INTEGRATION.md` (local Hermes v0.23.6 canary CLI surface verified: `chat --query-file --oneshot`, kanban SQLite board, `pause` emergency stop; no invented APIs). Adapter implemented: `src/hermes-adapter.mjs` — pure `buildHermesInvocation` (explicit toolset allow-list, policy model/provider tokens, always `--safe-mode`, `--yolo/--api-key/--base-url` refused, query via file only), `parseHermesOutput`/`classifyHermesOutcome` (malformed output never success), injected-spawn runner (`shell:false`, bounded output, run-budget timeout + abort cancel with SIGTERM->SIGKILL, secret-redacted surfaces, no credential copying into `~/.hermes/.env`) + discovery gate (`parseHermesVersion`/`verifyHermesRuntime`: exact pinned-version match required, unparseable/mismatched refused); exported from `src/index.mjs`. Tests L2 with process double (11 tests in hermes-adapter.test.mjs). Dispatch wiring implemented (`createHermesDispatcher`: invocation -> quota-assignable -> ledger-exists -> sensitive-op approval atomically consumed pre-spawn (replay denied) -> enrolled-worker lease + startRunning -> runner -> fenced complete only on Hermes success; failures leave the lease to the expiry sweep, never succeeded; denials audited). Real Hermes execution and MCP/toolset semantics on a pinned build remain L3+ (approved env only) | L3 approval + pinned runtime qualification |
 
 ## Existing code inventory (avoiding duplication)
 - `bridge/` (Termux Bridge, `feat/termux-one-time-bridge`): device enrollment,
@@ -41,7 +41,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **163 tests, 163 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
+`npm test` in `packages/remote-coordinator/`: **166 tests, 166 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -71,7 +71,7 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 - [x] Durable ledger (WS-06) — SQLite L3-local + D1Ledger parity L2 (transport double); real-D1 L3 at G3
 - [x] Fencing evaluator (WS-07) — L2; node-guard/host-proof at G2
 - [ ] Storage/DB integration L3 (WS-08) — local backup L3-local; peer-node copies + D1 at G2/G3 (no R2 required)
-- [ ] Hermes Agent integration (WS-17) — adapter L2 (unit tests with spawn double); real pinned-runtime execution + dispatch/ledger wiring at L3 in approved env
+- [ ] Hermes Agent integration (WS-17) — adapter + dispatcher L2 (unit tests with spawn double against the real ledger); real pinned-runtime execution at L3 in approved env
 - [x] Ingress component (WS-09) — L3 local; tunnel/TLS/domain at G3
 - [x] Credential broker policy (WS-10) — L2; GitHub App exchange at G3
 - [x] Zero-cost enforcement logic (WS-11) — L2; account-level at G3
@@ -110,8 +110,8 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 21 | Quota enforcement | PARTIAL (planner fail-closed on unknown quota state in all 5 states; ledger dispatch backstop refuses lease acquisition at recorded CRITICAL+ in both ledgers, rejections audited) L2 | live quota |
 | 22 | Security | PARTIAL (auth/redaction/bounds/replay/separation-of-duties guards; audit_log append-only triggers in both ledgers; review pending) | indep. review+staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (PR #6 head green; local 163 pass; workflow triggers cover packages/remote-coordinator/**, workers/ingress/**, migrations/**, docs/**, .github/** + syntax-check step for Worker and all coordinator sources + zero-dependency gate (strict-$0 supply chain) + dependency-free secret-scan step over tracked files with values never printed) | keep green per head |
-| 25 | Local integration tests | VERIFIED (163 pass, composed stack/ingress/backup) | — |
+| 24 | CI | VERIFIED (PR #6 head green; local 166 pass; workflow triggers cover packages/remote-coordinator/**, workers/ingress/**, migrations/**, docs/**, .github/** + syntax-check step for Worker and all coordinator sources + zero-dependency gate (strict-$0 supply chain) + dependency-free secret-scan step over tracked files with values never printed) | keep green per head |
+| 25 | Local integration tests | VERIFIED (166 pass, composed stack/ingress/backup) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |
 | 28 | Deployment | PARTIAL (pure `buildDeploymentPlan` generator: ordered gated steps with exact per-environment approval phrase + per-step rollback, protected-resource and cross-environment names refused, target-account pinned; live deployment NOT IMPLEMENTED) L2(code) | explicit approval |

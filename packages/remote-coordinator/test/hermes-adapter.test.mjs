@@ -8,9 +8,29 @@ import {
   parseHermesOutput,
   classifyHermesOutcome,
   createHermesRunner,
+  createHermesDispatcher,
   parseHermesVersion,
   verifyHermesRuntime,
 } from "../src/hermes-adapter.mjs";
+import { Ledger } from "../src/ledger.mjs";
+
+const T = 1_700_000_700_000;
+
+function scheduledLedger({ operation = "research", taskId = "task-1" } = {}) {
+  const l = new Ledger(":memory:");
+  l.enrollWorker({ workerId: "hermes-worker", providerId: "hermes-provider", kind: "worker", arch: "arm64", now: T });
+  l.createTask({ taskId, idempotencyKey: `k-${taskId}`, repoOwner: "o", repoName: "r", repositoryId: 101, branch: "main", baseCommit: "abc", operation }, T);
+  l.validateAndAuthorize(taskId, T);
+  return l;
+}
+
+const dispatchInput = (over = {}) => ({
+  taskId: "task-1",
+  invocation: { queryFile: "/tmp/opencode/hermes-query.txt", toolsets: ["research"] },
+  quotaState: "NORMAL",
+  now: T,
+  ...over,
+});
 
 const validInput = {
   taskId: "task-1",
@@ -172,6 +192,64 @@ test("hermes discovery: version parsing + exact pin verification fail closed", (
   assert.equal(verifyHermesRuntime({ versionOutput: out }).ok, false);
   assert.equal(verifyHermesRuntime({ versionOutput: out, expectedVersion: "latest" }).ok, false);
   assert.equal(verifyHermesRuntime().ok, false);
+});
+
+test("hermes dispatcher: happy path leases, runs, and completes through the ledger", async () => {
+  const ledger = scheduledLedger();
+  const child = new FakeChild();
+  const calls = [];
+  const dispatcher = createHermesDispatcher({ ledger, runner: fakeRunner(child, calls) });
+  const promise = dispatcher.dispatch(dispatchInput());
+  child.stdout.emit("data", Buffer.from('{"type":"result","text":"done"}\n'));
+  child.emit("exit", 0);
+  const result = await promise;
+  assert.equal(result.outcome, "succeeded");
+  assert.equal(result.spawned, true);
+  assert.equal(result.ledgerComplete, true);
+  assert.equal(result.ledgerState, "SUCCEEDED");
+  assert.equal(calls.length, 1);
+  assert.ok(ledger.auditEvents("task.complete").length >= 1);
+});
+
+test("hermes dispatcher: quota/ledger/invocation denials never spawn", async () => {
+  const ledger = scheduledLedger();
+  const child = new FakeChild();
+  const calls = [];
+  const dispatcher = createHermesDispatcher({ ledger, runner: fakeRunner(child, calls) });
+  assert.equal((await dispatcher.dispatch(dispatchInput({ quotaState: "CRITICAL" }))).stage, "quota");
+  assert.equal((await dispatcher.dispatch(dispatchInput({ quotaState: "EXHAUSTED" }))).stage, "quota");
+  assert.equal((await dispatcher.dispatch(dispatchInput({ quotaState: undefined }))).stage, "quota");
+  assert.equal((await dispatcher.dispatch(dispatchInput({ taskId: "nope" }))).stage, "ledger");
+  assert.equal((await dispatcher.dispatch(dispatchInput({ invocation: { queryFile: "/tmp/q.txt", toolsets: [] } }))).stage, "invocation");
+  assert.equal(calls.length, 0);
+  assert.equal(ledger.getTask("task-1").state, "SCHEDULED");
+});
+
+test("hermes dispatcher: sensitive ops require consumed approval; replay denied before spawn", async () => {
+  const ledger = scheduledLedger({ operation: "push", taskId: "task-9" });
+  assert.equal(ledger.getTask("task-9").state, "PENDING_APPROVAL");
+  ledger.requestApproval("task-9", "appr-9", "coordinator", T, { environment: "staging", expiresAt: T + 300_000 });
+  const child = new FakeChild();
+  const calls = [];
+  const dispatcher = createHermesDispatcher({ ledger, runner: fakeRunner(child, calls) });
+  const input = dispatchInput({ taskId: "task-9", approvalId: "appr-9" });
+  // Undecided approval: denied, no spawn.
+  assert.equal((await dispatcher.dispatch(input)).stage, "approval");
+  ledger.decideApproval("appr-9", "approved", "user", T);
+  assert.equal(ledger.getTask("task-9").state, "SCHEDULED");
+  // Approved: consumes + runs; Hermes failure must NOT complete the task.
+  const promise = dispatcher.dispatch(input);
+  child.emit("exit", 3);
+  const failed = await promise;
+  assert.equal(failed.outcome, "failed");
+  assert.equal(failed.ledgerComplete, false);
+  assert.equal(failed.ledgerState, "RUNNING");
+  assert.equal(calls.length, 1);
+  // Replay of the same approval: denied at approval gate, still one spawn.
+  const replay = await dispatcher.dispatch(input);
+  assert.equal(replay.outcome, "policy_denied");
+  assert.equal(replay.stage, "approval");
+  assert.equal(calls.length, 1);
 });
 
 test("hermes runner: hand-built invocations with forbidden flags or no safe-mode refused", async () => {

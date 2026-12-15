@@ -27,6 +27,8 @@
 
 import { spawn } from "node:child_process";
 import { redactSecrets } from "./redact.mjs";
+import { isAssignable } from "./quota.mjs";
+import { SENSITIVE_OPERATIONS } from "./ledger.mjs";
 
 export const HERMES_BINARY = "hermes";
 export const HERMES_MAX_OUTPUT_BYTES = 1_048_576;
@@ -279,4 +281,103 @@ export function createHermesRunner({
   }
 
   return { run };
+}
+
+let hermesLeaseCounter = 0;
+
+/**
+ * Coordinator-bound Hermes dispatcher (WS-17 dispatch wiring).
+ *
+ * Fail-closed gate order — the Hermes process is spawned ONLY after every
+ * gate passes (a denial never reaches the network/process):
+ *   1. invocation policy (buildHermesInvocation: toolset allow-list etc.)
+ *   2. quota: isAssignable(quotaState) — CRITICAL/EXHAUSTED/UNAVAILABLE/
+ *      unknown/missing states never dispatch new work
+ *   3. ledger: task must exist
+ *   4. approval: sensitive operations (ledger SENSITIVE_OPERATIONS or
+ *      requiresApproval) need an approved, task-bound approval record,
+ *      atomically consumed BEFORE lease/run (replay denied)
+ *   5. lease: enrolled-worker CAS acquire (includes the ledger's recorded
+ *      quota backstop) + startRunning fencing checks
+ * On Hermes success the task is completed through the fenced ledger write;
+ * on any Hermes failure the lease is left for the expiry sweep — never
+ * marked succeeded. Denials/executions are audit-logged on the ledger.
+ */
+export function createHermesDispatcher({ ledger, runner, workerId = "hermes-worker" } = {}) {
+  if (!ledger || typeof ledger.getTask !== "function" || typeof ledger.acquireLease !== "function") {
+    throw new TypeError("Hermes dispatcher requires a coordinator ledger");
+  }
+  if (!runner || typeof runner.run !== "function") {
+    throw new TypeError("Hermes dispatcher requires a Hermes runner (createHermesRunner)");
+  }
+  if (typeof workerId !== "string" || workerId.trim() === "") {
+    throw new TypeError("Hermes dispatcher workerId must be a non-empty string");
+  }
+
+  async function dispatch({
+    taskId,
+    invocation: invocationInput,
+    quotaState,
+    approvalId = null,
+    requiresApproval = false,
+    now,
+    leaseTtlMs,
+    signal,
+    timeoutMs,
+  } = {}) {
+    const at = Number.isFinite(now) ? now : Date.now();
+    const deny = (stage, reason, extra = {}) => {
+      const task = typeof taskId === "string" ? ledger.getTask(taskId) : null;
+      if (task) {
+        try { ledger.audit(at, workerId, "hermes.dispatch_denied", { taskId, workerId, detail: { stage, reason } }); } catch { /* audit best-effort on deny path */ }
+      }
+      return { outcome: "policy_denied", stage, reason, spawned: false, taskId: taskId ?? null, ledgerState: task?.state ?? null, ...extra };
+    };
+
+    const invocation = buildHermesInvocation({ ...invocationInput, taskId });
+    if (!invocation.ok) return deny("invocation", "invocation policy refused", { errors: invocation.errors });
+
+    if (!isAssignable(quotaState)) return deny("quota", `quota state ${String(quotaState)} is not assignable (CRITICAL+ or unknown)`);
+
+    const task = ledger.getTask(taskId);
+    if (!task) return deny("ledger", "task not found in coordinator ledger");
+
+    const needsApproval = requiresApproval === true || SENSITIVE_OPERATIONS.has(task.operation);
+    if (needsApproval) {
+      if (!approvalId || typeof approvalId !== "string") return deny("approval", "sensitive Hermes dispatch requires approvalId (server-side approval record)");
+      const approval = ledger.getApproval(approvalId);
+      if (!approval || approval.task_id !== taskId) return deny("approval", "approval record missing or bound to another task");
+      if (approval.decision !== "approved") return deny("approval", `approval decision is ${String(approval.decision)} (must be approved)`);
+      const consumed = ledger.consumeApproval(approvalId, at);
+      if (!consumed.ok) return deny("approval", "approval consumption refused (already consumed or expired)");
+    }
+
+    const ttl = leaseTtlMs === undefined ? invocation.runBudgetSec * 1000 + 60_000 : leaseTtlMs;
+    if (!Number.isFinite(ttl) || ttl <= 0) return deny("lease", "leaseTtlMs must be a positive finite number");
+    hermesLeaseCounter += 1;
+    const leaseId = `hermes-${taskId}-${at}-${hermesLeaseCounter}`;
+    const lease = ledger.acquireLease(taskId, workerId, leaseId, ttl, at);
+    if (!lease.ok) return deny("lease", "lease acquisition refused (task not SCHEDULED, worker unenrolled/revoked, or recorded quota backstop)");
+
+    const started = ledger.startRunning(taskId, leaseId, workerId, at);
+    if (!started.ok) return deny("start", "startRunning fencing check refused");
+
+    const result = await runner.run(invocation, { signal, timeoutMs });
+    let ledgerComplete = false;
+    if (result.outcome === "succeeded") {
+      const done = ledger.complete(taskId, leaseId, workerId, `hermes:${taskId}:events=${result.eventsCount}`, at);
+      ledgerComplete = done.ok === true;
+    } else {
+      try { ledger.audit(at, workerId, "hermes.dispatch_failed", { taskId, workerId, detail: { outcome: result.outcome } }); } catch { /* best-effort */ }
+    }
+    return {
+      ...result,
+      stage: "executed",
+      spawned: true,
+      ledgerComplete,
+      ledgerState: ledger.getTask(taskId)?.state ?? null,
+    };
+  }
+
+  return { dispatch };
 }
