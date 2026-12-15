@@ -7,7 +7,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { handleRequest } from "../../../workers/ingress/src/index.js";
+import { handleRequest, RATE_LIMIT_MAX_TRACKED_KEYS } from "../../../workers/ingress/src/index.js";
 import { backupToR2, restoreFromR2 } from "../src/adapters/backup-remote.mjs";
 import { Ledger } from "../src/ledger.mjs";
 
@@ -111,6 +111,47 @@ test("worker: edge rate-limit binding enforced when configured; binding error fa
   const env = { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal", EDGE_RATE_LIMITER: throwing, RATE_LIMIT_MAX: "1" };
   assert.equal((await handleRequest(req("203.0.113.3"), env, okFetch)).status, 200);
   assert.equal((await handleRequest(req("203.0.113.3"), env, okFetch)).status, 429);
+});
+
+test("worker: malformed edge verdict fails closed; binding without limit() falls back bounded (§5.3)", async () => {
+  let upstreamCalls = 0;
+  const countingFetch = async () => { upstreamCalls++; return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } }); };
+  const okFetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
+  const envBase = { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal" };
+  const req = (ip, authed = true) => new Request("https://ing.example/api/info", {
+    headers: { ...(authed ? { Authorization: "Bearer tok" } : {}), "cf-connecting-ip": ip },
+  });
+  // Malformed verdicts (undefined / {} / null) -> fail closed 429, upstream untouched.
+  let n = 0;
+  for (const limit of [async () => undefined, async () => ({}), async () => null]) {
+    const r = await handleRequest(req(`198.51.100.${10 + n++}`), { ...envBase, EDGE_RATE_LIMITER: { limit } }, countingFetch);
+    assert.equal(r.status, 429);
+  }
+  assert.equal(upstreamCalls, 0);
+  // Rate limiting precedes auth: unauthenticated + denied binding -> 429, not 401.
+  const unauth = await handleRequest(req("198.51.101.9", false), { ...envBase, EDGE_RATE_LIMITER: { limit: async () => ({ success: false }) } }, countingFetch);
+  assert.equal(unauth.status, 429);
+  assert.equal(upstreamCalls, 0);
+  // Binding object without limit() -> bounded isolate fallback (max 1), never fail-open.
+  const env = { ...envBase, EDGE_RATE_LIMITER: {}, RATE_LIMIT_MAX: "1" };
+  assert.equal((await handleRequest(req("198.51.102.1"), env, okFetch)).status, 200);
+  assert.equal((await handleRequest(req("198.51.102.1"), env, okFetch)).status, 429);
+});
+
+test("worker: isolate limiter memory bounded — oldest tracked key evicted beyond cap (§5.2)", async () => {
+  const okFetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
+  const env = { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal", RATE_LIMIT_MAX: "1" };
+  const ipFor = (k) => `203.0.${(k >> 8) & 255}.${k & 255}`;
+  const req = (k) => new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer tok", "cf-connecting-ip": ipFor(k) } });
+  assert.equal((await handleRequest(req(0), env, okFetch)).status, 200);
+  assert.equal((await handleRequest(req(0), env, okFetch)).status, 429); // tracked and over limit
+  for (let k = 1; k <= RATE_LIMIT_MAX_TRACKED_KEYS; k++) {
+    assert.equal((await handleRequest(req(k), env, okFetch)).status, 200);
+  }
+  // Key 0 was the oldest tracked key and was evicted at the cap: fresh bucket passes again.
+  assert.equal((await handleRequest(req(0), env, okFetch)).status, 200);
+  // The newest key is still tracked and limited.
+  assert.equal((await handleRequest(req(RATE_LIMIT_MAX_TRACKED_KEYS), env, okFetch)).status, 429);
 });
 
 test("worker: client cancellation before upstream headers aborts the pending fetch (§7 B6)", async () => {

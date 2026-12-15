@@ -57,10 +57,23 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     throw new TypeError("authToken and/or basicPassword required (inject via secret store)");
   }
   const hits = new Map(); // ip -> [timestamps]
+  // Bounded memory (§5.2): no timestamp storage beyond max+1 per ip, and at
+  // most MAX_TRACKED_KEYS ips retained (oldest evicted) — IP rotation must
+  // not grow server memory without bound. Decisions identical to the
+  // unbounded form: the (max+1)-th request in-window is the first rejected.
+  const MAX_TRACKED_KEYS = 4096;
 
   function rateLimited(ip, now = Date.now()) {
-    const arr = (hits.get(ip) ?? []).filter((t) => now - t < rateLimit.windowMs);
+    let arr = (hits.get(ip) ?? []).filter((t) => now - t < rateLimit.windowMs);
+    if (arr.length === 0) hits.delete(ip); // expire stale entry; re-insertion below refreshes order
+    if (arr.length > rateLimit.max) {
+      hits.set(ip, arr);
+      return true; // already over limit: reject without storing another timestamp
+    }
     arr.push(now);
+    if (!hits.has(ip) && hits.size >= MAX_TRACKED_KEYS) {
+      hits.delete(hits.keys().next().value); // evict oldest tracked ip
+    }
     hits.set(ip, arr);
     return arr.length > rateLimit.max;
   }

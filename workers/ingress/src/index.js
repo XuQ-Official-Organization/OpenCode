@@ -34,10 +34,24 @@ const json = (obj, status = 200, extraHeaders = {}) =>
 // Best-effort per-isolate rate limiter. NOTE: isolates are ephemeral and
 // sharded — authoritative limits belong in Cloudflare rate-limiting rules
 // (manifest in wrangler.toml, applied at G3); this is a cheap backstop.
+// Memory is bounded (§5.2 resource exhaustion): timestamps are not stored
+// beyond max+1 per key (over-limit requests are rejected without growing
+// the array), and at most RATE_LIMIT_MAX_TRACKED_KEYS keys are retained —
+// the oldest tracked key is evicted when a new key would exceed the cap,
+// so IP rotation cannot grow isolate memory without bound.
 const hits = new Map();
+export const RATE_LIMIT_MAX_TRACKED_KEYS = 4096;
 function rateLimited(key, { max = 120, windowMs = 60_000 } = {}, now = Date.now()) {
-  const arr = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+  let arr = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (arr.length === 0) hits.delete(key); // expire stale key; re-insertion below refreshes order
+  if (arr.length > max) {
+    hits.set(key, arr);
+    return true; // already over limit: reject without storing another timestamp
+  }
   arr.push(now);
+  if (!hits.has(key) && hits.size >= RATE_LIMIT_MAX_TRACKED_KEYS) {
+    hits.delete(hits.keys().next().value); // evict oldest tracked key
+  }
   hits.set(key, arr);
   return arr.length > max;
 }
