@@ -682,3 +682,272 @@ If the user means literal 100% uptime with no interruption and unlimited agent w
 - OpenWork (MIT core; EE-licensed `ee/` subtree): https://github.com/different-ai/openwork
 - OpenCode server container reference (license not identified in inspected metadata): https://github.com/icco/opencode-server
 - Agent client ecosystem index: https://github.com/arach/awesome-agent-clients
+
+
+---
+
+# Research Addendum — Third Pass: Hosting Alternatives, Pairing, Storage and True Zero-Bill Boundaries
+
+**Checked:** 2026-12-15  
+**Purpose:** Identify overlooked always-on candidates, clarify storage and account risks, and refine the OpenCode Android connection design.  
+**No accounts were created, no resources provisioned, and no billing settings changed.**
+
+## 1. New candidate: Northflank Sandbox
+
+Official pricing page: https://northflank.com/pricing
+
+Northflank currently advertises a Free Sandbox with:
+- Up to 2 services, 2 jobs and 1 database.
+- Up to $20/month of resources on Northflank Cloud.
+- Always-on workloads with no sleeping.
+- One Bring Your Own Cloud (BYOC) cluster, but the underlying cloud provider still bills for that infrastructure.
+- A valid payment method is required for signup.
+- The free Sandbox says "No unexpected charges"; usage above the free Sandbox allowance is not the same thing as unlimited free compute.
+
+### Why it deserves a pilot test
+
+Unlike the common free app hosts that sleep or scale to zero, Northflank says Sandbox services stay on. A small OpenCode server may fit within its included resource allowance, depending on CPU/RAM sizing and the actual resource accounting.
+
+### Why it is not yet approved as the primary server
+
+1. **Card requirement:** it conflicts with a strict no-payment-instrument preference, even if the Sandbox advertises no unexpected charges.
+2. **Finite allowance:** $20/month is a resource allowance, not unlimited compute. The exact billable behavior after the allowance must be verified in the account and terms.
+3. **Persistent storage:** the pricing page lists persistent NVMe disk as a separately priced resource. The Sandbox comparison does not establish that a persistent disk for the OpenCode session database is included in the free allowance. This is a critical unresolved blocker.
+4. **Database/storage fit:** a hosted database is not a substitute for OpenCode's own local session database and configuration directories unless the application explicitly supports that architecture.
+5. **Platform dependency:** the app runs on a managed container platform, not a user-controlled always-on VM. Verify restart, filesystem and volume behavior.
+
+**Decision:** Add Northflank as a conditional candidate for an isolated proof-of-concept only. Do not migrate the primary OpenCode server until a durable persistent volume is confirmed to be included at $0, the free cap is enforceable without charges, and backup/restore passes. If persistent storage costs extra, it fails the strict $0 requirement.
+
+## 2. Re-check of Oracle Always Free: useful resources beyond compute
+
+Official resource page: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+
+The current official page states:
+- 2 OCPUs and 12 GB RAM total for A1 Always Free compute.
+- 200 GB combined boot and block volume storage, with a maximum of five volume backups at a time.
+- Up to 10 TB/month outbound data transfer.
+- 20 GB combined Object Storage after a Free Trial expires and the account is in Always Free-only state, plus 50,000 Object Storage API requests/month.
+- A1 instances are subject to the published 7-day idle reclamation test.
+- Compute must be created in the tenancy's home region.
+- Out-of-host-capacity errors can occur in that home region.
+- OCI Bastion is free, and monitoring/notification allowances are included.
+
+### Important correction for the plan
+
+The first-pass document described 10 GB Standard R2 storage as the backup target. That is Cloudflare R2's allowance, not Oracle Object Storage. Oracle's own Always Free-only post-trial object storage allowance is a separate 20 GB combined allowance. Do not add these provider quotas together as if they were one storage pool.
+
+### Oracle account risks
+
+Oracle's Free Tier FAQ says the card is used for identity verification and may receive a temporary authorization hold; Oracle says the card is not charged unless the user upgrades. It also warns that accounts left idle for 30 days or more may be eligible for suspension or termination.
+
+The user requires absolutely no payment. Therefore, if account creation requires a card and the user does not want any payment instrument involved, OCI is a **no-go**, regardless of its Always Free compute value. Never upgrade to Pay As You Go to resolve capacity errors.
+
+## 3. Northflank vs Oracle vs GCP — revised shortlist
+
+| Criterion | OCI A1 Always Free | Northflank Sandbox | Google Cloud e2-micro |
+|---|---|---|---|
+| Advertised recurring free compute | Yes, 2 OCPU / 12 GB total | Yes, up to $20/month resources | Yes, one e2-micro in supported US regions |
+| Always-on claim | VM runs until stopped/reclaimed; idle reclamation applies | Sandbox says always-on, no sleeping | VM can run continuously within monthly free hours |
+| Payment method | Card commonly required for verification | Valid payment method required | Billing account required |
+| Compute size | Best of these candidates for multi-agent OpenCode | Resource cap and exact CPU/RAM allocation must be tested | Very small, shared-core 1 GB RAM |
+| Durable storage | 200 GB block volume allowance | Persistent disk appears separately priced; inclusion unproven | 30 GB standard persistent disk allowance |
+| Network | 10 TB outbound/month in OCI Always Free resource page | Usage/egress limits and free allowance must be checked | 1 GB/month outbound transfer |
+| Region | Home region; capacity can be scarce | Platform-supported regions; check account placement | Only Oregon, Iowa, South Carolina for e2-micro |
+| Idle/sleep risk | Idle VM may be reclaimed after 7-day threshold | No sleeping stated for Sandbox | Not advertised as scale-to-zero |
+| OpenCode primary-host verdict | **Best technical candidate, conditional** | **Potential second candidate, storage/billing gate unresolved** | **Reject for multi-agent primary host** |
+
+No candidate currently meets all of these simultaneously: zero payment instrument, durable persistent storage, adequate compute, no sleep/reclamation, unlimited usage, and a 24/7 SLA.
+
+## 4. OpenCode Android connection: native app support is feasible, but version matters
+
+Official mobile documentation reviewed:
+- https://www.getopencode.app/docs/getting-started/
+- https://www.getopencode.app/docs/opencode-android-app/
+- https://opencode-mobile.github.io/opencode-mobile-docs/connecting/
+- https://www.getopencode.app/docs/faq/
+
+The Android client is a remote control surface; the OpenCode server must run on the remote host. The phone does not need to remain awake or keep Termux running once the server is genuinely hosted elsewhere.
+
+The current mobile documentation describes:
+- OpenCode 2 native pairing and QR/pairing-code flows.
+- Manual host + username + password connections.
+- OpenCode 1.x manual server connections.
+- Remote QR pairing using `opencode pair --remote`, with a one-time pairing code/link that expires after five minutes.
+- A saved remote tunnel persists until remote access is disabled; sessions are described as lasting 30 days, with server password changes invalidating paired sessions.
+- Multiple saved server connections are supported by the client.
+
+### Version compatibility is a hard migration gate
+
+The existing Termux environment has a specific server build and version. Do not assume it uses the same API generation as the current mobile documentation. Before provisioning:
+1. Read the installed OpenCode version and server API version.
+2. Read the exact Android app build/version from the device.
+3. Confirm whether the current app expects API v1 or API v2.
+4. Test a disposable server with the exact pinned target version.
+5. Verify native pairing, reconnect after server restart, WebSocket streaming, project browsing, file edits, terminal and session history.
+6. Only then choose remote ingress (native OpenCode remote pairing vs a separately tested VPN/tunnel).
+
+**Security note:** `opencode pair --remote` intentionally exposes a remote service through OpenCode's tunnel mechanism. Do not assume that a generic reverse proxy or Cloudflare Tunnel can replace the native pairing flow without testing app compatibility, WebSocket behavior, authentication and origin handling. Do not expose port 4096 directly to the public internet.
+
+## 5. Architecture decision: separate always-on control plane from on-demand workers
+
+A 24/7 scheduler does not require a 24/7 agent process. This distinction can reduce resource use and make free quotas more viable.
+
+Recommended model:
+- A small always-on control process receives webhooks, scheduled triggers and manual tasks.
+- It writes a durable task record before acknowledging events.
+- It validates the GitHub installation, actor, repository and requested operation.
+- It creates an `awaiting_approval` record for any write-capable task.
+- Only after explicit approval does it dispatch a worker.
+- The worker starts an isolated worktree, runs a bounded task, records output and exits.
+- The control plane stores checkpoint/result metadata and releases the worker.
+- When compute or free inference quota is unavailable, tasks remain queued and the user is notified.
+
+This is preferable to leaving several AI agents running continuously. It also makes it easier to use GitHub Actions or Cloudflare for triggers without pretending those services are persistent coding-agent servers.
+
+### Proposed state machine
+
+```text
+event/manual trigger
+      |
+      v
+authenticate + deduplicate
+      |
+      v
+persist task record
+      |
+      v
+validate repository + actor + policy
+      |
+      +---- invalid ----> rejected + audit
+      |
+      v
+read-only analysis / plan
+      |
+      v
+awaiting human approval
+      |
+      +---- denied -----> cancelled + audit
+      |
+      v
+approved scoped action
+      |
+      v
+dispatch isolated worker
+      |
+      +---- quota unavailable ---> paused_quota
+      |
+      v
+checkpoint + result + audit
+      |
+      v
+worker exits; task awaits next approval if another write is requested
+```
+
+### Critical security property
+
+Approval must be checked at the point of execution, not only when a task is first created. An approval must bind to the exact action, target repository/branch, environment, risk, actor, expiry and payload digest. If any of those change, approval becomes invalid and must be requested again.
+
+## 6. Free AI inference: policy must be model- and account-specific
+
+A "free model" label is not enough to route private repository content.
+
+For every candidate provider/model, the implementation must record:
+- Exact model ID and provider.
+- Whether free access is permanent, promotional or trial-only.
+- Requests/minute, requests/day, tokens/minute and tokens/day.
+- Context length and output limits.
+- Whether the provider requires a card or billing account.
+- Whether provider terms permit commercial use and unattended automation.
+- Data retention, training/use-of-inputs policy and opt-out availability.
+- Whether the provider may change the model or quota without notice.
+- Whether the model is available in the user's country/account.
+- Whether the OpenCode provider adapter supports the required API features and tool calls.
+
+### Required inference behavior
+
+- Default to no model configured until the user explicitly selects an acceptable provider.
+- Keep private repositories and credentials out of providers with unacceptable data-use terms.
+- Apply per-model hard quotas below the published provider limit.
+- Record usage locally without logging prompt bodies or secrets.
+- Treat HTTP 429, quota errors, model retirement and provider outage as a pause, not as a reason to route to paid providers.
+- Never auto-purchase credits or switch to a paid model.
+- Allow read-only/local planning to continue without inference if possible; otherwise queue the task.
+
+A free inference API can support occasional automation, but it cannot guarantee continuous autonomous agent operation.
+
+## 7. Backup strategy revised for low-cost storage
+
+The primary backup must not depend on one cloud provider.
+
+### Minimum safe pattern
+
+1. Keep the current Termux environment untouched.
+2. Produce a consistent backup of OpenCode data/config, Bridge state/config, repositories and worktrees.
+3. Encrypt before uploading; remote provider must never receive plaintext credential stores.
+4. Keep a local encrypted copy in Termux.
+5. Keep a remote encrypted copy in one verified free object-storage allowance (OCI Object Storage or Cloudflare R2, not both assumed free without checking).
+6. Keep a SHA-256 manifest and backup metadata.
+7. Test restore to a separate directory or disposable VM.
+8. Verify session database opens, project/worktree paths resolve, config loads, MCP inventory matches, and Bridge credential envelope is present.
+9. Never delete the original Termux copy after a successful cloud test.
+10. If free remote storage is exhausted, pause backup upload and alert; do not enable paid storage.
+
+### Backup retention policy candidate
+
+- 1 daily backup for 7 days.
+- 1 weekly backup for 4 weeks.
+- 1 monthly backup for 3 months.
+- Enforce total encrypted archive size under the actual free storage cap.
+- Keep at least one pre-upgrade snapshot until the new server has passed the acceptance period.
+
+This retention schedule is a target, not an instruction to provision storage. It must be adjusted to the actual backup size and quota.
+
+## 8. New go/no-go gates
+
+| Gate | Required proof | Stop condition |
+|---|---|---|
+| HOST-01 | Provider dashboard shows the resource is permanently free, not trial credit | Any paid upgrade, promotional-only credit or unclear billing |
+| HOST-02 | Durable disk is included at $0 for the full expected workload | Persistent disk requires payment or is ephemeral |
+| HOST-03 | Free allowance covers server CPU/RAM/storage/network | Resource allowance is exceeded or ambiguous |
+| HOST-04 | Provider does not sleep/reclaim the host under expected legitimate use | Scale-to-zero, idle reclamation or no reliable recovery |
+| HOST-05 | User accepts any card/payment verification requirement | User does not consent to supplying payment details |
+| APP-01 | Exact Android app and server API versions interoperate | Pairing or essential features fail |
+| DATA-01 | Backup is encrypted and restore test passes | Any session/config/Bridge state is missing |
+| SEC-01 | No public unauthenticated server endpoint | Port is directly exposed or auth bypass exists |
+| AI-01 | Model is $0 for this account and data policy is acceptable | Paid fallback, unclear quota or unacceptable privacy terms |
+| OPS-01 | Host restart and worker recovery are verified | Tasks can be lost or replayed without idempotency |
+| APPROVAL-01 | Every write is checked against scoped, unexpired approval | Any autonomous write path bypasses approval |
+
+## 9. Revised conclusion after third pass
+
+Northflank is a newly identified candidate because it advertises always-on free Sandbox workloads. However, its card requirement, finite $20 resource allowance and unresolved persistent-volume cost mean it cannot yet be called a strict zero-cost OpenCode host.
+
+OCI A1 remains the best technical compute option in the research, but the card verification, home-region capacity and idle-reclamation risks are material. Google e2-micro remains too constrained for the primary multi-agent workload. Cloudflare and GitHub are supporting control-plane services, not substitutes for durable OpenCode compute.
+
+**The research has not found a platform that guarantees all of the user's requirements simultaneously: $0 forever, no payment instrument, durable storage, adequate compute, no reclamation/sleep, unlimited free AI and 24/7 SLA.** The implementation must not hide this conflict.
+
+The most promising next experiment is a no-write, disposable proof-of-concept comparison of OCI A1 and Northflank Sandbox, but only after the user explicitly approves account access/provisioning. Until then, preserve Termux as the only verified working host.
+
+## 10. Source register — third pass
+
+### Official hosting/provider sources
+- Northflank pricing and Sandbox: https://northflank.com/pricing
+- Oracle Always Free resources, volumes, backups, object storage and idle reclamation: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+- Oracle Free Tier, trial and account verification: https://www.oracle.com/cloud/free/
+- Oracle Free Tier account details: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm
+- Google Cloud Free Tier features: https://docs.cloud.google.com/free/docs/free-cloud-features
+- Render free services: https://render.com/docs/free
+- Koyeb scale-to-zero: https://www.koyeb.com/docs/run-and-scale/scale-to-zero
+- Fly.io pricing: https://fly.io/pricing/
+
+### Official OpenCode mobile/server sources
+- OpenCode mobile setup: https://www.getopencode.app/docs/getting-started/
+- OpenCode Android app: https://www.getopencode.app/docs/opencode-android-app/
+- OpenCode Mobile remote connection: https://opencode-mobile.github.io/opencode-mobile-docs/connecting/
+- OpenCode Mobile FAQ: https://www.getopencode.app/docs/faq/
+- OpenCode server: https://opencode.ai/docs/cli/web
+
+### Research sources (secondary; validate against official pages)
+- Free-tier app host comparison checked 2026-12-11: https://freetiertracker.com/app-hosting/
+- Free LLM API comparison updated 2026-12-15: https://llmlatency.dev/free-llm-api
+- Free VPS comparison published 2026-09-18: https://vuncloud.com/en/blog/articles/2026-09-18-free-vps-ranking-always-free-cloud-host-specs-traffic-price-limits/2026-09-18-free-vps-ranking-always-free-cloud-host-specs-traffic-price-limits.html
