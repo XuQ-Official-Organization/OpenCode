@@ -2347,3 +2347,142 @@ Stored adds a promising 5 GB no-card S3-compatible backup destination, but its d
 - Stored no-card S3-compatible free tier: https://docs.stored.cloud/getting-started
 - Stored FAQ: https://docs.stored.cloud/faq
 - is*hosting Hosting for Good: https://ishosting.com/en/for-good
+
+
+# Fourteenth research pass — Cloudflare inference, Hugging Face correction, and credential federation
+
+Research date: 2026-12-15
+
+## 1. Cloudflare Workers AI Free — add as a first-party inference candidate
+
+The official Workers AI pricing page, last updated December 9, 2026, states:
+- Workers Free includes 10,000 Neurons per day at no charge.
+- The daily allowance resets at 00:00 UTC.
+- Requests beyond the allowance fail on Workers Free; they do not silently continue as free inference.
+- Workers Paid usage above the allowance is priced at $0.011 per 1,000 Neurons.
+- Certain high-demand models require a paid billing method or prepaid AI Gateway credits, and are excluded from the strict no-payment route.
+- Cloudflare moved selected models behind the paid plan in July 2026; check the live model catalog and pricing page before allowing a model.
+
+Decision: add Workers AI Free as a conditional first-party inference endpoint for supported free models. Use an explicit allowlist of models confirmed to work without a paid billing method; deny paid-only model IDs and never upgrade or buy AI Gateway credits. 10,000 Neurons/day is finite capacity, not a promise of continuous agent operation.
+
+Sources:
+- https://developers.cloudflare.com/workers-ai/platform/pricing/
+- https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/
+
+## 2. Hugging Face Inference Providers — correct prior assumptions and exclude from strict-$0 routing
+
+The current Hugging Face Inference Providers pricing documentation says Free users receive no included monthly credits. Requests are pay-as-you-go; additional use requires purchasing credits. PRO includes $2 monthly credits but costs $9/month. Older/stale documentation and third-party directories may show $0.10 monthly credits, but the current main pricing documentation no longer lists those credits.
+
+Decision: exclude Hugging Face routed Inference Providers from strict-$0 inference. Do not upgrade to PRO or purchase credits. Model pages/widgets or other distinct free interactions are not proof of a free production API quota. Recheck official pricing before reconsideration.
+
+Sources:
+- https://huggingface.co/docs/inference-providers/en/pricing
+- https://huggingface.co/pricing
+
+## 3. Credential federation — use a broker, not shared long-lived worker secrets
+
+Cloudflare Worker service bindings allow one Worker to call another internal Worker without exposing the target through a public URL. Cloudflare documents that bindings can isolate internal services and share an authentication service across Workers. Worker bindings can also provide access to resources without embedding provider API keys in application code.
+
+GitHub App installation access tokens:
+- Can be restricted to selected repositories and selected permissions.
+- Cannot exceed permissions granted to the GitHub App installation.
+- Expire after one hour.
+- Return expiry, permissions, and repository scope.
+- Must be secured and cached only until expiration.
+
+GitHub Actions OIDC can exchange a workflow identity token for a short-lived cloud-provider token without storing long-lived cloud credentials as GitHub secrets. The trust policy must restrict repository, owner, branch/ref, workflow, and environment claims. The id-token: write permission only permits requesting an OIDC token; it does not itself grant write access to cloud resources.
+
+Proposed broker flow:
+1. Worker registers using a unique node identity and revocable enrollment credential.
+2. Node requests a task lease; coordinator validates actor, repository installation, branch, commit, action, risk, environment, approval, and lease.
+3. Node requests a task-scoped credential for one repository and action.
+4. Broker verifies the live lease and approval again, then mints a GitHub App installation token restricted to the exact repository and minimum permissions.
+5. Token is delivered only to the assigned worker over an authenticated private channel and kept in memory where possible.
+6. Token expires after one hour; worker discards it and requests a new token only if task authorization and lease remain valid.
+7. Broker records issuance metadata, never the token value: task ID, node ID, installation ID, repository, permissions, expiry, actor, approval reference, and request digest.
+8. Revoke or expire credentials when the lease ends, node is retired, approval is withdrawn, or compromise is suspected.
+
+Never distribute the GitHub App private key to worker nodes. Keep it only in a tightly scoped broker secret store or dedicated signing service. The broker must not convert a task token into permission for unapproved pushes, merges, releases, deployments, production changes, or secret operations.
+
+Sources:
+- https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/
+- https://developers.cloudflare.com/workers/runtime-apis/bindings/
+- https://developers.cloudflare.com/workers/configuration/secrets/
+- https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app-installation/generating-an-installation-access-token
+- https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps/best-practices-for-creating-a-github-app
+- https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-cloud-providers
+
+## 4. GitHub Actions artifacts are transport, not durable backup
+
+GitHub Actions artifact/log retention defaults to 90 days. Public repository artifacts can be configured from 1 to 90 days; private repository retention can be configured up to 400 days, subject to organization policy. Retention applies to newly created artifacts and logs; it does not create an independent archival guarantee or a tested restore strategy.
+
+Decision: use artifacts for temporary CI outputs, test evidence, and bounded handoff bundles. Do not treat Actions artifacts, caches, or workflow logs as the canonical task ledger or sole backup. Export durable encrypted snapshots to independent storage and test restores.
+
+Sources:
+- https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository
+- https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization
+
+## 5. Android and 24/7 separation — phone is a client, not a worker
+
+The intended architecture separates:
+- Android OpenCode app: interactive client, UI, notifications, and user-initiated reconnects.
+- Stable app-facing OpenCode endpoint: persistent server on a qualified remote node.
+- Coordinator/control plane: task ledger, authentication, approvals, routing, and health.
+- Worker pool: independent remote compute nodes.
+- CI runners: ephemeral build/test capacity.
+- Backup and inference providers: separate bounded services.
+
+The Android app does not need to keep Termux, a local daemon, or a local server running for remote infrastructure to continue operating. An interactive connection can still disconnect when Android suspends the app or changes networks. The remote server and task workers must continue independently; the app reconnects later and retrieves task/session state from the remote service. This must be verified against the exact installed Android app version and actual server protocol.
+
+No claim of zero battery use is made: the app still uses normal device power while open or receiving notifications. The design goal is no continuous compute workload or always-on server process on the phone, not literally zero phone battery consumption.
+
+## 6. Revised inference routing eligibility matrix
+
+| Provider | Strict-$0 status | Quota / payment caveat | Data policy |
+|---|---|---|---|
+| Cloudflare Workers AI Free | Conditional candidate | 10,000 Neurons/day; paid-only models denied; free quota overrun fails | Apply Cloudflare account/product data terms; do not send secrets |
+| GroqCloud Free | Conditional candidate | Model/org-specific quota; no Developer upgrade or payment method | Review retention/ZDR per provider and data class |
+| Gemini API Free | Public/synthetic only | Project/model-specific quota | Unpaid prompts may be used for product improvement and human review |
+| OpenRouter free variants | Optional low-volume | 50 RPD/20 RPM without purchased credits | Provider/model-specific terms |
+| Hugging Face Inference Providers | Excluded | Current Free plan has no included credits; API is pay-as-you-go | Not eligible |
+| Cerebras Developer trial | Excluded | Requires payment method; one-time expiring credit | Not eligible |
+| GitHub Models | Retired | Service unavailable since July 30, 2026 | Remove from active configuration |
+
+## 7. Updated security acceptance tests
+
+1. Worker cannot access broker signing key or global GitHub App private key.
+2. A worker token is restricted to the exact repository and minimum required permissions.
+3. Expired token returns unauthorized; broker does not reuse it.
+4. Token cannot be minted without a live task lease and matching approval.
+5. A stale or retired node cannot obtain new credentials.
+6. Public fork/untrusted GitHub Actions jobs cannot receive OIDC cloud credentials.
+7. OIDC trust rejects wrong repository, branch, workflow, and environment.
+8. Service binding target is unreachable through public ingress unless explicitly intended.
+9. Credential logs never contain token values, private keys, authorization headers, or secret payloads.
+10. Worker AI routing rejects paid-only Cloudflare model IDs and pauses at quota exhaustion.
+11. Gemini route rejects INTERNAL, CONFIDENTIAL, and SECRET data classes.
+12. Hugging Face inference route is disabled unless a future research pass verifies a no-charge quota.
+
+## 8. Updated conclusion after fourteenth pass
+
+Cloudflare Workers AI Free adds a first-party inference option with 10,000 Neurons/day; its Free plan fails requests beyond quota, but selected models require paid billing and must be excluded. Hugging Face's current pricing documentation shows no included free-user inference credits, correcting older references to a small monthly allowance; exclude it from strict-$0 routing.
+
+Credential federation can use an internal Cloudflare Worker service binding and a central broker that issues short-lived, repository-scoped GitHub App installation tokens. Tokens expire after one hour. GitHub Actions OIDC can provide short-lived cloud identity without storing long-lived cloud credentials in Actions secrets. These patterns reduce blast radius but require strict claim validation and task-level authorization.
+
+GitHub Actions artifacts expire according to configured retention and are not durable backups. Android remains only a client: remote services can continue when the phone is offline, but interactive reconnection and exact app compatibility still need proof.
+
+No provider is activated or selected. No new account, payment method, paid tier, secret, infrastructure, deployment, merge, or Termux/Bridge change was made.
+
+## 9. Source register — fourteenth pass
+
+- Cloudflare Workers AI pricing and 10,000 Neurons/day: https://developers.cloudflare.com/workers-ai/platform/pricing/
+- Cloudflare Workers AI paid-only model changes: https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/
+- Hugging Face Inference Providers current pricing: https://huggingface.co/docs/inference-providers/en/pricing
+- Hugging Face plans: https://huggingface.co/pricing
+- Cloudflare Service bindings: https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/
+- Cloudflare bindings: https://developers.cloudflare.com/workers/runtime-apis/bindings/
+- Cloudflare Worker secrets: https://developers.cloudflare.com/workers/configuration/secrets/
+- GitHub App installation token generation and repository/permission scope: https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app-installation/generating-an-installation-access-token
+- GitHub App security/token expiration: https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps/best-practices-for-creating-a-github-app
+- GitHub Actions OIDC federation: https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-cloud-providers
+- GitHub Actions artifact retention: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository
