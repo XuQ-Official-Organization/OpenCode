@@ -72,6 +72,8 @@ For every candidate service the following were investigated: ① card required? 
 
 When any quota exhausts: (1) new task creation returns `FREE_QUOTA_EXHAUSTED` with the exhausted resource named; (2) scheduler stops new leases/placements; (3) running tasks checkpoint then pause; (4) backup jobs switch to local-only queue (bounded) and alert; (5) monitors keep reporting (they are quota-cheap by design); (6) **no code path exists** that attaches payment methods, activates paid plans, or purchases top-ups. Resume is automatic on quota reset *only* for transient daily quotas; monthly/grant quotas resume by human decision recorded in the ledger.
 
+**Threshold states (provider-finalization pass):** `NORMAL` <70% · `WARNING` 70–85% (alert + redistribute eligible work early) · `CRITICAL` 85–100% (stop new leases/placements on that provider; writer continues) · `EXHAUSTED` hard limit (fail-closed pause above) · `UNAVAILABLE` provider error/suspension (Doc 4 F11/F13). The scheduler consults remaining-quota state *before* placement; nearing exhaustion triggers early redistribution of stateless/task workloads only — writer-role loads never migrate on quota signals alone (fencing rules govern). Normative topology home: `PROVIDER_SELECTION_AND_TOPOLOGY.md` §§5–6.
+
 ## 5. Zero-cost compliance tests (gate-blocking)
 
 | ID | Test | Pass criterion |
