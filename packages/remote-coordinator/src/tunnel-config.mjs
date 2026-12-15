@@ -1,0 +1,68 @@
+// Tunnel/ingress configuration generation (WS-09, Phase B4 code prep).
+// Pure string builders + validation. NOTHING here creates a tunnel, route,
+// DNS record, or account — cloudflared/OpenTunnel are run by the user/node
+// at G3 with user-owned credentials. Origins must be loopback: the daemon
+// never binds publicly, tunnels terminate TLS at the edge.
+
+const LOOPBACK_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/.*)?$/;
+
+export function buildCloudflaredConfig({ tunnelId, hostname, originUrl = "http://127.0.0.1:4096", credentialsFile = "/etc/cloudflared/credentials.json" } = {}) {
+  const errors = [];
+  if (!hostname || typeof hostname !== "string") errors.push("hostname required");
+  if (!LOOPBACK_ORIGIN.test(originUrl ?? "")) errors.push(`origin must be loopback (got ${originUrl}) — public daemon bind refused`);
+  if (errors.length) return { ok: false, errors };
+  const yaml = [
+    `tunnel: ${tunnelId ?? "<TUNNEL_ID_FROM_USER_FLOW>"}`,
+    `credentials-file: ${credentialsFile}`,
+    "ingress:",
+    `  - hostname: ${hostname}`,
+    `    service: ${originUrl}`,
+    "    originRequest:",
+    "      noTLSVerify: false",
+    "      connectTimeout: 30s",
+    "  - service: http_status:404",
+    "",
+  ].join("\n");
+  return {
+    ok: true,
+    yaml,
+    notes: [
+      "Run on the node: cloudflared tunnel --config <file> run <tunnelId>",
+      "Create remotely (user, G3): cloudflared tunnel route dns <tunnelId> <hostname>",
+      "TLS terminates at Cloudflare edge; origin stays loopback plain HTTP on the node.",
+      "Worker/ingress auth still applies — tunnel hostname is not authentication.",
+    ],
+  };
+}
+
+/**
+ * OpenTunnel plan descriptor. Hosted mode = vendor relay dependency (terms
+ * verified at G3); self-hosted requires the user's own qualified host +
+ * MySQL-compatible DB (env names only — values never embedded).
+ */
+export function buildOpenTunnelPlan({ mode = "hosted", hostname, mysqlDsnEnv } = {}) {
+  const errors = [];
+  const warnings = [];
+  if (!["hosted", "self-hosted"].includes(mode)) errors.push(`unknown mode: ${mode}`);
+  if (!hostname) warnings.push("no hostname yet — tunnel-assigned hostname is interim only (role 11 BLOCKED)");
+  if (mode === "self-hosted") {
+    if (!mysqlDsnEnv) errors.push("self-hosted OpenTunnel requires a MySQL-compatible DSN supplied via env (name only here)");
+    warnings.push("self-hosted relay must run on a qualified G2 host — it is NOT independent infrastructure if co-located with the daemon");
+  } else {
+    warnings.push("hosted relay = third-party dependency (vendor binary + hosted MySQL); verify terms at G3 before relying on it");
+  }
+  return {
+    ok: errors.length === 0,
+    errors,
+    warnings,
+    plan: {
+      mode,
+      hostname: hostname ?? null,
+      origin: "http://127.0.0.1:4096",
+      auth: "bearer-token at ingress (route URL is not authentication)",
+      requirements: mode === "self-hosted"
+        ? ["qualified node (G2)", `MySQL-compatible DB via env ${mysqlDsnEnv}`, "blind-TLS relay binary pinned by version+hash"]
+        : ["vendor account/terms acceptance by user (G3)", "hostname assignment"],
+    },
+  };
+}
