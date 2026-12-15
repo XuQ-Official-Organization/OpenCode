@@ -40,5 +40,7 @@ export function createAdapter({ id, providerId, capabilities = {}, impl = {} }) 
 
 /** Health/quota probes are mandatory for eligibility; missing => ineligible. */
 export function adapterEligibleForScheduling(adapter) {
-  return adapter.capabilities.includes("health") && adapter.capabilities.includes("quota");
+  // Fail closed on malformed adapters: a missing capability list means
+  // ineligible (§7 B5) — never a TypeError escaping into dispatch.
+  return Array.isArray(adapter?.capabilities) && adapter.capabilities.includes("health") && adapter.capabilities.includes("quota");
 }

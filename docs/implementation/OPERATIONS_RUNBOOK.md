@@ -29,8 +29,14 @@ binary exists and reports the pinned version. Android binaries always refuse.
 2. Upload ciphertext to R2 (`backupToR2`); HEAD/re-download size-verify.
 3. Restore drill: `restoreFromR2` / supervisor `restoreSnapshot` into a fresh
    directory; open ledger; confirm task state + approval flow intact.
-4. Retention: `planRetention` (newest verified never pruned). A backup counts
-   as ready only after a successful restore verification.
+4. Retention: `planRetention` (newest verified never pruned; the last
+   remaining backup is never pruned even if unverified/past TTL). A backup
+   counts as ready only after a successful restore verification.
+5. Restore safety: `restoreSnapshot` refuses while the daemon child is
+   RUNNING/STARTING or STOPPING-unconfirmed (possible live writer), publishes
+   via temp+rename (a failed restore leaves the existing DB byte-identical),
+   and requires explicit `force` to overwrite. Scheduler/lease quota guard:
+   new leases are refused for providers with recorded CRITICAL+ quota.
 
 ## 3. Ingress & tunnel **[setup GATED G3]**
 - Node side: daemon binds loopback only (`opencode serve --hostname 127.0.0.1`

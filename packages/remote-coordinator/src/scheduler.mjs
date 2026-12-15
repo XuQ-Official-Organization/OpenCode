@@ -37,6 +37,16 @@ export function evaluatePlacement(workload, providers) {
     if (reasons.length === 0) selected.push(p.id);
     else rejections.push({ id: p.id, reasons });
   }
+  // Fair scheduling (§7 B5): least-loaded eligible provider first, so
+  // callers taking selected[0] (placement, migration) spread work instead
+  // of hot-spotting the first-listed provider. A finite reported
+  // activeTasks load sorts ascending; unknown load sorts last (never ahead
+  // of a measured-idle provider). Stable when loads are equal/absent.
+  const loadOf = (id) => {
+    const p = providers.find((x) => x.id === id);
+    return Number.isFinite(p?.activeTasks) ? p.activeTasks : Number.POSITIVE_INFINITY;
+  };
+  selected.sort((a, b) => loadOf(a) - loadOf(b));
   return { selected, rejections, degraded: selected.length === 0 };
 }
 

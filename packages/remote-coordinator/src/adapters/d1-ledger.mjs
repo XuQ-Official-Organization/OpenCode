@@ -165,13 +165,22 @@ export class D1Ledger {
 
   /** Atomic CAS claim — exactly one claimant observes meta.changes===1. */
   async acquireLease(taskId, workerId, leaseId, ttlMs, now) {
+    // Dispatch-time quota backstop (§7 B5/§4), parity with ledger.mjs: when
+    // quota is RECORDED for the worker's provider, refuse at CRITICAL+
+    // (>=85% on any resource). The planner remains the fail-closed gate for
+    // unknown state; this ensures recorded exhaustion is never leased past.
     const { meta } = await this.#q(
       `UPDATE tasks SET state='LEASED', worker_id=?, lease_id=?, lease_expires_at=?,
           heartbeat_at=?, fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1),
           attempt_count=attempt_count+1, updated_at=?
        WHERE task_id=? AND state='SCHEDULED'
-         AND (SELECT revoked_at FROM workers WHERE worker_id=?) IS NULL`,
-      [workerId, leaseId, now + ttlMs, now, now, taskId, workerId],
+         AND (SELECT revoked_at FROM workers WHERE worker_id=?) IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM quota_records q JOIN workers w ON w.worker_id=?
+           WHERE q.provider_id=w.provider_id AND q.limit_value > 0
+             AND q.used * 100 >= q.limit_value * 85
+         )`,
+      [workerId, leaseId, now + ttlMs, now, now, taskId, workerId, workerId],
     );
     const ok = meta?.changes === 1;
     await this.audit(now, workerId, ok ? "lease.acquire" : "lease.acquire_rejected", { taskId, workerId });

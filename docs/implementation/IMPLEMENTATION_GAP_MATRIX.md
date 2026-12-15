@@ -40,7 +40,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **99 tests, 99 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
+`npm test` in `packages/remote-coordinator/`: **105 tests, 105 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -99,17 +99,17 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 12 | DNS and stable endpoint | NOT IMPLEMENTED | domain decision + CF auth |
 | 13 | OpenCode runtime | NOT IMPLEMENTED (real pinned Linux daemon) | G2 node |
 | 14 | Supervisor | PARTIAL (preflight sha256, STARTING->ready probe, restart budget, bounded graceful shutdown: STOPPING until exit observed, SIGTERM→SIGKILL escalation; unconfirmed stop fails closed — child ref retained, state stays STOPPING, start refused, concurrent stop() memoized to one signal sequence) L2 | real daemon G2 |
-| 15 | Scheduler | PARTIAL L2 | live feeds |
+| 15 | Scheduler | PARTIAL (capability/quota/health fail-closed placement; least-loaded-first fair ordering by activeTasks with unmeasured last; no paid fallback) L2 | live feeds |
 | 16 | Provider registry | PARTIAL L2 | live feeds |
 | 17 | Provider qualification | PARTIAL (compute.mjs measured qualification) L2 | real node reports |
 | 18 | Fencing | PARTIAL (epoch CAS + evaluator; host-proof missing) L2 | G2 host proof |
-| 19 | Backup and restore | PARTIAL (encrypted+verified local; remote wiring L2) | staging |
+| 19 | Backup and restore | PARTIAL (encrypted+verified local; restore refuses RUNNING/STARTING/STOPPING-unconfirmed live writers, atomic temp+rename publish, failed restore preserves target byte-identical, retention never prunes last remaining backup, no plaintext temp residue on failure; remote wiring L2) | staging |
 | 20 | Monitoring | PARTIAL (fail-closed/quotaTrend) L2 | live probers |
-| 21 | Quota enforcement | PARTIAL L2 | live quota |
+| 21 | Quota enforcement | PARTIAL (planner fail-closed on unknown quota state in all 5 states; ledger dispatch backstop refuses lease acquisition at recorded CRITICAL+ in both ledgers, rejections audited) L2 | live quota |
 | 22 | Security | PARTIAL (auth/redaction/bounds/replay/separation-of-duties guards; audit_log append-only triggers in both ledgers; review pending) | indep. review+staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (PR #6 head green; local 99 pass) | keep green per head |
-| 25 | Local integration tests | VERIFIED (99 pass, composed stack/ingress/backup) | — |
+| 24 | CI | VERIFIED (PR #6 head green; local 105 pass) | keep green per head |
+| 25 | Local integration tests | VERIFIED (105 pass, composed stack/ingress/backup) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |
 | 28 | Deployment | NOT IMPLEMENTED | explicit approval |

@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
 import { buildLaunchPlan, createSupervisor } from "../src/supervisor.mjs";
+import { encryptBytes, sha256Hex } from "../src/backup.mjs";
 
 // Graceful-shutdown regression tests (master prompt 5D): stop() must await
 // real child exit — SIGTERM first, SIGKILL escalation after shutdownGraceMs —
@@ -148,4 +153,62 @@ test("waitReady: readiness timeout with unconfirmable child fails closed (no uns
   const s = await sup.stop();
   assert.equal(s.ok, true);
   assert.equal(sup.state, "STOPPED");
+});
+
+// ---------- restore safety (prompt §7 B4) ----------
+function restoreFixture(dir) {
+  const key = randomBytes(32);
+  const plain = Buffer.from("SESSION-DB-BYTES-v1");
+  const payloadPath = join(dir, "snap.enc.json");
+  writeFileSync(payloadPath, JSON.stringify(encryptBytes(plain, key)));
+  return {
+    key, plain, payloadPath,
+    manifest: { snapshotId: "s1", sha256: sha256Hex(plain), size: plain.length },
+    targetPath: join(dir, "session.db"),
+  };
+}
+
+test("restoreSnapshot: refused while STOPPING-unconfirmed (live-writer protection); allowed after confirmed STOPPED", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "sup-restore-"));
+  try {
+    const { key, plain, payloadPath, manifest, targetPath } = restoreFixture(dir);
+    const child = lateExitChild();
+    const sup = await runningSupervisor(child, 60);
+    const res = await sup.stop();
+    assert.equal(res.ok, false);
+    assert.equal(sup.state, "STOPPING");
+    assert.throws(() => sup.restoreSnapshot({ payloadPath, key, manifest, targetPath }), /STOPPING/);
+    child.emitExit(137);
+    assert.equal((await sup.stop()).ok, true);
+    const r = sup.restoreSnapshot({ payloadPath, key, manifest, targetPath });
+    assert.equal(r.sha256, manifest.sha256);
+    assert.equal(readFileSync(targetPath, "utf8"), plain.toString("utf8"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("restoreSnapshot: failed restore leaves existing DB untouched; successful force-restore replaces (§7 B4)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sup-atomic-"));
+  try {
+    const { key, plain, payloadPath, manifest, targetPath } = restoreFixture(dir);
+    const sup = createSupervisor({ plan, spawnImpl: () => coopChild(), preflightImpl: okPreflight, healthProbe: okProbe });
+    writeFileSync(targetPath, "ORIGINAL-SESSION");
+    // Wrong key: GCM tag failure before any write — target byte-identical.
+    assert.throws(() => sup.restoreSnapshot({ payloadPath, key: randomBytes(32), manifest, targetPath, force: true }));
+    assert.equal(readFileSync(targetPath, "utf8"), "ORIGINAL-SESSION");
+    // Tampered manifest hash: integrity failure — target survives.
+    assert.throws(
+      () => sup.restoreSnapshot({ payloadPath, key, manifest: { ...manifest, sha256: "0".repeat(64) }, targetPath, force: true }),
+      /sha256/,
+    );
+    assert.equal(readFileSync(targetPath, "utf8"), "ORIGINAL-SESSION");
+    assert.equal(existsSync(targetPath + ".restore.tmp"), false);
+    // Successful forced restore replaces content (temp+rename publish).
+    sup.restoreSnapshot({ payloadPath, key, manifest, targetPath, force: true });
+    assert.equal(readFileSync(targetPath, "utf8"), plain.toString("utf8"));
+    assert.equal(existsSync(targetPath + ".restore.tmp"), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

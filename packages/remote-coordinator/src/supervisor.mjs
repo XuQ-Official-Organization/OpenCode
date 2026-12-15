@@ -4,7 +4,7 @@
 // is refused. Launch happens only after preflight passes (binary present +
 // version matches pin). No launch is faked: failures raise/return errors.
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { decryptBytes, sha256Hex } from "./backup.mjs";
 
@@ -226,7 +226,10 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
      * Returns { restoredPath, sha256, bytes }.
      */
     restoreSnapshot({ payloadPath, key, manifest, targetPath, force = false }) {
-      if (state === "RUNNING" || state === "STARTING") {
+      // Live-writer protection (§7 B4): STOPPING with unconfirmed exit means
+      // the old child may STILL be writing the session DB — restoring now
+      // would overwrite a live writer. Refuse until STOPPED (exit observed).
+      if (state === "RUNNING" || state === "STARTING" || state === "STOPPING") {
         throw new Error(`refusing snapshot restore while process is ${state} (live writer protection)`);
       }
       if (existsSync(targetPath) && !force) {
@@ -237,7 +240,18 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
       const digest = sha256Hex(plain);
       if (digest !== manifest.sha256) throw new Error("snapshot integrity failure: sha256 mismatch");
       if (plain.length !== manifest.size) throw new Error("snapshot integrity failure: size mismatch");
-      writeFileSync(targetPath, plain);
+      // Atomic publish (§7 B4 failed-restore recovery): decryption and hash
+      // verification completed fully in memory above; write a temp sibling
+      // and rename over the target so a crash mid-write can never leave a
+      // partial/corrupt session DB behind.
+      const tmpPath = targetPath + ".restore.tmp";
+      try {
+        writeFileSync(tmpPath, plain);
+        renameSync(tmpPath, targetPath);
+      } catch (e) {
+        try { rmSync(tmpPath, { force: true }); } catch { /* ignore */ }
+        throw e;
+      }
       record("snapshot.restored", { sha256: digest, bytes: plain.length, snapshotId: manifest.snapshotId ?? null });
       return { restoredPath: targetPath, sha256: digest, bytes: plain.length };
     },

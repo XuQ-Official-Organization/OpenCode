@@ -192,3 +192,15 @@ test("backup -> restore into fresh directory yields a working ledger (DR drill, 
     rmSync(dirB, { recursive: true, force: true });
   }
 });
+
+test("planRetention: last remaining backup never pruned even when unverified and past TTL (§7 B4)", () => {
+  const day = 24 * 60 * 60 * 1000;
+  const manifests = [
+    { snapshotId: "old-unverified", takenAt: T - 40 * day, restoreVerified: false },
+    { snapshotId: "mid-unverified", takenAt: T - 35 * day, restoreVerified: false },
+  ];
+  const r = planRetention(manifests, { keepLatest: 3, ttlMs: 30 * day, now: T });
+  assert.ok(r.keep.includes("mid-unverified"), "newest (only remaining) backup retained");
+  assert.equal(r.reasons["mid-unverified"], "last-remaining-backup-never-pruned");
+  assert.ok(r.prune.includes("old-unverified"));
+});

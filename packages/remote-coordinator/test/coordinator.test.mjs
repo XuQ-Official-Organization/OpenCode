@@ -269,3 +269,37 @@ test("lease renewal after expiry is rejected (prompt §7 B3); boundary inclusive
   assert.equal(l.renewLease("t1", "lease-x", "w-primary", 1_000, T + 2_001).ok, false);
   l.close();
 });
+
+test("acquireLease: recorded CRITICAL/EXHAUSTED quota for worker provider refuses lease (§7 B5 backstop)", () => {
+  const l = freshLedger();
+  mkTask(l);
+  l.validateAndAuthorize("t1", T);
+  l.recordQuota("node-a", "cpu-hours", 50, 100, T); // NORMAL for w-primary's provider
+  assert.equal(l.acquireLease("t1", "w-primary", "lease-q1", 60_000, T).ok, true);
+  l.close();
+
+  const l2 = freshLedger();
+  mkTask(l2);
+  l2.validateAndAuthorize("t1", T);
+  l2.recordQuota("node-a", "cpu-hours", 90, 100, T); // CRITICAL (>=85%)
+  assert.equal(l2.acquireLease("t1", "w-primary", "lease-q2", 60_000, T).ok, false);
+  assert.equal(l2.getTask("t1").state, "SCHEDULED"); // untouched, claimable once quota recovers
+  l2.recordQuota("node-a", "cpu-hours", 100, 100, T); // EXHAUSTED
+  assert.equal(l2.acquireLease("t1", "w-primary", "lease-q3", 60_000, T).ok, false);
+  l2.recordQuota("node-a", "cpu-hours", 10, 100, T); // recovered
+  assert.equal(l2.acquireLease("t1", "w-primary", "lease-q4", 60_000, T).ok, true);
+  l2.close();
+});
+
+test("scheduler: least-loaded eligible provider first (fair scheduling, §7 B5)", () => {
+  const r = evaluatePlacement({ kind: "worker" }, [
+    cap({ id: "busy", activeTasks: 9 }),
+    cap({ id: "idle", activeTasks: 0 }),
+    cap({ id: "unmeasured" }),
+    cap({ id: "near-cap", activeTasks: 3 }),
+    cap({ id: "exhausted", activeTasks: 0, quotaState: "EXHAUSTED" }),
+  ]);
+  assert.deepEqual(r.selected.slice(0, 3), ["idle", "near-cap", "busy"]);
+  assert.equal(r.selected.at(-1), "unmeasured"); // unmeasured load never ahead of measured
+  assert.ok(r.rejections.some((x) => x.id === "exhausted" && x.reasons.includes("quota:EXHAUSTED")));
+});

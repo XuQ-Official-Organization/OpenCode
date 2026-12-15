@@ -245,7 +245,15 @@ export class Ledger {
     });
   }
 
-  /** Atomic CAS claim. Exactly one claimant observes changes===1. */
+  /**
+   * Atomic CAS claim. Exactly one claimant observes changes===1.
+   * Dispatch-time quota backstop (§7 B5/§4): when quota is RECORDED for the
+   * worker's provider, acquisition refuses at CRITICAL+ (>=85% on any
+   * resource; integer form used*100 >= limit*85) — recorded exhaustion can
+   * never be leased past even if planning was stale or bypassed. The
+   * scheduler planner remains the fail-closed primary gate for unknown
+   * state. Rejections are audited as lease.acquire_rejected.
+   */
   acquireLease(taskId, workerId, leaseId, ttlMs, now) {
     return this.#tx(() => {
       const r = this.db.prepare(
@@ -253,8 +261,13 @@ export class Ledger {
             heartbeat_at=?, fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1),
             attempt_count=attempt_count+1, updated_at=?
          WHERE task_id=? AND state='SCHEDULED'
-           AND (SELECT revoked_at FROM workers WHERE worker_id=?) IS NULL`,
-      ).run(workerId, leaseId, now + ttlMs, now, now, taskId, workerId);
+           AND (SELECT revoked_at FROM workers WHERE worker_id=?) IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM quota_records q JOIN workers w ON w.worker_id=?
+             WHERE q.provider_id=w.provider_id AND q.limit_value > 0
+               AND q.used * 100 >= q.limit_value * 85
+           )`,
+      ).run(workerId, leaseId, now + ttlMs, now, now, taskId, workerId, workerId);
       const ok = Number(r.changes) === 1;
       if (ok) this.audit(now, workerId, "lease.acquire", { taskId, workerId, epoch: this.getEpoch().epoch });
       else this.audit(now, workerId, "lease.acquire_rejected", { taskId, workerId });

@@ -179,3 +179,14 @@ test("D1Ledger: self-approval rejected in CAS; distinct approver succeeds (promp
   assert.equal((await l.decideApproval("appr-self", "approved", "bob", T + 2)).ok, true);
   assert.equal((await l.getTask("t1")).state, "SCHEDULED");
 });
+
+test("D1Ledger: recorded CRITICAL quota refuses lease acquisition (prompt §7 B5 parity)", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask(), T);
+  await l.validateAndAuthorize("t1", T);
+  await l.recordQuota("node-a", "cpu-hours", 95, 100, T); // CRITICAL for w-primary's provider
+  assert.equal((await l.acquireLease("t1", "w-primary", "lease-q", 60_000, T)).ok, false);
+  assert.equal((await l.getTask("t1")).state, "SCHEDULED"); // claimable again once quota recovers
+  await l.recordQuota("node-a", "cpu-hours", 20, 100, T);
+  assert.equal((await l.acquireLease("t1", "w-primary", "lease-q", 60_000, T)).ok, true);
+});

@@ -51,17 +51,22 @@ export function decryptBytes({ iv, tag, ciphertext }, key) {
  * ({iv,tag,ciphertext} JSON). restore_verified stays false until verifyRestore.
  */
 export function createEncryptedBackup(sourceDbPath, payloadPath, key, { snapshotId, writerWorkerId, fencingEpoch, now }) {
-  const snap = snapshotSqlite(sourceDbPath, payloadPath + ".snap.tmp");
-  const plain = readFileSync(snap.path);
-  const enc = encryptBytes(plain, key);
-  writeFileSync(payloadPath, JSON.stringify(enc));
-  rmSync(snap.path);
-  return {
-    snapshotId, writerWorkerId, fencingEpoch,
-    sha256: snap.sha256, size: snap.bytes,
-    objectKey: payloadPath, takenAt: now,
-    restoreVerified: false, encrypted: true,
-  };
+  const snapTmp = payloadPath + ".snap.tmp";
+  try {
+    const snap = snapshotSqlite(sourceDbPath, snapTmp);
+    const plain = readFileSync(snap.path);
+    const enc = encryptBytes(plain, key);
+    writeFileSync(payloadPath, JSON.stringify(enc));
+    return {
+      snapshotId, writerWorkerId, fencingEpoch,
+      sha256: snap.sha256, size: snap.bytes,
+      objectKey: payloadPath, takenAt: now,
+      restoreVerified: false, encrypted: true,
+    };
+  } finally {
+    // Never leave plaintext snapshot residue behind, even on failure (§7 B4).
+    rmSync(snapTmp, { force: true });
+  }
 }
 
 /**
@@ -83,6 +88,16 @@ export function planRetention(manifests, { keepLatest = 3, ttlMs = 30 * 24 * 60 
     if (now - m.takenAt > ttlMs) { prune.push(m.snapshotId); reasons[m.snapshotId] = "expired-ttl"; }
     else if (m.restoreVerified !== true && verified.length >= keepLatest) { prune.push(m.snapshotId); reasons[m.snapshotId] = "unverified-superseded"; }
     else { keep.add(m.snapshotId); reasons[m.snapshotId] = "retained-safety"; }
+  }
+  // Last-copy invariant (§7 B4): never prune the only remaining backup,
+  // even when nothing is verified and everything is past TTL — pruning
+  // would leave zero recovery points.
+  if (keep.size === 0 && sorted.length > 0) {
+    const newest = sorted[0].snapshotId;
+    keep.add(newest);
+    const idx = prune.indexOf(newest);
+    if (idx >= 0) prune.splice(idx, 1);
+    reasons[newest] = "last-remaining-backup-never-pruned";
   }
   return { keep: [...keep], prune, reasons };
 }
