@@ -74,6 +74,16 @@ test("monitor is fail-closed: no probe / stale probe / no quota => UNAVAILABLE",
   assert.equal(stateForProvider(states, "down").quotaState, "UNAVAILABLE");
   assert.equal(stateForProvider(states, "negative-quota").quotaState, "UNAVAILABLE");
   assert.equal(stateForProvider(states, "ghost").source, "no-probe");
+
+  // Malformed inputs fail closed instead of throwing or reading fresh:
+  // invalid TTL (NaN) must not bypass staleness; non-array/null entries and
+  // unattributable probes are skipped; a malformed states map reads UNAVAILABLE.
+  const nanTtl = deriveProviderStates([{ providerId: "fresh", at: T, healthy: true, quota: { used: 0, limit: 100 } }], T, Number.NaN);
+  assert.equal(stateForProvider(nanTtl, "fresh").quotaState, "UNAVAILABLE");
+  assert.equal(deriveProviderStates(null, T).size, 0);
+  assert.equal(deriveProviderStates([null, 42, { at: T, healthy: true }], T).size, 0);
+  assert.equal(stateForProvider(null, "fresh").quotaState, "UNAVAILABLE");
+  assert.equal(stateForProvider({ get: () => "garbage" }, "fresh").source, "no-probe");
 });
 
 test("failure classification routes quota/auth/network/corruption distinctly", () => {

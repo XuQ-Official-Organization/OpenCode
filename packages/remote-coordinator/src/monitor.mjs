@@ -13,9 +13,15 @@ export const DEFAULT_PROBE_TTL_MS = 10 * 60 * 1000; // 10 min; older probe = unk
  */
 export function deriveProviderStates(probes, now, ttlMs = DEFAULT_PROBE_TTL_MS) {
   const out = new Map();
-  for (const p of probes) {
+  // Malformed inputs fail closed, never throw into dispatch: a non-array
+  // probe list yields no states (every provider then reads UNAVAILABLE via
+  // stateForProvider), unattributable entries are skipped, and an invalid
+  // TTL marks every probe stale (NaN comparisons must never read as fresh).
+  const ttlValid = Number.isFinite(ttlMs) && ttlMs >= 0;
+  for (const p of Array.isArray(probes) ? probes : []) {
+    if (!p || typeof p !== "object" || typeof p.providerId !== "string" || p.providerId.length === 0) continue;
     const age = now - p.at;
-    if (!Number.isFinite(age) || age < 0 || age > ttlMs) {
+    if (!ttlValid || !Number.isFinite(age) || age < 0 || age > ttlMs) {
       out.set(p.providerId, { healthy: false, quotaState: "UNAVAILABLE", probeAgeMs: age, source: "stale-probe" });
       continue;
     }
@@ -34,7 +40,10 @@ export function deriveProviderStates(probes, now, ttlMs = DEFAULT_PROBE_TTL_MS) 
 
 /** Providers absent from probes are unknown => UNAVAILABLE (fail closed). */
 export function stateForProvider(states, providerId) {
-  return states.get(providerId) ?? { healthy: false, quotaState: "UNAVAILABLE", probeAgeMs: null, source: "no-probe" };
+  const fallback = { healthy: false, quotaState: "UNAVAILABLE", probeAgeMs: null, source: "no-probe" };
+  if (!states || typeof states.get !== "function") return fallback;
+  const s = states.get(providerId);
+  return s && typeof s === "object" ? s : fallback;
 }
 
 /**
@@ -44,7 +53,9 @@ export function stateForProvider(states, providerId) {
  * is the live prober's job (G3); projections never become NORMAL by default.
  */
 export function quotaTrend(samples, { limit } = {}) {
-  const pts = (samples ?? []).filter((s) => Number.isFinite(s.at) && Number.isFinite(s.used)).sort((a, b) => a.at - b.at);
+  const pts = (Array.isArray(samples) ? samples : [])
+    .filter((s) => s && typeof s === "object" && Number.isFinite(s.at) && Number.isFinite(s.used) && s.used >= 0)
+    .sort((a, b) => a.at - b.at);
   if (pts.length < 2 || !Number.isFinite(limit) || limit <= 0) {
     return { burnPerMs: null, projectedExhaustionAt: null, samples: pts.length };
   }

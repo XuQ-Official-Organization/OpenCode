@@ -91,4 +91,8 @@ test("quotaTrend: burn rate + exhaustion projection; flat/insufficient data -> n
   // already exhausted -> projection is last sample time, not future
   const done = quotaTrend([{ at: T, used: 900 }, { at: T + 1000, used: 1000 }], { limit });
   assert.equal(done.projectedExhaustionAt, T + 1000);
+  // Malformed samples are skipped fail-cold (no throw, no phantom burn rate).
+  assert.equal(quotaTrend([null, { at: T, used: -5 }, "x"], { limit }).burnPerMs, null);
+  assert.equal(quotaTrend(null, { limit }).samples, 0);
+  assert.ok(Math.abs(quotaTrend([null, ...samples], { limit }).burnPerMs - 0.02) < 1e-9);
 });
