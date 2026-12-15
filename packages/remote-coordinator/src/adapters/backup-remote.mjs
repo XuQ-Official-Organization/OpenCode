@@ -11,7 +11,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 function validatePeerTransport(peer, localNode, peerNode) {
-  if (!peer || peer.authenticated !== true ||
+  if (!peer || peer.authenticated !== true || peer.peerId !== peerNode?.id ||
       typeof peer.putObject !== "function" ||
       typeof peer.getObject !== "function" ||
       typeof peer.headObject !== "function") {
@@ -79,7 +79,8 @@ export async function backupToPeer({
     ...manifest,
     objectKey,
     peerId: peerNode.id,
-    remoteVerified: true,
+    remoteVerified: false,
+    transportReadbackVerified: true,
     ciphertextSha256: createHash("sha256").update(readBack).digest("hex"),
   };
 }
@@ -87,10 +88,13 @@ export async function backupToPeer({
 /** Restore peer ciphertext only after independence and integrity checks pass. */
 export async function restoreFromPeer({ peer, localNode, peerNode, manifest, key, targetDbPath }) {
   validatePeerTransport(peer, localNode, peerNode);
-  if (!manifest || typeof manifest.objectKey !== "string" || !manifest.objectKey.startsWith("backups/")) {
-    throw new TypeError("peer restore requires a valid backup manifest/objectKey");
+  if (!manifest || typeof manifest.objectKey !== "string" || !manifest.objectKey.startsWith("backups/") || manifest.peerId !== peerNode.id) {
+    throw new TypeError("peer restore requires a valid backup manifest bound to the configured peer identity");
   }
   const bytes = bytesOf(await peer.getObject(manifest.objectKey), "peer.getObject");
+  if (manifest.ciphertextSha256 && createHash("sha256").update(bytes).digest("hex") !== manifest.ciphertextSha256) {
+    throw new Error("peer backup ciphertext integrity failure: sha256 mismatch");
+  }
   if (!bytes.length) throw new Error("peer backup not found or empty");
   const plain = verifyPeerPayload(bytes, key, manifest);
   const tmpPath = `${targetDbPath}.restore.tmp`;
