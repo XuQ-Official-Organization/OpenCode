@@ -12,19 +12,19 @@ Status key: COMPLETE / PARTIAL / NOT IMPLEMENTED / BLOCKED / UNVERIFIED / FAILED
 
 | WS | Component | Status | Evidence / location | Depends on |
 |----|-----------|--------|--------------------|-----------|
-| WS-01 | OpenCode Server runtime (pinned build, supervision, auth, HTTPS/WS) | BLOCKED | No server code in repo; pinned `v2.5.1` known from research. Runtime module not yet written (needs qualified node for validation, AN-01) | G2 node, AN-01 |
+| WS-01 | OpenCode Server runtime (pinned build, supervision, auth, HTTPS/WS) | PARTIAL | `src/supervisor.mjs` — pinned-version launch plan (loopback-only bind refused otherwise) + preflight (binary/version must match); 2 tests pass. Actual daemon supervision/auth/TLS wiring NOT IMPLEMENTED | G2 node, AN-01 |
 | WS-02 | Provider registry | PARTIAL | `packages/remote-coordinator/src/registry.mjs` — record validation, independence, eligibility; 2 tests pass. Live discovery/quota polling absent | G2 accounts |
 | WS-03 | Adapter contract + framework | PARTIAL | `src/adapters.mjs` — declared-capability contract, fail-closed; 1 test pass. Concrete adapters (compute/D1/R2/tunnel) NOT IMPLEMENTED | G2 |
 | WS-04 | Compute pool (primary/standby/workers) | BLOCKED | Roles 1–3 BLOCKED per ADR-016/018. Scheduler treats capacity as measured input; no nodes invented | G2 |
 | WS-05 | Workload scheduler | PARTIAL | `src/scheduler.mjs` — placement + migration safety; 3 tests pass. Live health/quota feeds absent | WS-02/03 feeds, G2 |
 | WS-06 | Task engine + durable ledger | PARTIAL | `src/ledger.mjs` — SQLite schema, CAS claim/renew, approval gate, fencing epoch, expiry sweep, audit; 9 tests pass (in-memory + file-capable). D1 network adapter NOT IMPLEMENTED | G3 staging |
 | WS-07 | Primary/standby coordination | PARTIAL | `src/fencing.mjs` + ledger epoch CAS; promotion evaluator tests pass. Node guard (L2) and host termination (L3) NOT IMPLEMENTED | G2 host proof |
-| WS-08 | Storage & portability | NOT IMPLEMENTED | Ownership matrix designed (Doc 9); no snapshot/backup code | G2/G3 |
+| WS-08 | Storage & portability | PARTIAL | `src/backup.mjs` — `VACUUM INTO` consistent snapshot, sha256 manifest, AES-256-GCM encrypt/decrypt, tamper-evident verify; roundtrip test passes on a real ledger file. Object-storage adapters NOT IMPLEMENTED | G2/G3 |
 | WS-09 | Networking & ingress | BLOCKED | OpenTunnel/CF-Tunnel candidates selected on paper; stable domain BLOCKED (user input). No ingress code | G2, domain decision |
-| WS-10 | Security & credential broker | PARTIAL | Approval binding + sensitive-op gate implemented in ledger; central broker, token minting NOT IMPLEMENTED. Bridge auth (existing) untouched | G3 |
+| WS-10 | Security & credential broker | PARTIAL | Ledger approval gate + `src/broker.mjs` scope validation (actor/op/repo/branch/base SHA/env/expiry/one-time) + secret redaction; tests pass. Real GitHub App token exchange NOT IMPLEMENTED (G3 adapter). Bridge auth untouched | G3 |
 | WS-11 | Quota & cost enforcement | PARTIAL | `src/quota.mjs` thresholds + scheduler exclusion + `FREE_QUOTA_EXHAUSTED` ledger state; 1 test pass. Live quota polling absent | WS-02/03 adapters |
-| WS-12 | Monitoring & observability | NOT IMPLEMENTED | Audit log in ledger only; probes (UptimeRobot) account-gated | G2/G3 |
-| WS-13 | Backup & disaster recovery | NOT IMPLEMENTED | Manifests/restore untested by design claim rule; no code | G2/G3 |
+| WS-12 | Monitoring & observability | PARTIAL | `src/monitor.mjs` — fail-closed state derivation (missing/stale/no-quota probe ⇒ UNAVAILABLE) + failure classification; tests pass. Live probers (UptimeRobot) account-gated | G2/G3 |
+| WS-13 | Backup & disaster recovery | PARTIAL | Backup core implemented+tested locally (snapshot/encrypt/verify-restore/tamper-reject); cross-provider restore + retention NOT IMPLEMENTED. `restore_verified` set only after verify passes | G2/G3 |
 | WS-14 | Android integration | UNVERIFIED | AN-01…06 specified, NOT RUN; needs user's physical device + app build | User device |
 | WS-15 | CI/CD & release validation | PARTIAL | `.github/workflows/coordinator-tests.yml` added (tests only, no deploy). Bridge's 197-test suite pre-existing on its branch | — |
 | WS-16 | Documentation & operations | PARTIAL | 16 architecture docs (PR #5) + this blueprint set; runbooks pending implementation | WS-01…13 |
@@ -37,8 +37,10 @@ Status key: COMPLETE / PARTIAL / NOT IMPLEMENTED / BLOCKED / UNVERIFIED / FAILED
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **18 tests, 18 pass, 0 fail**
-(local Node v24, `node:sqlite` in-memory). Coverage: quota thresholds, registry
+`npm test` in `packages/remote-coordinator/`: **25 tests, 25 pass, 0 fail**
+(local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
-happy path/revocation/quota records, adapter contract fail-closed.
+happy path/revocation/quota records, adapter contract fail-closed, encrypted
+backup roundtrip + tamper detection on a real ledger file, monitor fail-closed
+derivation, supervisor plan/preflight, broker scope validation + redaction.
