@@ -340,23 +340,39 @@ export class D1Ledger {
   async cancel(taskId, now) {
     const row = await this.getTask(taskId);
     if (!row) return { ok: false, changes: 0, state: null };
-    const { meta } = await this.#q(
-      "UPDATE tasks SET state='CANCELLED', updated_at=? WHERE task_id=? AND state NOT IN ('SUCCEEDED','CANCELLED','DEAD_LETTER','FREE_QUOTA_EXHAUSTED')",
-      [now, taskId],
-    );
-    const ok = meta?.changes === 1;
-    if (ok) await this.audit(now, "coordinator", "task.cancel", { taskId, workerId: row.worker_id, epoch: row.fencing_epoch });
-    return { ok, changes: meta?.changes ?? 0, state: (await this.getTask(taskId))?.state ?? null };
+    const results = await this.d1.batch([
+      {
+        sql: "UPDATE tasks SET state='CANCELLED', updated_at=? WHERE task_id=? AND state NOT IN ('SUCCEEDED','CANCELLED','DEAD_LETTER','FREE_QUOTA_EXHAUSTED')",
+        params: [now, taskId],
+      },
+      {
+        sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
+              SELECT ?, 'coordinator', 'task.cancel', task_id, worker_id, fencing_epoch, NULL
+              FROM tasks WHERE task_id=? AND state='CANCELLED' AND updated_at=?`,
+        params: [now, taskId, now],
+      },
+    ]);
+    const changes = results?.[0]?.meta?.changes ?? 0;
+    return { ok: changes === 1, changes, state: (await this.getTask(taskId))?.state ?? null };
   }
 
   async incrementEpoch(expectedEpoch, writerWorkerId, leaseExpiresAt, now) {
-    const { meta } = await this.#q(
-      "UPDATE writer_epoch SET epoch=epoch+1, writer_worker_id=?, lease_expires_at=?, updated_at=? WHERE id=1 AND epoch=?",
-      [writerWorkerId, leaseExpiresAt, now, expectedEpoch],
-    );
-    const ok = meta?.changes === 1;
-    if (ok) await this.audit(now, "coordinator", "fencing.increment", { workerId: writerWorkerId, epoch: expectedEpoch + 1 });
-    return { ok, changes: meta?.changes ?? 0, epoch: ok ? expectedEpoch + 1 : (await this.getEpoch())?.epoch };
+    const results = await this.d1.batch([
+      {
+        sql: "UPDATE writer_epoch SET epoch=epoch+1, writer_worker_id=?, lease_expires_at=?, updated_at=? WHERE id=1 AND epoch=?",
+        params: [writerWorkerId, leaseExpiresAt, now, expectedEpoch],
+      },
+      {
+        sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
+              SELECT ?, 'coordinator', 'fencing.increment', NULL, ?, epoch, NULL
+              FROM writer_epoch
+              WHERE id=1 AND epoch=? AND writer_worker_id=? AND lease_expires_at=? AND updated_at=?`,
+        params: [now, writerWorkerId, expectedEpoch + 1, writerWorkerId, leaseExpiresAt, now],
+      },
+    ]);
+    const changes = results?.[0]?.meta?.changes ?? 0;
+    const ok = changes === 1;
+    return { ok, changes, epoch: ok ? expectedEpoch + 1 : (await this.getEpoch())?.epoch };
   }
 
   async expireLeases(now) {
