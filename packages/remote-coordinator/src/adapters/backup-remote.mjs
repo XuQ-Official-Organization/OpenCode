@@ -3,7 +3,7 @@
 // production; a labeled in-memory double in tests — LEVEL 2 until G3).
 // Keys never leave the coordinator: R2 only ever sees AES-GCM ciphertext.
 
-import { createEncryptedBackup, verifyRestore, decryptBytes } from "../backup.mjs";
+import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "../backup.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 
 /** Create encrypted backup locally, upload ciphertext, confirm size via HEAD. */
@@ -27,8 +27,6 @@ export async function restoreFromR2({ r2, manifest, key, targetDbPath }) {
   const bytes = await r2.getObject(manifest.objectKey);
   if (!bytes) throw new Error(`remote backup not found: ${manifest.objectKey}`);
   const plain = decryptBytes(JSON.parse(bytes.toString("utf8")), key);
-  // reuse verify path via temp payload semantics: hash check here mirrors verifyRestore
-  const { sha256Hex } = await import("../backup.mjs");
   if (sha256Hex(plain) !== manifest.sha256) throw new Error("restore integrity failure: sha256 mismatch");
   if (plain.length !== manifest.size) throw new Error("restore integrity failure: size mismatch");
   writeFileSync(targetDbPath, plain);
