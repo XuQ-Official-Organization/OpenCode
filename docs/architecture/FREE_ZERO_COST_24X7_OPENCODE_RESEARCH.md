@@ -2486,3 +2486,35 @@ No provider is activated or selected. No new account, payment method, paid tier,
 - GitHub App security/token expiration: https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps/best-practices-for-creating-a-github-app
 - GitHub Actions OIDC federation: https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-cloud-providers
 - GitHub Actions artifact retention: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository
+
+
+# Permanent project direction — establish OpenCode as the always-available server before capability expansion
+
+Decision recorded: 2026-12-15
+
+## Mandatory project sequence
+
+The first objective is to finish a permanent, remotely hosted OpenCode service that the official OpenCode App will use as its dependable server endpoint. This is not a temporary demo, disposable prototype, or phone-hosted setup. The intended experience is that the user opens the OpenCode App on Android and connects to the same stable, authenticated OpenCode service, while the server, sessions, task execution, and recovery continue remotely when the phone is offline or the app is closed.
+
+Technical distinction to preserve: the Android OpenCode App is the client/interface; the actual persistent `opencode serve` process is the server runtime. Therefore, implement and operate the official OpenCode server component as the permanent remote backend for the app. Do not claim that the Android client itself is a 24/7 server unless the exact official app release demonstrably supports that mode. The user-facing product must remain the OpenCode App, backed by the permanent remote server.
+
+### Phase A — permanent OpenCode service (must be completed first)
+
+- Qualify and secure persistent remote compute under the strict $0/no-card/no-billing/no-paid-fallback policy.
+- Deploy and pin the official OpenCode Server release as a persistent service, with durable session/config/workspace storage, restart recovery, health checks, encrypted backups, and tested restore.
+- Provide one stable HTTPS/WSS endpoint with strong authentication and private origin access.
+- Verify the exact installed Android OpenCode App version can connect, authenticate, reconnect after network/app suspension, and recover existing sessions through that endpoint.
+- Ensure server operation and active tasks do not depend on the Android phone, Termux, local battery, or a local process.
+- Complete security, credential isolation, task authorization, approval gates, quota enforcement, monitoring, failover/recovery, and operational documentation.
+- Do not call this phase complete until the permanent endpoint is actually working from the Android app and the persistence/recovery acceptance tests pass.
+- Preserve the existing Termux Bridge as an untouched fallback until the remote service is verified; no migration or removal without explicit approval.
+
+### Phase B — capability expansion (only after Phase A is complete)
+
+Only after the permanent OpenCode App + remote OpenCode Server service is operational and verified, resume the separate capability objective: make the OpenCode environment as capable as the user's stated Claude Fable 5.2 and Astra 6.3 benchmarks. This later phase includes model/provider strategy, agent orchestration, tools, coding/reasoning workflows, context management, evaluation, and repeatable benchmarks. Do not divert the current infrastructure research into model benchmarking or claim equivalent capability before Phase A is complete.
+
+### Release gate and ordering rule
+
+The order is mandatory: **permanent OpenCode server service → Android App connection and persistence verification → security/reliability acceptance → then Fable 5.2/Astra 6.3 capability work.** Do not downgrade this goal to an MVP or frontend-only result. Do not activate paid services, attach payment methods, enable paid AI, deploy production infrastructure, change secrets, or modify the existing Bridge without the user's explicit approval.
+
+This decision supersedes any earlier wording that could imply model/capability benchmarking should proceed before the permanent OpenCode service is finished.
