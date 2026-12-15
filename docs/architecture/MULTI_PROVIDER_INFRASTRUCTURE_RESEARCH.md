@@ -139,10 +139,11 @@ Object storage is **not** a writable POSIX filesystem and must never back a live
 
 Requirement restated: the official Android App must reach the remote server over HTTPS/WSS with authentication; :4096 must never be publicly exposed unauthenticated; the phone must not run any relay/gateway VPN app as a server component (using the official OpenCode app's own HTTPS client is the phone-side requirement).
 
-### 3.1 OpenTunnel — CONDITIONALLY QUALIFIED (primary ingress candidate)
-- Open-source (MIT) blind-TLS relay: the relay forwards encrypted TLS without terminating it; route URL alone is not authentication; official pairing flow issues short-lived (5-min) pairing links. Production form is a self-hosted relay (`OPENTUNNEL_API`) so availability/retention do not depend on a third-party relay's goodwill.
-- Conditions: self-hosted relay on the node (or a qualified host) for production; on-device Android pairing test T2 passes; relay downtime failure mode documented (Document 4, tunnel outage).
-- Prior-pass sources: OpenTunnel repository/docs (https://github.com/okwn/opentunnel — re-verify URL/fork state at G1; the *mechanism*, not any single hosted relay, is what's qualified).
+### 3.1 OpenTunnel — CONDITIONALLY QUALIFIED (primary ingress candidate) — CORRECTED HOSTING ANALYSIS
+- Correct upstream (verified 2026-12-15): **https://github.com/anomalyco/opentunnel** (MIT, actively pushed 2026-12-15, ~644 stars). The previously cited `okwn/opentunnel` returns **404** and is withdrawn everywhere.
+- Mechanism (upstream README/docs): blind TLS tunnel — each client gets `<id>.opentunnel.xyz`, TLS terminates *locally on the client/node*, the relay "never holds the certificate private key or sees HTTP plaintext"; route URLs are unguessable but **"it is not authentication"** (verbatim). Pairing integration: `opencode pair --remote` turns remote access on through the OpenTunnel route.
+- **Hosting dependency (the correction):** the *hosted* service is one vendor-run Rust binary on **Fly.io with PlanetScale MySQL** (upstream `docs/server.md`) — i.e. someone else's paid-backed infrastructure behind a free hosted relay whose terms/retention are UNVERIFIED. A *self-hosted* relay (`OPENTUNNEL_API`) needs **our own qualified host plus a MySQL-compatible database**; co-locating it with the OpenCode node makes relay+server failures correlated. A relay is therefore **not independent infrastructure unless its host is qualified and failure-independent** (Doc 11 §4).
+- Conditions: on-device Android test (AN-02) passes for the chosen hosting form; hosted-relay terms verified at G2 **or** self-hosted relay placed on a qualified, failure-independent host; relay outage = F4.
 
 ### 3.2 Cloudflare Tunnel (cloudflared) — CONDITIONALLY QUALIFIED (alternative ingress, test-gated)
 - Free tunnel product; requires a Cloudflare account and (for hostname routes) a zone/DNS. `cloudflared` runs on the server node — so the node must be persistent anyway; the tunnel solves *ingress*, not compute.
@@ -189,14 +190,16 @@ Serverless placement boundary (hard rule): **Workers/edge/functions coordinate; 
 - **Provider-native health** (node agent → registry; ledger quota probes) — QUALIFIED as designed components (self-hosted, $0).
 - Log collection at $0: node-local journald/files → encrypted snapshot inclusion; no paid log SaaS. Alerting via free email/push channels of the chosen monitors.
 
-## 6. Official OpenCode compatibility evidence (summary)
+## 6. Official OpenCode compatibility evidence (summary — superseded in detail by Supporting Document 7)
 
-From official docs/releases (checked 2026-12-15; full detail in prior Pass 15):
-- `opencode serve` with Basic auth (username `opencode`); `OPENCODE_PASSWORD` env or generated-per-start password; readiness `GET /api/info`.
-- Persistent dirs `/root/.local/share/opencode`, `/root/.config/opencode` (Dockerised deployment must volume-mount both); image `ghcr.io/anomalyco/opencode:<pinned-version>`.
-- Latest release at check time `v2.5.1` (2026-12-09) with linux-arm64/amd64 assets + `SHA256SUMS`.
-- API reference exposes a large operation surface (prior count 215 operations) — treated as *existing* surface to use conservatively, not as capabilities to invent. Experimental areas must be flagged in staging tests.
-- Android: pairing-based connection (5-min links). **On-device verification against the exact installed app build is a staging gate (T1/T2), not yet performed** — no compatibility claim is made beyond documented behaviour.
+From official docs/releases/source (checked 2026-12-15):
+- **Selected model (ADR-014):** V2 client–server; shared background service owns sessions/config/permissions/tools; foreground `opencode serve` (`--hostname/--port/--cors/--service/--stdio`); **pairing requires the shared service** (`opencode pair`, one-time links, `--remote` via OpenTunnel); clients attach with `--server <url>`. Full resolution + compatibility matrix: `OPENCODE_ANDROID_COMPATIBILITY_MATRIX.md`.
+- Auth: Basic (`opencode` + injected `OPENCODE_PASSWORD`); generated-per-start fallback (prior-pass finding, re-confirm RT-03). Readiness `GET /api/info` is reached via authenticated service discovery in official tooling — unauthenticated network reachability **UNVERIFIED** (RT-04); earlier "unauthenticated probe" phrasing is withdrawn.
+- Persistence: `~/.local/share/opencode/opencode.db` (`OPENCODE_DB`), `~/.config/opencode/service.json` (private), `~/.local/state/opencode/service.json` (registration), logs `~/.local/share/opencode/log/`.
+- CPU: Linux x86-64 needs SSE4.2/popcnt/AVX/AVX2 or the linux-arm64 build (documented SIGILL mode) — node eligibility criterion.
+- Latest release `v2.5.1` (2026-12-09) with linux-arm64/x64/x64-baseline/musl assets + `SHA256SUMS` (GitHub Releases API, verified at finalization; repo `anomalyco/opencode`, MIT, not archived, default branch `dev`).
+- API: **Experimental** HttpApi, 215 operations/617 schemas (OpenAPI 3.1) — pin + smoke-test; experimental routes re-validated per upgrade.
+- Android: **exact installed app build/version UNVERIFIED** — compatibility is pending on-device tests AN-01…AN-06. No claim is made beyond documented behaviour. Earlier "5-minute pairing expiry" is withdrawn as unverified (official CLI help: one-time links).
 
 ## 7. Model comparison (Models A–E)
 
@@ -234,16 +237,16 @@ From official docs/releases (checked 2026-12-15; full detail in prior Pass 15):
 | U3 | Sponsored/community node terms permit OpenCode workload, no card, exit rights | G2 application review; paperwork before any workload |
 | U4 | B2 account can be held ≤10 GB without payment method | G2 account-terms check; else drop B2 |
 | U5 | R2/D1 free allowances at account creation match published pages | G2 re-check + quota probes |
-| U6 | Restorepromote RTO target (<1 h) achievable on standby hardware class | T12–T14 restore drills |
+| U6 | Restore/promote RTO target (<1 h) achievable on standby hardware class | T12–T14 restore drills |
 | U7 | Railway/Render/Koyeb helper suitability | Only if a helper is ever needed; default: unused |
 | U8 | Turso/Supabase/Neon ledger behaviour under our write patterns | Only if D1 proves insufficient; load test in staging |
 
 ## 10. Final provider selection
 
-- **Compute (OpenCode node):** none selected yet — blocked on a CONDITIONALLY QUALIFIED sponsored/community/donated node (or an explicit user rule change enabling a comparator such as OCI/Northflank with billing guardrails). Cold standby: second independent node, same conditions.
+- **Compute (OpenCode node): NO QUALIFIED COMPUTE PROVIDER AVAILABLE** under strict rules as of 2026-12-15 (formal verdict: `PROVIDER_QUALIFICATION_MATRIX.md` §1, ADR-016) — blocked on a CONDITIONALLY QUALIFIED sponsored/community/donated node (or an explicit user rule change enabling a comparator such as OCI/Northflank with billing guardrails). University/nonprofit programmes were surveyed at finalization and are eligibility-blocked on current facts (Qualification Matrix §5). Cold standby: second independent node, same conditions.
 - **Coordination:** Cloudflare Workers Free (stateless helpers) + D1 Free ledger (Turso/Supabase/Neon as documented alternatives).
 - **Storage:** R2 encrypted snapshots (#1); B2 ≤10 GB second copy iff G2 passes; local copy for transfer.
-- **Ingress:** OpenTunnel self-hosted relay (primary); Cloudflare Tunnel alternative (T2-gated).
+- **Ingress:** OpenTunnel (hosting form decided per Doc 11 §4 — hosted vendor relay with terms verified at G2, or self-hosted on a qualified failure-independent host + MySQL-compatible DB); Cloudflare Tunnel alternative (AN-02-gated).
 - **Mesh:** Tailscale Personal *or* NetBird Free (choose one at implementation).
 - **Monitoring:** UptimeRobot Free + ledger probes + Actions restore-tests.
 - **CI:** GitHub Actions.
