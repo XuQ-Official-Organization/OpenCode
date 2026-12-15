@@ -1,0 +1,156 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { D1Ledger } from "../src/adapters/d1-ledger.mjs";
+import { evaluateNodeQualification, canServeRole, planNodeDrain } from "../src/compute.mjs";
+
+// Local D1 transport double for tests: executes the same SQL on a real SQLite
+// engine and reports meta.changes like D1. This validates D1Ledger logic/CAS
+// flows (LEVEL 2). It is NOT a Cloudflare integration claim (LEVEL 3 = G3).
+function fakeD1() {
+  const db = new DatabaseSync(":memory:");
+  const run = (sql, params = []) => {
+    const stmt = db.prepare(sql);
+    const isRead = /^\s*(SELECT|WITH)/i.test(sql);
+    if (isRead) return { results: stmt.all(...params), meta: { changes: 0 } };
+    const r = stmt.run(...params);
+    return { results: [], meta: { changes: Number(r.changes) } };
+  };
+  return {
+    db,
+    capabilities: [],
+    async query(sql, params = []) { return run(sql, params); },
+    async batch(statements) {
+      db.exec("BEGIN");
+      try {
+        const out = statements.map((s) => run(s.sql, s.params ?? []));
+        db.exec("COMMIT");
+        return out;
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+    },
+  };
+}
+
+const T = 1_700_000_300_000;
+
+async function freshD1Ledger() {
+  const l = new D1Ledger(fakeD1());
+  const init = await l.init();
+  assert.equal(init.ok, true);
+  await l.enrollWorker({ workerId: "w-primary", providerId: "node-a", kind: "primary", arch: "arm64", now: T });
+  await l.enrollWorker({ workerId: "w-standby", providerId: "node-b", kind: "standby", arch: "x64", now: T });
+  return l;
+}
+function mkTask(over = {}) {
+  return { taskId: "t1", idempotencyKey: "k1", repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc123", operation: "edit_file", ...over };
+}
+
+test("D1Ledger: idempotent create + exactly one CAS claimant", async () => {
+  const l = await freshD1Ledger();
+  const a = await l.createTask(mkTask(), T);
+  const b = await l.createTask(mkTask({ taskId: "t-other" }), T);
+  assert.equal(a.taskId, "t1");
+  assert.equal(b.taskId, "t1");
+  await l.validateAndAuthorize("t1", T);
+  const c1 = await l.acquireLease("t1", "w-primary", "L1", 60_000, T);
+  const c2 = await l.acquireLease("t1", "w-standby", "L2", 60_000, T);
+  assert.equal(c1.ok, true);
+  assert.equal(c2.ok, false);
+});
+
+test("D1Ledger: sensitive op (push) gated by one-time approval", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask({ operation: "push" }), T);
+  const v = await l.validateAndAuthorize("t1", T);
+  assert.equal(v.state, "PENDING_APPROVAL");
+  assert.equal((await l.acquireLease("t1", "w-primary", "L", 60_000, T)).ok, false);
+  await l.requestApproval("t1", "appr-1", "user", T);
+  assert.equal((await l.decideApproval("appr-1", "approved", "user", T + 1)).ok, true);
+  assert.equal((await l.getTask("t1")).state, "SCHEDULED");
+  assert.equal((await l.decideApproval("appr-1", "rejected", "user", T + 2)).ok, false); // one-time
+});
+
+test("D1Ledger: stale-epoch writes fenced after increment; CAS epoch", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask(), T);
+  await l.validateAndAuthorize("t1", T);
+  await l.acquireLease("t1", "w-primary", "lease-old", 60_000, T);
+  assert.equal((await l.incrementEpoch(0, "w-standby", T + 300_000, T + 1)).ok, true);
+  assert.equal((await l.renewLease("t1", "lease-old", "w-primary", 60_000, T + 2)).ok, false);
+  assert.equal((await l.checkpoint("t1", "lease-old", "w-primary", "cp", T + 3)).ok, false);
+  assert.equal((await l.complete("t1", "lease-old", "w-primary", "res", T + 4)).ok, false);
+  assert.equal((await l.incrementEpoch(0, "w-primary", T + 300_000, T + 5)).ok, false);
+  assert.ok((await l.auditEvents("fencing.reject")).length >= 2);
+});
+
+test("D1Ledger: happy path + lease expiry sweep to DEAD_LETTER", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask(), T);
+  await l.validateAndAuthorize("t1", T);
+  await l.acquireLease("t1", "w-primary", "L1", 1_000, T);
+  assert.equal((await l.expireLeases(T + 2_000)).changes, 1);
+  assert.equal((await l.getTask("t1")).state, "SCHEDULED");
+  await l.acquireLease("t1", "w-primary", "L2", 60_000, T + 3_000);
+  assert.equal((await l.startRunning("t1", "L2", "w-primary", T + 3_001)).ok, true);
+  assert.equal((await l.checkpoint("t1", "L2", "w-primary", "cp://1", T + 3_002)).ok, true);
+  assert.equal((await l.complete("t1", "L2", "w-primary", "res://1", T + 3_003)).ok, true);
+  assert.equal((await l.getTask("t1")).state, "SUCCEEDED");
+});
+
+// ---------- compute qualification (WS-04/05) ----------
+function node(over = {}) {
+  return {
+    id: "node-1", providerId: "prov-a", account: "acc-a", region: "eu", hostId: "host-a",
+    arch: "arm64", cpuFlags: [], binaryKind: "linux", diskGb: 40, persistentDisk: true,
+    daemonAllowed: true, sleepPolicy: "none", freeClass: "A", quotaState: "NORMAL",
+    persistenceVerified: true, ...over,
+  };
+}
+
+test("qualification: measured linux arm64 node qualifies; android binary hard-rejected", () => {
+  assert.equal(evaluateNodeQualification(node()).qualified, true);
+  const android = evaluateNodeQualification(node({ binaryKind: "android" }));
+  assert.equal(android.qualified, false);
+  assert.ok(android.failures.some((f) => f.includes("binary kind")));
+});
+
+test("qualification: x64 needs SSE4.2/popcnt/AVX/AVX2; unreported flags rejected", () => {
+  const full = node({ arch: "x64", cpuFlags: ["sse4_2", "popcnt", "avx", "avx2", "aes"] });
+  assert.equal(evaluateNodeQualification(full).qualified, true);
+  const missing = evaluateNodeQualification(node({ arch: "x64", cpuFlags: ["sse4_2"] }));
+  assert.equal(missing.qualified, false);
+  assert.ok(missing.failures.some((f) => f.includes("popcnt")));
+  const unreported = evaluateNodeQualification(node({ arch: "x64", cpuFlags: undefined }));
+  assert.equal(unreported.qualified, false);
+});
+
+test("qualification: sleeping/serverless/ephemeral/too-small nodes rejected", () => {
+  assert.equal(evaluateNodeQualification(node({ sleepPolicy: "spin-down-after-idle" })).qualified, false);
+  assert.equal(evaluateNodeQualification(node({ daemonAllowed: false })).qualified, false);
+  assert.equal(evaluateNodeQualification(node({ persistentDisk: false })).qualified, false);
+  assert.equal(evaluateNodeQualification(node({ diskGb: 2 })).qualified, false);
+  assert.equal(evaluateNodeQualification(node({ account: undefined })).qualified, false);
+});
+
+test("writer roles additionally require persistenceVerified (restore-tested lineage)", () => {
+  assert.equal(canServeRole(node(), "primary").ok, true);
+  const unverified = canServeRole(node({ persistenceVerified: false }), "primary");
+  assert.equal(unverified.ok, false);
+  assert.match(unverified.reason, /persistenceVerified/);
+  assert.equal(canServeRole(node({ persistenceVerified: false }), "worker").ok, true);
+});
+
+test("drain: writer never drain-migrated; checkpointed reassigns; uncheckpointed pauses", () => {
+  const plan = planNodeDrain([
+    { taskId: "srv", kind: "server", state: "RUNNING" },
+    { taskId: "w-ok", kind: "worker", state: "RUNNING", checkpointRef: "cp://1" },
+    { taskId: "w-nocp", kind: "worker", state: "RUNNING" },
+  ]);
+  const byId = Object.fromEntries(plan.actions.map((a) => [a.taskId, a.action]));
+  assert.equal(byId.srv, "PAUSE_AND_ALERT");
+  assert.equal(byId["w-ok"], "REASSIGN_AFTER_CHECKPOINT");
+  assert.equal(byId["w-nocp"], "PAUSE");
+});
