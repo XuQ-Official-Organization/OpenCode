@@ -1,0 +1,90 @@
+// Cloudflare D1 adapter (WS-02/WS-08) — REAL provider API client layer.
+// Talks to the Cloudflare REST API (accounts/{id}/d1/database/{id}/query).
+// Evidence level: LEVEL 1 implemented + LEVEL 2 unit-tested (request shaping,
+// auth header, error normalization) with an injected fetch. LEVEL 3 (against
+// a real D1 database) requires a Cloudflare account/token — G3-gated; no
+// claim is made until then. The token is caller-supplied and never logged.
+
+import { classifyFailure } from "../monitor.mjs";
+
+export class D1AdapterError extends Error {
+  constructor(message, { kind, status, cause } = {}) {
+    super(message);
+    this.name = "D1AdapterError";
+    this.kind = kind;
+    this.status = status ?? null;
+    if (cause) this.cause = cause;
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function createD1Adapter({ accountId, databaseId, apiToken, fetchImpl = fetch, timeoutMs = 15_000, baseUrl = "https://api.cloudflare.com/client/v4" } = {}) {
+  if (!accountId || !databaseId) throw new TypeError("D1 adapter requires accountId and databaseId");
+  if (!apiToken) throw new TypeError("D1 adapter requires apiToken (inject via secret store; never hardcode)");
+  const url = `${baseUrl}/accounts/${accountId}/d1/database/${databaseId}/query`;
+
+  async function request(payload, { idempotent = false, retries = 2, retryDelayMs = 250 } = {}) {
+    let lastErr;
+    for (let attempt = 0; attempt <= (idempotent ? retries : 0); attempt++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetchImpl(url, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        const body = await res.json().catch(() => null);
+        if (!res.ok || body?.success === false) {
+          const msg = body?.errors?.[0]?.message ?? `D1 HTTP ${res.status}`;
+          throw new D1AdapterError(msg, { kind: classifyFailure(new Error(msg)), status: res.status });
+        }
+        return body.result;
+      } catch (e) {
+        clearTimeout(timer);
+        lastErr = e instanceof D1AdapterError ? e : new D1AdapterError(String(e?.message ?? e), {
+          kind: e?.name === "AbortError" ? "NETWORK" : classifyFailure(e), cause: e,
+        });
+        if (!idempotent || attempt >= retries) throw lastErr;
+        await sleep(retryDelayMs);
+      }
+    }
+    throw lastErr;
+  }
+
+  return {
+    id: "cloudflare-d1",
+    providerId: "cloudflare",
+    capabilities: ["health", "storage", "quota"], // declared; enforced by adapter contract wrapper if used
+
+    async health() {
+      // Read-only probe: schema read. Idempotent => safe to retry.
+      const [r] = await request({ sql: "SELECT 1 AS ok", params: [] }, { idempotent: true });
+      return { ok: r?.results?.[0]?.ok === 1, meta: r?.meta ?? null };
+    },
+
+    /** Single statement. Returns { results, meta } — callers MUST check meta.changes. */
+    async query(sql, params = [], opts = {}) {
+      const [r] = await request({ sql, params }, opts);
+      return { results: r?.results ?? [], meta: r?.meta ?? null };
+    },
+
+    /**
+     * Atomic batch: array payload is executed by D1 as one transaction
+     * (all-or-nothing; transaction-control statements are rejected by D1).
+     * D1 enforces a per-batch statement limit — callers must chunk.
+     */
+    async batch(statements, opts = {}) {
+      if (!Array.isArray(statements) || statements.length === 0) throw new TypeError("batch requires non-empty statements");
+      const payload = statements.map((s) => ({ sql: s.sql, params: s.params ?? [] }));
+      const results = await request(payload, opts);
+      return (results ?? []).map((r) => ({ results: r?.results ?? [], meta: r?.meta ?? null }));
+    },
+  };
+}
