@@ -16,8 +16,8 @@
 - **Gate G0 (user approval):** finalized architecture approved. *Until G0: no code, no accounts, no applications.*
 
 ### Phase 1 — Staging design freeze & test preparation (no external resources)
-- WP1.1 Pin exact OpenCode version + Android app version to be tested; record checksums.
-- WP1.2 Write staging test scripts/runbooks for matrix T1–T30 (§4) as documents/checklists (code only inside this repo's staging branch if/when approved).
+- WP1.1 Pin exact OpenCode server version (build + checksum) **and record the exact installed Android app version/build from the user's device** (Compatibility Matrix — currently UNVERIFIED); record node CPU class vs the AVX/arm64 requirement.
+- WP1.2 Write staging test scripts/runbooks for the Acceptance Test Matrix (`ARCHITECTURE_ACCEPTANCE_TEST_MATRIX.md`, suites RT/IN/DT/BK/LT/FZ/SE/NT/SC/Z/AN; T1–T30 retained as traceability aliases in §4) as documents/checklists (code only inside this repo's staging branch if/when approved).
 - WP1.3 Draft provider-registry records for selected providers (Document 2 §10) with re-verification dates.
 - WP1.4 Draft sponsorship/node application pack (workload description, egress profile, exit requirements) — **not submitted** without G2.
 - **Gate G1 (design freeze):** versions pinned; test matrix accepted; application pack reviewed.
@@ -30,8 +30,8 @@
 
 ### Phase 3 — Staging build (isolated, disposable)
 - WP3.1 Node hardening: pinned OpenCode image/binary + checksum, stable `OPENCODE_PASSWORD` from secret store, loopback/private binding of :4096, volumes for `/root/.local/share/opencode` + `/root/.config/opencode`.
-- WP3.2 Ingress: OpenTunnel self-hosted relay (primary); Cloudflare Tunnel variant only if T2 requires comparison. Pairing flow documented.
-- WP3.3 Control plane: D1 ledger schema (tasks, leases, fencing, approvals, audit); minimal coordinator (registry, adapters, scheduler); credential broker (GitHub App key central; per-task short-lived installation tokens; metadata-only logging).
+- WP3.2 Ingress per `STABLE_ENDPOINT_AND_FAILOVER_DESIGN.md`: stable DNS name (G2-approved) fronting either OpenTunnel (hosted relay = vendor dependency verified at G2, **or** self-hosted relay on a qualified failure-independent host + MySQL-compatible DB) or Cloudflare Tunnel variant; pairing via `opencode pair --url <stable-name>` / `--remote`. Relay hosting dependency is recorded in the registry — a relay is never "independent infra" by assertion.
+- WP3.3 Control plane: D1 ledger **per `DURABLE_TASK_LEDGER_SPECIFICATION.md`** (schema, CAS ops, `batch()` atomicity + `meta.changes` discipline, primary-only sessions); minimal coordinator (registry, adapters §5.3 interface, scheduler §5.3 criteria); **node-local fencing guard per Fencing Specification L2** (epoch-validating traffic gate in front of the loopback daemon); credential broker (GitHub App key central; per-task short-lived installation tokens; metadata-only logging; Doc 13).
 - WP3.4 Mesh: chosen provider (Tailscale Personal *or* NetBird Free) for node↔coordinator; ACLs least-privilege; revocable per-node enrolment.
 - WP3.5 Backups: snapshot agent (consistent SQLite snapshot + workspace + config), checksum manifest, client-side encryption, R2 upload (+B2 iff G2-passed), lifecycle/retention rules, quota alerts at 80%.
 - WP3.6 Monitoring: UptimeRobot Free monitors (ingress, `/api/info`), ledger quota/backup-freshness probes, Actions restore-test workflow.
@@ -80,7 +80,7 @@
 
 ## 4. Testing requirements (T1–T30 matrix)
 
-Inherited and finalized from prior Pass 24 matrix. **None have been run.** Each test records: date, environment, exact versions, steps, expected/actual, evidence link, pass/fail.
+Inherited and finalized from prior Pass 24 matrix. **None have been run.** Each test records: date, environment, exact versions, steps, expected/actual, evidence link, pass/fail. **Finalization note:** the binding test specification is now `ARCHITECTURE_ACCEPTANCE_TEST_MATRIX.md` (per-test preconditions/procedure/expected/evidence/status, suites RT…AN, plus LT/FZ/SE/SC/Z); this T1–T30 table is retained as the traceability index (T2→AN-01/02, T7→LT-*, T14→FZ-*, T19→IN-04/Z3, T24→Z1–Z5, etc.). Where table and matrix differ in detail, the matrix governs.
 
 | ID | Test | Pass criterion |
 |---|---|---|
@@ -165,6 +165,8 @@ G4 requires: G3 evidence pack + SG1–SG9 sign-off + residuals accepted in writi
 - [x] Unverified assumptions disclosed — Doc 2 §9 (U1–U8).
 - [x] No implementation started — confirmed §Boundary; verified by repo state (docs-only branch).
 - [x] User received complete architecture for review — upon PR publication; **awaiting user review/approval (G0)**.
+
+**Finalization addendum (2026-12-15):** the finalized-set acceptance gates (Master Prompt §§20) are assessed in `FINAL_ARCHITECTURE_GAP_ANALYSIS.md` §5. Two earlier `[x]` ratings are narrowed by evidence: "Networking architecture validated" → *design-validated; AN-02 on-device verdict pending*; "Official Android compatibility requirements established" → *requirements established; compatibility itself UNVERIFIED pending AN-01*. Neither narrowing blocks architecture finalization; both block any compatibility *claim* until tested. Fencing implementability and ledger schema/transaction level are now specified in Supporting Documents 9–10 (previously gaps G1/G5).
 
 ## 11. Post-deployment verification
 
