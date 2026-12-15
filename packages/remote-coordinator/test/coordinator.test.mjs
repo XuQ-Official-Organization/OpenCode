@@ -1,0 +1,259 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Ledger, evaluatePlacement, migrationPlan, evaluatePromotion,
+         quotaState, isAssignable, validateProviderRecord, areIndependent,
+         eligibleProviders, createAdapter, adapterEligibleForScheduling,
+         UnsupportedCapability } from "../src/index.mjs";
+
+const T = 1_700_000_000_000;
+
+// ---------- quota (WS-11) ----------
+test("quota thresholds: NORMAL/WARNING/CRITICAL/EXHAUSTED", () => {
+  assert.equal(quotaState(10, 100), "NORMAL");
+  assert.equal(quotaState(69, 100), "NORMAL");
+  assert.equal(quotaState(70, 100), "WARNING");
+  assert.equal(quotaState(84, 100), "WARNING");
+  assert.equal(quotaState(85, 100), "CRITICAL");
+  assert.equal(quotaState(99, 100), "CRITICAL");
+  assert.equal(quotaState(100, 100), "EXHAUSTED");
+  assert.equal(isAssignable("NORMAL"), true);
+  assert.equal(isAssignable("WARNING"), true);
+  assert.equal(isAssignable("CRITICAL"), false);
+  assert.equal(isAssignable("EXHAUSTED"), false);
+  assert.equal(isAssignable("UNAVAILABLE"), false);
+  assert.throws(() => quotaState(1, 0), TypeError);
+});
+
+// ---------- registry (WS-02) ----------
+function rec(over = {}) {
+  return {
+    id: "p1", type: "compute", service: "svc", workloadClasses: ["worker"],
+    qualification: "CONDITIONALLY QUALIFIED", freeClass: "B",
+    account: "acc-a", region: "eu", hostId: "host-a", ...over,
+  };
+}
+
+test("registry validation and eligibility", () => {
+  assert.equal(validateProviderRecord(rec()).id, "p1");
+  assert.throws(() => validateProviderRecord(rec({ qualification: "MAYBE" })), TypeError);
+  assert.throws(() => validateProviderRecord(rec({ freeClass: "Z" })), TypeError);
+  assert.throws(() => validateProviderRecord({ id: "x" }), TypeError);
+  const list = [
+    rec(),
+    rec({ id: "p2", qualification: "UNVERIFIED" }),
+    rec({ id: "p3", qualification: "BLOCKED" }),
+    rec({ id: "p4", freeClass: "E" }),
+    rec({ id: "p5", workloadClasses: ["backup"] }),
+  ];
+  assert.deepEqual(eligibleProviders(list, "worker").map((p) => p.id), ["p1"]);
+});
+
+test("independence requires no shared account/region/host", () => {
+  assert.equal(areIndependent(rec(), rec({ id: "p2", account: "acc-b", region: "us", hostId: "h2" })), true);
+  assert.equal(areIndependent(rec(), rec({ id: "p2" })), false); // same account
+  assert.equal(areIndependent(rec(), rec({ id: "p2", account: "acc-b", hostId: "h2" })), false); // same region
+  assert.equal(areIndependent(rec(), rec()), false); // same id
+});
+
+// ---------- scheduler (WS-05) ----------
+function cap(over = {}) {
+  return {
+    id: "n1", freeClass: "A", healthy: true, persistentDisk: true,
+    supportsDaemon: true, sleepPolicy: "none", quotaState: "NORMAL",
+    archOk: true, daemonCapable: true, ...over,
+  };
+}
+
+test("scheduler selects only daemon-capable persistent nodes for server", () => {
+  const r = evaluatePlacement({ kind: "server" }, [
+    cap(),
+    cap({ id: "n2", sleepPolicy: "spin-down" }),
+    cap({ id: "n3", persistentDisk: false }),
+    cap({ id: "n4", quotaState: "EXHAUSTED" }),
+    cap({ id: "n5", freeClass: "G" }),
+    cap({ id: "n6", supportsDaemon: false }),
+  ]);
+  assert.deepEqual(r.selected, ["n1"]);
+  assert.equal(r.degraded, false);
+  const byId = Object.fromEntries(r.rejections.map((x) => [x.id, x.reasons]));
+  assert.ok(byId.n2.some((s) => s.includes("sleep")));
+  assert.ok(byId.n3.some((s) => s.includes("persistent")));
+  assert.ok(byId.n4.some((s) => s.includes("EXHAUSTED")));
+  assert.ok(byId.n5.some((s) => s.includes("forbidden")));
+  assert.ok(byId.n6.some((s) => s.includes("daemon")));
+});
+
+test("scheduler degrades closed when nothing qualifies", () => {
+  const r = evaluatePlacement({ kind: "worker" }, [cap({ id: "n1", quotaState: "UNAVAILABLE" })]);
+  assert.deepEqual(r.selected, []);
+  assert.equal(r.degraded, true);
+});
+
+test("migration: server never scheduler-migrated; no checkpoint => pause", () => {
+  assert.equal(migrationPlan({ kind: "server" }, { selected: ["n1"] }).action, "PAUSE_AND_ALERT");
+  assert.equal(migrationPlan({ kind: "worker" }, { selected: ["n1"] }).action, "PAUSE");
+  assert.equal(migrationPlan({ kind: "worker", checkpointRef: "cp1" }, { selected: ["n1"] }).action, "REASSIGN");
+  assert.equal(migrationPlan({ kind: "worker", checkpointRef: "cp1" }, { selected: [] }).action, "PAUSE");
+});
+
+// ---------- fencing (WS-07) ----------
+test("promotion denied without demonstrable inability (D1 token insufficient)", () => {
+  const bare = evaluatePromotion({ epochIncremented: true, ingressRevoked: true, snapshotVerified: true });
+  assert.equal(bare.allowed, false);
+  assert.equal(bare.action, "FAIL_CLOSED_NO_PROMOTE");
+});
+
+test("promotion allowed only with full layered proof", () => {
+  const ok = evaluatePromotion({ guardProof: true, ingressRevoked: true, epochIncremented: true, snapshotVerified: true });
+  assert.equal(ok.allowed, true);
+  const host = evaluatePromotion({ hostProof: true, ingressRevoked: true, epochIncremented: true, snapshotVerified: true });
+  assert.equal(host.allowed, true);
+  const noSnap = evaluatePromotion({ guardProof: true, ingressRevoked: true, epochIncremented: true });
+  assert.equal(noSnap.allowed, false);
+});
+
+// ---------- ledger (WS-06) ----------
+function freshLedger() {
+  const l = new Ledger(":memory:");
+  l.enrollWorker({ workerId: "w-primary", providerId: "node-a", kind: "primary", arch: "arm64", now: T });
+  l.enrollWorker({ workerId: "w-standby", providerId: "node-b", kind: "standby", arch: "x64", now: T });
+  l.enrollWorker({ workerId: "w-bad", providerId: "node-c", kind: "worker", arch: "x64", now: T });
+  return l;
+}
+function mkTask(l, over = {}) {
+  return l.createTask({
+    taskId: "t1", idempotencyKey: "k1", repoOwner: "o", repoName: "r",
+    branch: "main", baseCommit: "abc123", operation: "edit_file", ...over,
+  }, T);
+}
+
+test("task creation is idempotent by key", () => {
+  const l = freshLedger();
+  const a = mkTask(l);
+  const b = mkTask(l, { taskId: "t-other" });
+  assert.equal(a.taskId, "t1");
+  assert.equal(b.taskId, "t1"); // same key -> existing row
+  l.close();
+});
+
+test("non-sensitive op flows CREATED->SCHEDULED; atomic claim admits exactly one worker", () => {
+  const l = freshLedger();
+  mkTask(l);
+  const v = l.validateAndAuthorize("t1", T);
+  assert.equal(v.state, "SCHEDULED");
+  assert.equal(v.sensitive, false);
+  const c1 = l.acquireLease("t1", "w-primary", "lease-1", 60_000, T);
+  const c2 = l.acquireLease("t1", "w-standby", "lease-2", 60_000, T);
+  assert.equal(c1.ok, true);
+  assert.equal(c2.ok, false);
+  assert.equal(l.getTask("t1").worker_id, "w-primary");
+  l.close();
+});
+
+test("sensitive op (push) requires approval before scheduling", () => {
+  const l = freshLedger();
+  mkTask(l, { operation: "push" });
+  const v = l.validateAndAuthorize("t1", T);
+  assert.equal(v.state, "PENDING_APPROVAL");
+  assert.equal(v.sensitive, true);
+  const claim = l.acquireLease("t1", "w-primary", "L", 60_000, T);
+  assert.equal(claim.ok, false); // cannot claim while pending approval
+  l.requestApproval("t1", "appr-1", "user", T);
+  const d = l.decideApproval("appr-1", "approved", "user", T + 1);
+  assert.equal(d.ok, true);
+  assert.equal(l.getTask("t1").state, "SCHEDULED");
+  // one-time consumption: second decision rejected
+  assert.equal(l.decideApproval("appr-1", "rejected", "user", T + 2).ok, false);
+  l.close();
+});
+
+test("rejected approval cancels the task", () => {
+  const l = freshLedger();
+  mkTask(l, { operation: "merge" });
+  l.validateAndAuthorize("t1", T);
+  l.requestApproval("t1", "appr-9", "user", T);
+  l.decideApproval("appr-9", "rejected", "user", T + 1);
+  assert.equal(l.getTask("t1").state, "CANCELLED");
+  l.close();
+});
+
+test("stale-epoch worker writes are fenced after promotion", () => {
+  const l = freshLedger();
+  mkTask(l);
+  l.validateAndAuthorize("t1", T);
+  assert.equal(l.acquireLease("t1", "w-primary", "lease-old", 60_000, T).ok, true);
+  // standby promoted: epoch 0 -> 1 (ledger side; host proof assessed separately)
+  const inc = l.incrementEpoch(0, "w-standby", T + 300_000, T + 1);
+  assert.equal(inc.ok, true);
+  // stale writer (epoch 0 tasks row) cannot renew/checkpoint/complete
+  assert.equal(l.renewLease("t1", "lease-old", "w-primary", 60_000, T + 2).ok, false);
+  assert.equal(l.checkpoint("t1", "lease-old", "w-primary", "cp-stale", T + 3).ok, false);
+  assert.equal(l.complete("t1", "lease-old", "w-primary", "res", T + 4).ok, false);
+  // CAS: wrong expected epoch cannot increment
+  assert.equal(l.incrementEpoch(0, "w-primary", T + 300_000, T + 5).ok, false);
+  assert.ok(l.auditEvents("fencing.reject").length >= 2);
+  l.close();
+});
+
+test("expired leases are swept to SCHEDULED, then DEAD_LETTER at max attempts", () => {
+  const l = freshLedger();
+  mkTask(l);
+  l.validateAndAuthorize("t1", T);
+  assert.equal(l.acquireLease("t1", "w-primary", "L1", 1_000, T).ok, true);
+  assert.equal(l.expireLeases(T + 2_000).changes, 1);
+  assert.equal(l.getTask("t1").state, "SCHEDULED");
+  assert.equal(l.acquireLease("t1", "w-primary", "L2", 1_000, T + 3_000).ok, true);
+  assert.equal(l.expireLeases(T + 5_000).changes, 1);
+  assert.equal(l.acquireLease("t1", "w-primary", "L3", 1_000, T + 6_000).ok, true);
+  assert.equal(l.expireLeases(T + 8_000).changes, 1);
+  assert.equal(l.getTask("t1").state, "DEAD_LETTER"); // attempt_count == max_attempts (3)
+  l.close();
+});
+
+test("happy path: claim -> start -> checkpoint -> complete", () => {
+  const l = freshLedger();
+  mkTask(l);
+  l.validateAndAuthorize("t1", T);
+  l.acquireLease("t1", "w-primary", "L", 60_000, T);
+  assert.equal(l.startRunning("t1", "L", "w-primary", T + 1).ok, true);
+  assert.equal(l.checkpoint("t1", "L", "w-primary", "cp://1", T + 2).ok, true);
+  assert.equal(l.complete("t1", "L", "w-primary", "res://1", T + 3).ok, true);
+  assert.equal(l.getTask("t1").state, "SUCCEEDED");
+  assert.equal(l.getTask("t1").checkpoint_ref, "cp://1");
+  l.close();
+});
+
+test("revoked worker cannot claim leases", () => {
+  const l = freshLedger();
+  mkTask(l);
+  l.validateAndAuthorize("t1", T);
+  assert.equal(l.revokeWorker("w-bad", T + 1).ok, true);
+  assert.equal(l.acquireLease("t1", "w-bad", "L", 60_000, T + 2).ok, false);
+  l.close();
+});
+
+test("adapter contract: undeclared capability fails closed, declared delegates", async () => {
+  const a = createAdapter({
+    id: "a-test", providerId: "p-test",
+    capabilities: { health: true, quota: true, deploy: false },
+    impl: { health: async () => ({ status: "ok" }), quota: async () => ({ state: "NORMAL" }), deploy: async () => "must-not-run" },
+  });
+  assert.deepEqual(await a.health(), { status: "ok" });
+  await assert.rejects(() => a.deploy({}), UnsupportedCapability);
+  await assert.rejects(() => a.provision({}), UnsupportedCapability);
+  assert.equal(adapterEligibleForScheduling(a), true);
+  const bare = createAdapter({ id: "a-bare", providerId: "p2", capabilities: { health: true }, impl: { health: async () => ({}) } });
+  assert.equal(adapterEligibleForScheduling(bare), false);
+  assert.throws(() => createAdapter({ id: "x", providerId: "p", capabilities: { teleport: true } }), TypeError);
+});
+
+test("quota records persist; audit trail is append-only in practice", () => {
+  const l = freshLedger();
+  mkTask(l);
+  l.recordQuota("prov-a", "cpu-hours", 42, 100, T);
+  const row = l.db.prepare("SELECT used, limit_value FROM quota_records WHERE provider_id='prov-a'").get();
+  assert.equal(row.used, 42);
+  assert.equal(row.limit_value, 100);
+  assert.ok(l.auditEvents("task.create").length >= 1);
+  l.close();
+});
