@@ -40,7 +40,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **86 tests, 86 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
+`npm test` in `packages/remote-coordinator/`: **89 tests, 89 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -98,7 +98,7 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 11 | Tunnel configuration | PARTIAL (config generator targets ingress :8080, refuses :4096) L1-L2 | staging node+CF |
 | 12 | DNS and stable endpoint | NOT IMPLEMENTED | domain decision + CF auth |
 | 13 | OpenCode runtime | NOT IMPLEMENTED (real pinned Linux daemon) | G2 node |
-| 14 | Supervisor | PARTIAL (preflight sha256, STARTING->ready probe, restart budget) L2 | real daemon G2 |
+| 14 | Supervisor | PARTIAL (preflight sha256, STARTING->ready probe, restart budget, bounded graceful shutdown: STOPPING until exit observed, SIGTERM→SIGKILL escalation) L2 | real daemon G2 |
 | 15 | Scheduler | PARTIAL L2 | live feeds |
 | 16 | Provider registry | PARTIAL L2 | live feeds |
 | 17 | Provider qualification | PARTIAL (compute.mjs measured qualification) L2 | real node reports |
@@ -108,8 +108,8 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 21 | Quota enforcement | PARTIAL L2 | live quota |
 | 22 | Security | PARTIAL (auth/redaction/bounds/replay guards; audit_log append-only triggers in both ledgers; review pending) | indep. review+staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (PR #6 head green; local 86 pass) | keep green per head |
-| 25 | Local integration tests | VERIFIED (86 pass, composed stack/ingress/backup) | — |
+| 24 | CI | VERIFIED (PR #6 head green; local 89 pass) | keep green per head |
+| 25 | Local integration tests | VERIFIED (89 pass, composed stack/ingress/backup) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |
 | 28 | Deployment | NOT IMPLEMENTED | explicit approval |

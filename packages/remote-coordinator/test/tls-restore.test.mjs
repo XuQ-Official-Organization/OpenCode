@@ -118,7 +118,7 @@ test("supervisor restoreSnapshot: verified restore writes session DB; guards ref
       () => sup.restoreSnapshot({ payloadPath: payload, key, manifest, targetPath: join(dir, "y.db") }),
       /RUNNING/,
     );
-    sup.stop();
+    await sup.stop();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

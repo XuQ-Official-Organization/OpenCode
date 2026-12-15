@@ -69,13 +69,44 @@ function requireDefaultSpawn() {
 }
 
 /**
+ * Terminate a child gracefully: SIGTERM, wait up to graceMs for exit, then
+ * SIGKILL and wait again up to graceMs. Resolves only once exit is observed
+ * (or grace expires twice); `forced` reports whether SIGKILL was needed.
+ * Doubles without exit events cannot be observed — SIGTERM is sent and the
+ * call returns immediately (previous fire-and-forget behavior).
+ */
+async function terminateChild(c, graceMs) {
+  if (!c) return { forced: false };
+  const observable = typeof c.once === "function" || typeof c.on === "function";
+  // Register the exit listener BEFORE signaling: a cooperative child may
+  // exit synchronously inside kill(), and the event must not be missed.
+  let exited = false;
+  let waitExit = null;
+  if (observable) {
+    waitExit = new Promise((res) => {
+      const onExit = () => { exited = true; res(); };
+      if (typeof c.once === "function") c.once("exit", onExit); else c.on("exit", onExit);
+    });
+  }
+  try { c.kill?.("SIGTERM"); } catch { /* already gone */ }
+  if (!observable) return { forced: false };
+  const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+  await Promise.race([waitExit, wait(graceMs)]);
+  if (exited) return { forced: false };
+  try { c.kill?.("SIGKILL"); } catch { /* already gone */ }
+  await Promise.race([waitExit, wait(graceMs)]);
+  // forced = SIGKILL escalation was required (child ignored SIGTERM).
+  return { forced: true };
+}
+
+/**
  * Process lifecycle supervisor (WS-01). Wraps a spawned child with explicit
  * states: STOPPED -> STARTING -> RUNNING -> STOPPING -> STOPPED, plus CRASHED
  * when the child exits unexpectedly. start() refuses unless preflight passes.
  * spawnImpl and healthProbe are injected (real node:child_process.spawn and a
  * loopback HTTP probe in production; labeled test doubles in unit tests).
  */
-export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, healthProbe, maxRestarts = 3, readyTimeoutMs = 30_000, readyIntervalMs = 250 }) {
+export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, healthProbe, maxRestarts = 3, readyTimeoutMs = 30_000, readyIntervalMs = 250, shutdownGraceMs = 5_000 }) {
   let state = "STOPPED";
   let child = null;
   let restarts = 0;
@@ -141,8 +172,9 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
         }
         await new Promise((res) => setTimeout(res, intervalMs));
       }
-      // Readiness timeout: fail closed — kill the never-ready child.
-      try { child?.kill?.("SIGTERM"); } catch { /* already gone */ }
+      // Readiness timeout: fail closed — terminate the never-ready child
+      // (bounded: SIGTERM, then SIGKILL after shutdownGraceMs if ignored).
+      await terminateChild(child, shutdownGraceMs);
       if (state === "STARTING") state = "CRASHED";
       ready = false;
       record("ready.timeout", { reason: lastReason });
@@ -184,16 +216,21 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
       return { restoredPath: targetPath, sha256: digest, bytes: plain.length };
     },
 
-    stop() {
+    async stop() {
       if (state === "STOPPED") return { ok: true, alreadyStopped: true };
       ready = false;
       state = "STOPPING";
-      try { child?.kill?.("SIGTERM"); } catch { /* already gone */ }
-      const stoppedPid = child?.pid ?? null;
+      const c = child;
+      const stoppedPid = c?.pid ?? null;
+      // Graceful shutdown: state remains STOPPING until exit is observed
+      // (SIGTERM, escalating to SIGKILL after shutdownGraceMs). The
+      // supervisor must never report STOPPED while the child still runs —
+      // snapshot restore and single-writer guarantees depend on it.
+      const { forced } = await terminateChild(c, shutdownGraceMs);
       child = null;
       state = "STOPPED";
-      record("process.stopped", { pid: stoppedPid });
-      return { ok: true };
+      record("process.stopped", { pid: stoppedPid, forced });
+      return { ok: true, forced };
     },
   };
 }

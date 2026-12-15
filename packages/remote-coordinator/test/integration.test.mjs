@@ -19,7 +19,7 @@ function fakeChild(pid = 4242) {
     killed: null,
     on(ev, fn) { handlers[ev] = fn; },
     emitExit(code) { handlers.exit?.(code); },
-    kill(sig) { this.killed = sig; },
+    kill(sig) { this.killed = sig; if (sig === "SIGTERM") this.emitExit(0); },
   };
 }
 
@@ -61,6 +61,7 @@ test("supervisor: refuses start when preflight fails; starts/stops/health/crash 
     plan, spawnImpl: () => child2,
     preflightImpl: () => ({ ok: true, reported: "opencode 2.5.1" }),
     healthProbe: async () => { throw new Error("connect ECONNREFUSED"); },
+    shutdownGraceMs: 100,
   });
   sup2.start();
   assert.equal(sup2.state, "STARTING");
@@ -73,7 +74,7 @@ test("supervisor: refuses start when preflight fails; starts/stops/health/crash 
   assert.equal(wr.reason, "ready-timeout");
   assert.equal(child2.killed, "SIGTERM");
   assert.equal(sup2.state, "CRASHED");
-  sup2.stop();
+  await sup2.stop();
   assert.equal(sup2.state, "STOPPED");
 });
 
