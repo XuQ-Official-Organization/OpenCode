@@ -5,6 +5,14 @@
 **Status:** Research + design complete through **Pass 24** (2026-12-15); no infrastructure provisioned, no paid service enabled, no existing Termux data changed, nothing deployed. See Passes 15-24 completion section and Pass 24 verdict at end of document.  
 **Decision standard:** $0 recurring spend, no paid AI/API, persistent OpenCode server, Android remote access, GitHub personal + organization support, explicit human approval for sensitive actions.
 
+## Scope lock — OpenCode App Server only
+
+This research and its resulting architecture cover exclusively the remote OpenCode Server service for the official OpenCode Android App. The Android app is the client; the remote OpenCode Server is the runtime. All infrastructure, networking, persistence, security, task execution, GitHub access, backup, monitoring, and acceptance work in this document exists only to deliver that server.
+
+Claude Fable 5.2 and Astra 6.3 are separate initiatives and are explicitly outside this research, architecture, implementation, and release scope. Their model capabilities, model/provider strategy, orchestration, benchmarks, code, repositories, credentials, infrastructure, and milestones must not be mixed into this server project. They are not dependencies or acceptance gates for the OpenCode App Server. Any older wording below that connects this server's completion to those separate initiatives is superseded by this scope lock.
+
+The server may use provider configuration natively supported by OpenCode where required for normal OpenCode operation, but this does not authorize a separate model platform, capability-parity work, or paid inference. Strict-$0 and privacy controls continue to apply.
+
 > **Executive conclusion:** A best-effort $0 architecture is feasible to prototype, but no combination of third-party free tiers can honestly guarantee uninterrupted 24/7 availability, unlimited compute, unlimited model inference, and permanent quota-free service. OCI Always Free Ampere A1 is a technically capable comparison candidate, but it is **not eligible for the user's strict no-card requirement** because signup requires a payment instrument and free capacity is subject to idle reclamation and regional availability. It must not be presented as the selected or recommended strict-$0 host. Cloudflare/GitHub free services can complement a persistent host for edge access, events, scheduling, and metadata, but cannot replace the long-running OpenCode process. No provider is currently qualified. If strict uninterrupted 24/7 is non-negotiable, the zero-cost requirement and the availability requirement conflict.
 
 ## 1. User requirements and non-negotiable constraints
@@ -1145,9 +1153,7 @@ Research date: 2026-12-15
 4. Prove persistent sessions/configuration across process restart and host restart.
 5. Prove backup restore and task recovery after forced interruption.
 6. Establish monitoring and a documented recovery runbook.
-7. Only after these gates pass, resume Bridge integration and the AI capability program intended to compete with the user's Fable 5.2 and Astra 6.3 benchmarks.
-
-The Fable 5.2/Astra 6.3 comparison is a future evaluation target, not a claim that hosting alone creates equivalent model intelligence. Server reliability is a prerequisite for fair capability testing, not a substitute for model quality.
+7. Complete the OpenCode App Server's own implementation, Android compatibility, security, persistence, and operational acceptance. Do not add unrelated model-capability work to this project.
 
 ## 2. Backup and restore technology assessment
 
@@ -2509,15 +2515,13 @@ Technical distinction to preserve: the Android OpenCode App is the client/interf
 - Do not call this phase complete until the permanent endpoint is actually working from the Android app and the persistence/recovery acceptance tests pass.
 - Preserve the existing Termux Bridge as an untouched fallback until the remote service is verified; no migration or removal without explicit approval.
 
-### Phase B — capability expansion (only after Phase A is complete)
+### Explicit exclusion — separate model initiatives
 
-Only after the permanent OpenCode App + remote OpenCode Server service is operational and verified, resume the separate capability objective: make the OpenCode environment as capable as the user's stated Claude Fable 5.2 and Astra 6.3 benchmarks. This later phase includes model/provider strategy, agent orchestration, tools, coding/reasoning workflows, context management, evaluation, and repeatable benchmarks. Do not divert the current infrastructure research into model benchmarking or claim equivalent capability before Phase A is complete.
+Claude Fable 5.2 and Astra 6.3 are independent initiatives and are not part of Phase A, Phase B, or any other phase in this OpenCode App Server project. Do not implement, benchmark, integrate, or claim progress on those initiatives in this repository. They are not prerequisites for server completion.
 
 ### Release gate and ordering rule
 
-The order is mandatory: **permanent OpenCode server service → Android App connection and persistence verification → security/reliability acceptance → then Fable 5.2/Astra 6.3 capability work.** Do not downgrade this goal to an MVP or frontend-only result. Do not activate paid services, attach payment methods, enable paid AI, deploy production infrastructure, change secrets, or modify the existing Bridge without the user's explicit approval.
-
-This decision supersedes any earlier wording that could imply model/capability benchmarking should proceed before the permanent OpenCode service is finished.
+The release order for this project is exclusively: **remote OpenCode Server implementation → official Android App connection and persistence verification → security/reliability acceptance → staging acceptance → separately approved production release.** Do not add unrelated model-capability milestones. Do not downgrade this goal to an MVP or frontend-only result. Do not activate paid services, attach payment methods, enable paid AI, deploy production infrastructure, change secrets, or modify the existing Bridge without the user's explicit approval.
 
 ---
 
@@ -2908,7 +2912,7 @@ ingress · restore fails · any tier would bill on overage.
    (b) on-device Android verification in staging. Everything else can be built and tested locally.
 4. Phase A is therefore **Research: complete · Design: complete · Code: not implemented ·
    Tests: not run · Staging: not verified · Production: not approved/deployed.**
-   Phase B (Fable 5.2 / Astra 6.3) remains blocked until Phase A staging verification passes.
+   Fable 5.2 and Astra 6.3 are explicitly outside this project's scope and are not blocked by, dependent on, or part of this server release.
 
 Source register (Passes 15–24 primaries): https://opencode.ai/docs/cli/web ·
 https://opencode.ai/docs/build/api · https://api.github.com/repos/anomalyco/opencode/releases/latest ·
