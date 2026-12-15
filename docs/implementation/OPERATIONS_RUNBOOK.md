@@ -68,7 +68,7 @@ binary exists and reports the pinned version. Android binaries always refuse.
   upstream daemon and returns 502/503 `ready:false` when it is unhealthy or
   unreachable. Never advertise readiness while the daemon is down.
 - Rate limiting: generate the deployable edge config with
-  `buildRateLimitPlan({environment})` (Workers `EDGE_RATE_LIMITER` binding +
+  `buildRateLimitPlan({environment, namespaceId})` (Workers `EDGE_RATE_LIMITER` binding +
   zone http_ratelimit ruleset; health/livez exempt, auth paths stricter).
   The Worker's isolate-local limiter is a fallback only — never claim
   distributed enforcement without the binding/ruleset deployed.
@@ -93,7 +93,7 @@ disabled-legacy parameter only — see `NO_R2_STORAGE_AND_BACKUP.md`).
 2. (No R2 step.) Backups: encrypted node-local snapshots + authenticated
    peer-node ciphertext copies per `NO_R2_STORAGE_AND_BACKUP.md`.
 3. Deploy Worker with placeholder config filled; `wrangler secret put INGRESS_TOKEN`.
-   Add the `[[ratelimits]]` binding from `buildRateLimitPlan({environment})`
+   Add the `[[ratelimits]]` binding from `buildRateLimitPlan({environment, namespaceId})`
    (confirm namespace uniqueness first) and apply the zone ruleset once a
    zone exists.
 4. Point adapter env (account/db ids + token) at staging; run L3 suites:

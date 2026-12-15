@@ -272,7 +272,7 @@ test("deployment plan: gated ordered steps per environment; protected/cross-env/
 });
 
 test("rate-limit plan: binding + zone ruleset generated per environment; invalid limits refused (§7 B7)", () => {
-  const staging = buildRateLimitPlan({ environment: "staging" });
+  const staging = buildRateLimitPlan({ environment: "staging", namespaceId: 7101 });
   assert.equal(staging.ok, true);
   assert.equal(staging.gated, true);
   assert.equal(staging.workerBinding.binding, "EDGE_RATE_LIMITER");
@@ -284,13 +284,21 @@ test("rate-limit plan: binding + zone ruleset generated per environment; invalid
   assert.ok(rules.some((r) => r.action === "allow" && r.expression.includes("/healthz") && r.expression.includes("/livez")));
   assert.ok(rules.some((r) => r.action === "block" && r.expression.includes("/api/auth") && r.expression.includes("> 10")));
   assert.ok(rules.some((r) => r.action === "block" && r.expression.includes("> 120")));
-  const prod = buildRateLimitPlan({ environment: "production", globalLimitPerMinute: 60, authLimitPerMinute: 5 });
+  const prod = buildRateLimitPlan({ environment: "production", namespaceId: 7102, globalLimitPerMinute: 60, authLimitPerMinute: 5 });
   assert.equal(prod.ok, true);
   assert.notEqual(prod.workerBinding.namespace_id, staging.workerBinding.namespace_id);
-  assert.equal(buildRateLimitPlan({ environment: "qa" }).ok, false);
-  assert.equal(buildRateLimitPlan({ environment: "staging", globalLimitPerMinute: 0 }).ok, false);
-  assert.equal(buildRateLimitPlan({ environment: "staging", globalLimitPerMinute: 10, authLimitPerMinute: 10 }).ok, false);
-  assert.equal(buildRateLimitPlan({ environment: "staging", periodSeconds: 30 }).ok, false);
+  assert.equal(prod.workerBinding.namespace_id, 7102);
+  assert.equal(buildRateLimitPlan({ environment: "qa", namespaceId: 7103 }).ok, false);
+  assert.equal(buildRateLimitPlan({ environment: "staging", globalLimitPerMinute: 0, namespaceId: 7104 }).ok, false);
+  assert.equal(buildRateLimitPlan({ environment: "staging", globalLimitPerMinute: 10, authLimitPerMinute: 10, namespaceId: 7105 }).ok, false);
+  assert.equal(buildRateLimitPlan({ environment: "staging", periodSeconds: 30, namespaceId: 7106 }).ok, false);
+  // No hardcoded namespace defaults: missing/malformed ids are refused.
+  assert.equal(buildRateLimitPlan({ environment: "staging" }).ok, false);
+  assert.equal(buildRateLimitPlan({ environment: "staging", namespaceId: 0 }).ok, false);
+  assert.equal(buildRateLimitPlan({ environment: "staging", namespaceId: -1 }).ok, false);
+  assert.equal(buildRateLimitPlan({ environment: "staging", namespaceId: 1.5 }).ok, false);
+  assert.equal(buildRateLimitPlan({ environment: "staging", namespaceId: Number.NaN }).ok, false);
+  assert.equal(buildRateLimitPlan({ environment: "staging", namespaceId: "7101" }).ok, false);
 });
 
 test("OpenTunnel plan: self-hosted requires DSN env name; independence warned; origin is ingress", () => {

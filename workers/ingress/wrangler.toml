@@ -50,10 +50,11 @@ RATE_LIMIT_MAX = "120"
 # preview_bucket_name = "oc-backups-staging-preview"
 
 # ===== Edge rate limiting (§7 B7) — generate at G3/G6, deploy gated =====
-# Source of truth: buildRateLimitPlan({environment}) in
+# Source of truth: buildRateLimitPlan({environment, namespaceId}) in
 # packages/remote-coordinator/src/tunnel-config.mjs. It emits (a) the
-# [[ratelimits]] binding below (uncomment with the generated namespace_id /
-# limit / period; confirm namespace uniqueness in the account) and (b) the
+# [[ratelimits]] binding below (uncomment with the caller-supplied,
+# account-verified-unique namespace_id / limit / period — the generator
+# has NO hardcoded namespace defaults) and (b) the
 # zone http_ratelimit ruleset (global per-IP + stricter auth + health exempt)
 # to apply via the API/dashboard once a zone exists. Until the binding is
 # configured the Worker uses a per-isolate fallback limiter — best-effort
@@ -61,7 +62,7 @@ RATE_LIMIT_MAX = "120"
 #
 # [[ratelimits]]
 # name = "EDGE_RATE_LIMITER"
-# namespace_id = "<from buildRateLimitPlan>"
+# namespace_id = "<caller-supplied, verified unique in account>"
 # [ratelimits.simple]
 # limit = 120
 # period = 60

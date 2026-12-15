@@ -98,11 +98,21 @@ export function buildDnsPlan({ hostname, tunnelId } = {}) {
  * The Worker's isolate-local Map remains only a bounded fallback when no
  * binding is configured and is never distributed protection.
  */
-const RATELIMIT_NAMESPACE_IDS = { staging: 1001, production: 1002 };
-export function buildRateLimitPlan({ environment, globalLimitPerMinute = 120, authLimitPerMinute = 10, periodSeconds = 60 } = {}) {
+const RATELIMIT_ENVIRONMENTS = new Set(["staging", "production"]);
+/**
+ * namespaceId is REQUIRED and caller-supplied: Workers ratelimit namespace
+ * ids are account-scoped resources, so this generator must never invent
+ * hardcoded ids (a guessed id can collide with an unrelated binding).
+ * Callers must verify the id is unused in the target account (and distinct
+ * per environment) before generating a deployable plan.
+ */
+export function buildRateLimitPlan({ environment, namespaceId, globalLimitPerMinute = 120, authLimitPerMinute = 10, periodSeconds = 60 } = {}) {
   const errors = [];
-  if (!Object.hasOwn(RATELIMIT_NAMESPACE_IDS, environment ?? "")) {
+  if (!RATELIMIT_ENVIRONMENTS.has(environment ?? "")) {
     errors.push(`environment must be "staging" or "production" (got ${environment})`);
+  }
+  if (!Number.isSafeInteger(namespaceId) || namespaceId <= 0) {
+    errors.push("namespaceId must be supplied by the caller as a positive integer verified unique in the target account (no hardcoded defaults — collision risk)");
   }
   if (!Number.isInteger(globalLimitPerMinute) || globalLimitPerMinute <= 0) errors.push("globalLimitPerMinute must be a positive integer");
   if (!Number.isInteger(authLimitPerMinute) || authLimitPerMinute <= 0) errors.push("authLimitPerMinute must be a positive integer");
@@ -111,7 +121,6 @@ export function buildRateLimitPlan({ environment, globalLimitPerMinute = 120, au
   }
   if (periodSeconds !== 10 && periodSeconds !== 60) errors.push("periodSeconds must be 10 or 60 (Workers ratelimits binding constraint)");
   if (errors.length > 0) return { ok: false, errors };
-  const namespaceId = RATELIMIT_NAMESPACE_IDS[environment];
   return {
     ok: true,
     environment,
@@ -151,7 +160,7 @@ export function buildRateLimitPlan({ environment, globalLimitPerMinute = 120, au
       ],
     },
     notes: [
-      "Apply at G3/G6 with explicit approval only; confirm namespace_id uniqueness in the account before deploying.",
+      "Apply at G3/G6 with explicit approval only; namespace_id was caller-supplied — re-verify uniqueness in the account immediately before deploying and never reuse an id across unrelated bindings/environments.",
       "The binding enforces at the serving edge location; the zone ruleset is the account-global per-IP layer once a zone exists.",
       "Without the binding the Worker falls back to a per-isolate limiter (best-effort backstop, never distributed protection).",
       "Rollback: remove the [[ratelimits]] binding and redeploy the previous Worker version; delete the zone ruleset by its generated name only.",
