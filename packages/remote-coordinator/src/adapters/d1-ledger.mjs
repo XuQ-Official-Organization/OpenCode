@@ -51,8 +51,23 @@ export class D1Ledger {
   }
 
   async revokeWorker(workerId, now) {
-    const { meta } = await this.#q("UPDATE workers SET revoked_at=? WHERE worker_id=? AND revoked_at IS NULL", [now, workerId]);
-    return { ok: meta?.changes === 1, changes: meta?.changes ?? 0 };
+    // Revocation is a security action: audited in the same atomic batch,
+    // post-state-derived — the audit row lands only when this CAS actually
+    // revoked a live enrollment at this timestamp (parity: enroll, SQLite).
+    const results = await this.d1.batch([
+      {
+        sql: "UPDATE workers SET revoked_at=? WHERE worker_id=? AND revoked_at IS NULL",
+        params: [now, workerId],
+      },
+      {
+        sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
+              SELECT ?, 'coordinator', 'worker.revoke', NULL, worker_id, NULL, NULL
+              FROM workers WHERE worker_id=? AND revoked_at=?`,
+        params: [now, workerId, now],
+      },
+    ]);
+    const changes = results?.[0]?.meta?.changes ?? 0;
+    return { ok: changes === 1, changes };
   }
 
   async getEpoch() {
@@ -217,14 +232,24 @@ export class D1Ledger {
     let fixed = 0;
     for (const r of results ?? []) {
       const target = r.decision === "approved" ? "SCHEDULED" : "CANCELLED";
-      const { meta } = await this.#q(
-        "UPDATE tasks SET state=?, updated_at=? WHERE task_id=? AND state='PENDING_APPROVAL'",
-        [target, now, r.task_id],
-      );
-      if (meta?.changes === 1) {
-        fixed += 1;
-        await this.audit(now, "coordinator", "approval.reconciled", { taskId: r.task_id, detail: { approvalId: r.approval_id, decision: r.decision } });
-      }
+      // Atomic transition+audit in one batch (parity with the SQLite (#tx)
+      // ledger): the UPDATE re-checks the decided approval in EXISTS, and
+      // the audit INSERT is post-state-derived — it lands only when this
+      // batch's guarded transition is present at this call's timestamp.
+      const batchResults = await this.d1.batch([
+        {
+          sql: `UPDATE tasks SET state=?, updated_at=? WHERE task_id=? AND state='PENDING_APPROVAL'
+                  AND EXISTS (SELECT 1 FROM approvals WHERE approval_id=? AND decision=?)`,
+          params: [target, now, r.task_id, r.approval_id, r.decision],
+        },
+        {
+          sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
+                SELECT ?, 'coordinator', 'approval.reconciled', task_id, NULL, NULL, ?
+                FROM tasks WHERE task_id=? AND state=? AND updated_at=?`,
+          params: [now, JSON.stringify({ approvalId: r.approval_id, decision: r.decision }), r.task_id, target, now],
+        },
+      ]);
+      if ((batchResults?.[0]?.meta?.changes ?? 0) === 1) fixed += 1;
     }
     return { fixed };
   }
@@ -376,14 +401,40 @@ export class D1Ledger {
   }
 
   async expireLeases(now) {
-    const { meta } = await this.#q(
-      `UPDATE tasks SET state=CASE WHEN attempt_count>=max_attempts THEN 'DEAD_LETTER' ELSE 'SCHEDULED' END,
-          worker_id=NULL, lease_id=NULL, lease_expires_at=NULL, updated_at=?
-       WHERE state IN ('LEASED','RUNNING') AND lease_expires_at < ?`,
-      [now, now],
+    // Atomic sweep+audit in ONE batch (parity with the SQLite ledger (#tx)
+    // transaction): candidate ids are read first, then the guarded bulk
+    // UPDATE and the single sweep audit row commit together. The audit
+    // INSERT is post-state-derived: it lands only if this batch actually
+    // transitioned at least one candidate, and its detail count is computed
+    // from the transitioned rows in the same statement — a sweep that loses
+    // a concurrent race yields changes=0 and no audit row, never a phantom
+    // count. (Residual: two concurrent sweeps supplied the identical `now`
+    // cannot be distinguished by post-state; callers pass monotonic times.)
+    const { results } = await this.#q(
+      "SELECT task_id FROM tasks WHERE state IN ('LEASED','RUNNING') AND lease_expires_at < ?",
+      [now],
     );
-    if ((meta?.changes ?? 0) > 0) await this.audit(now, "coordinator", "lease.expire_sweep", { detail: { count: meta.changes } });
-    return { changes: meta?.changes ?? 0 };
+    const ids = (results ?? []).map((r) => r.task_id);
+    if (ids.length === 0) return { changes: 0 };
+    const placeholders = ids.map(() => "?").join(",");
+    const transitioned = `task_id IN (${placeholders}) AND updated_at=? AND lease_id IS NULL AND state IN ('SCHEDULED','DEAD_LETTER')`;
+    const batchResults = await this.d1.batch([
+      {
+        sql: `UPDATE tasks SET state=CASE WHEN attempt_count>=max_attempts THEN 'DEAD_LETTER' ELSE 'SCHEDULED' END,
+            worker_id=NULL, lease_id=NULL, lease_expires_at=NULL, updated_at=?
+         WHERE state IN ('LEASED','RUNNING') AND lease_expires_at < ?`,
+        params: [now, now],
+      },
+      {
+        sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
+              SELECT ?, 'coordinator', 'lease.expire_sweep', NULL, NULL, NULL,
+                     '{"count":' || (SELECT COUNT(*) FROM tasks WHERE ${transitioned}) || '}'
+              FROM tasks WHERE ${transitioned}
+              LIMIT 1`,
+        params: [now, ...ids, now, ...ids, now],
+      },
+    ]);
+    return { changes: batchResults?.[0]?.meta?.changes ?? 0 };
   }
 
   async recordQuota(providerId, resource, used, limitValue, now) {

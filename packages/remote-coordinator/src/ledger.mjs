@@ -114,9 +114,15 @@ export class Ledger {
   }
 
   revokeWorker(workerId, now) {
-    const r = this.db.prepare("UPDATE workers SET revoked_at=? WHERE worker_id=? AND revoked_at IS NULL")
-      .run(now, workerId);
-    return { ok: r.changes === 1, changes: Number(r.changes) };
+    // Revocation is a security action: audited atomically with the CAS,
+    // exactly when a live enrollment is actually revoked (parity: enroll).
+    return this.#tx(() => {
+      const r = this.db.prepare("UPDATE workers SET revoked_at=? WHERE worker_id=? AND revoked_at IS NULL")
+        .run(now, workerId);
+      const ok = Number(r.changes) === 1;
+      if (ok) this.audit(now, "coordinator", "worker.revoke", { workerId });
+      return { ok, changes: Number(r.changes) };
+    });
   }
 
   getEpoch() {

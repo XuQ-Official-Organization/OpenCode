@@ -256,3 +256,61 @@ test("D1Ledger: reconcileDecidedApprovals heals crash-window stuck tasks (§7 B3
   assert.equal((await l.getTask("t1")).state, "SCHEDULED");
   assert.deepEqual(await l.reconcileDecidedApprovals(T + 3), { fixed: 0 }); // idempotent
 });
+
+test("D1Ledger: reconcile transition+audit atomic — audit failure rolls back, retry heals", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask({ operation: "push" }), T);
+  await l.validateAndAuthorize("t1", T);
+  await l.requestApproval("t1", "appr-rec2", "alice", T, { environment: "staging", expiresAt: T + 300_000 });
+  await l.d1.query("UPDATE approvals SET decision='approved', decided_by='bob', decided_at=? WHERE approval_id='appr-rec2'", [T + 1]);
+  assert.equal((await l.getTask("t1")).state, "PENDING_APPROVAL");
+  const originalBatch = l.d1.batch.bind(l.d1);
+  l.d1.batch = async (statements) => {
+    if (statements.length > 1 && statements.some((s) => /INSERT INTO audit_log/i.test(s.sql))) {
+      throw new Error("simulated audit failure");
+    }
+    return originalBatch(statements);
+  };
+  await assert.rejects(() => l.reconcileDecidedApprovals(T + 2), /simulated audit failure/);
+  assert.equal((await l.getTask("t1")).state, "PENDING_APPROVAL"); // transition rolled back with its audit row
+  assert.equal((await l.auditEvents("approval.reconciled")).length, 0);
+  l.d1.batch = originalBatch;
+  assert.deepEqual(await l.reconcileDecidedApprovals(T + 3), { fixed: 1 }); // retry heals the crash window
+  assert.equal((await l.getTask("t1")).state, "SCHEDULED");
+  assert.equal((await l.auditEvents("approval.reconciled")).length, 1);
+});
+
+test("D1Ledger: expireLeases sweep+audit atomic — audit failure rolls back sweep; single computed-count audit", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask(), T);
+  await l.validateAndAuthorize("t1", T);
+  assert.equal((await l.acquireLease("t1", "w-primary", "L1", 1_000, T)).ok, true);
+  const originalBatch = l.d1.batch.bind(l.d1);
+  l.d1.batch = async (statements) => {
+    if (statements.length > 1 && statements.some((s) => /INSERT INTO audit_log/i.test(s.sql))) {
+      throw new Error("simulated audit failure");
+    }
+    return originalBatch(statements);
+  };
+  await assert.rejects(() => l.expireLeases(T + 2_000), /simulated audit failure/);
+  const stuck = await l.getTask("t1");
+  assert.equal(stuck.state, "LEASED"); // sweep rolled back with its audit row
+  assert.equal(stuck.lease_id, "L1");
+  assert.equal((await l.auditEvents("lease.expire_sweep")).length, 0);
+  l.d1.batch = originalBatch;
+  assert.equal((await l.expireLeases(T + 2_000)).changes, 1);
+  assert.equal((await l.getTask("t1")).state, "SCHEDULED");
+  const sweeps = await l.auditEvents("lease.expire_sweep");
+  assert.equal(sweeps.length, 1); // exactly one sweep audit row, batch-computed count
+  assert.deepEqual(JSON.parse(sweeps[0].detail_json), { count: 1 });
+  assert.equal((await l.expireLeases(T + 3_000)).changes, 0); // no candidates -> no new audit row
+  assert.equal((await l.auditEvents("lease.expire_sweep")).length, 1);
+});
+
+test("D1Ledger: revokeWorker audits exactly the successful revocation", async () => {
+  const l = await freshD1Ledger();
+  assert.equal((await l.revokeWorker("w-primary", T + 1)).ok, true);
+  assert.equal((await l.auditEvents("worker.revoke")).length, 1);
+  assert.equal((await l.revokeWorker("w-primary", T + 2)).ok, false); // already revoked
+  assert.equal((await l.auditEvents("worker.revoke")).length, 1); // no second audit row
+});

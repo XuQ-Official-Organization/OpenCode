@@ -40,7 +40,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **134 tests, 134 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
+`npm test` in `packages/remote-coordinator/`: **137 tests, 137 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -90,7 +90,7 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 3 | GitHub source implementation | PARTIAL (L2-L3local, CI green) | real-provider/runtime gates |
 | 4 | GitHub App authentication | PARTIAL (RS256 JWT + real exchange code L2; permissions server-derived by approved operation, caller may only narrow and excess is denied pre-consumption; exchange response body read bounded (1 MiB cap, timeout armed); no live App key) | C3/G3 |
 | 5 | Credential broker | PARTIAL (server-side approval+atomic consume, replay denied; exact numeric repository-ID binding enforced scope↔request, fails closed when absent; token repository_ids server-derived from approved scope, caller override refused; self-approval denied at ledger decision + broker validation, rejection audited) L2 | C3/G3 |
-| 6 | Durable task ledger | PARTIAL (SQLite L3local, D1 adapter L2; acquireLease requires an enrolled, unrevoked worker via EXISTS — nonexistent worker cannot claim (nullable-subquery regression fixed, both ledgers); lease renewal AND checkpoint/complete/startRunning reject expired leases even before the sweep, inclusive boundary, both ledgers; D1 enrollment, task creation, validation routing, approval request/decision, lease claim, fenced checkpoint/complete/startRunning, cancel, and epoch-CAS mutations each commit with their audit rows in atomic batches (failure-injection tested for fenced writes), crash-window healed by idempotent reconcileDecidedApprovals in both ledgers) | real D1 L3 |
+| 6 | Durable task ledger | PARTIAL (SQLite L3local, D1 adapter L2; acquireLease requires an enrolled, unrevoked worker via EXISTS — nonexistent worker cannot claim (nullable-subquery regression fixed, both ledgers); lease renewal AND checkpoint/complete/startRunning reject expired leases even before the sweep, inclusive boundary, both ledgers; D1 enrollment/revocation, task creation, validation routing, approval request/decision, lease claim, fenced checkpoint/complete/startRunning, cancel, epoch-CAS, reconcile, and expiry-sweep mutations each commit with their audit rows in atomic batches (worker revocation now audited in both ledgers, exactly on successful CAS) — audit rows are post-state-derived (the expiry sweep computes its single audit count in-statement from transitioned rows; failure-injection rollback tested for fenced writes, reconcile, and the sweep), crash-window healed by idempotent reconcileDecidedApprovals in both ledgers) | real D1 L3 |
 | 7 | SQLite session ownership | PARTIAL (single-writer guards/restore rules) L2 | real daemon G2 |
 | 8 | D1 implementation | PARTIAL (adapter+migration+parity tests; migration file regenerated from canonical SCHEMA_STATEMENTS and verified: applies cleanly, column parity, full approval flow on migration-only DB) L2 | CF `auxqent@gmail.com` + staging |
 | 9 | R2 implementation | PARTIAL (encrypted upload/download/verify code; download body read bounded by adapter timeout; snapshot IDs validated as single path segments) L2 | staging |
@@ -108,8 +108,8 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 21 | Quota enforcement | PARTIAL (planner fail-closed on unknown quota state in all 5 states; ledger dispatch backstop refuses lease acquisition at recorded CRITICAL+ in both ledgers, rejections audited) L2 | live quota |
 | 22 | Security | PARTIAL (auth/redaction/bounds/replay/separation-of-duties guards; audit_log append-only triggers in both ledgers; review pending) | indep. review+staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (PR #6 head green; local 134 pass; workflow triggers cover packages/remote-coordinator/**, workers/ingress/**, migrations/d1/** + syntax-check step for Worker and all coordinator sources) | keep green per head |
-| 25 | Local integration tests | VERIFIED (134 pass, composed stack/ingress/backup) | — |
+| 24 | CI | VERIFIED (PR #6 head green; local 137 pass; workflow triggers cover packages/remote-coordinator/**, workers/ingress/**, migrations/d1/** + syntax-check step for Worker and all coordinator sources) | keep green per head |
+| 25 | Local integration tests | VERIFIED (137 pass, composed stack/ingress/backup) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |
 | 28 | Deployment | PARTIAL (pure `buildDeploymentPlan` generator: ordered gated steps with exact per-environment approval phrase + per-step rollback, protected-resource and cross-environment names refused, target-account pinned; live deployment NOT IMPLEMENTED) L2(code) | explicit approval |

@@ -290,6 +290,7 @@ test("revoked worker cannot claim leases", () => {
   mkTask(l);
   l.validateAndAuthorize("t1", T);
   assert.equal(l.revokeWorker("w-bad", T + 1).ok, true);
+  assert.equal(l.auditEvents("worker.revoke").length, 1); // revocation is audited with the CAS
   assert.equal(l.acquireLease("t1", "w-bad", "L", 60_000, T + 2).ok, false);
   l.close();
 });
