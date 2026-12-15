@@ -11,6 +11,7 @@ import {
   createHermesDispatcher,
   parseHermesVersion,
   verifyHermesRuntime,
+  hermesChildEnv,
 } from "../src/hermes-adapter.mjs";
 import { Ledger } from "../src/ledger.mjs";
 
@@ -250,6 +251,32 @@ test("hermes dispatcher: sensitive ops require consumed approval; replay denied 
   assert.equal(replay.outcome, "policy_denied");
   assert.equal(replay.stage, "approval");
   assert.equal(calls.length, 1);
+});
+
+test("hermes runner env: only allow-listed names reach the child (coordinator secrets never inherited)", async () => {
+  const source = { PATH: "/usr/bin", HOME: "/home/o", INGRESS_TOKEN: "do-not-leak", COORD_SECRET_KEY: "do-not-leak-2", NORMAL_VAR: "x" };
+  const env = hermesChildEnv(source);
+  assert.equal(env.PATH, "/usr/bin");
+  assert.equal(env.HOME, "/home/o");
+  assert.equal(env.INGRESS_TOKEN, undefined);
+  assert.equal(env.COORD_SECRET_KEY, undefined);
+  assert.equal(env.NORMAL_VAR, undefined);
+
+  process.env.HERMES_TEST_LEAK = "leak-me-not";
+  try {
+    const child = new FakeChild();
+    const calls = [];
+    const promise = fakeRunner(child, calls).run(buildHermesInvocation(validInput));
+    child.stdout.emit("data", Buffer.from('{"type":"result"}\n'));
+    child.emit("exit", 0);
+    await promise;
+    assert.equal(calls[0].opts.env.HERMES_TEST_LEAK, undefined);
+    assert.equal(typeof calls[0].opts.env.PATH, "string");
+  } finally {
+    delete process.env.HERMES_TEST_LEAK;
+  }
+  assert.throws(() => createHermesRunner({ envAllowlist: ["not a name"] }), /envAllowlist/);
+  assert.throws(() => createHermesRunner({ envAllowlist: "PATH" }), /envAllowlist/);
 });
 
 test("hermes runner: hand-built invocations with forbidden flags or no safe-mode refused", async () => {

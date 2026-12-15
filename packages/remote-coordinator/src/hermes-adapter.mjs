@@ -182,14 +182,35 @@ function assertRunnerInvocation(invocation) {
  * run(invocation, { signal, timeoutMs }) -> redacted result record.
  * timeoutMs is a test/ops override bounded by the invocation run-budget.
  */
+export const HERMES_ENV_ALLOWLIST = ["PATH", "HOME", "LANG", "LC_ALL", "TERM", "TZ", "TMPDIR", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME"];
+
+/**
+ * Build the child Hermes environment from an explicit allow-list. The
+ * coordinator's full environment is NEVER inherited: secrets present in
+ * the coordinator process env (tokens, keys) must not flow into Hermes or
+ * its tool subprocesses. Hermes authentication stays in Hermes' own
+ * config / external secret sources — never copied via env either.
+ */
+export function hermesChildEnv(sourceEnv = process.env, allowlist = HERMES_ENV_ALLOWLIST) {
+  const env = {};
+  for (const name of allowlist) {
+    if (typeof sourceEnv?.[name] === "string") env[name] = sourceEnv[name];
+  }
+  return env;
+}
+
 export function createHermesRunner({
   spawnImpl = spawn,
   binary = HERMES_BINARY,
   killGraceMs = 5_000,
   maxOutputBytes = HERMES_MAX_OUTPUT_BYTES,
+  envAllowlist = HERMES_ENV_ALLOWLIST,
 } = {}) {
   if (!Number.isFinite(killGraceMs) || killGraceMs < 0) throw new TypeError("killGraceMs must be a finite non-negative number");
   if (!Number.isInteger(maxOutputBytes) || maxOutputBytes <= 0) throw new TypeError("maxOutputBytes must be a positive integer");
+  if (!Array.isArray(envAllowlist) || !envAllowlist.every((n) => typeof n === "string" && /^[A-Z][A-Z0-9_]*$/.test(n))) {
+    throw new TypeError("envAllowlist must be an array of environment variable names");
+  }
 
   async function run(invocation, { signal, timeoutMs } = {}) {
     assertRunnerInvocation(invocation);
@@ -199,7 +220,7 @@ export function createHermesRunner({
       throw new TypeError("timeoutMs must be positive and within the invocation run-budget");
     }
     const startedAt = Date.now();
-    const child = spawnImpl(binary, invocation.args, { shell: false, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawnImpl(binary, invocation.args, { shell: false, stdio: ["ignore", "pipe", "pipe"], env: hermesChildEnv(process.env, envAllowlist) });
 
     let stdout = "";
     let stderr = "";
