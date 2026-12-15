@@ -1,0 +1,160 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomBytes } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { handleRequest } from "../../../workers/ingress/src/index.js";
+import { backupToR2, restoreFromR2 } from "../src/adapters/backup-remote.mjs";
+import { Ledger } from "../src/ledger.mjs";
+
+const BIN = join(dirname(fileURLToPath(import.meta.url)), "..", "bin", "remote-coordinator.mjs");
+const runCli = (args, env = {}) => spawnSync(process.execPath, [BIN, ...args], { encoding: "utf8", env: { ...process.env, ...env } });
+
+// ---------- Cloudflare Worker (Phase B1 code; tests use injected fetch) ----------
+test("worker: /healthz open; missing/wrong token 401; authorized proxied with security headers", async () => {
+  const env = { INGRESS_TOKEN: "worker-token", ORIGIN_URL: "https://origin.internal" };
+  const fakeFetch = async (url, init) => {
+    assert.match(String(url), /^https:\/\/origin\.internal\/api\/info/);
+    return new Response(JSON.stringify({ from: "origin", method: init.method }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const health = await handleRequest(new Request("https://ing.example/healthz"), env, fakeFetch);
+  assert.equal(health.status, 200);
+
+  const noauth = await handleRequest(new Request("https://ing.example/api/info"), env, fakeFetch);
+  assert.equal(noauth.status, 401);
+
+  const wrong = await handleRequest(new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer nope" } }), env, fakeFetch);
+  assert.equal(wrong.status, 401);
+
+  const ok = await handleRequest(new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer worker-token" } }), env, fakeFetch);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("strict-transport-security")?.includes("max-age"), true);
+  assert.equal(ok.headers.get("x-content-type-options"), "nosniff");
+  assert.deepEqual(await ok.json(), { from: "origin", method: "GET" });
+});
+
+test("worker: missing origin config fails closed (500), upstream outage maps to 502", async () => {
+  const noOrigin = await handleRequest(
+    new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer t" } }),
+    { INGRESS_TOKEN: "t" },
+    async () => new Response("x"),
+  );
+  assert.equal(noOrigin.status, 500);
+
+  const down = await handleRequest(
+    new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer t" } }),
+    { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal" },
+    async () => { throw new Error("connect failed"); },
+  );
+  assert.equal(down.status, 502);
+});
+
+// ---------- R2 backup wiring (fake R2 double; L2 only) ----------
+function fakeR2() {
+  const store = new Map();
+  return {
+    store,
+    async putObject(key, bytes) { store.set(key, Buffer.from(bytes)); return { ok: true, key, size: bytes.length }; },
+    async getObject(key) { return store.has(key) ? Buffer.from(store.get(key)) : null; },
+    async headObject(key) { return store.has(key) ? { size: store.get(key).length, etag: "x" } : null; },
+    async deleteObject(key) { store.delete(key); return { ok: true }; },
+  };
+}
+
+test("backupToR2/restoreFromR2: ciphertext-only roundtrip with integrity verification", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "r2bk-"));
+  try {
+    const src = join(dir, "ledger.db");
+    const l = new Ledger(src);
+    l.enrollWorker({ workerId: "w1", providerId: "node-a", kind: "primary", arch: "arm64", now: 1700000600000 });
+    l.recordQuota("p", "cpu", 7, 100, 1700000600000);
+    l.close();
+
+    const r2 = fakeR2();
+    const key = randomBytes(32);
+    const manifest = await backupToR2({
+      sourceDbPath: src, workDir: dir, key, r2,
+      snapshotId: "snap-r2-1", writerWorkerId: "w1", fencingEpoch: 0, now: 1700000600000,
+    });
+    assert.equal(manifest.objectKey, "backups/snap-r2-1.enc.json");
+    const stored = r2.store.get(manifest.objectKey);
+    assert.ok(stored);
+    // plaintext SQLite header must NOT appear in stored ciphertext payload
+    assert.equal(stored.includes("SQLite format 3"), false);
+
+    const target = join(dir, "restored.db");
+    const res = await restoreFromR2({ r2, manifest, key, targetDbPath: target });
+    assert.equal(res.restoreVerified, true);
+    const db = new DatabaseSync(target, { readOnly: true });
+    assert.equal(db.prepare("SELECT used FROM quota_records WHERE provider_id='p'").get().used, 7);
+    db.close();
+
+    // wrong key refused
+    await assert.rejects(() => restoreFromR2({ r2, manifest, key: randomBytes(32), targetDbPath: join(dir, "bad.db") }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------- CLI ----------
+test("CLI: --help exits 0 with usage; unknown command exits 3", () => {
+  const h = runCli(["--help"]);
+  assert.equal(h.status, 0);
+  assert.match(h.stdout, /init-db/);
+  const u = runCli(["bogus"]);
+  assert.equal(u.status, 3);
+});
+
+test("CLI: init-db + backup + restore roundtrip with env-supplied key", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cli-"));
+  try {
+    const keyB64 = randomBytes(32).toString("base64");
+    const env = { COORD_KEY: keyB64 };
+    const dbPath = join(dir, "ledger.db");
+    let r = runCli(["init-db", dbPath], env);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).ok, true);
+    assert.equal(existsSync(dbPath), true);
+
+    const payload = join(dir, "snap.enc.json");
+    r = runCli(["backup", dbPath, payload, "--key-env", "COORD_KEY"], env);
+    assert.equal(r.status, 0, r.stderr);
+    const manifest = JSON.parse(r.stdout).manifest;
+    writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest));
+
+    const target = join(dir, "restored.db");
+    r = runCli(["restore", payload, target, "--key-env", "COORD_KEY", "--manifest", join(dir, "manifest.json")], env);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).restoreVerified, true);
+    const db = new DatabaseSync(target, { readOnly: true });
+    db.prepare("SELECT epoch FROM writer_epoch WHERE id=1").get();
+    db.close();
+
+    // missing secret env refused (exit 3), value never printed
+    r = runCli(["backup", dbPath, join(dir, "x.json"), "--key-env", "COORD_KEY"], {});
+    assert.equal(r.status, 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("CLI: serve refuses launch with missing/Android binary (preflight fail-closed, exit 2)", () => {
+  const r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--token-env", "COORD_TOKEN"], {
+    COORD_TOKEN: randomBytes(32).toString("base64"),
+  });
+  assert.equal(r.status, 2);
+  const j = JSON.parse(r.stdout);
+  assert.equal(j.ok, false);
+  assert.match(JSON.stringify(j), /preflight|binary/);
+  assert.equal(r.stdout.includes("COORD_TOKEN"), false);
+});
+
+test("CLI: quota command prints threshold state", () => {
+  const r = runCli(["quota", "--used", "90", "--limit", "100"]);
+  assert.equal(r.status, 0);
+  assert.equal(JSON.parse(r.stdout).state, "CRITICAL");
+});
