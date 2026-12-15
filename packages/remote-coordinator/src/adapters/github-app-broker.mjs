@@ -9,7 +9,7 @@
 // returned to the caller only and must never be logged (see redactSecrets).
 
 import { createSign, createVerify } from "node:crypto";
-import { validateTokenRequest, approvalFromRecord, redactSecrets } from "../broker.mjs";
+import { validateTokenRequest, approvalFromRecord, redactSecrets, resolveTokenPermissions } from "../broker.mjs";
 import { classifyFailure } from "../monitor.mjs";
 
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
@@ -61,6 +61,11 @@ export function createGitHubAppBroker({
 } = {}) {
   if (!appId) throw new TypeError("appId required");
   if (!privateKey) throw new TypeError("privateKey required (inject via secret store; never commit)");
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("broker timeoutMs must be a positive number");
+  let parsedApiBase;
+  try { parsedApiBase = new URL(apiBase); } catch { throw new TypeError("broker apiBase must be a valid URL"); }
+  const isLoopbackApiBase = ["localhost", "127.0.0.1", "::1"].includes(parsedApiBase.hostname);
+  if (parsedApiBase.protocol !== "https:" && !isLoopbackApiBase) throw new TypeError("broker apiBase must use HTTPS (JWT must not traverse plaintext)");
   // Audit 6.2: authorization is read from the server-side ledger and consumed
   // atomically there. Caller-supplied approval/scope/consumed booleans are
   // never accepted as proof.
@@ -97,19 +102,28 @@ export function createGitHubAppBroker({
       if (repositoryIds != null && !(Array.isArray(repositoryIds) && repositoryIds.length === 1 && repositoryIds[0] === scope.repositoryId)) {
         throw new BrokerError("broker policy denied token mint: repository-ids-mismatch", { kind: "AUTH" });
       }
+      // Permissions are server-derived by approved operation. A caller may
+      // narrow them, but any excess/unknown permission is denied BEFORE
+      // consumption so a caller mistake does not burn the approval.
+      const permissionVerdict = resolveTokenPermissions(request.operation, permissions);
+      if (!permissionVerdict.ok) {
+        throw new BrokerError(`broker policy denied token mint: ${permissionVerdict.reason}`, { kind: "AUTH" });
+      }
+      if (!installationId) throw new TypeError("installationId required");
+      // Prove local signing works before consuming the one-time approval.
+      const { jwt } = createAppJwt({ appId, privateKey, now: nowFn() });
       const used = await ledger.consumeApproval(approvalId, now);
       if (!used?.ok) {
         throw new BrokerError("broker policy denied token mint: approval-already-consumed", { kind: "AUTH" });
       }
-      if (!installationId) throw new TypeError("installationId required");
-      const { jwt } = createAppJwt({ appId, privateKey, now: nowFn() });
-      const body = { permissions, repository_ids: [scope.repositoryId] };
+      const effectivePermissions = permissionVerdict.permissions;
+      const body = { permissions: effectivePermissions, repository_ids: [scope.repositoryId] };
 
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       let res;
       try {
-        res = await fetchImpl(`${apiBase}/app/installations/${installationId}/access_tokens`, {
+        res = await fetchImpl(`${String(apiBase).replace(/\/$/, "")}/app/installations/${installationId}/access_tokens`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${jwt}`,
@@ -126,8 +140,12 @@ export function createGitHubAppBroker({
           kind: e?.name === "AbortError" ? "NETWORK" : classifyFailure(e), cause: e,
         });
       }
-      clearTimeout(timer);
-      const data = await res.json().catch(() => null);
+      let data;
+      try {
+        data = await res.json().catch(() => null);
+      } finally {
+        clearTimeout(timer);
+      }
       if (!res.ok || !data?.token) {
         const msg = redactSecrets(data?.message ?? `GitHub token exchange failed: HTTP ${res.status}`);
         throw new BrokerError(msg, { kind: classifyFailure(new Error(msg)), status: res.status });
@@ -136,7 +154,7 @@ export function createGitHubAppBroker({
       return {
         token: data.token,
         expiresAt: data.expires_at ?? null,
-        permissions: data.permissions ?? permissions,
+        permissions: data.permissions ?? effectivePermissions,
         repositorySelection: data.repository_selection ?? null,
         installationId,
       };

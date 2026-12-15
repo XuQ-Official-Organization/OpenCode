@@ -35,14 +35,18 @@ binary exists and reports the pinned version. Android binaries always refuse.
 5. Restore safety: `restoreSnapshot` refuses while the daemon child is
    RUNNING/STARTING or STOPPING-unconfirmed (possible live writer), publishes
    via temp+rename (a failed restore leaves the existing DB byte-identical),
-   and requires explicit `force` to overwrite. Scheduler/lease quota guard:
-   new leases are refused for providers with recorded CRITICAL+ quota.
+   and requires explicit `force` to overwrite. Backup payload creation and
+   `restoreFromR2`/CLI restore use the same temp+rename publication.
+   Scheduler/lease quota guard: new leases are refused for providers with
+   recorded CRITICAL+ quota.
 
 ## 3. Ingress & tunnel **[setup GATED G3]**
 - Node side: daemon binds loopback only (`opencode serve --hostname 127.0.0.1`
   via supervisor). Public side: authenticated ingress (`ingress-server.mjs`,
-  bearer + rate-limit + optional TLS) or Cloudflare Worker (`workers/ingress`)
-  in front of a tunnel origin.
+  bearer/basic + rate-limit + optional TLS; upstream host must be loopback;
+  HTTP responses stream rather than buffer, WebSocket upgrade bytes are
+  preserved) or Cloudflare Worker (`workers/ingress`) in front of a tunnel
+  origin.
 - Tunnel: generate config with `buildCloudflaredConfig` (loopback origin
   enforced); user runs `cloudflared tunnel route dns` (their account). Tunnel
   hostname is **not** authentication — Worker/ingress bearer still required.
@@ -80,7 +84,10 @@ Account: `auxqent@gmail.com` (user-owned/confirmed). Scoped token only.
   scrub the log. Rotation procedure: generate new secret in store -> restart
   daemon with new env -> verify Android pairing -> revoke old -> scrub logs.
 - Sensitive ops (push/PR/merge/release/deploy/prod-data/secrets/paid-AI/MCP)
-  require ledger-recorded, one-time, scope-bound approval. Audit is metadata-only.
+  require ledger-recorded, one-time, scope-bound approval. GitHub token
+  permissions are server-derived by approved operation (`resolveTokenPermissions`);
+  callers may only narrow them and excess requests are denied before the
+  approval is consumed. Audit is metadata-only.
   Separation of duties: the requester may never approve their own request
   (enforced at ledger decision time in both ledgers and again at broker
   validation; rejections are audited). Self-rejection (withdrawing your own

@@ -12,6 +12,8 @@ import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { connect as netConnect } from "node:net";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 
 function tokenEquals(provided, expected) {
   if (typeof provided !== "string" || typeof expected !== "string" || provided.length === 0) return false;
@@ -26,7 +28,17 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
   // HTTP to the loopback daemon. Without tls the server is plain HTTP and
   // MUST sit behind a tunnel/TLS terminator (validateEndpointConfig enforces
   // https/wss at the endpoint level) — tests use both modes explicitly.
-  if (!Number.isInteger(upstreamPort) || upstreamPort < 1) throw new TypeError("upstreamPort required");
+  if (!Number.isInteger(upstreamPort) || upstreamPort < 1 || upstreamPort > 65_535) throw new TypeError("upstreamPort required");
+  // The daemon is a loopback-only upstream by architecture. Refuse a
+  // non-loopback upstream host at construction rather than silently
+  // proxying credentials/bodies to an arbitrary internal/public service.
+  const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+  if (!LOOPBACK_HOSTS.has(upstreamHost)) throw new TypeError("upstreamHost must be loopback (127.0.0.1, localhost, or ::1)");
+  const upstreamHostForUrl = upstreamHost === "::1" ? "[::1]" : upstreamHost;
+  if (!Number.isInteger(maxBodyBytes) || maxBodyBytes <= 0) throw new TypeError("maxBodyBytes must be a positive integer");
+  if (!rateLimit || !Number.isFinite(rateLimit.max) || rateLimit.max <= 0 || !Number.isFinite(rateLimit.windowMs) || rateLimit.windowMs <= 0) {
+    throw new TypeError("rateLimit.max and rateLimit.windowMs must be positive numbers");
+  }
   // Audit 6.5: official clients use pairing/Basic auth; coordinators use Bearer.
   // At least one credential must be configured; both are compared in constant time.
   if ((!authToken || typeof authToken !== "string") && (!basicPassword || typeof basicPassword !== "string")) {
@@ -43,8 +55,9 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
 
   function authorized(req) {
     const h = req.headers.authorization ?? "";
-    if (h.startsWith("Bearer ") && authToken) return tokenEquals(h.slice(7), authToken);
-    if (h.startsWith("Basic ") && basicPassword) {
+    const scheme = h.toLowerCase();
+    if (scheme.startsWith("bearer ") && authToken) return tokenEquals(h.slice(7), authToken);
+    if (scheme.startsWith("basic ") && basicPassword) {
       let decoded = "";
       try { decoded = Buffer.from(h.slice(6), "base64").toString("utf8"); } catch { return false; }
       const idx = decoded.indexOf(":");
@@ -89,37 +102,74 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       chunks.push(c);
     }
     const body = chunks.length ? Buffer.concat(chunks) : undefined;
+    let up;
     try {
-      const up = await fetchImpl(`http://${upstreamHost}:${upstreamPort}${url.pathname}${url.search}`, {
+      up = await fetchImpl(`http://${upstreamHostForUrl}:${upstreamPort}${url.pathname}${url.search}`, {
         method: req.method,
         headers: { "content-type": req.headers["content-type"] ?? "application/json" },
         body: ["GET", "HEAD"].includes(req.method) ? undefined : body,
       });
-      const text = Buffer.from(await up.arrayBuffer());
-      res.writeHead(up.status, { "Content-Type": up.headers.get("content-type") ?? "application/octet-stream" });
-      res.end(text);
-    } catch (e) {
+    } catch {
       res.writeHead(502, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: "upstream_unavailable", detail: String(e?.message ?? e) }));
+      return res.end(JSON.stringify({ error: "upstream_unavailable" }));
+    }
+    // Stream the upstream response instead of buffering it whole: SSE and
+    // other long-lived/chunked daemon responses must reach the client as
+    // they are produced, not after the daemon finishes.
+    const respHeaders = {
+      "Content-Type": up.headers?.get?.("content-type") ?? "application/octet-stream",
+    };
+    const cacheControl = up.headers?.get?.("cache-control");
+    if (cacheControl) respHeaders["Cache-Control"] = cacheControl;
+    try {
+      if (up.body && typeof up.body.getReader === "function") {
+        res.writeHead(up.status, respHeaders);
+        await pipeline(Readable.fromWeb(up.body), res);
+      } else if (up.body && typeof up.body.pipe === "function") {
+        res.writeHead(up.status, respHeaders);
+        await pipeline(up.body, res);
+      } else if (typeof up.arrayBuffer === "function") {
+        const text = Buffer.from(await up.arrayBuffer());
+        res.writeHead(up.status, respHeaders);
+        res.end(text);
+      } else {
+        res.writeHead(up.status, respHeaders);
+        res.end();
+      }
+    } catch (e) {
+      if (!res.headersSent) {
+        res.writeHead(502, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "upstream_unavailable" }));
+      } else {
+        res.destroy(e);
+      }
     }
   };
 
   const server = tls ? createHttpsServer({ key: tls.key, cert: tls.cert }, requestHandler) : createServer(requestHandler);
 
   // WebSocket upgrade: auth first, then raw pipe to upstream (no HTTP parsing).
-  server.on("upgrade", (req, socket) => {
+  server.on("upgrade", (req, socket, head) => {
+    if (rateLimited(req.socket.remoteAddress ?? "unknown")) {
+      socket.write("HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\n\r\n");
+      socket.destroy();
+      return;
+    }
     if (!authorized(req)) {
       socket.write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
       socket.destroy();
       return;
     }
     const upstream = netConnect(upstreamPort, upstreamHost, () => {
-      const head = Buffer.from(
+      const requestHead = Buffer.from(
         `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n` +
         Object.entries(req.headers).map(([k, v]) => `${k}: ${v}`).join("\r\n") +
         "\r\n\r\n",
       );
-      upstream.write(head);
+      upstream.write(requestHead);
+      // Bytes already read past the HTTP upgrade headers belong to the
+      // tunnelled protocol stream; dropping them corrupts the session.
+      if (head?.length) upstream.write(head);
       socket.pipe(upstream);
       upstream.pipe(socket);
     });

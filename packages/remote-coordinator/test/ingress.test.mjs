@@ -68,6 +68,42 @@ test("ingress: /healthz open, API requires bearer auth, authorized request proxi
   }
 });
 
+test("ingress: streamed upstream response reaches client before upstream completes (SSE)", async () => {
+  let release;
+  const upstream = createServer((req, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+    res.write("data: first\n\n");
+    new Promise((resolve) => { release = resolve; }).then(() => res.end("data: second\n\n"));
+  });
+  await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
+  const ing = createIngressServer({ upstreamPort: upstream.address().port, authToken: "test-token-123" });
+  const port = await ing.listen(0);
+  let reader;
+  try {
+    const resp = await fetch(`http://127.0.0.1:${port}/events`, { headers: { Authorization: "bearer test-token-123" } });
+    assert.equal(resp.status, 200);
+    reader = resp.body.getReader();
+    const first = await Promise.race([
+      reader.read(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("first streamed chunk did not arrive before upstream completion")), 2_000)),
+    ]);
+    assert.match(new TextDecoder().decode(first.value), /first/);
+    release();
+    let rest = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      rest += new TextDecoder().decode(value);
+    }
+    assert.match(rest, /second/);
+  } finally {
+    try { release?.(); } catch { /* ignore */ }
+    try { reader?.cancel(); } catch { /* ignore */ }
+    await ing.close();
+    upstream.close();
+  }
+});
+
 test("ingress: websocket upgrade without auth is rejected with 401 at socket level", async () => {
   const up = await startStubUpstream();
   const ing = createIngressServer({ upstreamPort: up.port, authToken: "test-token-123" });
@@ -95,4 +131,8 @@ test("ingress: websocket upgrade without auth is rejected with 401 at socket lev
 test("ingress: construction requires upstream port and token (fail closed)", () => {
   assert.throws(() => createIngressServer({ authToken: "x" }), TypeError);
   assert.throws(() => createIngressServer({ upstreamPort: 4096 }), TypeError);
+  assert.throws(() => createIngressServer({ upstreamPort: 70_000, authToken: "x" }), TypeError);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, upstreamHost: "203.0.113.1", authToken: "x" }), TypeError);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", maxBodyBytes: 0 }), TypeError);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", rateLimit: { max: Number.NaN, windowMs: 1000 } }), TypeError);
 });

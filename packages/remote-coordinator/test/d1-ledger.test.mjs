@@ -135,6 +135,17 @@ test("qualification: sleeping/serverless/ephemeral/too-small nodes rejected", ()
   assert.equal(evaluateNodeQualification(node({ account: undefined })).qualified, false);
 });
 
+test("qualification: strict-$0 forbidden/unknown free classes and non-assignable quota rejected", () => {
+  for (const freeClass of ["E", "G", "H", "I", "Z", undefined]) {
+    assert.equal(evaluateNodeQualification(node({ freeClass })).qualified, false, String(freeClass));
+  }
+  assert.equal(evaluateNodeQualification(node({ freeClass: "G" })).failures.some((f) => f.includes("strict-$0")), true);
+  for (const quotaState of ["CRITICAL", "EXHAUSTED", "UNAVAILABLE", "bogus"]) {
+    assert.equal(evaluateNodeQualification(node({ quotaState })).qualified, false, quotaState);
+  }
+  assert.equal(evaluateNodeQualification(node({ quotaState: "WARNING" })).qualified, true);
+});
+
 test("writer roles additionally require persistenceVerified (restore-tested lineage)", () => {
   assert.equal(canServeRole(node(), "primary").ok, true);
   const unverified = canServeRole(node({ persistenceVerified: false }), "primary");

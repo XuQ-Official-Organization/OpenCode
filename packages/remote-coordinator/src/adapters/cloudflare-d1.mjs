@@ -22,7 +22,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export function createD1Adapter({ accountId, databaseId, apiToken, fetchImpl = fetch, timeoutMs = 15_000, baseUrl = "https://api.cloudflare.com/client/v4" } = {}) {
   if (!accountId || !databaseId) throw new TypeError("D1 adapter requires accountId and databaseId");
   if (!apiToken) throw new TypeError("D1 adapter requires apiToken (inject via secret store; never hardcode)");
-  const url = `${baseUrl}/accounts/${accountId}/d1/database/${databaseId}/query`;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("D1 adapter timeoutMs must be a positive number");
+  let parsedBaseUrl;
+  try { parsedBaseUrl = new URL(baseUrl); } catch { throw new TypeError("D1 adapter baseUrl must be a valid URL"); }
+  const isLoopbackBase = ["localhost", "127.0.0.1", "::1"].includes(parsedBaseUrl.hostname);
+  if (parsedBaseUrl.protocol !== "https:" && !isLoopbackBase) throw new TypeError("D1 adapter baseUrl must use HTTPS (bearer token must not traverse plaintext)");
+  const url = `${String(baseUrl).replace(/\/$/, "")}/accounts/${accountId}/d1/database/${databaseId}/query`;
 
   async function request(payload, { idempotent = false, retries = 2, retryDelayMs = 250 } = {}) {
     let lastErr;
@@ -39,8 +44,10 @@ export function createD1Adapter({ accountId, databaseId, apiToken, fetchImpl = f
           body: JSON.stringify(payload),
           signal: ctrl.signal,
         });
-        clearTimeout(timer);
+        // Keep the timeout armed while the response body is read: headers
+        // arriving on time must not let a stalled body hang indefinitely.
         const body = await res.json().catch(() => null);
+        clearTimeout(timer);
         if (!res.ok || body?.success === false) {
           const msg = body?.errors?.[0]?.message ?? `D1 HTTP ${res.status}`;
           throw new D1AdapterError(msg, { kind: classifyFailure(new Error(msg)), status: res.status });

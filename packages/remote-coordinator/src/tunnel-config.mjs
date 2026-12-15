@@ -7,6 +7,8 @@
 // 8080 (loopback) <- tunnel. The tunnel targets the INGRESS, never the daemon.
 
 const LOOPBACK_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/.*)?$/;
+const HOSTNAME_RE = /^(?:\*\.)?(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
+const TUNNEL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 export const INGRESS_PORT = 8080;
 export const DAEMON_PORT = 4096;
 export const DEFAULT_TUNNEL_ORIGIN = `http://127.0.0.1:${INGRESS_PORT}`;
@@ -14,7 +16,14 @@ export const DEFAULT_TUNNEL_ORIGIN = `http://127.0.0.1:${INGRESS_PORT}`;
 export function buildCloudflaredConfig({ tunnelId, hostname, originUrl = DEFAULT_TUNNEL_ORIGIN, credentialsFile = "/etc/cloudflared/credentials.json" } = {}) {
   const errors = [];
   if (!hostname || typeof hostname !== "string") errors.push("hostname required");
-  if (!LOOPBACK_ORIGIN.test(originUrl ?? "")) errors.push(`origin must be loopback (got ${originUrl}) — public daemon bind refused`);
+  else if (!HOSTNAME_RE.test(hostname)) errors.push(`invalid hostname: ${hostname} — refusing to interpolate into tunnel YAML`);
+  if (tunnelId != null && (typeof tunnelId !== "string" || !TUNNEL_ID_RE.test(tunnelId))) {
+    errors.push(`invalid tunnelId: ${tunnelId} — refusing to interpolate into tunnel YAML`);
+  }
+  if (!credentialsFile || typeof credentialsFile !== "string" || /[\0\r\n]/.test(credentialsFile)) {
+    errors.push("credentialsFile must be a single-line path");
+  }
+  if (!LOOPBACK_ORIGIN.test(originUrl ?? "") || /[\s\0]/.test(originUrl ?? "")) errors.push(`origin must be loopback (got ${originUrl}) — public daemon bind refused`);
   // Refuse direct-to-daemon tunnel targets (auth bypass).
   try {
     const u = new URL(originUrl);

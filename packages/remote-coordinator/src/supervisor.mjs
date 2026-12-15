@@ -35,7 +35,11 @@ export function preflight(plan, { binaryExists = existsSync, runVersion } = {}) 
   } catch (e) {
     return { ok: false, reason: "version-probe-failed", detail: String(e?.message ?? e) };
   }
-  if (!reported.includes(plan.version)) {
+  // Match the pinned version as a standalone version token, not as a
+  // substring: "12.5.1" and "2.5.10" must not satisfy an expected "2.5.1".
+  const escapedVersion = String(plan.version).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const versionPattern = new RegExp(`(?<![0-9.])v?${escapedVersion}(?![0-9]|\\.[0-9])`);
+  if (!versionPattern.test(reported)) {
     return { ok: false, reason: "version-mismatch", expected: plan.version, reported };
   }
   // Trusted artifact identity: when a pin is supplied, the binary bytes must match.
@@ -80,6 +84,9 @@ function requireDefaultSpawn() {
  */
 async function terminateChild(c, graceMs) {
   if (!c) return { forced: false, exitObserved: true };
+  // A real ChildProcess that already exited exposes exitCode/signalCode even
+  // if its "exit" event fired before this listener was registered.
+  if (c.exitCode != null || c.signalCode != null) return { forced: false, exitObserved: true };
   const observable = typeof c.once === "function" || typeof c.on === "function";
   // Register the exit listener BEFORE signaling: a cooperative child may
   // exit synchronously inside kill(), and the event must not be missed.
@@ -122,6 +129,8 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
   let stopInFlight = null;
   const events = [];
   const record = (event, detail = {}) => events.push({ event, at: Date.now(), ...detail });
+  const probeHost = plan?.hostname === "::1" ? "[::1]" : (plan?.hostname || "127.0.0.1");
+  const probeUrl = `http://${probeHost}:${plan?.port}/api/info`;
 
   return {
     get state() { return state; },
@@ -176,7 +185,7 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
       while (Date.now() <= deadline) {
         if (state === "CRASHED") return { ready: false, reason: "process-crashed" };
         try {
-          const r = await healthProbe(`http://127.0.0.1:${plan.port}/api/info`);
+          const r = await healthProbe(probeUrl);
           if (r?.ok === true) {
             state = "RUNNING";
             ready = true;
@@ -211,7 +220,7 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
       if (state !== "RUNNING") return { healthy: false, reason: `state:${state}` };
       if (typeof healthProbe !== "function") return { healthy: false, reason: "no-health-probe-configured" };
       try {
-        const r = await healthProbe(`http://127.0.0.1:${plan.port}/api/info`);
+        const r = await healthProbe(probeUrl);
         return { healthy: r?.ok === true, status: r?.status ?? null };
       } catch (e) {
         return { healthy: false, reason: String(e?.message ?? e) };

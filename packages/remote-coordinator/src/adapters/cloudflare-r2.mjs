@@ -54,25 +54,28 @@ export function createR2Adapter({ accountId, bucket, accessKeyId, secretAccessKe
   if (!accountId || !bucket || !accessKeyId || !secretAccessKey) {
     throw new TypeError("R2 adapter requires accountId, bucket, accessKeyId, secretAccessKey (inject via secret store)");
   }
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("R2 adapter timeoutMs must be a positive number");
   const keyUrl = (key) => `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key.split("/").map(encodeURIComponent).join("/")}`;
 
-  async function send(method, key, body = Buffer.alloc(0)) {
+  async function send(method, key, body = Buffer.alloc(0), consume = null) {
     const url = keyUrl(key);
     const { headers } = signR2Request({ method, url, body, accessKeyId, secretAccessKey });
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetchImpl(url, { method, headers, body: method === "GET" || method === "HEAD" ? undefined : body, signal: ctrl.signal });
-      clearTimeout(timer);
       if (!res.ok && res.status !== 404) {
         const text = await res.text().catch(() => "");
         throw new R2AdapterError(`R2 ${method} ${key} failed: HTTP ${res.status} ${text.slice(0, 200)}`, { status: res.status });
       }
-      return res;
+      // Bodies are consumed (when requested) while the timeout is still
+      // armed, so a stalled download fails instead of hanging forever.
+      return consume ? await consume(res) : res;
     } catch (e) {
-      clearTimeout(timer);
       if (e instanceof R2AdapterError) throw e;
       throw new R2AdapterError(`R2 ${method} ${key} network error: ${e?.message ?? e}`);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -88,9 +91,10 @@ export function createR2Adapter({ accountId, bucket, accessKeyId, secretAccessKe
     },
 
     async getObject(key) {
-      const res = await send("GET", key);
-      if (res.status === 404) return null;
-      return Buffer.from(await res.arrayBuffer());
+      return send("GET", key, Buffer.alloc(0), async (res) => {
+        if (res.status === 404) return null;
+        return Buffer.from(await res.arrayBuffer());
+      });
     },
 
     async headObject(key) {

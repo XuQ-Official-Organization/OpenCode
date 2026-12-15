@@ -5,7 +5,7 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
-import { readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, renameSync, rmSync } from "node:fs";
 
 export function sha256Hex(buf) {
   return createHash("sha256").update(buf).digest("hex");
@@ -52,11 +52,15 @@ export function decryptBytes({ iv, tag, ciphertext }, key) {
  */
 export function createEncryptedBackup(sourceDbPath, payloadPath, key, { snapshotId, writerWorkerId, fencingEpoch, now }) {
   const snapTmp = payloadPath + ".snap.tmp";
+  const payloadTmp = payloadPath + ".enc.tmp";
   try {
     const snap = snapshotSqlite(sourceDbPath, snapTmp);
     const plain = readFileSync(snap.path);
     const enc = encryptBytes(plain, key);
-    writeFileSync(payloadPath, JSON.stringify(enc));
+    // Publish the ciphertext payload atomically: an interrupted backup can
+    // leave a temp file, never a torn payload at the manifest's path.
+    writeFileSync(payloadTmp, JSON.stringify(enc));
+    renameSync(payloadTmp, payloadPath);
     return {
       snapshotId, writerWorkerId, fencingEpoch,
       sha256: snap.sha256, size: snap.bytes,
@@ -66,6 +70,7 @@ export function createEncryptedBackup(sourceDbPath, payloadPath, key, { snapshot
   } finally {
     // Never leave plaintext snapshot residue behind, even on failure (§7 B4).
     rmSync(snapTmp, { force: true });
+    rmSync(payloadTmp, { force: true });
   }
 }
 

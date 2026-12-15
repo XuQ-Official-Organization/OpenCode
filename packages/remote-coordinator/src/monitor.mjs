@@ -24,7 +24,7 @@ export function deriveProviderStates(probes, now, ttlMs = DEFAULT_PROBE_TTL_MS) 
       continue;
     }
     let qs = "UNAVAILABLE"; // healthy probe without quota data is NOT assignable
-    if (p.quota && Number.isFinite(p.quota.used) && Number.isFinite(p.quota.limit) && p.quota.limit > 0) {
+    if (p.quota && Number.isFinite(p.quota.used) && p.quota.used >= 0 && Number.isFinite(p.quota.limit) && p.quota.limit > 0) {
       qs = quotaState(p.quota.used, p.quota.limit);
     }
     out.set(p.providerId, { healthy: true, quotaState: qs, probeAgeMs: age, source: "probe-ok" });

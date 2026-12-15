@@ -4,11 +4,16 @@
 // Keys never leave the coordinator: R2 only ever sees AES-GCM ciphertext.
 
 import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "../backup.mjs";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 
 /** Create encrypted backup locally, upload ciphertext, confirm size via HEAD. */
 export async function backupToR2({ sourceDbPath, workDir, key, r2, snapshotId, writerWorkerId, fencingEpoch, now }) {
   if (!r2 || typeof r2.putObject !== "function") throw new TypeError("backupToR2 requires an R2 adapter");
+  // snapshotId becomes both a local filename segment and an object-key
+  // segment; refuse separators/traversal before touching either store.
+  if (typeof snapshotId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(snapshotId) || snapshotId.includes("..")) {
+    throw new TypeError("snapshotId must be a safe single path segment");
+  }
   const payloadPath = `${workDir}/${snapshotId}.enc.json`;
   const manifest = createEncryptedBackup(sourceDbPath, payloadPath, key, { snapshotId, writerWorkerId, fencingEpoch, now });
   const objectKey = `backups/${snapshotId}.enc.json`;
@@ -29,7 +34,17 @@ export async function restoreFromR2({ r2, manifest, key, targetDbPath }) {
   const plain = decryptBytes(JSON.parse(bytes.toString("utf8")), key);
   if (sha256Hex(plain) !== manifest.sha256) throw new Error("restore integrity failure: sha256 mismatch");
   if (plain.length !== manifest.size) throw new Error("restore integrity failure: size mismatch");
-  writeFileSync(targetDbPath, plain);
+  // Atomic publish, parity with supervisor.restoreSnapshot: verification is
+  // complete in memory; write a temp sibling and rename so an interrupted
+  // restore can never leave a partial database at the target path.
+  const tmpPath = `${targetDbPath}.restore.tmp`;
+  try {
+    writeFileSync(tmpPath, plain);
+    renameSync(tmpPath, targetDbPath);
+  } catch (e) {
+    try { rmSync(tmpPath, { force: true }); } catch { /* ignore */ }
+    throw e;
+  }
   return { restoredPath: targetDbPath, sha256: manifest.sha256, bytes: plain.length, restoreVerified: true };
 }
 

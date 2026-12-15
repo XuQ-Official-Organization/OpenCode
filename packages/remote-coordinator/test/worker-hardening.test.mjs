@@ -145,3 +145,30 @@ test("worker: streamed undersize body forwarded byte-exact", async () => {
   assert.equal(res.status, 200);
   assert.equal(new TextDecoder().decode(seenBody), "hello stream");
 });
+
+test("worker: auth scheme is case-insensitive; malformed numeric limits fall back to secure defaults", async () => {
+  const env = { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal", MAX_BODY_BYTES: "not-a-number" };
+  const lower = await handleRequest(
+    new Request("https://ing.example/api/info", { headers: { Authorization: "bearer t" } }),
+    env, okFetch,
+  );
+  assert.equal(lower.status, 200);
+
+  // The invalid cap must not become unlimited (NaN comparisons): the
+  // 1 MiB default still rejects an oversize streamed body.
+  let hits = 0;
+  const countingFetch = async () => { hits++; return new Response("x", { status: 200 }); };
+  const chunk = new TextEncoder().encode("x".repeat(600_000));
+  const stream = new ReadableStream({
+    start(c) { c.enqueue(chunk); c.enqueue(chunk); c.close(); },
+  });
+  const req = new Request("https://ing.example/api/info", {
+    method: "POST",
+    headers: { Authorization: "Bearer t" },
+    body: stream,
+    duplex: "half",
+  });
+  const res = await handleRequest(req, env, countingFetch);
+  assert.equal(res.status, 413);
+  assert.equal(hits, 0);
+});

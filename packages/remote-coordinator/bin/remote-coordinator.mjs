@@ -8,7 +8,7 @@ import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from ".
 import { buildLaunchPlan, preflight, createSupervisor, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
 import { quotaState } from "../src/quota.mjs";
 import { spawn } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 
 const USAGE = `Usage: remote-coordinator <command> [options]
 Commands:
@@ -58,10 +58,12 @@ async function main() {
     const [dbPath, payloadPath] = [args[1], args[2]];
     if (!dbPath || !payloadPath) fail(3, { ok: false, reason: "backup requires <dbPath> <payloadPath>" });
     const key = secretKey(argValue(args, "--key-env"));
+    const fencingEpoch = Number(argValue(args, "--epoch") ?? 0);
+    if (!Number.isInteger(fencingEpoch) || fencingEpoch < 0) fail(3, { ok: false, reason: "--epoch must be a non-negative integer" });
     const manifest = createEncryptedBackup(dbPath, payloadPath, key, {
       snapshotId: `cli-${Date.now()}`,
       writerWorkerId: argValue(args, "--writer") ?? "cli",
-      fencingEpoch: Number(argValue(args, "--epoch") ?? 0),
+      fencingEpoch,
       now: Date.now(),
     });
     out({ ok: true, command: "backup", manifest });
@@ -77,7 +79,17 @@ async function main() {
     if (verifyRestore(payloadPath, key, manifest) !== true) fail(1, { ok: false, reason: "restore verification failed" });
     const plain = decryptBytes(JSON.parse(readFileSync(payloadPath, "utf8")), key);
     if (sha256Hex(plain) !== manifest.sha256) fail(1, { ok: false, reason: "sha256 mismatch" });
-    writeFileSync(targetPath, plain);
+    if (plain.length !== manifest.size) fail(1, { ok: false, reason: "size mismatch" });
+    // Atomic publish: verification finished in memory; a crash mid-write
+    // leaves the temp sibling, never a partial DB at the target path.
+    const tmpPath = `${targetPath}.restore.tmp`;
+    try {
+      writeFileSync(tmpPath, plain);
+      renameSync(tmpPath, targetPath);
+    } catch (e) {
+      try { rmSync(tmpPath, { force: true }); } catch { /* ignore */ }
+      throw e;
+    }
     out({ ok: true, command: "restore", restoredPath: targetPath, sha256: manifest.sha256, restoreVerified: true });
     return;
   }
@@ -85,6 +97,9 @@ async function main() {
   if (cmd === "quota") {
     const used = Number(argValue(args, "--used"));
     const limit = Number(argValue(args, "--limit"));
+    if (!Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) {
+      fail(3, { ok: false, reason: "quota requires --used >= 0 and --limit > 0" });
+    }
     out({ ok: true, state: quotaState(used, limit) });
     return;
   }
@@ -97,6 +112,31 @@ async function main() {
     // Bearer token must exist in env (value never printed); ingress enforces it.
     const ingressToken = tokenEnv ? process.env[tokenEnv] : undefined;
     if (!ingressToken) fail(3, { ok: false, reason: `serve requires --token-env NAME with ${tokenEnv ?? "<unset>"} set in env` });
+    // Validate/read ALL ingress configuration BEFORE starting the daemon:
+    // a config failure must never orphan a running child process.
+    const ingressPort = Number(argValue(args, "--ingress-port") ?? 8080);
+    if (!Number.isInteger(ingressPort) || ingressPort < 1 || ingressPort > 65_535) {
+      fail(3, { ok: false, reason: `serve requires --ingress-port 1..65535 (got ${argValue(args, "--ingress-port") ?? "8080"})` });
+    }
+    const tlsKeyPath = argValue(args, "--tls-key");
+    const tlsCertPath = argValue(args, "--tls-cert");
+    if (Boolean(tlsKeyPath) !== Boolean(tlsCertPath)) {
+      fail(3, { ok: false, reason: "serve requires --tls-key and --tls-cert together" });
+    }
+    const tls = tlsKeyPath && tlsCertPath
+      ? { key: readFileSync(tlsKeyPath), cert: readFileSync(tlsCertPath) }
+      : null;
+    const basicPasswordEnv = argValue(args, "--basic-password-env");
+    const basicUsernameEnv = argValue(args, "--basic-username-env");
+    if (basicPasswordEnv && !process.env[basicPasswordEnv]) {
+      fail(3, { ok: false, reason: `serve requires env var ${basicPasswordEnv} named by --basic-password-env to be set` });
+    }
+    if (basicUsernameEnv && !process.env[basicUsernameEnv]) {
+      fail(3, { ok: false, reason: `serve requires env var ${basicUsernameEnv} named by --basic-username-env to be set` });
+    }
+    if (basicUsernameEnv && !basicPasswordEnv) {
+      fail(3, { ok: false, reason: "serve requires --basic-password-env together with --basic-username-env" });
+    }
     const plan = buildLaunchPlan({ binaryPath: binary, port, expectedSha256: argValue(args, "--sha256") ?? null });
     if (!plan.ok) fail(2, { ok: false, reason: "invalid-plan", errors: plan.errors });
     const pre = preflight(plan);
@@ -112,27 +152,35 @@ async function main() {
     const started = sup.start();
     const ready = await sup.waitReady({ timeoutMs: 30_000 });
     if (!ready.ready) {
-      sup.stop();
+      await sup.stop();
       fail(2, { ok: false, reason: "daemon-not-ready", detail: ready.reason, pid: started.pid });
     }
     // Authenticated ingress in front of the loopback daemon (composed stack).
-    const { createIngressServer } = await import("../src/ingress-server.mjs");
-    const tlsKeyPath = argValue(args, "--tls-key");
-    const tlsCertPath = argValue(args, "--tls-cert");
-    const tls = tlsKeyPath && tlsCertPath
-      ? { key: readFileSync(tlsKeyPath), cert: readFileSync(tlsCertPath) }
-      : null;
-    const ingressPort = Number(argValue(args, "--ingress-port") ?? 8080);
-    const basicPasswordEnv = argValue(args, "--basic-password-env");
-    const basicUsernameEnv = argValue(args, "--basic-username-env");
-    const ingress = createIngressServer({
-      upstreamPort: port, authToken: ingressToken, tls,
-      basicPassword: basicPasswordEnv ? process.env[basicPasswordEnv] : undefined,
-      basicUsername: basicUsernameEnv ? process.env[basicUsernameEnv] : undefined,
-    });
-    const boundPort = await ingress.listen(ingressPort);
+    let ingress;
+    let boundPort;
+    try {
+      const { createIngressServer } = await import("../src/ingress-server.mjs");
+      ingress = createIngressServer({
+        upstreamPort: port, authToken: ingressToken, tls,
+        basicPassword: basicPasswordEnv ? process.env[basicPasswordEnv] : undefined,
+        basicUsername: basicUsernameEnv ? process.env[basicUsernameEnv] : undefined,
+      });
+      boundPort = await ingress.listen(ingressPort);
+    } catch (e) {
+      await sup.stop();
+      fail(1, { ok: false, reason: "ingress-start-failed", detail: String(e?.message ?? e) });
+    }
     out({ ok: true, command: "serve", pid: started.pid, port, version: plan.version, ingressPort: boundPort, tls: !!tls });
-    const shutdown = async () => { try { await ingress.close(); } catch { /* ignore */ } sup.stop(); process.exit(0); };
+    let shuttingDown = false;
+    const shutdown = async () => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      try { await ingress.close(); } catch { /* ignore */ }
+      // Never exit while the daemon child may still be alive: await the
+      // supervisor's confirmed stop, and report unconfirmed exit as failure.
+      const stopped = await sup.stop();
+      process.exit(stopped.ok ? 0 : 1);
+    };
     process.on("SIGINT", shutdown);
     process.on("SIGTERM", shutdown);
     setInterval(() => {}, 1 << 30);

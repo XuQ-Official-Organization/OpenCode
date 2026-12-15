@@ -80,6 +80,44 @@ export function validateTokenRequest({ approval, scope, request, now, consumed =
 }
 
 /**
+ * Server-derived least-privilege GitHub permission policy by approved
+ * operation. Caller-requested permissions are never trusted: they may only
+ * narrow this policy. Operations with no mapping (including non-GitHub
+ * sensitive operations such as deploy/secret_change) fail closed here.
+ */
+export const OPERATION_TOKEN_PERMISSIONS = Object.freeze({
+  read: Object.freeze({ contents: "read" }),
+  inspect: Object.freeze({ contents: "read" }),
+  edit_file: Object.freeze({ contents: "read" }),
+  push: Object.freeze({ contents: "write", pull_requests: "write" }),
+  pr_create: Object.freeze({ contents: "read", pull_requests: "write" }),
+  pr_update: Object.freeze({ contents: "read", pull_requests: "write" }),
+  merge: Object.freeze({ contents: "write", pull_requests: "write" }),
+  release: Object.freeze({ contents: "write" }),
+});
+
+const PERMISSION_LEVELS = Object.freeze({ read: 1, write: 2 });
+
+export function resolveTokenPermissions(operation, requested = {}) {
+  const allowed = OPERATION_TOKEN_PERMISSIONS[operation];
+  if (!allowed) return { ok: false, reason: "no-permission-policy-for-operation" };
+  if (!requested || typeof requested !== "object" || Array.isArray(requested)) {
+    return { ok: false, reason: "invalid-permissions" };
+  }
+  for (const [name, level] of Object.entries(requested)) {
+    if (!(name in allowed)) return { ok: false, reason: `permission-not-allowed:${name}` };
+    if (!(level in PERMISSION_LEVELS)) return { ok: false, reason: `invalid-permission-level:${name}` };
+    if (PERMISSION_LEVELS[level] > PERMISSION_LEVELS[allowed[name]]) {
+      return { ok: false, reason: `permission-exceeds-policy:${name}` };
+    }
+  }
+  return {
+    ok: true,
+    permissions: Object.keys(requested).length > 0 ? { ...requested } : { ...allowed },
+  };
+}
+
+/**
  * Issue an opaque local broker token reference (NOT a GitHub credential).
  * Returns metadata safe to log; the secret itself is caller-held and must
  * never enter logs/audit detail.

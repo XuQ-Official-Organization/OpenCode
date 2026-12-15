@@ -116,8 +116,18 @@ test("backupToR2/restoreFromR2: ciphertext-only roundtrip with integrity verific
     assert.equal(db.prepare("SELECT used FROM quota_records WHERE provider_id='p'").get().used, 7);
     db.close();
 
-    // wrong key refused
-    await assert.rejects(() => restoreFromR2({ r2, manifest, key: randomBytes(32), targetDbPath: join(dir, "bad.db") }));
+    // wrong key refused; an existing target DB is preserved byte-identical
+    const preserved = join(dir, "preserved.db");
+    writeFileSync(preserved, "ORIGINAL-SESSION");
+    await assert.rejects(() => restoreFromR2({ r2, manifest, key: randomBytes(32), targetDbPath: preserved }));
+    assert.equal(readFileSync(preserved, "utf8"), "ORIGINAL-SESSION");
+    assert.equal(existsSync(preserved + ".restore.tmp"), false);
+    assert.equal(existsSync(target + ".restore.tmp"), false);
+    // snapshotId traversal is refused before any local/remote write path is formed
+    await assert.rejects(
+      () => backupToR2({ sourceDbPath: src, workDir: dir, key, r2, snapshotId: "../evil", writerWorkerId: "w1", fencingEpoch: 0, now: 1700000600000 }),
+      /snapshotId/,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -156,6 +166,8 @@ test("CLI: init-db + backup + restore roundtrip with env-supplied key", () => {
     const db = new DatabaseSync(target, { readOnly: true });
     db.prepare("SELECT epoch FROM writer_epoch WHERE id=1").get();
     db.close();
+    assert.equal(existsSync(target + ".restore.tmp"), false);
+    assert.equal(existsSync(payload + ".enc.tmp"), false);
 
     // missing secret env refused (exit 3), value never printed
     r = runCli(["backup", dbPath, join(dir, "x.json"), "--key-env", "COORD_KEY"], {});
@@ -174,6 +186,18 @@ test("CLI: serve refuses launch with missing/Android binary (preflight fail-clos
   assert.equal(j.ok, false);
   assert.match(JSON.stringify(j), /preflight|binary/);
   assert.equal(r.stdout.includes("COORD_TOKEN"), false);
+});
+
+test("CLI: serve validates ingress/TLS config before preflight; quota input validated", () => {
+  const env = { COORD_TOKEN: "test-token" };
+  let r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--token-env", "COORD_TOKEN", "--tls-key", "/tmp/key.pem"], env);
+  assert.equal(r.status, 3);
+  assert.match(r.stdout, /tls-key and --tls-cert together/);
+  r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--token-env", "COORD_TOKEN", "--ingress-port", "70000"], env);
+  assert.equal(r.status, 3);
+  assert.match(r.stdout, /ingress-port/);
+  r = runCli(["quota", "--used", "-1", "--limit", "100"]);
+  assert.equal(r.status, 3);
 });
 
 test("CLI: quota command prints threshold state", () => {

@@ -126,6 +126,25 @@ test("broker mint: repository_ids derived from approved scope; caller override r
   assert.equal(r.token, "ghs_test_token_value");
   assert.equal(seen.length, 1);
   assert.deepEqual(JSON.parse(seen[0].init.body).repository_ids, [101]);
+  assert.deepEqual(JSON.parse(seen[0].init.body).permissions, { contents: "write", pull_requests: "write" });
+});
+
+test("broker mint: caller permissions cannot exceed server-derived operation policy (denied pre-consumption)", async () => {
+  const ledger = ledgerWithApproval();
+  const seen = [];
+  const broker = createGitHubAppBroker({
+    appId: "12345", privateKey: privatePem, ledger, nowFn: () => T,
+    fetchImpl: async (url, init) => { seen.push({ url, init }); return new Response(JSON.stringify({ token: "ghs_test_token_value", expires_at: "2026-12-15T01:00:00Z" }), { status: 201, headers: { "content-type": "application/json" } }); },
+  });
+  await assert.rejects(
+    () => broker.mintInstallationToken({ installationId: 42, permissions: { contents: "write", administration: "write", members: "write" }, approvalId: "appr-1", request }),
+    (e) => e instanceof BrokerError && e.kind === "AUTH" && /permission-not-allowed/.test(e.message),
+  );
+  assert.equal(seen.length, 0);
+  // Approval was not burned by the refused over-privileged request.
+  const r = await broker.mintInstallationToken({ installationId: 42, permissions: { contents: "read" }, approvalId: "appr-1", request });
+  assert.equal(r.token, "ghs_test_token_value");
+  assert.deepEqual(JSON.parse(seen[0].init.body).permissions, { contents: "read" });
 });
 
 test("broker mint: GitHub 401 surfaces as AUTH BrokerError without leaking token material", async () => {
@@ -151,6 +170,10 @@ test("cloudflared config: loopback ingress origin enforced, daemon port refused,
   assert.ok(directDaemon.errors.some((e) => e.includes("auth bypass")));
   const bad = buildCloudflaredConfig({ hostname: "oc.example.com", originUrl: "http://0.0.0.0:8080" });
   assert.equal(bad.ok, false);
+  // YAML scalar injection through interpolated fields is refused.
+  assert.equal(buildCloudflaredConfig({ hostname: "oc.example.com\nservice: http://127.0.0.1:4096" }).ok, false);
+  assert.equal(buildCloudflaredConfig({ tunnelId: "tid\ninjected: true", hostname: "oc.example.com" }).ok, false);
+  assert.equal(buildCloudflaredConfig({ hostname: "oc.example.com", credentialsFile: "/tmp/creds.json\ninjected: true" }).ok, false);
 });
 
 test("OpenTunnel plan: self-hosted requires DSN env name; independence warned; origin is ingress", () => {

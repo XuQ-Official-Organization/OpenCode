@@ -66,11 +66,13 @@ test("monitor is fail-closed: no probe / stale probe / no quota => UNAVAILABLE",
     { providerId: "noquota", at: T, healthy: true },
     { providerId: "stale", at: T - 60 * 60 * 1000, healthy: true, quota: { used: 0, limit: 100 } },
     { providerId: "down", at: T, healthy: false },
+    { providerId: "negative-quota", at: T, healthy: true, quota: { used: -1, limit: 100 } },
   ], T);
   assert.equal(stateForProvider(states, "fresh").quotaState, "NORMAL");
   assert.equal(stateForProvider(states, "noquota").quotaState, "UNAVAILABLE");
   assert.equal(stateForProvider(states, "stale").quotaState, "UNAVAILABLE");
   assert.equal(stateForProvider(states, "down").quotaState, "UNAVAILABLE");
+  assert.equal(stateForProvider(states, "negative-quota").quotaState, "UNAVAILABLE");
   assert.equal(stateForProvider(states, "ghost").source, "no-probe");
 });
 
@@ -100,6 +102,13 @@ test("preflight: missing binary / wrong version refused; match passes", () => {
   assert.equal(mismatch.reason, "version-mismatch");
   const good = preflight(plan, { binaryExists: () => true, runVersion: () => `opencode ${PINNED_OPENCODE_VERSION}` });
   assert.equal(good.ok, true);
+  // Substring look-alikes are not the pinned version: a leading digit makes
+  // "12.5.1" a different release, and "2.5.10" is not "2.5.1".
+  for (const lookalike of ["opencode 12.5.1", "opencode 2.5.10", "opencode 2.5.1.4"]) {
+    const rejected = preflight(plan, { binaryExists: () => true, runVersion: () => lookalike });
+    assert.equal(rejected.reason, "version-mismatch", lookalike);
+  }
+  assert.equal(preflight(plan, { binaryExists: () => true, runVersion: () => "opencode v2.5.1\n" }).ok, true);
   const boom = preflight(plan, { binaryExists: () => true, runVersion: () => { throw new Error("exec failed"); } });
   assert.equal(boom.reason, "version-probe-failed");
 });

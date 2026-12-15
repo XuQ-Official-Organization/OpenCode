@@ -50,12 +50,18 @@ function rateLimited(key, { max = 120, windowMs = 60_000 } = {}, now = Date.now(
  */
 export const MAX_BODY_BYTES = 1_048_576;
 
+function positiveNumber(value, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
 function authorized(request, env) {
   const auth = request.headers.get("authorization") ?? "";
-  if (auth.startsWith("Bearer ") && env.INGRESS_TOKEN) {
+  const scheme = auth.toLowerCase();
+  if (scheme.startsWith("bearer ") && env.INGRESS_TOKEN) {
     return timingSafeEqualStr(auth.slice(7), env.INGRESS_TOKEN);
   }
-  if (auth.startsWith("Basic ") && env.OPENCODE_BASIC_PASSWORD) {
+  if (scheme.startsWith("basic ") && env.OPENCODE_BASIC_PASSWORD) {
     let decoded = "";
     try { decoded = atob(auth.slice(6)); } catch { return false; }
     const idx = decoded.indexOf(":");
@@ -98,7 +104,7 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
     if (!env.ORIGIN_URL) return json({ status: "degraded", reason: "origin_not_configured", service: "opencode-ingress-worker" }, 503);
     const origin = env.ORIGIN_URL.replace(/\/$/, "");
     const healthPath = env.ORIGIN_HEALTH_PATH ?? "/api/info";
-    const timeoutMs = Number(env.UPSTREAM_TIMEOUT_MS ?? 5_000);
+    const timeoutMs = positiveNumber(env.UPSTREAM_TIMEOUT_MS ?? 5_000, 5_000);
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -107,12 +113,12 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
       if (!up.ok) return json({ status: "degraded", reason: "upstream_unhealthy", upstreamStatus: up.status, service: "opencode-ingress-worker" }, 502);
       return json({ status: "ok", upstream: true, service: "opencode-ingress-worker" });
     } catch (e) {
-      return json({ status: "degraded", reason: "upstream_unreachable", detail: String(e?.message ?? e), service: "opencode-ingress-worker" }, 502);
+      return json({ status: "degraded", reason: "upstream_unreachable", service: "opencode-ingress-worker" }, 502);
     }
   }
 
   const clientKey = request.headers.get("cf-connecting-ip") ?? "unknown";
-  if (rateLimited(clientKey, { max: Number(env.RATE_LIMIT_MAX ?? 120) })) {
+  if (rateLimited(clientKey, { max: positiveNumber(env.RATE_LIMIT_MAX ?? 120, 120) })) {
     return json({ error: "rate_limited" }, 429);
   }
 
@@ -139,7 +145,7 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
   const init = { method: request.method, headers, redirect: "manual" };
 
   if (!isUpgrade && !["GET", "HEAD"].includes(request.method)) {
-    const cap = Number(env.MAX_BODY_BYTES ?? MAX_BODY_BYTES);
+    const cap = positiveNumber(env.MAX_BODY_BYTES ?? MAX_BODY_BYTES, MAX_BODY_BYTES);
     const declared = Number(request.headers.get("content-length") ?? 0);
     if (declared > cap) return json({ error: "payload_too_large", maxBodyBytes: cap }, 413);
     // Enforce the cap WHILE streaming (prompt §8 C1: before buffering):
@@ -174,7 +180,7 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
 
   // Timeout bounds the fetch until response headers arrive; cleared right
   // after so long-lived streaming/SSE bodies are not aborted mid-stream.
-  const timeoutMs = Number(env.UPSTREAM_TIMEOUT_MS ?? 30_000);
+  const timeoutMs = positiveNumber(env.UPSTREAM_TIMEOUT_MS ?? 30_000, 30_000);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   init.signal = ctrl.signal;
@@ -184,7 +190,7 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
     upstream = await fetchImpl(target, init);
   } catch (e) {
     clearTimeout(timer);
-    return json({ error: "upstream_unavailable", detail: String(e?.message ?? e) }, 502);
+    return json({ error: "upstream_unavailable" }, 502);
   }
   clearTimeout(timer);
 

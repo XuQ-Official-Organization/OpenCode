@@ -3,6 +3,8 @@
 // flags below must be MEASURED/reported by the node adapter (L3 at G3).
 // The Android-binary lesson is encoded: only linux osv builds qualify.
 
+import { FREE_CLASSES, STRICT_FORBIDDEN_CLASSES } from "./registry.mjs";
+
 export const NODE_ROLES = new Set(["primary", "standby", "worker", "recovery"]);
 
 const DEFAULT_REQUIREMENTS = {
@@ -44,6 +46,14 @@ export function evaluateNodeQualification(node, req = {}) {
   if (R.requireDaemonAllowed && node.daemonAllowed !== true) failures.push("provider does not permit long-lived daemons (serverless/sleeping runtimes rejected)");
   if (R.requireNoSleep && node.sleepPolicy !== "none") failures.push(`node sleeps/suspends idle processes: ${node.sleepPolicy}`);
   if (!node.account || !node.region || !node.hostId) failures.push("account/region/hostId required (independence tracking)");
+  // Strict-$0 cost policy is part of qualification, not merely scheduling:
+  // a forbidden or unknown free class can never qualify a node, and a node
+  // already recorded at CRITICAL+ quota cannot serve a role.
+  if (!FREE_CLASSES.has(node.freeClass)) failures.push(`unknown freeClass: ${node.freeClass}`);
+  else if (STRICT_FORBIDDEN_CLASSES.has(node.freeClass)) failures.push(`strict-$0 policy forbids freeClass ${node.freeClass}`);
+  if (node.quotaState !== undefined && node.quotaState !== "NORMAL" && node.quotaState !== "WARNING") {
+    failures.push(`quota state ${node.quotaState} is not assignable`);
+  }
   return { qualified: failures.length === 0, failures, warnings };
 }
 

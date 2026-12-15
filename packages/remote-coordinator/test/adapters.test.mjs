@@ -52,6 +52,8 @@ test("D1 adapter: batch posts array payload; API errors normalize to D1AdapterEr
 test("D1 adapter: missing credentials refused at construction (no silent default)", () => {
   assert.throws(() => createD1Adapter({ accountId: "a", databaseId: "d" }), TypeError);
   assert.throws(() => createD1Adapter({ apiToken: "t" }), TypeError);
+  assert.throws(() => createD1Adapter({ accountId: "a", databaseId: "d", apiToken: "t", timeoutMs: 0 }), TypeError);
+  assert.throws(() => createD1Adapter({ accountId: "a", databaseId: "d", apiToken: "t", baseUrl: "http://api.cloudflare.com/client/v4" }), TypeError);
 });
 
 test("R2 SigV4 signer: deterministic signature, canonical format for fixed inputs", () => {
@@ -91,4 +93,5 @@ test("R2 adapter: PUT signs and sends bytes; 404 GET maps to null; errors typed"
 
 test("R2 adapter: missing credentials refused at construction", () => {
   assert.throws(() => createR2Adapter({ accountId: "a", bucket: "b" }), TypeError);
+  assert.throws(() => createR2Adapter({ accountId: "a", bucket: "b", accessKeyId: "AK", secretAccessKey: "SK", timeoutMs: Number.NaN }), TypeError);
 });
