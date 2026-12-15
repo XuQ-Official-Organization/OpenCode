@@ -205,6 +205,26 @@ test("backupToR2/restoreFromR2: ciphertext-only roundtrip with integrity verific
     assert.equal(readFileSync(preserved, "utf8"), "ORIGINAL-SESSION");
     assert.equal(existsSync(preserved + ".restore.tmp"), false);
     assert.equal(existsSync(target + ".restore.tmp"), false);
+
+    // Cross-adapter portability (WS-13): the same ciphertext bytes copied to
+    // an independent storage instance restore without the originating
+    // adapter. L2 doubles only — real-provider evidence remains G3.
+    const providerB = fakeR2();
+    providerB.store.set(manifest.objectKey, Buffer.from(stored));
+    const targetB = join(dir, "restored-b.db");
+    const resB = await restoreFromR2({ r2: providerB, manifest, key, targetDbPath: targetB });
+    assert.equal(resB.restoreVerified, true);
+    const dbB = new DatabaseSync(targetB, { readOnly: true });
+    assert.equal(dbB.prepare("SELECT used FROM quota_records WHERE provider_id='p'").get().used, 7);
+    dbB.close();
+    // A tampered copy on the second adapter is refused; target preserved.
+    const tampered = Buffer.from(stored);
+    tampered[tampered.length - 1] ^= 1;
+    providerB.store.set(manifest.objectKey, tampered);
+    const preservedB = join(dir, "preserved-b.db");
+    writeFileSync(preservedB, "ORIGINAL-B");
+    await assert.rejects(() => restoreFromR2({ r2: providerB, manifest, key, targetDbPath: preservedB }));
+    assert.equal(readFileSync(preservedB, "utf8"), "ORIGINAL-B");
     // snapshotId traversal is refused before any local/remote write path is formed
     await assert.rejects(
       () => backupToR2({ sourceDbPath: src, workDir: dir, key, r2, snapshotId: "../evil", writerWorkerId: "w1", fencingEpoch: 0, now: 1700000600000 }),
