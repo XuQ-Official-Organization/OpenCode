@@ -82,16 +82,25 @@ export function createEncryptedBackup(sourceDbPath, payloadPath, key, { snapshot
  * Returns { keep: [ids], prune: [ids], reasons: {id: why} } — caller deletes.
  */
 export function planRetention(manifests, { keepLatest = 3, ttlMs = 30 * 24 * 60 * 60 * 1000, now } = {}) {
-  const sorted = [...manifests].sort((a, b) => b.takenAt - a.takenAt);
+  // Malformed-input discipline (fail-safe toward retention): non-array input
+  // plans nothing; entries without a usable snapshotId/takenAt are excluded
+  // from consideration entirely (never pruned — omission retains them); an
+  // invalid keepLatest falls back to the minimum 1 and an invalid ttlMs to
+  // "never expires" rather than silently degrading retention.
+  const keepN = Number.isFinite(keepLatest) && keepLatest >= 1 ? Math.floor(keepLatest) : 1;
+  const ttl = Number.isFinite(ttlMs) && ttlMs >= 0 ? ttlMs : Number.POSITIVE_INFINITY;
+  const sorted = (Array.isArray(manifests) ? manifests : [])
+    .filter((m) => m && typeof m === "object" && typeof m.snapshotId === "string" && m.snapshotId.length > 0 && Number.isFinite(m.takenAt))
+    .sort((a, b) => b.takenAt - a.takenAt);
   const verified = sorted.filter((m) => m.restoreVerified === true);
-  const keep = new Set(verified.slice(0, Math.max(1, keepLatest)).map((m) => m.snapshotId));
+  const keep = new Set(verified.slice(0, keepN).map((m) => m.snapshotId));
   const prune = [];
   const reasons = {};
   for (const m of sorted) {
     if (keep.has(m.snapshotId)) { reasons[m.snapshotId] = "within-keepLatest-verified"; continue; }
     if (m === verified[0]) { keep.add(m.snapshotId); reasons[m.snapshotId] = "newest-verified-never-pruned"; continue; }
-    if (now - m.takenAt > ttlMs) { prune.push(m.snapshotId); reasons[m.snapshotId] = "expired-ttl"; }
-    else if (m.restoreVerified !== true && verified.length >= keepLatest) { prune.push(m.snapshotId); reasons[m.snapshotId] = "unverified-superseded"; }
+    if (now - m.takenAt > ttl) { prune.push(m.snapshotId); reasons[m.snapshotId] = "expired-ttl"; }
+    else if (m.restoreVerified !== true && verified.length >= keepN) { prune.push(m.snapshotId); reasons[m.snapshotId] = "unverified-superseded"; }
     else { keep.add(m.snapshotId); reasons[m.snapshotId] = "retained-safety"; }
   }
   // Last-copy invariant (§7 B4): never prune the only remaining backup,

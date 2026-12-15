@@ -100,6 +100,21 @@ test("retention: newest verified never pruned; expired pruned only beyond keepLa
   );
   assert.deepEqual(solo.prune, []);
   assert.deepEqual(solo.keep, ["only"]);
+
+  // Malformed inputs fail safe toward retention: nothing malformed is ever
+  // planned for pruning, non-array input plans nothing, invalid keepLatest
+  // degrades to keeping 1, invalid ttlMs never expires.
+  assert.deepEqual(planRetention(null, { now: T }), { keep: [], prune: [], reasons: {} });
+  const mixed = planRetention(
+    [null, { snapshotId: "", takenAt: T }, { snapshotId: "bad-date", takenAt: Number.NaN }, ...manifests],
+    { keepLatest: 2, ttlMs: 30 * day, now: T },
+  );
+  assert.ok(!mixed.prune.includes("bad-date"));
+  assert.ok(mixed.prune.includes("old"));
+  const nanKeep = planRetention(manifests, { keepLatest: Number.NaN, ttlMs: 30 * day, now: T });
+  assert.ok(nanKeep.keep.includes("new")); // newest-verified invariant survives malformed keepLatest
+  const nanTtl = planRetention(manifests, { keepLatest: 2, ttlMs: Number.NaN, now: T });
+  assert.ok(!nanTtl.prune.includes("old")); // invalid TTL never expires anything
 });
 
 // ---------- ingress (WS-09) ----------
