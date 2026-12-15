@@ -29,7 +29,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
 | WS-12 | Monitoring & observability | PARTIAL | `src/monitor.mjs` — fail-closed state derivation (missing/stale/no-quota probe ⇒ UNAVAILABLE) + failure classification; tests pass. Live probers (UptimeRobot) account-gated | G2/G3 |
 | WS-13 | Backup & disaster recovery | PARTIAL | Backup core + retention policy (`planRetention`: newest verified never pruned) + local DR drill (backup -> verify -> restore into fresh dir -> working ledger with approval flow intact) all tested. Cross-provider restore NOT IMPLEMENTED. `restore_verified` set only after verify passes | G2/G3 |
 | WS-14 | Android integration | UNVERIFIED | AN-01…06 specified, NOT RUN; needs user's physical device + app build | User device |
-| WS-15 | CI/CD & release validation | PARTIAL | `.github/workflows/coordinator-tests.yml` added (tests only, no deploy). Bridge's 197-test suite pre-existing on its branch | — |
+| WS-15 | CI/CD & release validation | PARTIAL (CI **verified**) | `.github/workflows/coordinator-tests.yml` (tests only, no deploy) — check run `test` completed/success on PR #6 head via API (2026-12-15). Local rehearsal runner PASS. Remaining: Android/real-provider suites at G2/G3 | G2/G3 suites |
 | WS-16 | Documentation & operations | PARTIAL | 16 architecture docs (PR #5) + gap matrix/blueprint/onboarding + **`OPERATIONS_RUNBOOK.md`** (CLI, backup/DR drill, ingress/tunnel, Cloudflare staging sequence, incident response incl. `FAIL_CLOSED_NO_PROMOTE`, secret rotation procedure) | WS-01…13 live ops at G3+ |
 
 ## Existing code inventory (avoiding duplication)
@@ -76,6 +76,6 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 - [x] Monitoring derivation (WS-12) — L2; live probers at G3
 - [x] Backup/DR local (WS-13) — L3-local drill; cross-provider at G3
 - [ ] Android integration (WS-14) — UNVERIFIED; needs user device + app build (AN-01)
-- [ ] CI remote-verified (WS-15) — workflow present, remote run UNVERIFIED (no Actions-status tooling); local rehearsal runner `bin/staging-rehearsal.mjs` PASS (suite + CLI scenarios)
+- [x] CI remote-verified (WS-15) — GitHub check run `test` completed/success on PR #6 head (verified via API); local rehearsal runner `bin/staging-rehearsal.mjs` PASS (suite + CLI scenarios). Note: each new head re-triggers CI
 - [ ] Security review — partial (redaction/auth tests); independent review pending
 - [ ] Staging verification / production approval / deployment / post-deploy — G3–G6, not authorized
