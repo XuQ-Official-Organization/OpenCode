@@ -18,7 +18,7 @@ export { D1Ledger } from "./adapters/d1-ledger.mjs";
 export { SCHEMA_STATEMENTS } from "./ledger.mjs";
 export { evaluateNodeQualification, canServeRole, planNodeDrain, NODE_ROLES } from "./compute.mjs";
 export { createLedgerBackedDaemonHandler } from "./daemon-stub.mjs";
-export { backupToR2, restoreFromR2 } from "./adapters/backup-remote.mjs";
+export { backupToR2, restoreFromR2, backupToPeer, restoreFromPeer } from "./adapters/backup-remote.mjs";
 export { createGitHubAppBroker, createAppJwt, verifyAppJwt, BrokerError } from "./adapters/github-app-broker.mjs";
 export { buildCloudflaredConfig, buildOpenTunnelPlan, buildDnsPlan, buildRateLimitPlan, INGRESS_PORT, DAEMON_PORT, DEFAULT_TUNNEL_ORIGIN } from "./tunnel-config.mjs";
 export { buildDeploymentPlan, TARGET_ACCOUNT_ID, PROTECTED_RESOURCE_NAMES, ENVIRONMENT_APPROVALS } from "./deploy-plan.mjs";
