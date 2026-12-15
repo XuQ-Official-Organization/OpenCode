@@ -227,6 +227,117 @@ test("completes GitHub App device enrollment and verifies repository identity", 
   }
 });
 
+async function seedSavedCredentials(runtime) {
+  const now = 1_800_000_000_010;
+  await runtime.credentialStore.save({
+    accessToken: "saved-access-secret",
+    refreshToken: "saved-refresh-secret",
+    accessTokenExpiresAt: now + 28_800_000,
+    refreshTokenExpiresAt: now + 15_897_600_000,
+    tokenType: "bearer",
+  }, passphrase);
+}
+
+function mockGitHubFetch(config, calls, { installations = null, repositoriesByInstallation = {} } = {}) {
+  return async (url) => {
+    const parsed = new URL(url);
+    calls.push(parsed.hostname + parsed.pathname);
+    if (parsed.hostname === "github.com") {
+      throw new Error("Device Flow endpoints must not be called during rediscovery");
+    }
+    if (parsed.pathname === "/user") {
+      return new Response(JSON.stringify({ id: 342948820, login: "bridge-owner" }));
+    }
+    if (parsed.pathname === "/user/installations") {
+      return new Response(JSON.stringify({
+        total_count: 1,
+        installations: installations ?? [{
+          id: 777, app_id: 6218615,
+          account: { login: "XuQ-Official-Organization", type: "Organization" },
+          repository_selection: "selected",
+        }],
+      }));
+    }
+    if (parsed.pathname === "/user/installations/777/repositories") {
+      return new Response(JSON.stringify({
+        total_count: 1,
+        repositories: repositoriesByInstallation[777] ?? [{
+          id: config.github.repositoryId, full_name: config.github.repository,
+          owner: { login: "XuQ-Official-Organization", type: "Organization" },
+        }],
+      }));
+    }
+    if (parsed.pathname === "/repos/" + config.github.repository) {
+      return new Response(JSON.stringify({ id: config.github.repositoryId, full_name: config.github.repository, private: false }));
+    }
+    if (parsed.pathname === "/repos/" + config.github.repository + "/issues") {
+      return new Response(JSON.stringify([]));
+    }
+    throw new Error("unexpected endpoint " + parsed.pathname);
+  };
+}
+
+test("recovers enrollment from saved credentials without Device Flow", async () => {
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.github.clientId = "Iv1.1234567890abcdef";
+  const calls = [];
+  await withRuntime(config, mockGitHubFetch(config, calls), async (runtime) => {
+    // Simulate the exact interrupted sequence: credentials persisted by a
+    // completed authorization, discovery never adopted.
+    await seedSavedCredentials(runtime);
+    const result = await runtime.rediscoverGitHubRepositories();
+    assert.equal(result.recovered, true);
+    assert.deepEqual(result.actor, { id: 342948820, login: "bridge-owner" });
+    assert.deepEqual(result.repositories, [{
+      id: config.github.repositoryId,
+      fullName: config.github.repository,
+      ownerType: "Organization",
+    }]);
+    assert.equal(result.installations.length, 1);
+    assert.equal(result.issuesReadAccessVerified, true);
+    assert.equal(calls.some((call) => call.includes("/login/")), false);
+    assert.equal(runtime.status().authorizedRepositoryCount, 1);
+    assert.equal(runtime.status().taskPollingEnabled, false);
+    const encrypted = await (await import("node:fs/promises")).readFile(runtime.paths.credentialFile, "utf8");
+    assert.equal(encrypted.includes("saved-access-secret"), false);
+    assert.equal(encrypted.includes("saved-refresh-secret"), false);
+  });
+});
+
+test("rediscovery without saved credentials fails closed before any network call", async () => {
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.github.clientId = "Iv1.1234567890abcdef";
+  const calls = [];
+  await withRuntime(config, async (url) => {
+    calls.push(String(url));
+    throw new Error("network must not be called");
+  }, async (runtime) => {
+    await assert.rejects(() => runtime.rediscoverGitHubRepositories(), /github_credentials_not_saved/);
+    assert.equal(calls.length, 0);
+  });
+});
+
+test("rediscovery distinguishes no installations from installations without repositories", async () => {
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.github.clientId = "Iv1.1234567890abcdef";
+
+  const noInstallationCalls = [];
+  await withRuntime(config, mockGitHubFetch(config, noInstallationCalls, { installations: [] }), async (runtime) => {
+    await seedSavedCredentials(runtime);
+    await assert.rejects(() => runtime.rediscoverGitHubRepositories(),
+      /github_repository_discovery_no_installations/);
+    assert.equal(noInstallationCalls.some((call) => call.includes("/login/")), false);
+  });
+
+  const noRepositoryCalls = [];
+  await withRuntime(config, mockGitHubFetch(config, noRepositoryCalls, { repositoriesByInstallation: { 777: [] } }), async (runtime) => {
+    await seedSavedCredentials(runtime);
+    await assert.rejects(() => runtime.rediscoverGitHubRepositories(),
+      /github_repository_discovery_no_repositories/);
+    assert.equal(noRepositoryCalls.some((call) => call.includes("/login/")), false);
+  });
+});
+
 test("publishes only the public task encryption key after explicit approval", async () => {
   await withRuntime(structuredClone(DEFAULT_CONFIG), async () => { throw new Error("network not expected"); }, async (runtime) => {
     let created;

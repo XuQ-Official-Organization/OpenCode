@@ -246,12 +246,66 @@ test("discovers repositories across organization and personal installations", as
   assert.equal(client.allowedRepositories.has("elianssotero/scripts"), true);
 });
 
-test("discovery with no installations yields an empty inventory, never invented access", async () => {
+test("discovery with no installations fails distinctly, never invented access", async () => {
   const client = new GitHubApiClient({
     tokenProvider: async () => "token",
     allowedRepositories: [],
     fetchImpl: async () => json({ total_count: 0, installations: [] }),
   });
-  const discovery = await client.discoverAccessibleRepositories();
-  assert.deepEqual(discovery, { installations: [], repositories: [] });
+  await assert.rejects(() => client.discoverAccessibleRepositories(),
+    (error) => error.code === "github_repository_discovery_no_installations");
+});
+
+test("discovery with installations but no repositories fails distinctly", async () => {
+  const client = new GitHubApiClient({
+    tokenProvider: async () => "token",
+    allowedRepositories: [],
+    fetchImpl: async (value) => {
+      const url = new URL(value);
+      if (url.pathname === "/user/installations") {
+        return json({
+          total_count: 1,
+          installations: [{
+            id: 11, app_id: 6218615,
+            account: { login: "XuQ-Official-Organization", type: "Organization" },
+            repository_selection: "selected",
+          }],
+        });
+      }
+      return json({ total_count: 0, repositories: [] });
+    },
+  });
+  await assert.rejects(() => client.discoverAccessibleRepositories(),
+    (error) => error.code === "github_repository_discovery_no_repositories");
+});
+
+test("discovery API and permission failures are not reported as empty results", async () => {
+  for (const [status, code] of [
+    [401, "github_authentication_required"],
+    [403, "github_rate_limited_or_forbidden"],
+    [500, "github_api_request_failed"],
+  ]) {
+    const client = new GitHubApiClient({
+      tokenProvider: async () => "token",
+      allowedRepositories: [],
+      fetchImpl: async () => new Response(JSON.stringify({ message: "nope" }), { status }),
+    });
+    await assert.rejects(() => client.discoverAccessibleRepositories(),
+      (error) => error.code === code);
+  }
+});
+
+test("discovery pagination overflow fails distinctly instead of truncating", async () => {
+  const installations = Array.from({ length: 100 }, (_unused, index) => ({
+    id: index + 1, app_id: 6218615,
+    account: { login: "Some-Org", type: "Organization" },
+    repository_selection: "all",
+  }));
+  const client = new GitHubApiClient({
+    tokenProvider: async () => "token",
+    allowedRepositories: [],
+    fetchImpl: async () => json({ total_count: 10000, installations }),
+  });
+  await assert.rejects(() => client.discoverAccessibleRepositories(),
+    (error) => error.code === "github_installations_too_large");
 });

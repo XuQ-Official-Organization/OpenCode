@@ -157,10 +157,49 @@ export class BridgeRuntime {
       onDeviceCode,
       signal,
     });
+    // NOTE: enroll() persisted the encrypted credentials BEFORE discovery
+    // runs here. A discovery failure therefore never loses the completed
+    // browser authorization — rediscoverGitHubRepositories() can rerun
+    // this verification later without another Device Flow.
+    const verified = await this.#verifyDiscoveredEnrollment();
+    return { ...result, ...verified };
+  }
+
+  /**
+   * Recover a completed enrollment without Device Flow: load the saved
+   * encrypted credentials (refreshing only if the access token expired,
+   * via the existing rotation path) and rerun actor verification +
+   * repository discovery. No device-code or token-exchange endpoints are
+   * called for a still-valid saved credential. Missing saved credentials
+   * fail closed with github_credentials_not_saved; only then is a fresh
+   * authorization genuinely required.
+   */
+  async rediscoverGitHubRepositories() {
+    this.#assertOpen();
+    if (!this.config.github.clientId) throw new Error("github_app_client_id_not_configured");
+    try {
+      await this.authManager.getAccessToken(this.passphrase);
+    } catch (error) {
+      if (error?.message === "credential_store_not_found") {
+        throw new Error("github_credentials_not_saved");
+      }
+      throw error;
+    }
+    const verified = await this.#verifyDiscoveredEnrollment();
+    return { ...verified, recovered: true };
+  }
+
+  async #verifyDiscoveredEnrollment() {
     const actor = await this.apiClient.getAuthenticatedUser();
     const discovery = await this.apiClient.discoverAccessibleRepositories();
     const repositories = discovery.repositories;
-    if (repositories.length === 0) throw new Error("github_repository_discovery_empty");
+    if (repositories.length === 0) {
+      // Defensive: the API client already throws these distinguished
+      // codes; keep the runtime fail-closed for any other client too.
+      throw new Error(discovery.installations.length === 0
+        ? "github_repository_discovery_no_installations"
+        : "github_repository_discovery_no_repositories");
+    }
     this.repositoryInventory = repositories;
     this.apiClient.setAllowedRepositories(inventoryFullNames(repositories));
 
@@ -178,7 +217,6 @@ export class BridgeRuntime {
       await this.apiClient.listTaskIssues(workspaceRepository, 1);
     }
     return {
-      ...result,
       actor,
       repositories,
       installations: discovery.installations,

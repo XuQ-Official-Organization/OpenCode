@@ -98,6 +98,7 @@ Security is enforced per task against that inventory, never by the token's scope
 - Queueing additionally requires the task's repository to be the one bound to the local OpenCode workspace (verified from the workspace clone's Git origin during `configure`). Tasks for other authorized repositories are received encrypted but are not queued into a mismatched workspace.
 - Repositories removed from the installations disappear from the inventory at the next enrollment and immediately stop being authorized.
 - Pre-existing single-repository configs keep working: the legacy `repository`/`repositoryId` pair acts as a one-entry seed inventory until first enrollment discovers the full set.
+- Enrollment recovery: credentials are saved encrypted **before** discovery runs, so a discovery failure (for example `github_repository_discovery_no_installations`, `github_repository_discovery_no_repositories`, or an API/permission error — all reported distinctly) never loses a completed browser authorization. Run `auth rediscover`, enter the existing bridge passphrase once (hidden), and the saved credentials are reused to rerun discovery — no new Device Flow authorization is needed. Only `github_credentials_not_saved` (no credential file at all) means a fresh authorization is genuinely required.
 
 ## Runtime behavior and limits
 

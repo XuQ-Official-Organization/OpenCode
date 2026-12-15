@@ -234,6 +234,17 @@ export class GitHubApiClient {
     } catch {
       throw new GitHubApiError("github_repository_discovery_invalid");
     }
+    // Genuinely empty results are distinguished from API/permission/
+    // pagination failures (which propagate their own codes above):
+    // zero installations means the app grants the user nothing, while
+    // installations without repositories means the selected grants are
+    // empty. Either way access is never invented, and any already-saved
+    // encrypted credentials remain reusable for a later rediscovery.
+    if (repositories.length === 0) {
+      throw new GitHubApiError(installations.length === 0
+        ? "github_repository_discovery_no_installations"
+        : "github_repository_discovery_no_repositories");
+    }
     return { installations, repositories };
   }
 

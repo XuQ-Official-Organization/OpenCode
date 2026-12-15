@@ -228,6 +228,33 @@ async function commandEnroll() {
   }
 }
 
+async function commandRediscover() {
+  const config = await loadBridgeConfig(CONFIG_PATH);
+  if (!config.github.clientId) throw new Error("github_app_client_id_not_configured");
+  // The only input is the existing bridge passphrase, entered hidden in
+  // Termux. Saved encrypted credentials are reused as-is: no Device Flow,
+  // no Client ID / workspace / server password prompts.
+  const passphrase = await secret("Enter your existing bridge passphrase (input hidden): ");
+  const runtime = await BridgeRuntime.open({
+    config, passphrase, paths: PATHS,
+    passwordProvider: async () => process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD || "",
+  });
+  try {
+    const result = await runtime.rediscoverGitHubRepositories();
+    config.github.allowedActorIds = [...new Set([...config.github.allowedActorIds, result.actor.id])];
+    config.github.repositories = serializeRepositoryInventory(result.repositories);
+    await saveBridgeConfig(CONFIG_PATH, config);
+    stdout.write(`GitHub enrollment recovered without Device Flow authorization as @${result.actor.login}; actor ID added to local allowlist.\n`);
+    stdout.write(`Discovered ${result.repositories.length} authorized repositories across ${result.installations.length} installation(s):\n`);
+    for (const repository of result.repositories) {
+      stdout.write(`  ${repository.fullName} (#${repository.id})${repository.ownerType ? ` [${repository.ownerType}]` : ""}\n`);
+    }
+    stdout.write("Saved credentials were reused and remain encrypted locally. No task polling has been started.\n");
+  } finally {
+    await runtime.close();
+  }
+}
+
 async function commandConnect() {
   if (!(await fileExists(CONFIG_PATH))) await commandInit();
   const password = await commandConfigure();
@@ -422,6 +449,7 @@ function help() {
     "  status                       show local bridge status",
     "  doctor                       read-only OpenCode server diagnostic",
     "  auth enroll                  authorize GitHub App Device Flow",
+    "  auth rediscover              reuse saved credentials and rediscover repositories (no Device Flow)",
     "  auth clear                   clear local encrypted GitHub credentials",
     "  reset-state                  delete encrypted state after exact confirmation (config preserved)",
     "  enable-polling                explicitly enable GitHub task polling",
@@ -454,6 +482,7 @@ async function main() {
     return;
   }
   if (command === "auth" && arg1 === "enroll") return commandEnroll();
+  if (command === "auth" && arg1 === "rediscover") return commandRediscover();
   if (command === "auth" && arg1 === "clear") return commandClearAuth();
   if (command === "enable-polling") return commandEnable("polling", true);
   if (command === "disable-polling") return commandEnable("polling", false);
