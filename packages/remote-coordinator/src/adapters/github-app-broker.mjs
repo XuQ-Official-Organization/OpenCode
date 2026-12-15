@@ -1,0 +1,122 @@
+// GitHub App credential broker (WS-10) — real exchange layer behind the
+// broker.mjs approval policy. Mints a short-lived GitHub App JWT (RS256,
+// 9-minute expiry per GitHub limits) and exchanges it for an installation
+// token scoped to the approved repositories/permissions.
+// Evidence: LEVEL 2 — JWT signing is real cryptography (tests verify the
+// signature against the public key); the HTTP exchange is unit-tested with
+// an injected fetch. LEVEL 3 requires the user's GitHub App + private key
+// (never committed; injected via secret store) — G3-gated. Tokens are
+// returned to the caller only and must never be logged (see redactSecrets).
+
+import { createSign, createVerify } from "node:crypto";
+import { validateTokenRequest } from "../broker.mjs";
+import { classifyFailure } from "../monitor.mjs";
+
+const b64url = (buf) => Buffer.from(buf).toString("base64url");
+
+export class BrokerError extends Error {
+  constructor(message, { kind, status, cause } = {}) {
+    super(message);
+    this.name = "BrokerError";
+    this.kind = kind;
+    this.status = status ?? null;
+    if (cause) this.cause = cause;
+  }
+}
+
+/** Build + sign a GitHub App JWT (RS256). privateKey: PEM string/KeyObject. */
+export function createAppJwt({ appId, privateKey, now = Date.now(), expiresInSec = 540 }) {
+  if (!appId) throw new TypeError("appId required");
+  if (!privateKey) throw new TypeError("privateKey required (inject via secret store)");
+  if (expiresInSec > 600) throw new TypeError("GitHub App JWT expiry must be <= 600s");
+  const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const iat = Math.floor(now / 1000);
+  const payload = b64url(JSON.stringify({ iat, exp: iat + expiresInSec, iss: String(appId) }));
+  const signingInput = `${header}.${payload}`;
+  const signer = createSign("RSA-SHA256");
+  signer.update(signingInput);
+  signer.end();
+  const signature = signer.sign(privateKey);
+  return { jwt: `${signingInput}.${b64url(signature)}`, iat, exp: iat + expiresInSec };
+}
+
+/** Verify a JWT's RS256 signature (used by tests/audit; GitHub verifies server-side). */
+export function verifyAppJwt(jwt, publicKey) {
+  const parts = String(jwt).split(".");
+  if (parts.length !== 3) return false;
+  const verifier = createVerify("RSA-SHA256");
+  verifier.update(`${parts[0]}.${parts[1]}`);
+  verifier.end();
+  return verifier.verify(publicKey, Buffer.from(parts[2], "base64url"));
+}
+
+export function createGitHubAppBroker({
+  appId,
+  privateKey,
+  fetchImpl = fetch,
+  apiBase = "https://api.github.com",
+  timeoutMs = 15_000,
+  nowFn = Date.now,
+} = {}) {
+  if (!appId) throw new TypeError("appId required");
+  if (!privateKey) throw new TypeError("privateKey required (inject via secret store; never commit)");
+
+  return {
+    id: "github-app-broker",
+    providerId: "github",
+    capabilities: ["health"], // token exchange itself is broker-internal, not a generic adapter op
+
+    /**
+     * Exchange JWT for a scoped installation token.
+     * Requires a passing approval validation FIRST (WS-10): caller supplies
+     * { approval, scope, request, consumed } exactly as broker.mjs defines.
+     * Refuses (BrokerError kind=AUTH) without touching the network when denied.
+     */
+    async mintInstallationToken({ installationId, permissions = {}, repositoryIds, approval, scope, request, consumed = false }) {
+      const verdict = validateTokenRequest({ approval, scope, request, now: nowFn(), consumed });
+      if (!verdict.allowed) {
+        throw new BrokerError(`broker policy denied token mint: ${verdict.reason}`, { kind: "AUTH" });
+      }
+      if (!installationId) throw new TypeError("installationId required");
+      const { jwt } = createAppJwt({ appId, privateKey, now: nowFn() });
+      const body = { permissions };
+      if (Array.isArray(repositoryIds) && repositoryIds.length) body.repository_ids = repositoryIds;
+
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      let res;
+      try {
+        res = await fetchImpl(`${apiBase}/app/installations/${installationId}/access_tokens`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${jwt}`,
+            Accept: "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "User-Agent": "xuqr-opencode-coordinator",
+          },
+          body: JSON.stringify(body),
+          signal: ctrl.signal,
+        });
+      } catch (e) {
+        clearTimeout(timer);
+        throw new BrokerError(`GitHub token exchange network error: ${e?.message ?? e}`, {
+          kind: e?.name === "AbortError" ? "NETWORK" : classifyFailure(e), cause: e,
+        });
+      }
+      clearTimeout(timer);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.token) {
+        const msg = data?.message ?? `GitHub token exchange failed: HTTP ${res.status}`;
+        throw new BrokerError(msg, { kind: classifyFailure(new Error(msg)), status: res.status });
+      }
+      // Caller-held secret: return token + metadata; callers must not log token.
+      return {
+        token: data.token,
+        expiresAt: data.expires_at ?? null,
+        permissions: data.permissions ?? permissions,
+        repositorySelection: data.repository_selection ?? null,
+        installationId,
+      };
+    },
+  };
+}
