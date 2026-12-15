@@ -118,6 +118,14 @@ async function terminateChild(c, graceMs) {
  * loopback HTTP probe in production; labeled test doubles in unit tests).
  */
 export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, healthProbe, maxRestarts = 3, readyTimeoutMs = 30_000, readyIntervalMs = 250, shutdownGraceMs = 5_000 }) {
+  // Numeric config must be finite/usable at wiring time: NaN maxRestarts
+  // would make `restarts >= maxRestarts` permanently false (unlimited
+  // restart budget), and non-finite timeouts silently collapse grace
+  // periods to zero. Fail fast with a named field instead.
+  if (!Number.isInteger(maxRestarts) || maxRestarts < 0) throw new TypeError("createSupervisor maxRestarts must be a non-negative integer");
+  if (!Number.isFinite(readyTimeoutMs) || readyTimeoutMs <= 0) throw new TypeError("createSupervisor readyTimeoutMs must be a positive finite number");
+  if (!Number.isFinite(readyIntervalMs) || readyIntervalMs <= 0) throw new TypeError("createSupervisor readyIntervalMs must be a positive finite number");
+  if (!Number.isFinite(shutdownGraceMs) || shutdownGraceMs < 0) throw new TypeError("createSupervisor shutdownGraceMs must be a non-negative finite number");
   let state = "STOPPED";
   let child = null;
   let restarts = 0;
@@ -193,6 +201,8 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
         record("ready.refused", { reason: "no-health-probe-configured" });
         return { ready: false, reason: "no-health-probe-configured" };
       }
+      if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("waitReady timeoutMs must be a positive finite number");
+      if (!Number.isFinite(intervalMs) || intervalMs <= 0) throw new TypeError("waitReady intervalMs must be a positive finite number");
       const deadline = Date.now() + timeoutMs;
       let lastReason = "not-probed";
       while (Date.now() <= deadline) {

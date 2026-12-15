@@ -53,6 +53,23 @@ async function runningSupervisor(child, graceMs) {
   return sup;
 }
 
+test("supervisor config: non-finite/negative numeric config refused at wiring (no unlimited-restart NaN trap)", async () => {
+  const base = { plan, spawnImpl: () => coopChild(), preflightImpl: okPreflight, healthProbe: okProbe };
+  assert.throws(() => createSupervisor({ ...base, maxRestarts: Number.NaN }), /maxRestarts/);
+  assert.throws(() => createSupervisor({ ...base, maxRestarts: -1 }), /maxRestarts/);
+  assert.throws(() => createSupervisor({ ...base, maxRestarts: 1.5 }), /maxRestarts/);
+  assert.throws(() => createSupervisor({ ...base, readyTimeoutMs: 0 }), /readyTimeoutMs/);
+  assert.throws(() => createSupervisor({ ...base, readyIntervalMs: Number.NaN }), /readyIntervalMs/);
+  assert.throws(() => createSupervisor({ ...base, shutdownGraceMs: -5 }), /shutdownGraceMs/);
+  assert.throws(() => createSupervisor({ ...base, shutdownGraceMs: Infinity }), /shutdownGraceMs/);
+  // waitReady per-call overrides are validated the same way (rejects, no loop).
+  const sup = createSupervisor(base);
+  sup.start();
+  await assert.rejects(() => sup.waitReady({ timeoutMs: Number.NaN }), /timeoutMs/);
+  await assert.rejects(() => sup.waitReady({ timeoutMs: 1_000, intervalMs: 0 }), /intervalMs/);
+  await sup.stop();
+});
+
 test("stop: cooperative child exits on SIGTERM, forced=false, STOPPED only after exit", async () => {
   const child = coopChild();
   const sup = await runningSupervisor(child, 500);
