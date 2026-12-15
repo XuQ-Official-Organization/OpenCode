@@ -178,6 +178,19 @@ export class D1Ledger {
       [now, taskId, leaseId, workerId]);
   }
 
+  /** Cancel from any non-terminal state (parity with SQLite Ledger.cancel). */
+  async cancel(taskId, now) {
+    const row = await this.getTask(taskId);
+    if (!row) return { ok: false, changes: 0, state: null };
+    const { meta } = await this.#q(
+      "UPDATE tasks SET state='CANCELLED', updated_at=? WHERE task_id=? AND state NOT IN ('SUCCEEDED','CANCELLED','DEAD_LETTER','FREE_QUOTA_EXHAUSTED')",
+      [now, taskId],
+    );
+    const ok = meta?.changes === 1;
+    if (ok) await this.audit(now, "coordinator", "task.cancel", { taskId, workerId: row.worker_id, epoch: row.fencing_epoch });
+    return { ok, changes: meta?.changes ?? 0, state: (await this.getTask(taskId))?.state ?? null };
+  }
+
   async incrementEpoch(expectedEpoch, writerWorkerId, leaseExpiresAt, now) {
     const { meta } = await this.#q(
       "UPDATE writer_epoch SET epoch=epoch+1, writer_worker_id=?, lease_expires_at=?, updated_at=? WHERE id=1 AND epoch=?",
