@@ -6,7 +6,7 @@ export { quotaState, isAssignable, shouldRedistribute, QUOTA_STATES } from "./qu
 export { createAdapter, adapterEligibleForScheduling, ADAPTER_OPERATIONS, UnsupportedCapability } from "./adapters.mjs";
 export { sha256Hex, snapshotSqlite, encryptBytes, decryptBytes, createEncryptedBackup, verifyRestore } from "./backup.mjs";
 export { deriveProviderStates, stateForProvider, classifyFailure, quotaTrend, evaluateCircuitBreaker, CIRCUIT_STATES, DEFAULT_PROBE_TTL_MS } from "./monitor.mjs";
-export { buildLaunchPlan, preflight, launch, PINNED_OPENCODE_VERSION } from "./supervisor.mjs";
+export { buildLaunchPlan, preflight, launch, validateSupervisorEnv, PINNED_OPENCODE_VERSION } from "./supervisor.mjs";
 export { validateTokenRequest, approvalFromRecord, issueBrokerTokenRef, redactSecrets, resolveTokenPermissions, OPERATION_TOKEN_PERMISSIONS, DEFAULT_TOKEN_TTL_MS } from "./broker.mjs";
 export { createSupervisor } from "./supervisor.mjs";
 export { planRetention } from "./backup.mjs";

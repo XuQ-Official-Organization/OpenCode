@@ -58,14 +58,37 @@ export function preflight(plan, { binaryExists = existsSync, runVersion } = {}) 
   return { ok: true, reported };
 }
 
+const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * Validate an explicit child-daemon environment map. When provided, the
+ * map REPLACES environment inheritance entirely (the operator lists every
+ * variable the daemon needs, e.g. PATH/HOME plus daemon config) so
+ * coordinator-process secrets are never inherited by accident. Undefined
+ * preserves legacy inheritance for operator-launched real nodes.
+ */
+export function validateSupervisorEnv(env) {
+  if (env === undefined) return undefined;
+  if (!env || typeof env !== "object" || Array.isArray(env)) {
+    throw new TypeError("supervisor env must be a plain object map of string values (or undefined to inherit)");
+  }
+  for (const [name, value] of Object.entries(env)) {
+    if (!ENV_NAME_RE.test(name)) throw new TypeError(`supervisor env name ${JSON.stringify(name)} is not a valid environment variable name`);
+    if (typeof value !== "string" || value.includes("\0")) throw new TypeError(`supervisor env ${name} must be a string without NUL`);
+  }
+  return { ...env };
+}
+
 /**
  * Launch only on successful preflight. Uses spawn via injected launcher in
  * tests; default uses node:child_process spawn. Throws if preflight fails.
  */
-export function launch(plan, preflightResult, spawnImpl) {
+export function launch(plan, preflightResult, spawnImpl, { env } = {}) {
   if (!preflightResult.ok) throw new Error(`refusing to launch: ${preflightResult.reason}`);
+  const checkedEnv = validateSupervisorEnv(env);
   const { spawn } = spawnImpl ?? requireDefaultSpawn();
-  return spawn(plan.binaryPath, plan.argv, { stdio: "inherit" });
+  const opts = checkedEnv === undefined ? { stdio: "inherit" } : { stdio: "inherit", env: checkedEnv };
+  return spawn(plan.binaryPath, plan.argv, opts);
 }
 
 function requireDefaultSpawn() {
@@ -117,7 +140,7 @@ async function terminateChild(c, graceMs) {
  * spawnImpl and healthProbe are injected (real node:child_process.spawn and a
  * loopback HTTP probe in production; labeled test doubles in unit tests).
  */
-export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, healthProbe, maxRestarts = 3, readyTimeoutMs = 30_000, readyIntervalMs = 250, shutdownGraceMs = 5_000 }) {
+export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, healthProbe, maxRestarts = 3, readyTimeoutMs = 30_000, readyIntervalMs = 250, shutdownGraceMs = 5_000, env }) {
   // Numeric config must be finite/usable at wiring time: NaN maxRestarts
   // would make `restarts >= maxRestarts` permanently false (unlimited
   // restart budget), and non-finite timeouts silently collapse grace
@@ -126,6 +149,7 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
   if (!Number.isFinite(readyTimeoutMs) || readyTimeoutMs <= 0) throw new TypeError("createSupervisor readyTimeoutMs must be a positive finite number");
   if (!Number.isFinite(readyIntervalMs) || readyIntervalMs <= 0) throw new TypeError("createSupervisor readyIntervalMs must be a positive finite number");
   if (!Number.isFinite(shutdownGraceMs) || shutdownGraceMs < 0) throw new TypeError("createSupervisor shutdownGraceMs must be a non-negative finite number");
+  const checkedEnv = validateSupervisorEnv(env);
   let state = "STOPPED";
   let child = null;
   let restarts = 0;
@@ -167,7 +191,7 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
       state = "STARTING";
       ready = false;
       childExited = false;
-      child = spawnImpl(plan.binaryPath, plan.argv, { stdio: "inherit" });
+      child = spawnImpl(plan.binaryPath, plan.argv, checkedEnv === undefined ? { stdio: "inherit" } : { stdio: "inherit", env: checkedEnv });
       child.on?.("exit", (code) => {
         childExited = true;
         if (state === "RUNNING" || state === "STARTING") {

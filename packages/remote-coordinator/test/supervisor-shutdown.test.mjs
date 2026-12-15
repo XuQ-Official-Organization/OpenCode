@@ -4,7 +4,8 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { buildLaunchPlan, createSupervisor } from "../src/supervisor.mjs";
+import { buildLaunchPlan, createSupervisor, launch, validateSupervisorEnv } from "../src/supervisor.mjs";
+import { validateSupervisorEnv as validateSupervisorEnvFromIndex } from "../src/index.mjs";
 import { encryptBytes, sha256Hex } from "../src/backup.mjs";
 
 // Graceful-shutdown regression tests (master prompt 5D): stop() must await
@@ -62,12 +63,57 @@ test("supervisor config: non-finite/negative numeric config refused at wiring (n
   assert.throws(() => createSupervisor({ ...base, readyIntervalMs: Number.NaN }), /readyIntervalMs/);
   assert.throws(() => createSupervisor({ ...base, shutdownGraceMs: -5 }), /shutdownGraceMs/);
   assert.throws(() => createSupervisor({ ...base, shutdownGraceMs: Infinity }), /shutdownGraceMs/);
+  // Child env: explicit maps are validated; malformed shapes refused.
+  assert.throws(() => createSupervisor({ ...base, env: null }), /env/);
+  assert.throws(() => createSupervisor({ ...base, env: ["PATH=/usr/bin"] }), /env/);
+  assert.throws(() => createSupervisor({ ...base, env: { "BAD-KEY": "x" } }), /env/);
+  assert.throws(() => createSupervisor({ ...base, env: { GOOD: 123 } }), /env/);
+  assert.throws(() => createSupervisor({ ...base, env: { GOOD: "a\0b" } }), /env/);
   // waitReady per-call overrides are validated the same way (rejects, no loop).
   const sup = createSupervisor(base);
   sup.start();
   await assert.rejects(() => sup.waitReady({ timeoutMs: Number.NaN }), /timeoutMs/);
   await assert.rejects(() => sup.waitReady({ timeoutMs: 1_000, intervalMs: 0 }), /intervalMs/);
   await sup.stop();
+});
+
+test("supervisor env: explicit env map replaces inheritance in spawn opts; undefined keeps legacy inherit", async () => {
+  let captured = null;
+  const sup = createSupervisor({
+    plan,
+    spawnImpl: (binary, argv, opts) => { captured = opts; return coopChild(); },
+    preflightImpl: okPreflight,
+    healthProbe: okProbe,
+    env: { PATH: "/usr/bin:/bin", HOME: "/var/lib/oc" },
+  });
+  sup.start();
+  assert.deepEqual(captured.env, { PATH: "/usr/bin:/bin", HOME: "/var/lib/oc" });
+  await sup.stop();
+
+  let capturedLegacy = null;
+  const legacy = createSupervisor({
+    plan,
+    spawnImpl: (binary, argv, opts) => { capturedLegacy = opts; return coopChild(); },
+    preflightImpl: okPreflight,
+    healthProbe: okProbe,
+  });
+  legacy.start();
+  assert.equal(capturedLegacy.env, undefined);
+  await legacy.stop();
+});
+
+test("launch: explicit env reaches spawn opts; undefined omits env; malformed env throws before spawn", () => {
+  const calls = [];
+  const fakeSpawn = (binary, argv, opts) => { calls.push({ binary, argv, opts }); return { pid: 6000 }; };
+  const ok = { ok: true, reported: "opencode 2.5.1" };
+  launch(plan, ok, { spawn: fakeSpawn }, { env: { PATH: "/usr/bin:/bin" } });
+  assert.deepEqual(calls[0].opts.env, { PATH: "/usr/bin:/bin" });
+  launch(plan, ok, { spawn: fakeSpawn });
+  assert.equal(calls[1].opts.env, undefined);
+  assert.throws(() => launch(plan, ok, { spawn: fakeSpawn }, { env: { "BAD-KEY": "x" } }), /env/);
+  assert.equal(calls.length, 2); // malformed env refused before any spawn
+  assert.equal(validateSupervisorEnv(undefined), undefined);
+  assert.equal(validateSupervisorEnvFromIndex, validateSupervisorEnv); // index.mjs re-export is the same validator
 });
 
 test("stop: cooperative child exits on SIGTERM, forced=false, STOPPED only after exit", async () => {
