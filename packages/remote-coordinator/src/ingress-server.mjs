@@ -20,7 +20,7 @@ function tokenEquals(provided, expected) {
   return timingSafeEqual(a, b);
 }
 
-export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", authToken, tls = null, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch } = {}) {
+export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", authToken, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch } = {}) {
   // tls: { key, cert } (PEM strings/Buffers from the node's secret store).
   // When provided, the public side terminates TLS here and forwards plain
   // HTTP to the loopback daemon. Without tls the server is plain HTTP and
@@ -57,8 +57,22 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       return res.end(JSON.stringify({ error: "unauthorized" }));
     }
     // Proxy to loopback upstream (daemon never binds publicly).
+    // Body-size cap: refuse oversized payloads before buffering them.
+    const declared = Number(req.headers["content-length"] ?? 0);
+    if (declared > maxBodyBytes) {
+      res.writeHead(413, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: "payload_too_large", maxBodyBytes }));
+    }
     const chunks = [];
-    for await (const c of req) chunks.push(c);
+    let total = 0;
+    for await (const c of req) {
+      total += c.length;
+      if (total > maxBodyBytes) {
+        res.writeHead(413, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: "payload_too_large", maxBodyBytes }));
+      }
+      chunks.push(c);
+    }
     const body = chunks.length ? Buffer.concat(chunks) : undefined;
     try {
       const up = await fetchImpl(`http://${upstreamHost}:${upstreamPort}${url.pathname}${url.search}`, {
