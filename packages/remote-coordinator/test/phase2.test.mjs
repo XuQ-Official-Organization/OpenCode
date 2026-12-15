@@ -1,0 +1,135 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { Ledger } from "../src/ledger.mjs";
+import { createEncryptedBackup, verifyRestore, snapshotSqlite, encryptBytes, decryptBytes } from "../src/backup.mjs";
+import { deriveProviderStates, stateForProvider, classifyFailure } from "../src/monitor.mjs";
+import { buildLaunchPlan, preflight, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
+import { validateTokenRequest, issueBrokerTokenRef, redactSecrets } from "../src/broker.mjs";
+
+const T = 1_700_000_100_000;
+
+// ---------- backup (WS-08/13) ----------
+test("encrypted backup roundtrip: snapshot->encrypt->restore verifies hash", () => {
+  const dir = mkdtempSync(join(tmpdir(), "coord-bk-"));
+  try {
+    const src = join(dir, "ledger.db");
+    const l = new Ledger(src);
+    l.enrollWorker({ workerId: "w1", providerId: "node-a", kind: "primary", arch: "arm64", now: T });
+    l.recordQuota("prov-a", "cpu", 5, 100, T);
+    l.close(); // snapshot requires closed/checkpointed source ordering handled by VACUUM INTO
+
+    const key = randomBytes(32);
+    const payload = join(dir, "snap.enc.json");
+    const manifest = createEncryptedBackup(src, payload, key, {
+      snapshotId: "s1", writerWorkerId: "w1", fencingEpoch: 0, now: T,
+    });
+    assert.equal(manifest.restoreVerified, false);
+    assert.equal(manifest.encrypted, true);
+    assert.equal(verifyRestore(payload, key, manifest), true);
+
+    // restored bytes are a real SQLite DB with the data
+    const enc = JSON.parse(readFileSync(payload, "utf8"));
+    const plain = decryptBytes(enc, key);
+    const restoredPath = join(dir, "restored.db");
+    writeFileSync(restoredPath, plain);
+    const db = new DatabaseSync(restoredPath, { readOnly: true });
+    const row = db.prepare("SELECT used FROM quota_records WHERE provider_id='prov-a'").get();
+    assert.equal(row.used, 5);
+    db.close();
+
+    // tamper detection: flip a ciphertext char -> GCM must reject
+    const tampered = join(dir, "tampered.json");
+    const bad = JSON.parse(readFileSync(payload, "utf8"));
+    bad.ciphertext = (bad.ciphertext[0] === "A" ? "B" : "A") + bad.ciphertext.slice(1);
+    writeFileSync(tampered, JSON.stringify(bad));
+    assert.throws(() => verifyRestore(tampered, key, manifest));
+    // wrong key rejected
+    assert.throws(() => verifyRestore(payload, randomBytes(32), manifest));
+    // snapshot of missing source refused
+    assert.throws(() => snapshotSqlite(join(dir, "nope.db"), join(dir, "x.db")));
+    // bad key length refused
+    assert.throws(() => encryptBytes(Buffer.from("x"), Buffer.alloc(8)));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------- monitor (WS-12) ----------
+test("monitor is fail-closed: no probe / stale probe / no quota => UNAVAILABLE", () => {
+  const states = deriveProviderStates([
+    { providerId: "fresh", at: T, healthy: true, quota: { used: 10, limit: 100 } },
+    { providerId: "noquota", at: T, healthy: true },
+    { providerId: "stale", at: T - 60 * 60 * 1000, healthy: true, quota: { used: 0, limit: 100 } },
+    { providerId: "down", at: T, healthy: false },
+  ], T);
+  assert.equal(stateForProvider(states, "fresh").quotaState, "NORMAL");
+  assert.equal(stateForProvider(states, "noquota").quotaState, "UNAVAILABLE");
+  assert.equal(stateForProvider(states, "stale").quotaState, "UNAVAILABLE");
+  assert.equal(stateForProvider(states, "down").quotaState, "UNAVAILABLE");
+  assert.equal(stateForProvider(states, "ghost").source, "no-probe");
+});
+
+test("failure classification routes quota/auth/network/corruption distinctly", () => {
+  assert.equal(classifyFailure(new Error("429 rate limit exceeded")), "QUOTA_EXHAUSTED");
+  assert.equal(classifyFailure(new Error("401 unauthorized: bad credential")), "AUTH");
+  assert.equal(classifyFailure(new Error("connect ECONNREFUSED timeout")), "NETWORK");
+  assert.equal(classifyFailure(new Error("sha256 mismatch: integrity")), "DATA_CORRUPTION");
+  assert.equal(classifyFailure(new Error("something odd")), "UNKNOWN");
+});
+
+// ---------- supervisor (WS-01) ----------
+test("launch plan: pinned version, loopback only, non-loopback refused", () => {
+  const ok = buildLaunchPlan({ binaryPath: "/opt/opencode", port: 4096 });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.argv, ["serve", "--hostname", "127.0.0.1", "--port", "4096", "--service"]);
+  assert.equal(buildLaunchPlan({ binaryPath: "/x", hostname: "0.0.0.0" }).ok, false);
+  assert.equal(buildLaunchPlan({ binaryPath: "/x", port: 99999 }).ok, false);
+  assert.equal(buildLaunchPlan({}).ok, false);
+  assert.equal(PINNED_OPENCODE_VERSION, "2.5.1");
+});
+
+test("preflight: missing binary / wrong version refused; match passes", () => {
+  const plan = buildLaunchPlan({ binaryPath: "/opt/opencode" });
+  assert.equal(preflight(plan, { binaryExists: () => false }).reason, "binary-missing");
+  const mismatch = preflight(plan, { binaryExists: () => true, runVersion: () => "opencode 2.4.0" });
+  assert.equal(mismatch.reason, "version-mismatch");
+  const good = preflight(plan, { binaryExists: () => true, runVersion: () => `opencode ${PINNED_OPENCODE_VERSION}` });
+  assert.equal(good.ok, true);
+  const boom = preflight(plan, { binaryExists: () => true, runVersion: () => { throw new Error("exec failed"); } });
+  assert.equal(boom.reason, "version-probe-failed");
+});
+
+// ---------- broker (WS-10) ----------
+function approval(over = {}) {
+  return { operation: "push", decision: "approved", decidedBy: "user", decidedAt: T, expiresAt: T + 300_000, ...over };
+}
+function req(over = {}) {
+  return { operation: "push", repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", environment: "staging", ...over };
+}
+const scope = { repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", environment: "staging" };
+
+test("broker: only approved, in-scope, unexpired, unconsumed approvals pass", () => {
+  assert.equal(validateTokenRequest({ approval: approval(), scope, request: req(), now: T }).allowed, true);
+  assert.equal(validateTokenRequest({ approval: null, scope, request: req(), now: T }).reason, "no-approval");
+  assert.equal(validateTokenRequest({ approval: approval({ decision: "rejected" }), scope, request: req(), now: T }).reason, "not-approved");
+  assert.equal(validateTokenRequest({ approval: approval(), scope, request: req(), now: T, consumed: true }).reason, "approval-already-consumed");
+  assert.equal(validateTokenRequest({ approval: approval(), scope, request: req(), now: T + 999_999 }).reason, "approval-expired");
+  assert.equal(validateTokenRequest({ approval: approval(), scope, request: req({ branch: "other" }), now: T }).reason, "scope-mismatch:branch");
+  assert.equal(validateTokenRequest({ approval: approval(), scope, request: req({ baseCommit: "zzz" }), now: T }).reason, "scope-mismatch:baseCommit");
+  assert.equal(validateTokenRequest({ approval: approval({ decidedBy: null }), scope, request: req(), now: T }).reason, "sensitive-op-requires-named-approver");
+});
+
+test("broker token refs are scoped metadata; secrets redacted from text", () => {
+  const ref = issueBrokerTokenRef({ taskId: "t1", operation: "push", repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", now: T });
+  assert.match(ref.tokenRef, /^brk_[a-f0-9]{24}$/);
+  assert.equal(ref.expiresAt - ref.issuedAt, 15 * 60 * 1000);
+  const clean = redactSecrets("token ghp_1234567890abcd password: hunter2 ref brk_deadbeefcafe ok");
+  assert.ok(!clean.includes("ghp_1234567890abcd"));
+  assert.ok(!clean.includes("hunter2"));
+  assert.ok(clean.includes("[REDACTED-GITHUB-TOKEN]"));
+});
