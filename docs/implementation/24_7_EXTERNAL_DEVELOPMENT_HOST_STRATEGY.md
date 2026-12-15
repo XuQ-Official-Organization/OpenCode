@@ -225,3 +225,29 @@ Before Oracle A1 can be marked CONDITIONALLY QUALIFIED or provisioned:
 8. Obtain explicit user approval before account signup if not already present, VM provisioning, paid upgrade, or any chargeable resource.
 
 No account, VM, paid service, production resource, staging resource, or secret was created or changed during this research.
+
+## 9. Follow-up verification: ARM64 release caveat and Oracle storage/region constraints (2026-12-16)
+
+A follow-up review of the current official OpenCode releases narrows the earlier ARM64 conclusion:
+
+- The OpenCode v2.5.1 release page lists Linux ARM64 assets. However, the subsequent `opencode-native 0.1.0-preview.6` release notes explicitly say that the Linux ARM64 file was built the same way but had **not been tested by upstream** for that preview. This is a caution about the native preview client, not proof that the separate pinned Linux server binary fails on ARM64. It means documentary artifact availability must not be promoted to tested compatibility. Qualify the exact pinned server binary and project runtime on an actual A1 VM before marking ARM64 as verified.
+- Node.js current platform documentation lists GNU/Linux arm64 as Tier 1 when the kernel is at least 5.14 and glibc at least 2.34. The Node.js v24 migration notes state that prebuilt Linux arm64 binaries continue to be available. The selected Oracle image/kernel/glibc combination must still be checked.
+- Oracle's current Always Free documentation specifies a 47 GB minimum boot volume (and 50 GB default), 200 GB total combined boot + block volume capacity, and five total volume backups. A single 50 GB boot volume leaves at most 150 GB for attached block volumes before other volumes/backups and operational needs. This is adequate for a measured test but not evidence that the full workspace will fit.
+- Oracle's current commercial region table lists Singapore (`ap-singapore-1`) with one availability domain, and Singapore West (`ap-singapore-2`) with one availability domain. Region availability does not prove A1 capacity in that region. A single-AD region cannot provide same-region multi-AD failover.
+- The current official Always Free documentation still documents reclaimable idle compute, 2 OCPU/12 GB total A1 allowance, and 10 TB/month outbound data. These figures should be checked again at account/region selection because Oracle can revise Free Tier limits and availability.
+
+Official references:
+- OpenCode release notes/assets: https://github.com/anomalyco/opencode/releases
+- Node.js supported platforms: https://github.com/nodejs/node/blob/main/BUILDING.md
+- Node.js 24 migration/platform notes: https://nodejs.org/en/blog/migrations/v22-to-v24
+- Oracle Always Free compute, volumes, backups, idle policy, and outbound transfer: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+- Oracle regions and availability domains: https://docs.oracle.com/en-us/iaas/Content/General/Concepts/regions.htm
+
+### 9.1 Updated status
+
+- Oracle A1 remains the first **zero-compute-cost candidate for a controlled qualification test**.
+- ARM64 compatibility is now explicitly **DOCUMENTARY / UNTESTED**, not verified.
+- Oracle home-region A1 capacity remains **UNVERIFIED** until the account's actual region limits/shape availability are inspected.
+- Singapore's published region topology is one availability domain; no same-region multi-AD standby claim is permitted.
+- Storage fit is **UNVERIFIED** until the real repository/workspace size and growth rate are measured.
+- No region selection, account signup, VM provisioning, paid upgrade, or resource creation is authorized by this research.
