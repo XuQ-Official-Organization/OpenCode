@@ -9,6 +9,7 @@ import { buildLaunchPlan, preflight, createSupervisor, buildDaemonEnv, PINNED_OP
 import { quotaState } from "../src/quota.mjs";
 import { redactSecrets } from "../src/redact.mjs";
 import { spawn } from "node:child_process";
+import { createSecureContext } from "node:tls";
 import { readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 
 const USAGE = `Usage: remote-coordinator <command> [options]
@@ -147,9 +148,23 @@ async function main() {
     if (Boolean(tlsKeyPath) !== Boolean(tlsCertPath)) {
       fail(3, { ok: false, reason: "serve requires --tls-key and --tls-cert together" });
     }
-    const tls = tlsKeyPath && tlsCertPath
-      ? { key: readFileSync(tlsKeyPath), cert: readFileSync(tlsCertPath) }
-      : null;
+    // TLS material is validated HERE, before preflight/spawn (the invariant
+    // above): unreadable files or unparseable PEM are config refusals
+    // (exit 3, stable reason, file content never echoed) — not a daemon
+    // that starts successfully and only then fails ingress creation.
+    let tls = null;
+    if (tlsKeyPath && tlsCertPath) {
+      try {
+        tls = { key: readFileSync(tlsKeyPath), cert: readFileSync(tlsCertPath) };
+      } catch {
+        fail(3, { ok: false, reason: "serve requires readable --tls-key/--tls-cert files" });
+      }
+      try {
+        createSecureContext({ key: tls.key, cert: tls.cert });
+      } catch {
+        fail(3, { ok: false, reason: "serve requires valid TLS key/cert PEM pair" });
+      }
+    }
     const basicPasswordEnv = argValue(args, "--basic-password-env");
     const basicUsernameEnv = argValue(args, "--basic-username-env");
     if (basicPasswordEnv && !process.env[basicPasswordEnv]) {

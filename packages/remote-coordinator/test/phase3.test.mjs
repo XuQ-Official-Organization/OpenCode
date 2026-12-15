@@ -363,3 +363,28 @@ test("CLI: --key-env requires canonical base64 32-byte key; lenient spellings re
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("CLI: serve validates TLS files (readable + parseable PEM) before preflight; exit 3 config refusal", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cli-tls-"));
+  try {
+    const env = { COORD_TOKEN: "test-token" };
+    const serveArgs = (key, cert) => ["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--token-env", "COORD_TOKEN", "--tls-key", key, "--tls-cert", cert];
+    // Garbage PEM content: config refusal (exit 3) BEFORE preflight — the
+    // nonexistent binary would otherwise produce exit 2. File content is
+    // never echoed to stdout.
+    const badKey = join(dir, "key.pem");
+    const badCert = join(dir, "cert.pem");
+    writeFileSync(badKey, "not a pem at all\n");
+    writeFileSync(badCert, "also not pem\n");
+    let r = runCli(serveArgs(badKey, badCert), env);
+    assert.equal(r.status, 3);
+    assert.match(r.stdout, /tls/i);
+    assert.ok(!r.stdout.includes("not a pem at all"));
+    // Missing/unreadable files: stable exit 3, not a runtime exit 1.
+    r = runCli(serveArgs(join(dir, "missing-key.pem"), join(dir, "missing-cert.pem")), env);
+    assert.equal(r.status, 3);
+    assert.match(r.stdout, /tls/i);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
