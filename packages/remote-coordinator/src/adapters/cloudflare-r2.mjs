@@ -1,9 +1,16 @@
-// Cloudflare R2 adapter (WS-08/WS-13) — S3-compatible REST client with
-// AWS Signature V4 signing, for encrypted backup payloads only (ciphertext
-// in, ciphertext out; keys never leave the coordinator).
+// Cloudflare R2 adapter (WS-08/WS-13) — OPTIONAL/DISABLED legacy path.
+// R2 is NOT an approved dependency: the account owner cannot enable it
+// (Cloudflare requires a payment card), so it must never be a staging or
+// production prerequisite, never assumed by default configuration, and
+// never activated without a separate explicit item-specific approval.
+// The required backup path is no-card node-local snapshots + authenticated
+// peer-node encrypted copies (see docs/implementation/NO_R2_STORAGE_AND_BACKUP.md).
+// This adapter is preserved for compatibility/signature tests only.
+// S3-compatible REST client with AWS Signature V4 signing, for encrypted
+// backup payloads only (ciphertext in, ciphertext out; keys never leave
+// the coordinator).
 // Evidence level: LEVEL 1 implemented + LEVEL 2 unit-tested (signature
-// determinism/format with fixed inputs). LEVEL 3 requires real R2
-// credentials/bucket — G3-gated; no claim until tested against R2.
+// determinism/format with fixed inputs). No real-R2 claim.
 
 import { createHash, createHmac } from "node:crypto";
 import { redactSecrets } from "../redact.mjs";

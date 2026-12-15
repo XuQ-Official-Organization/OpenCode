@@ -26,9 +26,13 @@ binary exists and reports the pinned version. Android binaries always refuse.
 
 ## 2. Backup / disaster recovery drill
 1. Snapshot: `backup` CLI or `createEncryptedBackup` (VACUUM INTO, never live-copy).
-2. Upload ciphertext to R2 (`backupToR2`); HEAD/re-download size-verify.
-3. Restore drill: `restoreFromR2` / supervisor `restoreSnapshot` into a fresh
-   directory; open ledger; confirm task state + approval flow intact.
+2. Copy ciphertext to an independently qualified peer node over the
+   authenticated channel (no R2 — see `NO_R2_STORAGE_AND_BACKUP.md`); the
+   receiving node re-verifies size/hash before accepting the copy. The
+   legacy `backupToR2` path is optional/disabled and never required.
+3. Restore drill: supervisor `restoreSnapshot` (or the peer-copy restore)
+   into a fresh directory; open ledger; confirm task state + approval
+   flow intact.
 4. Retention: `planRetention` (newest verified never pruned; the last
    remaining backup is never pruned even if unverified/past TTL). A backup
    counts as ready only after a successful restore verification.
@@ -36,7 +40,7 @@ binary exists and reports the pinned version. Android binaries always refuse.
    RUNNING/STARTING or STOPPING-unconfirmed (possible live writer), publishes
    via temp+rename (a failed restore leaves the existing DB byte-identical),
    and requires explicit `force` to overwrite. Backup payload creation and
-   `restoreFromR2`/CLI restore use the same temp+rename publication.
+   peer-copy restore/CLI restore use the same temp+rename publication.
    Scheduler/lease quota guard: new leases are refused for providers with
    recorded CRITICAL+ quota.
 
@@ -80,20 +84,24 @@ binary exists and reports the pinned version. Android binaries always refuse.
 Account: `auxqent@gmail.com` (user-owned/confirmed). Scoped token only.
 Generate the gated step sequence (incl. per-step rollback) with
 `buildDeploymentPlan({environment: "staging"|"production", accountId,
-workerName, d1Name, r2Bucket, hostname, tunnelId})` — it refuses protected
+workerName, d1Name, hostname, tunnelId})` — it refuses protected
 resource names, cross-environment names, and any non-target account, and
-performs no live writes itself.
+performs no live writes itself. **No R2 bucket is required or created**
+(owner cannot enable R2 without a payment card; `r2Bucket` is an optional
+disabled-legacy parameter only — see `NO_R2_STORAGE_AND_BACKUP.md`).
 1. `wrangler d1 create oc-ledger-staging`; apply `migrations/d1/0001_init.sql`.
-2. `wrangler r2 bucket create oc-backups-staging` (+ lifecycle rule).
+2. (No R2 step.) Backups: encrypted node-local snapshots + authenticated
+   peer-node ciphertext copies per `NO_R2_STORAGE_AND_BACKUP.md`.
 3. Deploy Worker with placeholder config filled; `wrangler secret put INGRESS_TOKEN`.
    Add the `[[ratelimits]]` binding from `buildRateLimitPlan({environment})`
    (confirm namespace uniqueness first) and apply the zone ruleset once a
    zone exists.
 4. Point adapter env (account/db ids + token) at staging; run L3 suites:
-   D1Ledger parity, R2 roundtrip, Worker auth/proxy probes.
+   D1Ledger parity, node-local/peer-node backup roundtrip, Worker
+   auth/proxy probes.
 5. Rollback: redeploy previous Worker version; D1 rollback = forward-fix
-   migration (ledger is append/audit-oriented); R2 objects are immutable
-   ciphertext — delete by key only with approval.
+   migration (ledger is append/audit-oriented); backup copies are
+   immutable ciphertext — delete by exact key/path only with approval.
 6. Public endpoint decision (resolve BEFORE step 3; account currently has
    zero zones and the Worker manifest sets `workers_dev = false`, so no
    reachable public endpoint exists yet):
@@ -134,7 +142,8 @@ performs no live writes itself.
   the broad membership token): one scoped API token per environment,
   account-scoped to `70b7e76c…` only, with the minimum product permissions
   actually used (Workers Scripts Edit on the named staging/prod Worker, D1
-  Edit on the named database, R2 Edit on the named bucket — nothing else),
+  Edit on the named database — nothing else; no R2 permission is requested
+  because R2 is not part of the required path),
   injected via the secret store / `wrangler secret put`, never in git or
   chat. Review/CI permissions stay separate from deploy permissions.
   Zero Trust Access is not enabled on this account (read-only probed

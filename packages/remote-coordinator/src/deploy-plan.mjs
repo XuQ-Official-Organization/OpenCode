@@ -31,7 +31,11 @@ const RESOURCE_NAME_RE = /^[a-z0-9][a-z0-9-]{2,62}[a-z0-9]$/;
  * @param {string} opts.accountId 32-hex Cloudflare account id (must be the target account)
  * @param {string} opts.workerName environment-isolated Worker name
  * @param {string} opts.d1Name environment-isolated D1 database name
- * @param {string} opts.r2Bucket environment-isolated R2 bucket name
+ * @param {string} [opts.r2Bucket] OPTIONAL legacy R2 bucket name. R2 is NOT
+ *   required (account owner cannot enable it without a payment card) and is
+ *   never a staging/production prerequisite: when supplied it is validated
+ *   and emitted only as an explicitly optional, disabled-by-default step.
+ *   Backups use the no-card node-local + peer-node encrypted-copy design.
  * @param {string} opts.hostname ingress hostname (DNS plan generated from it)
  * @param {string} opts.tunnelId Cloudflare tunnel id for the DNS CNAME
  */
@@ -54,7 +58,10 @@ export function buildDeploymentPlan({
     errors.push(`accountId ${accountId} is not the authorized target account — refusing to generate a plan for another account`);
   }
   const envToken = environment === "production" ? "prod" : "staging";
-  for (const [field, value] of [["workerName", workerName], ["d1Name", d1Name], ["r2Bucket", r2Bucket]]) {
+  const resourceFields = [["workerName", workerName], ["d1Name", d1Name]];
+  // R2 is optional/disabled legacy only — validate it when supplied, never require it.
+  if (r2Bucket !== undefined) resourceFields.push(["r2Bucket", r2Bucket]);
+  for (const [field, value] of resourceFields) {
     if (!value || typeof value !== "string" || !RESOURCE_NAME_RE.test(value)) {
       errors.push(`${field} must be a valid resource name (got ${value})`);
       continue;
@@ -85,12 +92,15 @@ export function buildDeploymentPlan({
       "Migration file is generated from canonical SCHEMA_STATEMENTS; never hand-edit",
       "Forward-fix migration only; do not drop audit/task tables in place (ledger is append/audit-oriented)",
     ),
-    step(
-      "create-r2-bucket",
-      `Create R2 bucket ${r2Bucket} (requires R2 enabled by account owner in dashboard)`,
-      "Ciphertext-only backups; lifecycle/retention per runbook §2",
-      `Delete only ${r2Bucket} objects by exact key, with approval; bucket deletion is destructive`,
-    ),
+    ...(r2Bucket === undefined ? [] : [{
+      ...step(
+        "create-r2-bucket-optional",
+        `OPTIONAL (disabled by default): create R2 bucket ${r2Bucket}`,
+        "NOT part of the required release path and never a staging/production prerequisite. The account owner cannot enable R2 (payment card required); backups use no-card node-local + peer-node encrypted copies instead. Execute only under a separate explicit item-specific approval if ever enabled.",
+        `Delete only ${r2Bucket} objects by exact key, with approval; bucket deletion is destructive`,
+      ),
+      optional: true,
+    }]),
     step(
       "deploy-worker",
       `Deploy Worker ${workerName} from workers/ingress with environment config`,
@@ -105,8 +115,8 @@ export function buildDeploymentPlan({
     ),
     step(
       "bind-and-smoke-test",
-      "Bind D1/R2 ids into environment config and run staging smoke probes",
-      "L4 evidence only after real probes pass: D1 parity flow, R2 ciphertext roundtrip, Worker auth/401 + /healthz, ingress WS handshake",
+      "Bind D1 id into environment config and run staging smoke probes",
+      "L4 evidence only after real probes pass: D1 parity flow, node-local + peer-node encrypted backup/restore roundtrip (no R2), Worker auth/401 + /healthz, ingress WS handshake",
       "Unbind by redeploying the previous Worker version; record evidence honestly (no L4/L5 claim until probes pass)",
     ),
   ];
@@ -117,6 +127,7 @@ export function buildDeploymentPlan({
     accountId,
     approvalPhrase: approval,
     gated: true,
+    storage: "no-card: encrypted node-local snapshots + authenticated peer-node copies (R2 not required; optional-disabled legacy path only when explicitly supplied)",
     note: "Generated plan only — no resource was created. Execute a step solely after the user supplies the exact approval phrase for that environment.",
     steps,
     dns: dns.record,

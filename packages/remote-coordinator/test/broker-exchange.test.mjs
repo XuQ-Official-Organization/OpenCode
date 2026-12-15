@@ -232,19 +232,30 @@ test("DNS plan: proxied tunnel CNAME generated; invalid/injected names refused; 
 test("deployment plan: gated ordered steps per environment; protected/cross-env/wrong-account refused", () => {
   const base = {
     accountId: TARGET_ACCOUNT_ID, hostname: "oc.example.com", tunnelId: "tid-1",
-    workerName: "opencode-ingress-staging", d1Name: "oc-ledger-staging", r2Bucket: "oc-backups-staging",
+    workerName: "opencode-ingress-staging", d1Name: "oc-ledger-staging",
   };
   const staging = buildDeploymentPlan({ environment: "staging", ...base });
   assert.equal(staging.ok, true);
   assert.equal(staging.gated, true);
   assert.equal(staging.approvalPhrase, "staging approved");
   assert.ok(staging.steps.every((s) => s.gated === true && s.approval === "staging approved" && typeof s.rollback === "string" && s.rollback.length > 0));
-  assert.deepEqual(staging.steps.map((s) => s.id), ["create-d1", "apply-d1-migration", "create-r2-bucket", "deploy-worker", "route-tunnel-dns", "bind-and-smoke-test"]);
+  // No-card release path: R2 is NOT required — no R2 step when not supplied.
+  assert.deepEqual(staging.steps.map((s) => s.id), ["create-d1", "apply-d1-migration", "deploy-worker", "route-tunnel-dns", "bind-and-smoke-test"]);
+  assert.ok(staging.storage.includes("no-card"));
   assert.equal(staging.dns.content, "tid-1.cfargotunnel.com");
+
+  // Legacy R2 supplied explicitly: validated, but only an optional step.
+  const withR2 = buildDeploymentPlan({ environment: "staging", ...base, r2Bucket: "oc-backups-staging" });
+  assert.equal(withR2.ok, true);
+  const r2Step = withR2.steps.find((s) => s.id === "create-r2-bucket-optional");
+  assert.equal(r2Step.optional, true);
+  assert.ok(r2Step.detail.includes("NOT part of the required release path"));
+  assert.equal(buildDeploymentPlan({ environment: "staging", ...base, r2Bucket: "auxqent-ai-office" }).ok, false);
+  assert.equal(buildDeploymentPlan({ environment: "staging", ...base, r2Bucket: "oc-backups-prod" }).ok, false);
 
   const prod = buildDeploymentPlan({
     environment: "production", ...base,
-    workerName: "opencode-ingress-prod", d1Name: "oc-ledger-prod", r2Bucket: "oc-backups-prod",
+    workerName: "opencode-ingress-prod", d1Name: "oc-ledger-prod",
   });
   assert.equal(prod.ok, true);
   assert.equal(prod.approvalPhrase, "production approved");
