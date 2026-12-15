@@ -64,6 +64,29 @@ export function createEncryptedBackup(sourceDbPath, payloadPath, key, { snapshot
   };
 }
 
+/**
+ * Retention pruning (WS-13). Pure policy over manifests (newest first):
+ * keep the newest `keepLatest` verified backups within `ttlMs` of `now`.
+ * Safety invariants: never prune the newest verified backup, never prune
+ * based solely on age when fewer than keepLatest verified copies exist.
+ * Returns { keep: [ids], prune: [ids], reasons: {id: why} } — caller deletes.
+ */
+export function planRetention(manifests, { keepLatest = 3, ttlMs = 30 * 24 * 60 * 60 * 1000, now } = {}) {
+  const sorted = [...manifests].sort((a, b) => b.takenAt - a.takenAt);
+  const verified = sorted.filter((m) => m.restoreVerified === true);
+  const keep = new Set(verified.slice(0, Math.max(1, keepLatest)).map((m) => m.snapshotId));
+  const prune = [];
+  const reasons = {};
+  for (const m of sorted) {
+    if (keep.has(m.snapshotId)) { reasons[m.snapshotId] = "within-keepLatest-verified"; continue; }
+    if (m === verified[0]) { keep.add(m.snapshotId); reasons[m.snapshotId] = "newest-verified-never-pruned"; continue; }
+    if (now - m.takenAt > ttlMs) { prune.push(m.snapshotId); reasons[m.snapshotId] = "expired-ttl"; }
+    else if (m.restoreVerified !== true && verified.length >= keepLatest) { prune.push(m.snapshotId); reasons[m.snapshotId] = "unverified-superseded"; }
+    else { keep.add(m.snapshotId); reasons[m.snapshotId] = "retained-safety"; }
+  }
+  return { keep: [...keep], prune, reasons };
+}
+
 /** Decrypt + hash-check. Throws on tamper/corruption; returns true only on exact match. */
 export function verifyRestore(payloadPath, key, manifest) {
   const enc = JSON.parse(readFileSync(payloadPath, "utf8"));
