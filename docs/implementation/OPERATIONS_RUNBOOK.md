@@ -1,0 +1,81 @@
+# Operations Runbook (WS-16)
+
+Consolidates CLI, Worker, tunnel, backup, and incident procedures.
+Commands marked **[GATED]** require the corresponding gate approval first
+(G3 staging / G6 production). Nothing here creates external resources by itself.
+
+## 0. Local verification (no gate)
+```
+cd packages/remote-coordinator
+node bin/staging-rehearsal.mjs          # full suite + CLI scenario checks (L3-local)
+node bin/staging-rehearsal.mjs --skip-suite   # scenario checks only
+npm test                                 # 65+ unit/integration tests
+```
+
+## 1. Ledger CLI (node-local or staging)
+Secrets via env only (base64 32-byte key), never argv:
+```
+export COORD_KEY=$(...from secret store...)   # never echo/commit
+node bin/remote-coordinator.mjs init-db /var/lib/oc/ledger.db
+node bin/remote-coordinator.mjs backup /var/lib/oc/ledger.db /var/lib/oc/snap.enc.json --key-env COORD_KEY --writer w1
+node bin/remote-coordinator.mjs restore /var/lib/oc/snap.enc.json /var/lib/oc/restored.db --key-env COORD_KEY --manifest manifest.json
+node bin/remote-coordinator.mjs quota --used 90 --limit 100   # -> CRITICAL
+```
+`serve` is preflight-gated: it refuses (exit 2) unless the pinned Linux
+binary exists and reports the pinned version. Android binaries always refuse.
+
+## 2. Backup / disaster recovery drill
+1. Snapshot: `backup` CLI or `createEncryptedBackup` (VACUUM INTO, never live-copy).
+2. Upload ciphertext to R2 (`backupToR2`); HEAD/re-download size-verify.
+3. Restore drill: `restoreFromR2` / supervisor `restoreSnapshot` into a fresh
+   directory; open ledger; confirm task state + approval flow intact.
+4. Retention: `planRetention` (newest verified never pruned). A backup counts
+   as ready only after a successful restore verification.
+
+## 3. Ingress & tunnel **[setup GATED G3]**
+- Node side: daemon binds loopback only (`opencode serve --hostname 127.0.0.1`
+  via supervisor). Public side: authenticated ingress (`ingress-server.mjs`,
+  bearer + rate-limit + optional TLS) or Cloudflare Worker (`workers/ingress`)
+  in front of a tunnel origin.
+- Tunnel: generate config with `buildCloudflaredConfig` (loopback origin
+  enforced); user runs `cloudflared tunnel route dns` (their account). Tunnel
+  hostname is **not** authentication — Worker/ingress bearer still required.
+- OpenTunnel alternative: see `buildOpenTunnelPlan` (hosted = vendor
+  dependency; self-hosted needs qualified host + MySQL via env DSN name).
+
+## 4. Cloudflare staging sequence **[GATED G3/G4]**
+Account: `auxqent@gmail.com` (user-owned/confirmed). Scoped token only.
+1. `wrangler d1 create oc-ledger-staging`; apply `migrations/d1/0001_init.sql`.
+2. `wrangler r2 bucket create oc-backups-staging` (+ lifecycle rule).
+3. Deploy Worker with placeholder config filled; `wrangler secret put INGRESS_TOKEN`.
+4. Point adapter env (account/db ids + token) at staging; run L3 suites:
+   D1Ledger parity, R2 roundtrip, Worker auth/proxy probes.
+5. Rollback: redeploy previous Worker version; D1 rollback = forward-fix
+   migration (ledger is append/audit-oriented); R2 objects are immutable
+   ciphertext — delete by key only with approval.
+
+## 5. Incident response
+- **Quota CRITICAL/EXHAUSTED**: scheduler stops new assignments
+  (`FREE_QUOTA_EXHAUSTED`); redistribute only checkpointed task work to
+  qualified providers; never upgrade/pay. Writer stays put.
+- **Suspected split-brain**: do NOT promote. `FAIL_CLOSED_NO_PROMOTE` until
+  old writer is proven terminated/isolated (guard attestation or host
+  termination) + epoch CAS + verified snapshot lineage.
+- **Stale writer writes**: fenced at ledger (`fencing.reject` audit) — investigate
+  host isolation before any promotion attempt.
+- **Backup corruption**: restore verification fails closed (GCM tag / sha256);
+  mark snapshot unusable, take a fresh snapshot, never mark restored-verified.
+- **Provider outage**: registry marks UNAVAILABLE (fail-closed monitoring);
+  correlated-domain check before claiming independent failover exists.
+
+## 6. Secrets & approvals
+- Plaintext server secret was previously observed in a local log (value never
+  reproduced): treat as exposed; rotate only with explicit approval, then
+  scrub the log. Rotation procedure: generate new secret in store -> restart
+  daemon with new env -> verify Android pairing -> revoke old -> scrub logs.
+- Sensitive ops (push/PR/merge/release/deploy/prod-data/secrets/paid-AI/MCP)
+  require ledger-recorded, one-time, scope-bound approval. Audit is metadata-only.
+
+## 7. Promoting evidence levels
+L2 (local tests) -> L3 (this runbook §0 + composed stack) -> L4 (real staging
+per §4 + AN-01 device) -> L5 (post-deploy verification). Never skip.
