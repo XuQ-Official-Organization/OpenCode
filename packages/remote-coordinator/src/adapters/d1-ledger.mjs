@@ -93,15 +93,38 @@ export class D1Ledger {
     return { ok: true, state: cur.state, sensitive };
   }
 
-  async requestApproval(taskId, approvalId, requestedBy, now) {
+  async requestApproval(taskId, approvalId, requestedBy, now, { environment = null, expiresAt = null } = {}) {
     const row = await this.getTask(taskId);
     if (!row) throw new Error("task not found");
+    const scope = {
+      repoOwner: row.repo_owner, repoName: row.repo_name, branch: row.branch,
+      baseCommit: row.base_commit, environment,
+    };
     await this.#q(
-      "INSERT INTO approvals (approval_id, task_id, operation, requested_by, requested_at) VALUES (?,?,?,?,?) ON CONFLICT(task_id, operation) DO NOTHING",
-      [approvalId, taskId, row.operation, requestedBy, now],
+      "INSERT INTO approvals (approval_id, task_id, operation, requested_by, requested_at, scope_json, expires_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(task_id, operation) DO NOTHING",
+      [approvalId, taskId, row.operation, requestedBy, now, JSON.stringify(scope), expiresAt],
     );
     await this.audit(now, requestedBy, "approval.request", { taskId });
     return { ok: true };
+  }
+
+  async getApproval(approvalId) {
+    const { results } = await this.#q("SELECT * FROM approvals WHERE approval_id=?", [approvalId]);
+    const row = results[0] ?? null;
+    if (!row) return null;
+    let scope = null;
+    try { scope = row.scope_json ? JSON.parse(row.scope_json) : null; } catch { scope = null; }
+    return { ...row, scope };
+  }
+
+  async consumeApproval(approvalId, now) {
+    const { meta } = await this.#q(
+      `UPDATE approvals SET consumed_at=? WHERE approval_id=?
+         AND decision='approved' AND consumed_at IS NULL
+         AND (expires_at IS NULL OR expires_at >= ?)`,
+      [now, approvalId, now],
+    );
+    return { ok: meta?.changes === 1, changes: meta?.changes ?? 0 };
   }
 
   async decideApproval(approvalId, decision, decidedBy, now) {
@@ -113,9 +136,12 @@ export class D1Ledger {
     const { results } = await this.#q("SELECT task_id FROM approvals WHERE approval_id=?", [approvalId]);
     const taskId = results[0].task_id;
     await this.audit(now, decidedBy, "approval.decision", { taskId, detail: { decision } });
+    // Guarded transition: D1 has no multi-statement interactive tx here, so the
+    // task update re-checks the approval row server-side in the same statement.
     await this.#q(
-      "UPDATE tasks SET state=?, updated_at=? WHERE task_id=? AND state='PENDING_APPROVAL'",
-      [decision === "approved" ? "SCHEDULED" : "CANCELLED", now, taskId],
+      `UPDATE tasks SET state=?, updated_at=? WHERE task_id=? AND state='PENDING_APPROVAL'
+         AND EXISTS (SELECT 1 FROM approvals WHERE approval_id=? AND decision=?)`,
+      [decision === "approved" ? "SCHEDULED" : "CANCELLED", now, taskId, approvalId, decision],
     );
     return { ok: true, changes: 1, taskId };
   }
@@ -157,7 +183,8 @@ export class D1Ledger {
     return this.#fenced(taskId, workerId, now, "task.checkpoint",
       `UPDATE tasks SET state='CHECKPOINTED', checkpoint_ref=?, heartbeat_at=?, updated_at=?
        WHERE task_id=? AND lease_id=? AND worker_id=?
-         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)`,
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
+         AND state IN ('LEASED','RUNNING')`,
       [ref, now, now, taskId, leaseId, workerId]);
   }
 

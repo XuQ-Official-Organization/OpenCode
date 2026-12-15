@@ -59,7 +59,7 @@ test("TLS ingress: https terminates at ingress, auth still enforced, plain HTTP 
   }
 });
 
-test("supervisor restoreSnapshot: verified restore writes session DB; guards refuse unsafe cases", () => {
+test("supervisor restoreSnapshot: verified restore writes session DB; guards refuse unsafe cases", async () => {
   const dir = mkdtempSync(join(tmpdir(), "coord-restore-"));
   try {
     // fake "session" DB with a marker row
@@ -81,6 +81,7 @@ test("supervisor restoreSnapshot: verified restore writes session DB; guards ref
       plan,
       spawnImpl: () => { runningChild = { pid: 777, on() {}, kill() {} }; return runningChild; },
       preflightImpl: () => ({ ok: true, reported: "opencode 2.5.1" }),
+      healthProbe: async () => ({ ok: true, status: 200 }),
     });
 
     // happy path while STOPPED
@@ -102,8 +103,16 @@ test("supervisor restoreSnapshot: verified restore writes session DB; guards ref
       /integrity/,
     );
 
-    // refuse while RUNNING (live-writer protection)
+    // refuse while STARTING/RUNNING (live-writer protection) — audit 6.4:
+    // start() stays STARTING until a real readiness probe succeeds.
     sup.start();
+    assert.equal(sup.state, "STARTING");
+    assert.throws(
+      () => sup.restoreSnapshot({ payloadPath: payload, key, manifest, targetPath: join(dir, "y-start.db") }),
+      /STARTING/,
+    );
+    const ready = await sup.waitReady({ timeoutMs: 5_000, intervalMs: 10 });
+    assert.equal(ready.ready, true);
     assert.equal(sup.state, "RUNNING");
     assert.throws(
       () => sup.restoreSnapshot({ payloadPath: payload, key, manifest, targetPath: join(dir, "y.db") }),

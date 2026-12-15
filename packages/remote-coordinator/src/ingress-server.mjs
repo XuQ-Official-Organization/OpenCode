@@ -20,14 +20,18 @@ function tokenEquals(provided, expected) {
   return timingSafeEqual(a, b);
 }
 
-export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", authToken, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch } = {}) {
+export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", authToken, basicPassword, basicUsername, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch } = {}) {
   // tls: { key, cert } (PEM strings/Buffers from the node's secret store).
   // When provided, the public side terminates TLS here and forwards plain
   // HTTP to the loopback daemon. Without tls the server is plain HTTP and
   // MUST sit behind a tunnel/TLS terminator (validateEndpointConfig enforces
   // https/wss at the endpoint level) — tests use both modes explicitly.
   if (!Number.isInteger(upstreamPort) || upstreamPort < 1) throw new TypeError("upstreamPort required");
-  if (!authToken || typeof authToken !== "string") throw new TypeError("authToken required (inject via secret store)");
+  // Audit 6.5: official clients use pairing/Basic auth; coordinators use Bearer.
+  // At least one credential must be configured; both are compared in constant time.
+  if ((!authToken || typeof authToken !== "string") && (!basicPassword || typeof basicPassword !== "string")) {
+    throw new TypeError("authToken and/or basicPassword required (inject via secret store)");
+  }
   const hits = new Map(); // ip -> [timestamps]
 
   function rateLimited(ip, now = Date.now()) {
@@ -39,7 +43,18 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
 
   function authorized(req) {
     const h = req.headers.authorization ?? "";
-    return h.startsWith("Bearer ") && tokenEquals(h.slice(7), authToken);
+    if (h.startsWith("Bearer ") && authToken) return tokenEquals(h.slice(7), authToken);
+    if (h.startsWith("Basic ") && basicPassword) {
+      let decoded = "";
+      try { decoded = Buffer.from(h.slice(6), "base64").toString("utf8"); } catch { return false; }
+      const idx = decoded.indexOf(":");
+      if (idx < 0) return false;
+      const user = decoded.slice(0, idx);
+      const pass = decoded.slice(idx + 1);
+      const userOk = basicUsername ? tokenEquals(user, basicUsername) : user.length > 0;
+      return userOk && tokenEquals(pass, basicPassword);
+    }
+    return false;
   }
 
   const requestHandler = async (req, res) => {
@@ -53,7 +68,7 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       return res.end(JSON.stringify({ error: "rate_limited" }));
     }
     if (!authorized(req)) {
-      res.writeHead(401, { "Content-Type": "application/json", "WWW-Authenticate": "Bearer" });
+      res.writeHead(401, { "Content-Type": "application/json", "WWW-Authenticate": 'Bearer, Basic realm="opencode"' });
       return res.end(JSON.stringify({ error: "unauthorized" }));
     }
     // Proxy to loopback upstream (daemon never binds publicly).

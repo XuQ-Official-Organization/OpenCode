@@ -16,8 +16,8 @@ Commands:
   backup <dbPath> <payloadPath> --key-env NAME     Encrypted snapshot (key = base64 32B in env NAME)
   restore <payloadPath> <targetPath> --key-env NAME --manifest <manifest.json>
   quota --used N --limit N                         Print quota threshold state as JSON
-  serve --binary <path> --port N --token-env NAME [--ingress-port N] [--tls-key F --tls-cert F]
-                                                   Preflight-gated daemon serve (refuses without pinned binary)
+  serve --binary <path> --port N --token-env NAME [--ingress-port N] [--sha256 HEX] [--basic-password-env NAME] [--basic-username-env NAME] [--tls-key F --tls-cert F]
+                                                   Preflight-gated daemon serve (refuses without pinned binary; waits for real readiness)
   --help                                           Show this help
 Secrets: supplied via environment variables only. Exit: 0 ok, 2 refusal, 3 usage/secret, 1 error.`;
 
@@ -97,7 +97,7 @@ async function main() {
     // Bearer token must exist in env (value never printed); ingress enforces it.
     const ingressToken = tokenEnv ? process.env[tokenEnv] : undefined;
     if (!ingressToken) fail(3, { ok: false, reason: `serve requires --token-env NAME with ${tokenEnv ?? "<unset>"} set in env` });
-    const plan = buildLaunchPlan({ binaryPath: binary, port });
+    const plan = buildLaunchPlan({ binaryPath: binary, port, expectedSha256: argValue(args, "--sha256") ?? null });
     if (!plan.ok) fail(2, { ok: false, reason: "invalid-plan", errors: plan.errors });
     const pre = preflight(plan);
     if (!pre.ok) fail(2, { ok: false, reason: "preflight-failed", detail: pre.reason, expectedVersion: PINNED_OPENCODE_VERSION });
@@ -110,6 +110,11 @@ async function main() {
       },
     });
     const started = sup.start();
+    const ready = await sup.waitReady({ timeoutMs: 30_000 });
+    if (!ready.ready) {
+      sup.stop();
+      fail(2, { ok: false, reason: "daemon-not-ready", detail: ready.reason, pid: started.pid });
+    }
     // Authenticated ingress in front of the loopback daemon (composed stack).
     const { createIngressServer } = await import("../src/ingress-server.mjs");
     const tlsKeyPath = argValue(args, "--tls-key");
@@ -118,7 +123,13 @@ async function main() {
       ? { key: readFileSync(tlsKeyPath), cert: readFileSync(tlsCertPath) }
       : null;
     const ingressPort = Number(argValue(args, "--ingress-port") ?? 8080);
-    const ingress = createIngressServer({ upstreamPort: port, authToken: ingressToken, tls });
+    const basicPasswordEnv = argValue(args, "--basic-password-env");
+    const basicUsernameEnv = argValue(args, "--basic-username-env");
+    const ingress = createIngressServer({
+      upstreamPort: port, authToken: ingressToken, tls,
+      basicPassword: basicPasswordEnv ? process.env[basicPasswordEnv] : undefined,
+      basicUsername: basicUsernameEnv ? process.env[basicUsernameEnv] : undefined,
+    });
     const boundPort = await ingress.listen(ingressPort);
     out({ ok: true, command: "serve", pid: started.pid, port, version: plan.version, ingressPort: boundPort, tls: !!tls });
     const shutdown = async () => { try { await ingress.close(); } catch { /* ignore */ } sup.stop(); process.exit(0); };

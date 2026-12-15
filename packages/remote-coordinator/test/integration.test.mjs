@@ -42,7 +42,13 @@ test("supervisor: refuses start when preflight fails; starts/stops/health/crash 
   assert.deepEqual(await sup.health(), { healthy: false, reason: "state:STOPPED" });
   const started = sup.start();
   assert.equal(started.ok, true);
+  // audit 6.4: spawned is STARTING, never RUNNING, until readiness is probed
+  assert.equal(sup.state, "STARTING");
+  assert.equal(sup.ready, false);
+  const readyNow = await sup.waitReady({ timeoutMs: 5_000, intervalMs: 10 });
+  assert.equal(readyNow.ready, true);
   assert.equal(sup.state, "RUNNING");
+  assert.equal(sup.ready, true);
   assert.deepEqual(await sup.health(), { healthy: true, status: 200 });
 
   // unexpected exit while RUNNING => CRASHED (crash detection), restart allowed from CRASHED
@@ -57,11 +63,17 @@ test("supervisor: refuses start when preflight fails; starts/stops/health/crash 
     healthProbe: async () => { throw new Error("connect ECONNREFUSED"); },
   });
   sup2.start();
+  assert.equal(sup2.state, "STARTING");
   const h = await sup2.health();
   assert.equal(h.healthy, false);
-  assert.match(h.reason, /ECONNREFUSED/);
-  sup2.stop();
+  assert.match(h.reason, /state:STARTING/);
+  // readiness never succeeds -> waitReady times out fail-closed and kills child
+  const wr = await sup2.waitReady({ timeoutMs: 60, intervalMs: 10 });
+  assert.equal(wr.ready, false);
+  assert.equal(wr.reason, "ready-timeout");
   assert.equal(child2.killed, "SIGTERM");
+  assert.equal(sup2.state, "CRASHED");
+  sup2.stop();
   assert.equal(sup2.state, "STOPPED");
 });
 

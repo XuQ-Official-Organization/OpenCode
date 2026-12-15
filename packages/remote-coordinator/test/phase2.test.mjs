@@ -121,7 +121,11 @@ test("broker: only approved, in-scope, unexpired, unconsumed approvals pass", ()
   assert.equal(validateTokenRequest({ approval: approval(), scope, request: req(), now: T + 999_999 }).reason, "approval-expired");
   assert.equal(validateTokenRequest({ approval: approval(), scope, request: req({ branch: "other" }), now: T }).reason, "scope-mismatch:branch");
   assert.equal(validateTokenRequest({ approval: approval(), scope, request: req({ baseCommit: "zzz" }), now: T }).reason, "scope-mismatch:baseCommit");
-  assert.equal(validateTokenRequest({ approval: approval({ decidedBy: null }), scope, request: req(), now: T }).reason, "sensitive-op-requires-named-approver");
+  assert.equal(validateTokenRequest({ approval: approval({ decidedBy: null }), scope, request: req(), now: T }).reason, "approval-missing-field:decidedBy");
+  // audit 6.2 strictness: missing scope/request/expiry fields are denied, never defaulted
+  assert.equal(validateTokenRequest({ approval: approval(), scope: { ...scope, branch: undefined }, request: req(), now: T }).reason, "scope-missing-field:branch");
+  assert.equal(validateTokenRequest({ approval: approval(), scope, request: req({ environment: undefined }), now: T }).reason, "request-missing-field:environment");
+  assert.equal(validateTokenRequest({ approval: approval({ expiresAt: undefined }), scope, request: req(), now: T }).reason, "approval-missing-field:expiresAt");
 });
 
 test("broker token refs are scoped metadata; secrets redacted from text", () => {

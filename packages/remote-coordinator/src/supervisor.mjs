@@ -11,16 +11,17 @@ import { decryptBytes, sha256Hex } from "./backup.mjs";
 export const PINNED_OPENCODE_VERSION = "2.5.1"; // official release 2026-12-09 (research baseline)
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
-export function buildLaunchPlan({ binaryPath, version = PINNED_OPENCODE_VERSION, port = 4096, hostname = "127.0.0.1", service = true } = {}) {
+export function buildLaunchPlan({ binaryPath, version = PINNED_OPENCODE_VERSION, port = 4096, hostname = "127.0.0.1", service = true, expectedSha256 = null } = {}) {
   const errors = [];
   if (!binaryPath || typeof binaryPath !== "string") errors.push("binaryPath required");
   if (!LOOPBACK.has(hostname)) errors.push(`refusing non-loopback bind: ${hostname} (ingress belongs to the tunnel)`);
   if (!Number.isInteger(port) || port < 1 || port > 65535) errors.push(`invalid port: ${port}`);
   if (!/^\d+\.\d+\.\d+$/.test(version)) errors.push(`invalid pinned version: ${version}`);
+  if (expectedSha256 !== null && !/^[0-9a-f]{64}$/i.test(expectedSha256 ?? "")) errors.push("expectedSha256 must be 64 hex chars");
   if (errors.length > 0) return { ok: false, errors };
   const argv = ["serve", "--hostname", hostname, "--port", String(port)];
   if (service) argv.push("--service");
-  return { ok: true, version, binaryPath, argv, hostname, port };
+  return { ok: true, version, binaryPath, argv, hostname, port, expectedSha256: expectedSha256 ? String(expectedSha256).toLowerCase() : null };
 }
 
 /** Preflight: binary exists and reports the pinned version. Never assumes. */
@@ -36,6 +37,18 @@ export function preflight(plan, { binaryExists = existsSync, runVersion } = {}) 
   }
   if (!reported.includes(plan.version)) {
     return { ok: false, reason: "version-mismatch", expected: plan.version, reported };
+  }
+  // Trusted artifact identity: when a pin is supplied, the binary bytes must match.
+  if (plan.expectedSha256) {
+    let digest;
+    try {
+      digest = sha256Hex(readFileSync(plan.binaryPath));
+    } catch (e) {
+      return { ok: false, reason: "checksum-probe-failed", detail: String(e?.message ?? e) };
+    }
+    if (digest !== plan.expectedSha256) {
+      return { ok: false, reason: "checksum-mismatch", expected: plan.expectedSha256, actual: digest };
+    }
   }
   return { ok: true, reported };
 }
@@ -62,9 +75,11 @@ function requireDefaultSpawn() {
  * spawnImpl and healthProbe are injected (real node:child_process.spawn and a
  * loopback HTTP probe in production; labeled test doubles in unit tests).
  */
-export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, healthProbe }) {
+export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, healthProbe, maxRestarts = 3, readyTimeoutMs = 30_000, readyIntervalMs = 250 }) {
   let state = "STOPPED";
   let child = null;
+  let restarts = 0;
+  let ready = false;
   const events = [];
   const record = (event, detail = {}) => events.push({ event, at: Date.now(), ...detail });
 
@@ -72,23 +87,66 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
     get state() { return state; },
     get events() { return [...events]; },
     get pid() { return child?.pid ?? null; },
+    get restartCount() { return restarts; },
+    get ready() { return ready; },
 
     start() {
       if (state !== "STOPPED" && state !== "CRASHED") throw new Error(`cannot start from state ${state}`);
+      if (state === "CRASHED" && restarts >= maxRestarts) {
+        record("start.refused", { reason: "restart-budget-exhausted", restarts, maxRestarts });
+        throw new Error(`restart budget exhausted (${restarts}/${maxRestarts}); manual intervention required`);
+      }
       const pre = preflightImpl(plan);
       if (!pre.ok) { record("start.refused", { reason: pre.reason }); throw new Error(`preflight failed: ${pre.reason}`); }
       if (typeof spawnImpl !== "function") throw new Error("supervisor requires spawnImpl (node:child_process.spawn on real nodes)");
+      if (state === "CRASHED") restarts += 1;
       state = "STARTING";
+      ready = false;
       child = spawnImpl(plan.binaryPath, plan.argv, { stdio: "inherit" });
       child.on?.("exit", (code) => {
         if (state === "RUNNING" || state === "STARTING") {
           state = "CRASHED";
-          record("process.crashed", { code: code ?? null });
+          ready = false;
+          record("process.crashed", { code: code ?? null, restarts });
         }
       });
-      state = "RUNNING";
-      record("process.started", { pid: child.pid ?? null });
-      return { ok: true, pid: child.pid ?? null };
+      // Audit 6.4: spawned != RUNNING. State stays STARTING until waitReady()
+      // observes a real readiness probe success.
+      record("process.spawned", { pid: child.pid ?? null, restarts });
+      return { ok: true, pid: child.pid ?? null, state };
+    },
+
+    /** Poll the readiness probe until healthy or timeout. Only then RUNNING. */
+    async waitReady({ timeoutMs = readyTimeoutMs, intervalMs = readyIntervalMs } = {}) {
+      if (state !== "STARTING" && state !== "RUNNING") return { ready: false, reason: `state:${state}` };
+      if (typeof healthProbe !== "function") {
+        record("ready.refused", { reason: "no-health-probe-configured" });
+        return { ready: false, reason: "no-health-probe-configured" };
+      }
+      const deadline = Date.now() + timeoutMs;
+      let lastReason = "not-probed";
+      while (Date.now() <= deadline) {
+        if (state === "CRASHED") return { ready: false, reason: "process-crashed" };
+        try {
+          const r = await healthProbe(`http://127.0.0.1:${plan.port}/api/info`);
+          if (r?.ok === true) {
+            state = "RUNNING";
+            ready = true;
+            record("process.ready", { status: r?.status ?? null });
+            return { ready: true, status: r?.status ?? null };
+          }
+          lastReason = `status:${r?.status ?? "unknown"}`;
+        } catch (e) {
+          lastReason = String(e?.message ?? e);
+        }
+        await new Promise((res) => setTimeout(res, intervalMs));
+      }
+      // Readiness timeout: fail closed — kill the never-ready child.
+      try { child?.kill?.("SIGTERM"); } catch { /* already gone */ }
+      if (state === "STARTING") state = "CRASHED";
+      ready = false;
+      record("ready.timeout", { reason: lastReason });
+      return { ready: false, reason: "ready-timeout", detail: lastReason };
     },
 
     async health() {
@@ -128,6 +186,7 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
 
     stop() {
       if (state === "STOPPED") return { ok: true, alreadyStopped: true };
+      ready = false;
       state = "STOPPING";
       try { child?.kill?.("SIGTERM"); } catch { /* already gone */ }
       const stoppedPid = child?.pid ?? null;

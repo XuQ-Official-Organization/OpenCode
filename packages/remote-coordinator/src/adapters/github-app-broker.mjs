@@ -9,7 +9,7 @@
 // returned to the caller only and must never be logged (see redactSecrets).
 
 import { createSign, createVerify } from "node:crypto";
-import { validateTokenRequest } from "../broker.mjs";
+import { validateTokenRequest, approvalFromRecord, redactSecrets } from "../broker.mjs";
 import { classifyFailure } from "../monitor.mjs";
 
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
@@ -53,6 +53,7 @@ export function verifyAppJwt(jwt, publicKey) {
 export function createGitHubAppBroker({
   appId,
   privateKey,
+  ledger,
   fetchImpl = fetch,
   apiBase = "https://api.github.com",
   timeoutMs = 15_000,
@@ -60,6 +61,12 @@ export function createGitHubAppBroker({
 } = {}) {
   if (!appId) throw new TypeError("appId required");
   if (!privateKey) throw new TypeError("privateKey required (inject via secret store; never commit)");
+  // Audit 6.2: authorization is read from the server-side ledger and consumed
+  // atomically there. Caller-supplied approval/scope/consumed booleans are
+  // never accepted as proof.
+  if (!ledger || typeof ledger.getApproval !== "function" || typeof ledger.consumeApproval !== "function") {
+    throw new TypeError("broker requires a ledger with getApproval/consumeApproval (server-side approval store)");
+  }
 
   return {
     id: "github-app-broker",
@@ -68,14 +75,25 @@ export function createGitHubAppBroker({
 
     /**
      * Exchange JWT for a scoped installation token.
-     * Requires a passing approval validation FIRST (WS-10): caller supplies
-     * { approval, scope, request, consumed } exactly as broker.mjs defines.
-     * Refuses (BrokerError kind=AUTH) without touching the network when denied.
+     * Takes only { approvalId, request } from the caller; the approval record
+     * and its scope binding come from the ledger. Consumption is atomic and
+     * happens BEFORE the network exchange (fail-closed: a failed exchange
+     * burns the approval rather than allowing replay). Denials throw
+     * BrokerError(AUTH) without touching the network. Supports both sync
+     * SQLite Ledger and async D1Ledger.
      */
-    async mintInstallationToken({ installationId, permissions = {}, repositoryIds, approval, scope, request, consumed = false }) {
-      const verdict = validateTokenRequest({ approval, scope, request, now: nowFn(), consumed });
+    async mintInstallationToken({ installationId, permissions = {}, repositoryIds, approvalId, request }) {
+      if (!approvalId) throw new BrokerError("broker policy denied token mint: missing-approval-id", { kind: "AUTH" });
+      const now = nowFn();
+      const record = await ledger.getApproval(approvalId);
+      const { approval, scope, consumed } = approvalFromRecord(record);
+      const verdict = validateTokenRequest({ approval, scope, request, now, consumed });
       if (!verdict.allowed) {
         throw new BrokerError(`broker policy denied token mint: ${verdict.reason}`, { kind: "AUTH" });
+      }
+      const used = await ledger.consumeApproval(approvalId, now);
+      if (!used?.ok) {
+        throw new BrokerError("broker policy denied token mint: approval-already-consumed", { kind: "AUTH" });
       }
       if (!installationId) throw new TypeError("installationId required");
       const { jwt } = createAppJwt({ appId, privateKey, now: nowFn() });
@@ -106,7 +124,7 @@ export function createGitHubAppBroker({
       clearTimeout(timer);
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.token) {
-        const msg = data?.message ?? `GitHub token exchange failed: HTTP ${res.status}`;
+        const msg = redactSecrets(data?.message ?? `GitHub token exchange failed: HTTP ${res.status}`);
         throw new BrokerError(msg, { kind: classifyFailure(new Error(msg)), status: res.status });
       }
       // Caller-held secret: return token + metadata; callers must not log token.

@@ -3,13 +3,23 @@
 // DNS record, or account — cloudflared/OpenTunnel are run by the user/node
 // at G3 with user-owned credentials. Origins must be loopback: the daemon
 // never binds publicly, tunnels terminate TLS at the edge.
+// Audit 7.4 port discipline: daemon 4096 (loopback) <- authenticated ingress
+// 8080 (loopback) <- tunnel. The tunnel targets the INGRESS, never the daemon.
 
 const LOOPBACK_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/.*)?$/;
+export const INGRESS_PORT = 8080;
+export const DAEMON_PORT = 4096;
+export const DEFAULT_TUNNEL_ORIGIN = `http://127.0.0.1:${INGRESS_PORT}`;
 
-export function buildCloudflaredConfig({ tunnelId, hostname, originUrl = "http://127.0.0.1:4096", credentialsFile = "/etc/cloudflared/credentials.json" } = {}) {
+export function buildCloudflaredConfig({ tunnelId, hostname, originUrl = DEFAULT_TUNNEL_ORIGIN, credentialsFile = "/etc/cloudflared/credentials.json" } = {}) {
   const errors = [];
   if (!hostname || typeof hostname !== "string") errors.push("hostname required");
   if (!LOOPBACK_ORIGIN.test(originUrl ?? "")) errors.push(`origin must be loopback (got ${originUrl}) — public daemon bind refused`);
+  // Refuse direct-to-daemon tunnel targets (auth bypass).
+  try {
+    const u = new URL(originUrl);
+    if (u.port === String(DAEMON_PORT)) errors.push(`tunnel must target the authenticated ingress (:${INGRESS_PORT}), not the daemon (:${DAEMON_PORT}) — direct tunnel to daemon is an auth bypass`);
+  } catch { /* loopback error above already recorded */ }
   if (errors.length) return { ok: false, errors };
   const yaml = [
     `tunnel: ${tunnelId ?? "<TUNNEL_ID_FROM_USER_FLOW>"}`,
@@ -29,7 +39,7 @@ export function buildCloudflaredConfig({ tunnelId, hostname, originUrl = "http:/
     notes: [
       "Run on the node: cloudflared tunnel --config <file> run <tunnelId>",
       "Create remotely (user, G3): cloudflared tunnel route dns <tunnelId> <hostname>",
-      "TLS terminates at Cloudflare edge; origin stays loopback plain HTTP on the node.",
+      `TLS terminates at Cloudflare edge; origin stays loopback plain HTTP on the node (ingress :${INGRESS_PORT} -> daemon :${DAEMON_PORT}).`,
       "Worker/ingress auth still applies — tunnel hostname is not authentication.",
     ],
   };
@@ -58,8 +68,8 @@ export function buildOpenTunnelPlan({ mode = "hosted", hostname, mysqlDsnEnv } =
     plan: {
       mode,
       hostname: hostname ?? null,
-      origin: "http://127.0.0.1:4096",
-      auth: "bearer-token at ingress (route URL is not authentication)",
+      origin: DEFAULT_TUNNEL_ORIGIN,
+      auth: "bearer/basic auth at ingress (route URL is not authentication)",
       requirements: mode === "self-hosted"
         ? ["qualified node (G2)", `MySQL-compatible DB via env ${mysqlDsnEnv}`, "blind-TLS relay binary pinned by version+hash"]
         : ["vendor account/terms acceptance by user (G3)", "hostname assignment"],

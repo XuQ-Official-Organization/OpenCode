@@ -15,14 +15,16 @@ const BIN = join(dirname(fileURLToPath(import.meta.url)), "..", "bin", "remote-c
 const runCli = (args, env = {}) => spawnSync(process.execPath, [BIN, ...args], { encoding: "utf8", env: { ...process.env, ...env } });
 
 // ---------- Cloudflare Worker (Phase B1 code; tests use injected fetch) ----------
-test("worker: /healthz open; missing/wrong token 401; authorized proxied with security headers", async () => {
+test("worker: /healthz probes real upstream; missing/wrong auth 401; authorized proxied with security headers", async () => {
   const env = { INGRESS_TOKEN: "worker-token", ORIGIN_URL: "https://origin.internal" };
   const fakeFetch = async (url, init) => {
     assert.match(String(url), /^https:\/\/origin\.internal\/api\/info/);
     return new Response(JSON.stringify({ from: "origin", method: init.method }), { status: 200, headers: { "content-type": "application/json" } });
   };
+  // Audit 7.1: health reflects actual upstream, not "worker handler is running".
   const health = await handleRequest(new Request("https://ing.example/healthz"), env, fakeFetch);
   assert.equal(health.status, 200);
+  assert.equal((await health.json()).status, "ok");
 
   const noauth = await handleRequest(new Request("https://ing.example/api/info"), env, fakeFetch);
   assert.equal(noauth.status, 401);
@@ -37,7 +39,18 @@ test("worker: /healthz open; missing/wrong token 401; authorized proxied with se
   assert.deepEqual(await ok.json(), { from: "origin", method: "GET" });
 });
 
-test("worker: missing origin config fails closed (500), upstream outage maps to 502", async () => {
+test("worker: healthz degraded on unhealthy/unreachable/missing origin; data routes fail closed", async () => {
+  const badUp = await handleRequest(new Request("https://ing.example/healthz"), { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal" }, async () => new Response("no", { status: 503 }));
+  assert.equal(badUp.status, 502);
+  assert.equal((await badUp.json()).status, "degraded");
+
+  const down = await handleRequest(new Request("https://ing.example/healthz"), { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal" }, async () => { throw new Error("connect failed"); });
+  assert.equal(down.status, 502);
+  assert.equal((await down.json()).reason, "upstream_unreachable");
+
+  const noOriginHealth = await handleRequest(new Request("https://ing.example/healthz"), { INGRESS_TOKEN: "t" }, async () => new Response("x"));
+  assert.equal(noOriginHealth.status, 503);
+
   const noOrigin = await handleRequest(
     new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer t" } }),
     { INGRESS_TOKEN: "t" },
@@ -45,12 +58,22 @@ test("worker: missing origin config fails closed (500), upstream outage maps to 
   );
   assert.equal(noOrigin.status, 500);
 
-  const down = await handleRequest(
+  const downRoute = await handleRequest(
     new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer t" } }),
     { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal" },
     async () => { throw new Error("connect failed"); },
   );
-  assert.equal(down.status, 502);
+  assert.equal(downRoute.status, 502);
+
+  // 1 MiB cap parity (audit 7.1)
+  let upstreamHits = 0;
+  const big = await handleRequest(
+    new Request("https://ing.example/api/info", { method: "POST", headers: { Authorization: "Bearer t" }, body: "x".repeat(2000) }),
+    { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal", MAX_BODY_BYTES: "100" },
+    async () => { upstreamHits++; return new Response("ok"); },
+  );
+  assert.equal(big.status, 413);
+  assert.equal(upstreamHits, 0);
 });
 
 // ---------- R2 backup wiring (fake R2 double; L2 only) ----------

@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS approvals (
   operation TEXT NOT NULL, requested_by TEXT NOT NULL, requested_at INTEGER NOT NULL,
   decision TEXT CHECK (decision IN ('approved','rejected')),
   decided_by TEXT, decided_at INTEGER,
+  scope_json TEXT, expires_at INTEGER, consumed_at INTEGER,
   UNIQUE (task_id, operation)
 );
 CREATE TABLE IF NOT EXISTS writer_epoch (
@@ -76,6 +77,11 @@ export class Ledger {
     this.db = new DatabaseSync(path);
     this.db.exec("PRAGMA foreign_keys = ON;");
     this.db.exec(SCHEMA);
+    // Forward-migrate pre-existing DBs missing approval-binding columns.
+    const cols = this.db.prepare("PRAGMA table_info(approvals)").all().map((c) => c.name);
+    for (const [col, ddl] of [["scope_json", "TEXT"], ["expires_at", "INTEGER"], ["consumed_at", "INTEGER"]]) {
+      if (!cols.includes(col)) this.db.exec(`ALTER TABLE approvals ADD COLUMN ${col} ${ddl}`);
+    }
   }
 
   close() { this.db.close(); }
@@ -164,16 +170,40 @@ export class Ledger {
     });
   }
 
-  requestApproval(taskId, approvalId, requestedBy, now) {
+  requestApproval(taskId, approvalId, requestedBy, now, { environment = null, expiresAt = null } = {}) {
     const row = this.getTask(taskId);
     if (!row) throw new Error("task not found");
+    // Server-side scope binding captured from the task record at request time.
+    const scope = {
+      repoOwner: row.repo_owner, repoName: row.repo_name, branch: row.branch,
+      baseCommit: row.base_commit, environment,
+    };
     return this.#tx(() => {
       this.db.prepare(
-        "INSERT INTO approvals (approval_id, task_id, operation, requested_by, requested_at) VALUES (?,?,?,?,?) ON CONFLICT(task_id, operation) DO NOTHING",
-      ).run(approvalId, taskId, row.operation, requestedBy, now);
+        "INSERT INTO approvals (approval_id, task_id, operation, requested_by, requested_at, scope_json, expires_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(task_id, operation) DO NOTHING",
+      ).run(approvalId, taskId, row.operation, requestedBy, now, JSON.stringify(scope), expiresAt);
       this.audit(now, requestedBy, "approval.request", { taskId });
       return { ok: true };
     });
+  }
+
+  /** Server-side approval record (parsed scope included). Source of truth for broker checks. */
+  getApproval(approvalId) {
+    const row = this.db.prepare("SELECT * FROM approvals WHERE approval_id=?").get(approvalId) ?? null;
+    if (!row) return null;
+    let scope = null;
+    try { scope = row.scope_json ? JSON.parse(row.scope_json) : null; } catch { scope = null; }
+    return { ...row, scope };
+  }
+
+  /** Atomic one-time consumption. Exactly one caller observes changes===1. */
+  consumeApproval(approvalId, now) {
+    const r = this.db.prepare(
+      `UPDATE approvals SET consumed_at=? WHERE approval_id=?
+         AND decision='approved' AND consumed_at IS NULL
+         AND (expires_at IS NULL OR expires_at >= ?)`,
+    ).run(now, approvalId, now);
+    return { ok: Number(r.changes) === 1, changes: Number(r.changes) };
   }
 
   decideApproval(approvalId, decision, decidedBy, now) {
@@ -261,7 +291,8 @@ export class Ledger {
     return this.#fencedWrite(taskId, leaseId, workerId,
       `UPDATE tasks SET state='CHECKPOINTED', checkpoint_ref=?, heartbeat_at=?, updated_at=?
        WHERE task_id=? AND lease_id=? AND worker_id=?
-         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)`,
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
+         AND state IN ('LEASED','RUNNING')`,
       [ref, now, now, taskId, leaseId, workerId], now, "task.checkpoint");
   }
 

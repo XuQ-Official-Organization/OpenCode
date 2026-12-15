@@ -3,19 +3,26 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { createAppJwt, verifyAppJwt, createGitHubAppBroker, BrokerError } from "../src/adapters/github-app-broker.mjs";
 import { buildCloudflaredConfig, buildOpenTunnelPlan } from "../src/tunnel-config.mjs";
+import { Ledger } from "../src/ledger.mjs";
 
 // LEVEL 2 evidence: real RS256 signing/verification; HTTP exchange via
 // injected fetch double. LEVEL 3 needs the user's GitHub App key (G3).
+// Audit 6.2: approvals are server-side ledger records bound to task scope at
+// request time and consumed atomically — callers supply only approvalId+request.
 
 const T = 1_700_000_700_000;
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const privatePem = privateKey.export({ type: "pkcs8", format: "pem" });
-
-function approval(over = {}) {
-  return { operation: "push", decision: "approved", decidedBy: "user", decidedAt: T, expiresAt: T + 300_000, ...over };
-}
-const scope = { repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", environment: "staging" };
 const request = { operation: "push", repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", environment: "staging" };
+
+function ledgerWithApproval({ decision = "approved", expiresAt = T + 300_000 } = {}) {
+  const l = new Ledger(":memory:");
+  l.createTask({ taskId: "t1", idempotencyKey: "k1", repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", operation: "push" }, T);
+  l.validateAndAuthorize("t1", T); // sensitive -> PENDING_APPROVAL
+  l.requestApproval("t1", "appr-1", "coordinator", T, { environment: "staging", expiresAt });
+  if (decision) l.decideApproval("appr-1", decision, "user", T);
+  return l;
+}
 
 test("App JWT: structure, claims (exp<=600s), and valid RS256 signature", () => {
   const { jwt, iat, exp } = createAppJwt({ appId: "12345", privateKey: privatePem, now: T });
@@ -28,37 +35,44 @@ test("App JWT: structure, claims (exp<=600s), and valid RS256 signature", () => 
   assert.equal(payload.iat, iat);
   assert.ok(exp - iat <= 600);
   assert.equal(verifyAppJwt(jwt, publicKey), true);
-  // tampered payload must not verify
   const tampered = `${parts[0]}.${Buffer.from(JSON.stringify({ ...payload, iss: "999" })).toString("base64url")}.${parts[2]}`;
   assert.equal(verifyAppJwt(tampered, publicKey), false);
   assert.throws(() => createAppJwt({ appId: "1", privateKey: privatePem, expiresInSec: 3600 }), TypeError);
 });
 
-test("broker mint: approval-denied requests never reach the network", async () => {
+test("broker requires a server-side ledger (caller boolean approval refused)", () => {
+  assert.throws(() => createGitHubAppBroker({ appId: "1", privateKey: privatePem }), /ledger/);
+});
+
+test("broker mint: rejected/expired/wrong-branch approvals never reach the network", async () => {
   let calls = 0;
-  const broker = createGitHubAppBroker({
-    appId: "12345", privateKey: privatePem, nowFn: () => T,
-    fetchImpl: async () => { calls++; return new Response("{}", { status: 200 }); },
-  });
+  const fetchImpl = async () => { calls++; return new Response("{}", { status: 200 }); };
+  const mk = (ledger, nowFn = () => T) => createGitHubAppBroker({ appId: "12345", privateKey: privatePem, ledger, nowFn, fetchImpl });
+
   await assert.rejects(
-    () => broker.mintInstallationToken({
-      installationId: 42, approval: approval({ decision: "rejected" }), scope, request,
-    }),
+    () => mk(ledgerWithApproval({ decision: "rejected" })).mintInstallationToken({ installationId: 42, approvalId: "appr-1", request }),
     (e) => e instanceof BrokerError && e.kind === "AUTH",
   );
   await assert.rejects(
-    () => broker.mintInstallationToken({
-      installationId: 42, approval: approval(), scope, request: { ...request, branch: "other" },
-    }),
+    () => mk(ledgerWithApproval({ expiresAt: T - 1 })).mintInstallationToken({ installationId: 42, approvalId: "appr-1", request }),
+    BrokerError,
+  );
+  await assert.rejects(
+    () => mk(ledgerWithApproval()).mintInstallationToken({ installationId: 42, approvalId: "appr-1", request: { ...request, branch: "other" } }),
+    BrokerError,
+  );
+  await assert.rejects(
+    () => mk(ledgerWithApproval()).mintInstallationToken({ installationId: 42, approvalId: "missing", request }),
     BrokerError,
   );
   assert.equal(calls, 0);
 });
 
-test("broker mint: approved+scoped request exchanges JWT for installation token", async () => {
+test("broker mint: approved ledger approval exchanges JWT; second mint is replay-denied", async () => {
+  const ledger = ledgerWithApproval();
   const seen = [];
   const broker = createGitHubAppBroker({
-    appId: "12345", privateKey: privatePem, nowFn: () => T,
+    appId: "12345", privateKey: privatePem, ledger, nowFn: () => T,
     fetchImpl: async (url, init) => {
       seen.push({ url, init });
       return new Response(JSON.stringify({
@@ -73,7 +87,8 @@ test("broker mint: approved+scoped request exchanges JWT for installation token"
     installationId: 42,
     permissions: { contents: "read", pull_requests: "write" },
     repositoryIds: [101],
-    approval: approval(), scope, request,
+    approvalId: "appr-1",
+    request,
   });
   assert.equal(r.token, "ghs_test_token_value");
   assert.equal(r.expiresAt, "2026-12-15T01:00:00Z");
@@ -83,33 +98,44 @@ test("broker mint: approved+scoped request exchanges JWT for installation token"
   const body = JSON.parse(seen[0].init.body);
   assert.deepEqual(body.repository_ids, [101]);
   assert.equal(body.permissions.contents, "read");
+
+  // Replay: same approvalId must be denied (consumed server-side) with no network call.
+  await assert.rejects(
+    () => broker.mintInstallationToken({ installationId: 42, approvalId: "appr-1", request }),
+    (e) => e instanceof BrokerError && /consumed|denied/.test(e.message),
+  );
+  assert.equal(seen.length, 1);
 });
 
 test("broker mint: GitHub 401 surfaces as AUTH BrokerError without leaking token material", async () => {
   const broker = createGitHubAppBroker({
-    appId: "12345", privateKey: privatePem, nowFn: () => T,
+    appId: "12345", privateKey: privatePem, ledger: ledgerWithApproval(), nowFn: () => T,
     fetchImpl: async () => new Response(JSON.stringify({ message: "Bad credentials" }), { status: 401 }),
   });
   await assert.rejects(
-    () => broker.mintInstallationToken({ installationId: 42, approval: approval(), scope, request }),
+    () => broker.mintInstallationToken({ installationId: 42, approvalId: "appr-1", request }),
     (e) => e instanceof BrokerError && e.kind === "AUTH" && e.status === 401,
   );
 });
 
-// ---------- tunnel configs ----------
-test("cloudflared config: loopback origin enforced, 404 catch-all present", () => {
-  const ok = buildCloudflaredConfig({ tunnelId: "tid-1", hostname: "oc.example.com", originUrl: "http://127.0.0.1:4096" });
+// ---------- tunnel configs (audit 7.4: tunnel -> ingress 8080, never daemon 4096) ----------
+test("cloudflared config: loopback ingress origin enforced, daemon port refused, 404 catch-all", () => {
+  const ok = buildCloudflaredConfig({ tunnelId: "tid-1", hostname: "oc.example.com" });
   assert.equal(ok.ok, true);
   assert.match(ok.yaml, /hostname: oc\.example\.com/);
-  assert.match(ok.yaml, /service: http:\/\/127\.0\.0\.1:4096/);
+  assert.match(ok.yaml, /service: http:\/\/127\.0\.0\.1:8080/);
   assert.match(ok.yaml, /http_status:404/);
-  const bad = buildCloudflaredConfig({ hostname: "oc.example.com", originUrl: "http://0.0.0.0:4096" });
+  const directDaemon = buildCloudflaredConfig({ hostname: "oc.example.com", originUrl: "http://127.0.0.1:4096" });
+  assert.equal(directDaemon.ok, false);
+  assert.ok(directDaemon.errors.some((e) => e.includes("auth bypass")));
+  const bad = buildCloudflaredConfig({ hostname: "oc.example.com", originUrl: "http://0.0.0.0:8080" });
   assert.equal(bad.ok, false);
 });
 
-test("OpenTunnel plan: self-hosted requires DSN env name; independence warned", () => {
+test("OpenTunnel plan: self-hosted requires DSN env name; independence warned; origin is ingress", () => {
   const hosted = buildOpenTunnelPlan({ mode: "hosted", hostname: "x.trycloudflare.com" });
   assert.equal(hosted.ok, true);
+  assert.equal(hosted.plan.origin, "http://127.0.0.1:8080");
   assert.ok(hosted.warnings.some((w) => w.includes("third-party")));
   const missing = buildOpenTunnelPlan({ mode: "self-hosted", hostname: "oc.example.com" });
   assert.equal(missing.ok, false);

@@ -16,15 +16,54 @@ export const DEFAULT_TOKEN_TTL_MS = 15 * 60 * 1000; // short-lived by policy
  * The approval binds actor/action/target/repo/branch/base SHA/env/risk/expiry
  * and is consumed once (consumed flag set by caller after successful mint).
  */
+/**
+ * Map a persisted ledger approval record (snake_case columns + parsed scope)
+ * to the camelCase shape validated here. Server-side source of truth — callers
+ * must never supply approval/scope/consumption themselves (audit 6.2).
+ */
+export function approvalFromRecord(record) {
+  if (!record) return { approval: null, scope: null, consumed: false };
+  return {
+    approval: {
+      operation: record.operation,
+      decision: record.decision,
+      decidedBy: record.decided_by ?? record.decidedBy,
+      decidedAt: record.decided_at ?? record.decidedAt,
+      expiresAt: record.expires_at ?? record.expiresAt,
+      requestedBy: record.requested_by ?? record.requestedBy,
+    },
+    scope: record.scope ?? null,
+    consumed: record.consumed_at != null || record.consumedAt != null,
+  };
+}
+
+const present = (v) => typeof v === "string" ? v.length > 0 : v != null;
+
+/**
+ * Strict validation (audit 6.2): every bound field must be present and equal.
+ * Missing/incomplete authorization is denied — never defaulted.
+ */
 export function validateTokenRequest({ approval, scope, request, now, consumed = false }) {
   const deny = (reason) => ({ allowed: false, reason });
   if (!approval) return deny("no-approval");
+  if (!request) return deny("no-request");
+  if (!scope) return deny("no-scope");
   if (approval.decision !== "approved") return deny("not-approved");
   if (consumed) return deny("approval-already-consumed");
-  if (approval.expiresAt !== undefined && now > approval.expiresAt) return deny("approval-expired");
+  for (const f of ["operation", "decidedBy"]) {
+    if (!present(approval[f])) return deny(`approval-missing-field:${f}`);
+  }
+  if (!Number.isFinite(approval.decidedAt)) return deny("approval-missing-field:decidedAt");
+  if (!Number.isFinite(approval.expiresAt)) return deny("approval-missing-field:expiresAt");
+  if (!Number.isFinite(now)) return deny("missing-now");
+  if (now > approval.expiresAt) return deny("approval-expired");
+  if (now < approval.decidedAt) return deny("approval-not-yet-valid");
+  if (!present(request.operation)) return deny("request-missing-field:operation");
   if (request.operation !== approval.operation) return deny("operation-mismatch");
   for (const f of ["repoOwner", "repoName", "branch", "baseCommit", "environment"]) {
-    if (scope?.[f] !== undefined && request[f] !== scope[f]) return deny(`scope-mismatch:${f}`);
+    if (!present(scope[f])) return deny(`scope-missing-field:${f}`);
+    if (!present(request[f])) return deny(`request-missing-field:${f}`);
+    if (request[f] !== scope[f]) return deny(`scope-mismatch:${f}`);
   }
   if (SENSITIVE_OPERATIONS.has(request.operation) && !approval.decidedBy) return deny("sensitive-op-requires-named-approver");
   return { allowed: true, reason: "ok" };
