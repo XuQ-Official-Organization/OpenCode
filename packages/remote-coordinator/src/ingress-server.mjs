@@ -216,12 +216,14 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
         res.writeHead(up.status, respHeaders);
         res.end();
       }
-    } catch (e) {
+    } catch {
       if (!res.headersSent && !res.destroyed && !res.writableEnded) {
         res.writeHead(502, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "upstream_unavailable" }));
       } else if (!res.writableEnded) {
-        res.destroy(e);
+        // Destroy plainly: passing the raw upstream error would emit its
+        // message/stack on the response stream for any downstream logger.
+        res.destroy();
       }
     } finally {
       res.off("close", onClientClose);

@@ -222,6 +222,16 @@ test("CLI: --help exits 0 with usage; unknown command exits 3", () => {
   assert.match(h.stdout, /init-db/);
   const u = runCli(["bogus"]);
   assert.equal(u.status, 3);
+  // Final-boundary redaction: secret-shaped argv/error text never reaches
+  // stdout raw (unknown-command echo and top-level catch alike).
+  const leaked = runCli(["token=fakeCliSecretValue9"]);
+  assert.equal(leaked.status, 3);
+  assert.ok(!leaked.stdout.includes("fakeCliSecretValue9"));
+  assert.ok(leaked.stdout.includes("[REDACTED]"));
+  const keyEnv = { COORD_KEY: randomBytes(32).toString("base64") };
+  const bk = runCli(["backup", "token=fakeBackupSecretValue9.db", "payload.enc.json", "--key-env", "COORD_KEY"], keyEnv);
+  assert.equal(bk.status, 1);
+  assert.ok(!bk.stdout.includes("fakeBackupSecretValue9"));
 });
 
 test("CLI: init-db + backup + restore roundtrip with env-supplied key", () => {

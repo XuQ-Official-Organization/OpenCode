@@ -7,6 +7,7 @@ import { Ledger } from "../src/ledger.mjs";
 import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "../src/backup.mjs";
 import { buildLaunchPlan, preflight, createSupervisor, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
 import { quotaState } from "../src/quota.mjs";
+import { redactSecrets } from "../src/redact.mjs";
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 
@@ -22,7 +23,16 @@ Commands:
 Secrets: supplied via environment variables only. Exit: 0 ok, 2 refusal, 3 usage/secret, 1 error.`;
 
 const out = (obj) => console.log(JSON.stringify(obj));
-const fail = (code, obj) => { out(obj); process.exit(code); };
+// Final log boundary: every string in a failure object (argv-derived values,
+// upstream/library error messages) is secret-redacted before stdout, so a
+// mis-pasted credential can never reach operator logs/reports raw.
+const redactStringsDeep = (v) => {
+  if (typeof v === "string") return redactSecrets(v);
+  if (Array.isArray(v)) return v.map(redactStringsDeep);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, redactStringsDeep(x)]));
+  return v;
+};
+const fail = (code, obj) => { out(redactStringsDeep(obj)); process.exit(code); };
 
 function argValue(args, flag) {
   const i = args.indexOf(flag);
@@ -168,7 +178,7 @@ async function main() {
       boundPort = await ingress.listen(ingressPort);
     } catch (e) {
       await sup.stop();
-      fail(1, { ok: false, reason: "ingress-start-failed", detail: String(e?.message ?? e) });
+      fail(1, { ok: false, reason: "ingress-start-failed", detail: redactSecrets(String(e?.message ?? e)) });
     }
     out({ ok: true, command: "serve", pid: started.pid, port, version: plan.version, ingressPort: boundPort, tls: !!tls });
     let shuttingDown = false;
@@ -187,7 +197,9 @@ async function main() {
     return;
   }
 
-  fail(3, { ok: false, reason: `unknown command: ${cmd}` });
+  // Final-boundary redaction: argv- and error-derived strings reach stdout
+  // (operator logs/paste) only after secret-shape redaction.
+  fail(3, { ok: false, reason: `unknown command: ${redactSecrets(cmd)}` });
 }
 
-main().catch((e) => fail(1, { ok: false, reason: String(e?.message ?? e) }));
+main().catch((e) => fail(1, { ok: false, reason: redactSecrets(String(e?.message ?? e)) }));
