@@ -2,9 +2,8 @@
 
 ## Target
 
-- Repository: XuQ-Official-Organization/OpenCode
-- Repository ID: 1496304845
-- Required authentication: GitHub App Device Flow
+- Repository: any repository granted by the app's installations for the authorized user (personal repositories and multiple organizations supported; the bridge discovers them dynamically — there is no single hardcoded target repository)
+- Required authentication: GitHub App Device Flow (not repository-scoped; no `repository_id` is sent during device-code creation or token exchange)
 - The bridge does not use a personal access token pasted into chat or stored in Git.
 
 ## Create and install the GitHub App
@@ -21,11 +20,11 @@ Set the app up as follows:
   - Every other repository permission: No access.
 - Organization permissions: none.
 - Subscribe to events: none.
-- Install on only `XuQ-Official-Organization/OpenCode`, not all repositories.
+- Installations: install the app on each account/organization whose repositories the bridge may access (for example the personal account and/or each organization), selecting only the repositories that should be reachable on that installation. An installation on one account never grants access to another account's repositories, and the bridge never assumes otherwise — it uses only what each installation actually grants.
 
 Create the app, copy its **Client ID**, and enter that value in the guided Termux setup. Do not create or copy an app private key for this bridge.
 
-The bridge then calls GET /user to obtain the numeric actor ID and GET /repos/XuQ-Official-Organization/OpenCode to verify the exact repository identity. That numeric actor ID is added to the local allowlist. The target repository is public, so task payloads are encrypted to the device's X25519 public key; plaintext task objectives and prompts must never be posted in issues or comments.
+The bridge then calls GET /user to obtain the numeric actor ID, discovers the repositories granted by the app's installations for that user (GET /user/installations, then GET /user/installations/{id}/repositories per installation), and stores them as a local authorized inventory. That numeric actor ID is added to the local allowlist. Every task is later verified against the inventory (numeric repository ID + canonical full name) and, for queueing, against the repository bound to the local OpenCode workspace. Task payloads are encrypted to the device's X25519 public key; plaintext task objectives and prompts must never be posted in issues or comments.
 
 ## Task encryption public key
 

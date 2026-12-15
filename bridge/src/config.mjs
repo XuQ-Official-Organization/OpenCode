@@ -2,18 +2,31 @@ import { mkdir, open, readFile, lstat, rename, chmod } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { isAbsolute } from "node:path";
 import { validateBaseUrl } from "./doctor.mjs";
+import {
+  MAX_INVENTORY_ENTRIES,
+  REPOSITORY_FULL_NAME_RE,
+  normalizeRepositoryInventory,
+} from "./repository-inventory.mjs";
 
 export const DEFAULT_CONFIG = Object.freeze({
   schema: "auxqent.bridge.config.v1",
   github: {
     clientId: "",
+    // Legacy single-repository seed (pre-multi-repository configs). Kept so
+    // existing configs remain valid; superseded by the discovered
+    // `repositories` inventory after enrollment. May be omitted entirely.
     repository: "XuQ-Official-Organization/OpenCode",
     repositoryId: 1496304845,
+    // Discovered inventory of every repository accessible through the
+    // authorized GitHub App installations: [{ id, fullName, ownerType? }].
+    repositories: [],
     allowedActorIds: [],
   },
   opencode: {
     baseUrl: "http://127.0.0.1:4096",
     workspaceDirectory: "",
+    // GitHub repository the workspace directory is verified/bound to.
+    workspaceRepository: "",
   },
   policy: {
     allowTaskPolling: false,
@@ -33,17 +46,39 @@ export function validateBridgeConfig(config) {
   const github = config.github;
   if (!github || typeof github.clientId !== "string" ||
       (github.clientId !== "" && !/^[A-Za-z0-9_.-]{10,120}$/.test(github.clientId)) ||
-      github.repository !== DEFAULT_CONFIG.github.repository ||
-      github.repositoryId !== DEFAULT_CONFIG.github.repositoryId ||
       !Array.isArray(github.allowedActorIds) ||
       github.allowedActorIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
     return { ok: false, reason: "github_config_invalid" };
+  }
+  // Legacy seed pair: both-or-neither, each well-formed when present. Its
+  // correspondence to a real repository is established at enrollment time
+  // against the discovered inventory, not by hardcoding one repository here.
+  const hasLegacyRepository = github.repository !== undefined && github.repository !== null && github.repository !== "";
+  const hasLegacyRepositoryId = github.repositoryId !== undefined && github.repositoryId !== null && github.repositoryId !== "";
+  if (hasLegacyRepository !== hasLegacyRepositoryId ||
+      (hasLegacyRepository &&
+        (typeof github.repository !== "string" || !REPOSITORY_FULL_NAME_RE.test(github.repository) ||
+         !Number.isSafeInteger(github.repositoryId) || github.repositoryId <= 0))) {
+    return { ok: false, reason: "github_config_invalid" };
+  }
+  if (github.repositories !== undefined) {
+    if (!Array.isArray(github.repositories) || github.repositories.length > MAX_INVENTORY_ENTRIES) {
+      return { ok: false, reason: "github_config_invalid" };
+    }
+    try {
+      normalizeRepositoryInventory(github.repositories);
+    } catch {
+      return { ok: false, reason: "github_config_invalid" };
+    }
   }
   const opencode = config.opencode;
   if (!opencode || typeof opencode.baseUrl !== "string" ||
       !validateBaseUrl(opencode.baseUrl).ok ||
       typeof opencode.workspaceDirectory !== "string" ||
-      (opencode.workspaceDirectory !== "" && !isAbsolute(opencode.workspaceDirectory))) {
+      (opencode.workspaceDirectory !== "" && !isAbsolute(opencode.workspaceDirectory)) ||
+      (opencode.workspaceRepository !== undefined && typeof opencode.workspaceRepository !== "string") ||
+      (typeof opencode.workspaceRepository === "string" && opencode.workspaceRepository !== "" &&
+       !REPOSITORY_FULL_NAME_RE.test(opencode.workspaceRepository))) {
     return { ok: false, reason: "opencode_config_invalid" };
   }
   const policy = config.policy;

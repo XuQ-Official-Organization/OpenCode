@@ -136,7 +136,7 @@ test("verifies access to the exact configured repository", async () => {
       return json({ id: 1496304845, full_name: repository, private: false });
     },
   });
-  assert.deepEqual(await client.getRepositoryInfo(), { id: 1496304845, fullName: repository, private: false });
+  assert.deepEqual(await client.getRepositoryInfo(repository), { id: 1496304845, fullName: repository, private: false });
   assert.equal(url.pathname, "/repos/" + repository);
 });
 
@@ -191,4 +191,67 @@ test("creates only the requested bounded task label", async () => {
   assert.match(request.body.description, /encrypted/);
   await assert.rejects(() => client.createLabel(repository, "../issues"),
     (error) => error.code === "invalid_label_name");
+});
+
+test("discovers repositories across organization and personal installations", async () => {
+  const client = new GitHubApiClient({
+    tokenProvider: async () => "token",
+    allowedRepositories: [],
+    fetchImpl: async (value) => {
+      const url = new URL(value);
+      if (url.pathname === "/user/installations") {
+        return json({
+          total_count: 2,
+          installations: [
+            { id: 11, app_id: 6218615, account: { login: "XuQ-Official-Organization", type: "Organization" }, repository_selection: "selected" },
+            { id: 12, app_id: 6218615, account: { login: "elianssotero", type: "User" }, repository_selection: "selected" },
+          ],
+        });
+      }
+      if (url.pathname === "/user/installations/11/repositories") {
+        return json({
+          total_count: 2,
+          repositories: [
+            { id: 1496304845, full_name: "XuQ-Official-Organization/OpenCode", owner: { login: "XuQ-Official-Organization", type: "Organization" } },
+            { id: 444, full_name: "XuQ-Official-Organization/tools", owner: { login: "XuQ-Official-Organization", type: "Organization" } },
+          ],
+        });
+      }
+      if (url.pathname === "/user/installations/12/repositories") {
+        return json({
+          total_count: 2,
+          repositories: [
+            { id: 333, full_name: "elianssotero/scripts", owner: { login: "elianssotero", type: "User" } },
+            // Duplicate listing of the same repository must de-duplicate by ID.
+            { id: 1496304845, full_name: "XuQ-Official-Organization/OpenCode", owner: { login: "XuQ-Official-Organization", type: "Organization" } },
+          ],
+        });
+      }
+      throw new Error("unexpected endpoint " + url.pathname);
+    },
+  });
+  // Empty allowlist: repository-scoped access fails closed before enrollment.
+  await assert.rejects(() => client.listTaskIssues(repository),
+    (error) => error.code === "repository_not_allowlisted");
+
+  const discovery = await client.discoverAccessibleRepositories();
+  assert.equal(discovery.installations.length, 2);
+  assert.deepEqual(discovery.repositories, [
+    { id: 333, fullName: "elianssotero/scripts", ownerType: "User" },
+    { id: 1496304845, fullName: "XuQ-Official-Organization/OpenCode", ownerType: "Organization" },
+    { id: 444, fullName: "XuQ-Official-Organization/tools", ownerType: "Organization" },
+  ]);
+
+  client.setAllowedRepositories(discovery.repositories.map((entry) => entry.fullName));
+  assert.equal(client.allowedRepositories.has("elianssotero/scripts"), true);
+});
+
+test("discovery with no installations yields an empty inventory, never invented access", async () => {
+  const client = new GitHubApiClient({
+    tokenProvider: async () => "token",
+    allowedRepositories: [],
+    fetchImpl: async () => json({ total_count: 0, installations: [] }),
+  });
+  const discovery = await client.discoverAccessibleRepositories();
+  assert.deepEqual(discovery, { installations: [], repositories: [] });
 });

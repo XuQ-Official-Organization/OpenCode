@@ -35,7 +35,6 @@ test("enrolls through device flow and stores tokens without returning them", asy
   let call = 0;
   const manager = new GitHubAuthManager({
     clientId: "AUXQENTCLIENT123456789",
-    repositoryId: 1496304845,
     credentialStore: store,
     nowImpl: () => 10_000,
     sleepImpl: async () => {},

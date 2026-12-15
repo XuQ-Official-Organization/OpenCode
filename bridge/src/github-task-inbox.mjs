@@ -50,6 +50,7 @@ export class GitHubTaskInbox {
     taskStore,
     taskPrivateKey,
     repository,
+    repositories,
     allowedActorIds,
     policy = {},
     nowImpl = () => Date.now(),
@@ -69,7 +70,11 @@ export class GitHubTaskInbox {
     if (typeof taskPrivateKey !== "string" || !taskPrivateKey.includes("PRIVATE KEY")) {
       throw new Error("task_inbox_private_key_required");
     }
-    if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    // Accept either the legacy singular `repository` or a `repositories`
+    // inventory list. Tasks are only ever admitted from these repositories.
+    const repositoryList = repositories !== undefined ? repositories : (repository ? [repository] : undefined);
+    if (!Array.isArray(repositoryList) || repositoryList.length === 0 ||
+        repositoryList.some((entry) => typeof entry !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(entry))) {
       throw new Error("task_inbox_repository_invalid");
     }
     if (!Array.isArray(allowedActorIds) || allowedActorIds.length === 0 ||
@@ -84,7 +89,8 @@ export class GitHubTaskInbox {
     this.apiClient = apiClient;
     this.journal = journal;
     this.taskStore = taskStore;
-    this.repository = repository;
+    this.repositories = [...new Set(repositoryList)];
+    this.repository = this.repositories[0];
     this.allowedActorIds = new Set(allowedActorIds);
     this.policy = policy;
     this.nowImpl = nowImpl;
@@ -101,13 +107,15 @@ export class GitHubTaskInbox {
 
   async pollOnce(page = 1) {
     if (this.closed) throw new Error("task_inbox_closed");
-    const issues = await this.apiClient.listTaskIssues(this.repository, page);
     const results = [];
-    for (const issue of issues) results.push(await this.#processIssue(issue));
+    for (const repository of this.repositories) {
+      const issues = await this.apiClient.listTaskIssues(repository, page);
+      for (const issue of issues) results.push({ ...(await this.#processIssue(issue, repository)), repository });
+    }
     return results;
   }
 
-  async #processIssue(issue) {
+  async #processIssue(issue, repository) {
     if (!Number.isSafeInteger(issue?.number) || issue.number < 1) {
       return { status: "rejected", reason: "invalid_issue" };
     }
@@ -128,6 +136,12 @@ export class GitHubTaskInbox {
     if (issue.title !== `AûXQént Task ${task.id}`) {
       return { issueNumber: issue.number, taskId: task.id, status: "rejected", reason: "task_title_not_generic_or_mismatched" };
     }
+    // A task body found in one repository's issues must target that same
+    // repository. (Outside-inventory targets keep the historical
+    // repository_not_allowlisted reason via admission below.)
+    if (task.repository !== repository && this.repositories.includes(task.repository)) {
+      return { issueNumber: issue.number, taskId: task.id, status: "rejected", reason: "task_repository_mismatch" };
+    }
     const unsignedEnvelope = {
       id: task.id,
       issuedAt: task.issuedAt,
@@ -146,7 +160,7 @@ export class GitHubTaskInbox {
     const admission = await admitTaskEnvelope(envelope, {
       verification: {
         publicKey: this.publicKey,
-        allowedRepositories: [this.repository],
+        allowedRepositories: this.repositories,
       },
       journal: this.journal,
       taskStore: this.taskStore,
@@ -163,13 +177,13 @@ export class GitHubTaskInbox {
     try {
       let acknowledged = false;
       for (let page = 1; page <= 20; page += 1) {
-        const comments = await this.apiClient.listIssueComments(this.repository, issue.number, page);
+        const comments = await this.apiClient.listIssueComments(repository, issue.number, page);
         acknowledged = comments.some((comment) => typeof comment.body === "string" && comment.body.includes(marker));
         if (acknowledged || comments.length < 100) break;
       }
       if (!acknowledged) {
         await this.apiClient.createIssueComment(
-          this.repository,
+          repository,
           issue.number,
           `${marker}\nAûXQént bridge durably received encrypted task ${task.id}. Agent execution remains disabled; queue-only handoff may add a plan prompt for manual review if explicitly enabled locally.`,
         );

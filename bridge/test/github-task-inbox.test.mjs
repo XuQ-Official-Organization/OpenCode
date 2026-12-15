@@ -269,6 +269,43 @@ test("clears decryption key material and refuses polling after close", async () 
   await assert.rejects(() => inbox.pollOnce(), /task_inbox_closed/);
 });
 
+test("polls multiple authorized repositories and binds each task to its issuing repository", async () => {
+  const otherRepository = "elianssotero/scripts";
+  const issuesByRepository = new Map([
+    [repository, [makeIssue(61, taskBody({ id: "task_org_1234567890", nonce: "nonce_org_12345678901" }))]],
+    [otherRepository, [
+      makeIssue(62, taskBody({ id: "task_personal_001", repository: otherRepository, nonce: "nonce_personal_1234567" })),
+      // Envelope targets the org repo but the issue lives in the personal
+      // repo: cross-repository task bodies must be rejected pre-admission.
+      makeIssue(63, taskBody({ id: "task_cross_12345678", nonce: "nonce_cross_12345678901" })),
+    ]],
+  ]);
+  const comments = new Map();
+  const apiClient = {
+    async listTaskIssues(repo) { return issuesByRepository.get(repo) || []; },
+    async listIssueComments(_repo, issueNumber) { return comments.get(issueNumber) || []; },
+    async createIssueComment(repo, issueNumber, body) {
+      comments.set(issueNumber, [...(comments.get(issueNumber) || []), { id: 1, body, repo }]);
+      return { id: 1 };
+    },
+  };
+  const inbox = new GitHubTaskInbox({
+    apiClient, journal: fakeJournal(), taskStore: fakeTaskStore(),
+    taskPrivateKey: recipientKeys.privateKey,
+    repositories: [repository, otherRepository],
+    allowedActorIds: [actorId], nowImpl: () => now,
+  });
+  const results = await inbox.pollOnce();
+  assert.deepEqual(results.map((item) => [item.repository, item.status]), [
+    [repository, "received"],
+    [otherRepository, "received"],
+    [otherRepository, "rejected"],
+  ]);
+  assert.equal(results[2].reason, "task_repository_mismatch");
+  assert.equal(comments.get(62)[0].repo, otherRepository);
+  assert.equal(comments.has(63), false);
+});
+
 test("rejects diagnostic actions until a diagnostic handler is implemented", async () => {
   const { inbox, taskStore } = setup({
     issues: [makeIssue(55, taskBody({ action: "diagnostic" }))],

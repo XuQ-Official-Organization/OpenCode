@@ -1,7 +1,11 @@
+import { normalizeRepositoryInventory } from "./repository-inventory.mjs";
+
 const API_BASE = "https://api.github.com";
 const API_VERSION = "2022-11-28";
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 const MAX_COMMENT_LENGTH = 5000;
+const MAX_DISCOVERY_PAGES = 10;
+const DISCOVERY_PAGE_SIZE = 100;
 
 export class GitHubApiError extends Error {
   constructor(code, details = {}) {
@@ -52,15 +56,27 @@ async function readJsonBounded(response) {
 }
 
 export class GitHubApiClient {
-  constructor({ tokenProvider, allowedRepositories, fetchImpl = fetch }) {
+  constructor({ tokenProvider, allowedRepositories = [], fetchImpl = fetch }) {
     if (typeof tokenProvider !== "function") throw new GitHubApiError("github_token_provider_required");
-    if (!Array.isArray(allowedRepositories) || allowedRepositories.length === 0) {
+    if (!Array.isArray(allowedRepositories)) {
       throw new GitHubApiError("github_repository_allowlist_required");
     }
+    // An empty allowlist is valid before first enrollment/discovery:
+    // repository-scoped calls then all fail closed, while user-scoped
+    // discovery (installations, authenticated user) remains available.
     for (const repository of allowedRepositories) validateRepository(repository);
     this.tokenProvider = tokenProvider;
     this.allowedRepositories = new Set(allowedRepositories);
     this.fetchImpl = fetchImpl;
+  }
+
+  /** Replace the repository allowlist (e.g. after discovery at enrollment). */
+  setAllowedRepositories(allowedRepositories) {
+    if (!Array.isArray(allowedRepositories)) {
+      throw new GitHubApiError("github_repository_allowlist_required");
+    }
+    for (const repository of allowedRepositories) validateRepository(repository);
+    this.allowedRepositories = new Set(allowedRepositories);
   }
 
   #assertAllowed(repository) {
@@ -71,7 +87,9 @@ export class GitHubApiClient {
   }
 
   async #request(repository, resourcePath, { method = "GET", body } = {}) {
-    this.#assertAllowed(repository);
+    // repository === null marks a user-scoped request (e.g. /user/...),
+    // which is authorized by the token itself, not the repository allowlist.
+    if (repository !== null) this.#assertAllowed(repository);
     const token = await this.tokenProvider();
     if (typeof token !== "string" || !token) throw new GitHubApiError("github_authentication_required");
 
@@ -110,8 +128,8 @@ export class GitHubApiClient {
     return readJsonBounded(response);
   }
 
-  async getRepositoryInfo() {
-    const repository = this.allowedRepositories.values().next().value;
+  async getRepositoryInfo(repository) {
+    this.#assertAllowed(repository);
     const result = await this.#request(repository, "/repos/" + repository);
     if (!result || !Number.isSafeInteger(result.id) || typeof result.full_name !== "string") {
       throw new GitHubApiError("github_repository_info_invalid");
@@ -120,12 +138,103 @@ export class GitHubApiClient {
   }
 
   async getAuthenticatedUser() {
-    const repository = this.allowedRepositories.values().next().value;
-    const result = await this.#request(repository, "/user");
+    const result = await this.#request(null, "/user");
     if (!result || !Number.isSafeInteger(result.id) || typeof result.login !== "string") {
       throw new GitHubApiError("github_authenticated_user_invalid");
     }
     return { id: result.id, login: result.login };
+  }
+
+  /**
+   * List the GitHub App installations the authenticated user has authorized.
+   * Each installation is bound to exactly one account (a personal user or
+   * one organization); access is never assumed across accounts.
+   */
+  async listInstallations() {
+    const installations = [];
+    for (let page = 1; page <= MAX_DISCOVERY_PAGES; page += 1) {
+      const path = `/user/installations?per_page=${DISCOVERY_PAGE_SIZE}&page=${page}`;
+      const result = await this.#request(null, path);
+      if (!result || !Array.isArray(result.installations)) {
+        throw new GitHubApiError("github_installations_invalid");
+      }
+      for (const item of result.installations) {
+        if (!item || !Number.isSafeInteger(item.id) ||
+            !Number.isSafeInteger(item.app_id) ||
+            typeof item.account?.login !== "string" ||
+            typeof item.account?.type !== "string" ||
+            typeof item.repository_selection !== "string") {
+          throw new GitHubApiError("github_installations_invalid");
+        }
+        installations.push({
+          id: item.id,
+          appId: item.app_id,
+          accountLogin: item.account.login,
+          accountType: item.account.type,
+          repositorySelection: item.repository_selection,
+        });
+      }
+      if (result.installations.length < DISCOVERY_PAGE_SIZE) break;
+      if (page === MAX_DISCOVERY_PAGES) {
+        throw new GitHubApiError("github_installations_too_large");
+      }
+    }
+    return installations;
+  }
+
+  /** List repositories granted by one installation. */
+  async listInstallationRepositories(installationId) {
+    if (!Number.isSafeInteger(installationId) || installationId <= 0) {
+      throw new GitHubApiError("invalid_installation_id");
+    }
+    const repositories = [];
+    for (let page = 1; page <= MAX_DISCOVERY_PAGES; page += 1) {
+      const path = `/user/installations/${installationId}/repositories?per_page=${DISCOVERY_PAGE_SIZE}&page=${page}`;
+      const result = await this.#request(null, path);
+      if (!result || !Array.isArray(result.repositories)) {
+        throw new GitHubApiError("github_installation_repositories_invalid");
+      }
+      for (const item of result.repositories) {
+        if (!item || !Number.isSafeInteger(item.id) ||
+            typeof item.full_name !== "string" ||
+            typeof item.owner?.login !== "string") {
+          throw new GitHubApiError("github_installation_repositories_invalid");
+        }
+        repositories.push({
+          id: item.id,
+          fullName: item.full_name,
+          ...(item.owner?.type === "Organization" || item.owner?.type === "User"
+            ? { ownerType: item.owner.type }
+            : {}),
+        });
+      }
+      if (result.repositories.length < DISCOVERY_PAGE_SIZE) break;
+      if (page === MAX_DISCOVERY_PAGES) {
+        throw new GitHubApiError("github_installation_repositories_too_large");
+      }
+    }
+    return repositories;
+  }
+
+  /**
+   * Discover every repository accessible through the authorized
+   * installations of the authenticated user, across personal accounts and
+   * organizations. The same repository listed by multiple installations is
+   * de-duplicated by numeric ID; identity conflicts fail closed.
+   */
+  async discoverAccessibleRepositories() {
+    const installations = await this.listInstallations();
+    const discovered = [];
+    for (const installation of installations) {
+      discovered.push(...await this.listInstallationRepositories(installation.id));
+    }
+    let repositories;
+    try {
+      repositories = normalizeRepositoryInventory(discovered);
+    } catch {
+      throw new GitHubApiError("github_repository_discovery_invalid");
+    }
+    return { installations, repositories };
   }
 
   async getLabel(repository, label) {

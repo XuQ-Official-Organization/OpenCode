@@ -87,18 +87,18 @@ function requireBearerTokenResponse(body) {
 
 export async function startGitHubDeviceFlow({
   clientId,
-  repositoryId,
   fetchImpl = fetch,
 }) {
   requireClientId(clientId);
-  if (repositoryId !== undefined && !/^\d+$/.test(String(repositoryId))) {
-    throw new GitHubDeviceAuthError("invalid_repository_id");
-  }
 
+  // Per current GitHub App documentation the device-code request takes only
+  // client_id (and optional scope=offline_access for expiring tokens).
+  // repository_id is NOT a documented parameter here and must not be sent;
+  // repository access is established afterwards from the app's actual
+  // installations, never by scoping the device authorization.
   const url = new URL(GITHUB_DEVICE_CODE_URL);
   url.searchParams.set("client_id", clientId);
   url.searchParams.set("scope", "offline_access");
-  if (repositoryId !== undefined) url.searchParams.set("repository_id", String(repositoryId));
 
   let response;
   try {
@@ -134,7 +134,6 @@ export async function pollGitHubDeviceFlow({
   deviceCode,
   interval,
   expiresIn,
-  repositoryId,
   fetchImpl = fetch,
   sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   nowImpl = () => Date.now(),
@@ -146,10 +145,6 @@ export async function pollGitHubDeviceFlow({
       !Number.isSafeInteger(expiresIn) || expiresIn < 1) {
     throw new GitHubDeviceAuthError("invalid_device_flow_state");
   }
-  if (repositoryId !== undefined && !/^\d+$/.test(String(repositoryId))) {
-    throw new GitHubDeviceAuthError("invalid_repository_id");
-  }
-
   const deadline = nowImpl() + expiresIn * 1000;
   let pollInterval = interval;
   let lastPollFailureCause = null;
@@ -160,11 +155,16 @@ export async function pollGitHubDeviceFlow({
     if (signal?.aborted) throw new GitHubDeviceAuthError("device_authorization_cancelled");
     if (nowImpl() >= deadline) break;
 
+    // Deliberately no repository_id: although the GitHub App reference lists
+    // it as optional at exchange time, scoping the user token to one
+    // repository breaks multi-repository installations (live failure:
+    // installation_missing_access). The bridge instead discovers the
+    // repositories granted by the app's installations and enforces that
+    // inventory strictly on every task.
     const url = new URL(GITHUB_TOKEN_URL);
     url.searchParams.set("client_id", clientId);
     url.searchParams.set("device_code", deviceCode);
     url.searchParams.set("grant_type", DEVICE_GRANT);
-    if (repositoryId !== undefined) url.searchParams.set("repository_id", String(repositoryId));
 
     let response;
     try {

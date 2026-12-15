@@ -5,10 +5,10 @@ import { GitHubDeviceAuthError, pollGitHubDeviceFlow, refreshGitHubUserToken, st
 const clientId = "Iv1.1234567890abcdef";
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
-test("starts device flow with offline access and repository restriction", async () => {
+test("starts device flow with offline access and no repository scoping", async () => {
   let urlSeen;
   const result = await startGitHubDeviceFlow({
-    clientId, repositoryId: 1496304845,
+    clientId,
     fetchImpl: async (url, options) => {
       urlSeen = new URL(url);
       assert.equal(options.method, "POST");
@@ -16,7 +16,9 @@ test("starts device flow with offline access and repository restriction", async 
     },
   });
   assert.equal(urlSeen.searchParams.get("scope"), "offline_access");
-  assert.equal(urlSeen.searchParams.get("repository_id"), "1496304845");
+  // repository_id is not a documented device/code parameter and must never
+  // be sent (multi-repository installations; see live failure analysis).
+  assert.equal(urlSeen.searchParams.get("repository_id"), null);
   assert.equal(result.userCode, "ABCD-EFGH");
 });
 
@@ -29,11 +31,16 @@ test("handles authorization_pending then returns expiring tokens", async () => {
   const waits = [];
   let calls = 0;
   const result = await pollGitHubDeviceFlow({
-    clientId, deviceCode: "device-code", interval: 5, expiresIn: 90, repositoryId: 1496304845,
+    clientId, deviceCode: "device-code", interval: 5, expiresIn: 90,
     nowImpl: () => 1000, sleepImpl: async (ms) => waits.push(ms),
-    fetchImpl: async () => ++calls === 1
-      ? json({ error: "authorization_pending" })
-      : json({ access_token: "access-value", refresh_token: "refresh-value", expires_in: 28800, refresh_token_expires_in: 15897600, token_type: "bearer" }),
+    fetchImpl: async (url) => {
+      // Token exchange must not be repository-scoped: the resulting token
+      // covers all authorized installations (discovery happens afterwards).
+      assert.equal(new URL(url).searchParams.get("repository_id"), null);
+      return ++calls === 1
+        ? json({ error: "authorization_pending" })
+        : json({ access_token: "access-value", refresh_token: "refresh-value", expires_in: 28800, refresh_token_expires_in: 15897600, token_type: "bearer" });
+    },
   });
   assert.deepEqual(waits, [5000, 5000]);
   assert.equal(result.accessToken, "access-value");

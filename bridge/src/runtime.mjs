@@ -7,6 +7,12 @@ import { GitHubTaskInbox } from "./github-task-inbox.mjs";
 import { GitHubTaskPoller } from "./github-task-poller.mjs";
 import { OpenCodeV2Client } from "./opencode-v2-client.mjs";
 import { validateBridgeConfig } from "./config.mjs";
+import {
+  inventoryFullNames,
+  isRepositoryAuthorized,
+  repositoryInventoryFromConfig,
+  workspaceRepositoryFromConfig,
+} from "./repository-inventory.mjs";
 import { verifyWorkspaceRepository } from "./workspace-verification.mjs";
 import { resolve, isAbsolute } from "node:path";
 import { createHash } from "node:crypto";
@@ -36,6 +42,7 @@ export class BridgeRuntime {
     openCodeClient,
     paths,
     workspaceVerifier,
+    repositoryInventory = [],
     pollerOptions = {},
   }) {
     this.config = config;
@@ -49,6 +56,7 @@ export class BridgeRuntime {
     this.openCodeClient = openCodeClient;
     this.paths = paths;
     this.workspaceVerifier = workspaceVerifier;
+    this.repositoryInventory = repositoryInventory;
     this.pollerOptions = pollerOptions;
     this.closed = false;
   }
@@ -88,9 +96,9 @@ export class BridgeRuntime {
       throw error;
     }
 
+    const repositoryInventory = repositoryInventoryFromConfig(config.github);
     const authManager = new GitHubAuthManager({
       clientId: config.github.clientId,
-      repositoryId: config.github.repositoryId,
       credentialStore,
       fetchImpl,
       nowImpl,
@@ -99,7 +107,7 @@ export class BridgeRuntime {
     const tokenProvider = () => authManager.getAccessToken(passphrase);
     const apiClient = new GitHubApiClient({
       tokenProvider,
-      allowedRepositories: [config.github.repository],
+      allowedRepositories: inventoryFullNames(repositoryInventory),
       fetchImpl,
     });
     const openCodeClient = new OpenCodeV2Client({
@@ -108,7 +116,7 @@ export class BridgeRuntime {
       fetchImpl,
       allowQueueing: config.policy.allowQueueing,
       allowedDirectory: config.opencode.workspaceDirectory || undefined,
-      allowedRepository: config.github.repository,
+      allowedRepository: workspaceRepositoryFromConfig(config) || undefined,
     });
 
     return new BridgeRuntime({
@@ -123,37 +131,72 @@ export class BridgeRuntime {
       openCodeClient,
       paths: resolvedPaths,
       workspaceVerifier,
+      repositoryInventory,
       pollerOptions: { nowImpl, sleepImpl, onError, onCycle },
     });
+  }
+
+  #workspaceRepository() {
+    return workspaceRepositoryFromConfig(this.config);
+  }
+
+  #requireWorkspaceRepository() {
+    const repository = this.#workspaceRepository();
+    if (!repository) throw new Error("workspace_repository_not_configured");
+    return repository;
   }
 
   async enrollGitHub({ onDeviceCode, signal }) {
     this.#assertOpen();
     if (!this.config.github.clientId) throw new Error("github_app_client_id_not_configured");
+    // Device Flow is intentionally not repository-scoped: the resulting
+    // user token covers every installation the user authorized, and the
+    // accessible repositories are discovered from those installations.
     const result = await this.authManager.enroll({
       passphrase: this.passphrase,
       onDeviceCode,
       signal,
     });
     const actor = await this.apiClient.getAuthenticatedUser();
-    const repository = await this.apiClient.getRepositoryInfo();
-    if (repository.id !== this.config.github.repositoryId ||
-        repository.fullName !== this.config.github.repository) {
-      throw new Error("github_repository_identity_mismatch");
+    const discovery = await this.apiClient.discoverAccessibleRepositories();
+    const repositories = discovery.repositories;
+    if (repositories.length === 0) throw new Error("github_repository_discovery_empty");
+    this.repositoryInventory = repositories;
+    this.apiClient.setAllowedRepositories(inventoryFullNames(repositories));
+
+    let repository = null;
+    const workspaceRepository = this.#workspaceRepository();
+    if (workspaceRepository) {
+      if (!isRepositoryAuthorized(repositories, { fullName: workspaceRepository })) {
+        throw new Error("github_workspace_repository_not_discovered");
+      }
+      repository = await this.apiClient.getRepositoryInfo(workspaceRepository);
+      const entry = repositories.find((item) => item.fullName === workspaceRepository);
+      if (repository.id !== entry.id || repository.fullName !== entry.fullName) {
+        throw new Error("github_repository_identity_mismatch");
+      }
+      await this.apiClient.listTaskIssues(workspaceRepository, 1);
     }
-    await this.apiClient.listTaskIssues(this.config.github.repository, 1);
-    return { ...result, actor, repository, issuesReadAccessVerified: true };
+    return {
+      ...result,
+      actor,
+      repositories,
+      installations: discovery.installations,
+      repository,
+      issuesReadAccessVerified: repository !== null,
+    };
   }
 
   async ensureTaskLabel({ approved = false } = {}) {
     this.#assertOpen();
+    const repository = this.#requireWorkspaceRepository();
     try {
-      const label = await this.apiClient.getLabel(this.config.github.repository, "auxqent-task");
+      const label = await this.apiClient.getLabel(repository, "auxqent-task");
       return { exists: true, created: false, label: label.name };
     } catch (error) {
       if (error?.code !== "github_resource_not_found") throw error;
       if (approved !== true) return { exists: false, requiresApproval: true, label: "auxqent-task" };
-      const label = await this.apiClient.createLabel(this.config.github.repository, "auxqent-task");
+      const label = await this.apiClient.createLabel(repository, "auxqent-task");
       return { exists: true, created: true, label: label.name };
     }
   }
@@ -185,30 +228,37 @@ export class BridgeRuntime {
       key.publicKey.replace(/-----BEGIN PUBLIC KEY-----\n|-----END PUBLIC KEY-----\n?/g, "").trim(),
       "-----END PUBLIC KEY-----",
     ].join("\n");
-    return this.apiClient.createIssue(this.config.github.repository, title, body);
+    return this.apiClient.createIssue(this.#requireWorkspaceRepository(), title, body);
   }
 
   async startPolling({ signal } = {}) {
     this.#assertOpen();
     if (!this.config.policy.allowTaskPolling) throw new Error("task_polling_capability_disabled");
     if (this.config.github.allowedActorIds.length === 0) throw new Error("github_actor_allowlist_empty");
+    if (this.repositoryInventory.length === 0) throw new Error("github_repository_inventory_empty");
+    const workspaceRepository = this.#workspaceRepository();
     if (this.config.policy.allowQueueing) {
-      await this.workspaceVerifier(this.config.opencode.workspaceDirectory, this.config.github.repository);
+      await this.workspaceVerifier(
+        this.config.opencode.workspaceDirectory,
+        this.#requireWorkspaceRepository(),
+      );
     }
 
     const actor = await this.apiClient.getAuthenticatedUser();
     if (!this.config.github.allowedActorIds.includes(actor.id)) {
       throw new Error("github_authenticated_actor_not_allowlisted");
     }
-    await this.apiClient.getLabel(this.config.github.repository, "auxqent-task");
-    await this.apiClient.listTaskIssues(this.config.github.repository, 1);
+    if (workspaceRepository) {
+      await this.apiClient.getLabel(workspaceRepository, "auxqent-task");
+      await this.apiClient.listTaskIssues(workspaceRepository, 1);
+    }
 
     const inbox = new GitHubTaskInbox({
       apiClient: this.apiClient,
       journal: this.journal,
       taskStore: this.taskStore,
       taskPrivateKey: this.taskKeypair.privateKey,
-      repository: this.config.github.repository,
+      repositories: inventoryFullNames(this.repositoryInventory),
       allowedActorIds: this.config.github.allowedActorIds,
       nowImpl: this.pollerOptions.nowImpl,
     });
@@ -262,7 +312,18 @@ export class BridgeRuntime {
     if (approved !== true) throw new Error("task_queue_approval_required");
     const entry = this.taskStore.get(taskId);
     if (!entry || entry.state !== "received") throw new Error("task_not_pending");
-    await this.workspaceVerifier(this.config.opencode.workspaceDirectory, this.config.github.repository);
+    // Per-task repository authorization, independent of queue policy: the
+    // task's repository must be in the discovered inventory, and queueing
+    // additionally requires it to be the repository bound to the local
+    // OpenCode workspace.
+    if (!isRepositoryAuthorized(this.repositoryInventory, { fullName: entry.task.repository })) {
+      throw new Error("task_repository_not_authorized");
+    }
+    const workspaceRepository = this.#requireWorkspaceRepository();
+    if (entry.task.repository !== workspaceRepository) {
+      throw new Error("task_repository_workspace_mismatch");
+    }
+    await this.workspaceVerifier(this.config.opencode.workspaceDirectory, workspaceRepository);
     const queued = await this.openCodeClient.queueTask(entry.task, { approved: true });
     await this.taskStore.transition(taskId, "queued", {
       sessionId: queued.sessionId,
@@ -296,6 +357,8 @@ export class BridgeRuntime {
     return {
       githubClientConfigured: Boolean(this.config.github.clientId),
       githubActorAllowlistCount: this.config.github.allowedActorIds.length,
+      authorizedRepositoryCount: this.repositoryInventory.length,
+      workspaceRepository: this.#workspaceRepository(),
       opencodeEndpointConfigured: Boolean(this.config.opencode.baseUrl),
       workspaceConfigured: Boolean(this.config.opencode.workspaceDirectory),
       taskPollingEnabled: this.config.policy.allowTaskPolling,

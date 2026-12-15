@@ -13,7 +13,7 @@ Required configuration:
 - Repository Metadata: read-only.
 - Repository Issues: read/write.
 - No other repository or organization permissions.
-- Install only on `XuQ-Official-Organization/OpenCode`.
+- Install on each account/organization whose repositories the bridge may access (personal and multiple organizations supported), selecting only the intended repositories per installation. The bridge discovers accessible repositories from the installations at enrollment; Device Flow is not repository-scoped.
 - Copy the GitHub App Client ID. No App private key is needed.
 
 ## 2. Install the bridge in Termux
@@ -42,7 +42,7 @@ The wizard asks you to:
    ```sh
    git clone https://github.com/XuQ-Official-Organization/OpenCode.git ~/work/OpenCode
    ```
-   and enter `~/work/OpenCode`'s absolute path at the workspace prompt. The bridge verifies both that the server resolves that exact directory and that its Git `origin` is the exact repository; it never fabricates a remote.
+   and enter `~/work/OpenCode`'s absolute path at the workspace prompt. The bridge verifies both that the server resolves that exact directory and that its Git `origin` is that directory's actual GitHub repository; it never fabricates a remote. With multiple authorized repositories, the workspace is bound to its clone's repository: tasks for other authorized repositories are received encrypted but queue only into a workspace bound to their own repository.
 4. Set a bridge passphrase. It is hidden while typing and is never saved.
 5. Complete GitHub Device Flow in the browser.
 6. Verify the authenticated GitHub account and exact repository.

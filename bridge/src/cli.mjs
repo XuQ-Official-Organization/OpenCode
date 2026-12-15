@@ -9,8 +9,14 @@ import { inspectOpenCode } from "./doctor.mjs";
 import { OpenCodeV2Client } from "./opencode-v2-client.mjs";
 import { BridgeRuntime, defaultBridgePaths } from "./runtime.mjs";
 import { DEFAULT_CONFIG, defaultConfigPath, loadBridgeConfig, saveBridgeConfig } from "./config.mjs";
-import { verifyWorkspaceRepository } from "./workspace-verification.mjs";
+import { getWorkspaceRepositoryOrigin, verifyWorkspaceRepository } from "./workspace-verification.mjs";
 import { resolveWorkspaceSelection } from "./workspace-discovery.mjs";
+import {
+  inventoryFullNames,
+  repositoryInventoryFromConfig,
+  serializeRepositoryInventory,
+  workspaceRepositoryFromConfig,
+} from "./repository-inventory.mjs";
 import { readHiddenInput } from "./terminal-input.mjs";
 import { resetBridgeState } from "./state-reset.mjs";
 
@@ -93,9 +99,12 @@ async function commandStatus() {
   stdout.write(`Config: ${await fileExists(CONFIG_PATH) ? "present" : "not initialized"}\n`);
   stdout.write(`GitHub App Client ID: ${config.github.clientId ? "configured" : "not configured"}\n`);
   stdout.write(`GitHub actor allowlist: ${config.github.allowedActorIds.length} actor(s)\n`);
+  const inventory = repositoryInventoryFromConfig(config.github);
+  stdout.write(`Authorized GitHub repositories: ${inventory.length}${inventory.length ? " (" + inventoryFullNames(inventory).join(", ") + ")" : ""}\n`);
   stdout.write(`Encrypted credentials: ${await fileExists(PATHS.credentialFile) ? "present" : "not enrolled"}\n`);
   stdout.write(`Encrypted task store: ${await fileExists(PATHS.taskFile) ? "present" : "not initialized"}\n`);
   stdout.write(`OpenCode workspace: ${config.opencode.workspaceDirectory ? "configured" : "not configured"}\n`);
+  stdout.write(`OpenCode workspace repository: ${workspaceRepositoryFromConfig(config) || "not configured"}\n`);
   stdout.write(`GitHub polling: ${config.policy.allowTaskPolling ? "enabled" : "disabled"}\n`);
   stdout.write(`OpenCode queueing: ${config.policy.allowQueueing ? "enabled" : "disabled"}\n`);
   stdout.write("Agent execution: disabled\n");
@@ -146,20 +155,35 @@ async function commandConfigure() {
   if (resolvedLocation?.directory !== workspaceDirectory) {
     throw new Error("opencode_workspace_location_mismatch");
   }
-  let verifiedWorkspace;
+  // The workspace binds to whichever authorized repository it really is.
+  // Before first enrollment the acceptable set is the legacy seed (if any);
+  // after discovery it is the full inventory. Membership in the discovered
+  // installations is enforced again at enrollment and on every task.
+  const acceptableRepositories = inventoryFullNames(repositoryInventoryFromConfig(config.github));
+  let verifiedRepository;
   try {
-    verifiedWorkspace = await verifyWorkspaceRepository(workspaceDirectory, config.github.repository);
+    const actualRepository = await getWorkspaceRepositoryOrigin(workspaceDirectory);
+    const canonical = acceptableRepositories.find((entry) =>
+      entry.toLowerCase() === actualRepository.toLowerCase());
+    if (acceptableRepositories.length > 0 && !canonical) {
+      throw new Error("workspace_origin_repository_mismatch");
+    }
+    verifiedRepository = canonical || actualRepository;
+    await verifyWorkspaceRepository(workspaceDirectory, verifiedRepository);
   } catch (error) {
+    const example = acceptableRepositories[0] || "OWNER/REPO";
     stdout.write(
       `Workspace verification failed (${error.message}). ` +
-      `The workspace must be a Git checkout whose origin is ${config.github.repository}, for example:\n` +
-      `  git clone https://github.com/${config.github.repository}.git ~/work/OpenCode\n` +
+      `The workspace must be a Git checkout whose origin is an authorized repository` +
+      `${acceptableRepositories.length ? ` (${acceptableRepositories.join(", ")})` : ""}, for example:\n` +
+      `  git clone https://github.com/${example}.git ~/work/OpenCode\n` +
       "Then rerun configure and enter that directory. Repository identity is never fabricated or weakened.\n",
     );
     throw error;
   }
-  stdout.write(`Verified workspace Git origin: ${verifiedWorkspace.repository}.\n`);
+  stdout.write(`Verified workspace Git origin: ${verifiedRepository}.\n`);
   config.opencode.workspaceDirectory = workspaceDirectory;
+  config.opencode.workspaceRepository = verifiedRepository;
   await saveBridgeConfig(CONFIG_PATH, config);
   stdout.write("Configuration saved. Polling and queueing remain disabled.\n");
   if (password) stdout.write("OpenCode password was held in memory for this setup step; it was not written to config.\n");
@@ -191,8 +215,13 @@ async function commandEnroll() {
       },
     });
     config.github.allowedActorIds = [...new Set([...config.github.allowedActorIds, result.actor.id])];
+    config.github.repositories = serializeRepositoryInventory(result.repositories);
     await saveBridgeConfig(CONFIG_PATH, config);
     stdout.write(`GitHub authorized as @${result.actor.login}; actor ID added to local allowlist.\n`);
+    stdout.write(`Discovered ${result.repositories.length} authorized repositories across ${result.installations.length} installation(s):\n`);
+    for (const repository of result.repositories) {
+      stdout.write(`  ${repository.fullName} (#${repository.id})${repository.ownerType ? ` [${repository.ownerType}]` : ""}\n`);
+    }
     stdout.write("Tokens are encrypted locally. No task polling has been started.\n");
   } finally {
     await runtime.close();
@@ -235,8 +264,12 @@ async function commandConnect() {
       },
     });
     config.github.allowedActorIds = [...new Set([...config.github.allowedActorIds, enrollment.actor.id])];
+    config.github.repositories = serializeRepositoryInventory(enrollment.repositories);
     await saveBridgeConfig(CONFIG_PATH, config);
-    stdout.write(`Verified GitHub @${enrollment.actor.login} and repository ${enrollment.repository.fullName}.\n`);
+    stdout.write(`Verified GitHub @${enrollment.actor.login} and ${enrollment.repositories.length} authorized repositories across ${enrollment.installations.length} installation(s).\n`);
+    for (const repository of enrollment.repositories) {
+      stdout.write(`  ${repository.fullName} (#${repository.id})${repository.ownerType ? ` [${repository.ownerType}]` : ""}\n`);
+    }
 
     const labelStatus = await runtime.ensureTaskLabel();
     if (!labelStatus.exists) {
@@ -305,8 +338,14 @@ async function commandEnable(kind, enabled) {
   if (kind === "polling" && enabled && (!config.github.clientId || config.github.allowedActorIds.length === 0)) {
     throw new Error("github_app_and_actor_allowlist_required");
   }
+  if (kind === "polling" && enabled && repositoryInventoryFromConfig(config.github).length === 0) {
+    throw new Error("github_repository_inventory_required");
+  }
   if (kind === "queueing" && enabled && !config.opencode.workspaceDirectory) {
     throw new Error("opencode_workspace_required");
+  }
+  if (kind === "queueing" && enabled && !workspaceRepositoryFromConfig(config)) {
+    throw new Error("workspace_repository_required");
   }
   const phrase = enabled ? (kind === "polling" ? "ENABLE POLLING" : "ENABLE QUEUEING") :
     (kind === "polling" ? "DISABLE POLLING" : "DISABLE QUEUEING");

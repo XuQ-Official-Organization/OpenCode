@@ -172,6 +172,25 @@ test("completes GitHub App device enrollment and verifies repository identity", 
       if (parsed.hostname === "api.github.com" && parsed.pathname === "/user") {
         return new Response(JSON.stringify({ id: 342948820, login: "bridge-owner" }));
       }
+      if (parsed.hostname === "api.github.com" && parsed.pathname === "/user/installations") {
+        return new Response(JSON.stringify({
+          total_count: 1,
+          installations: [{
+            id: 777, app_id: 6218615,
+            account: { login: "XuQ-Official-Organization", type: "Organization" },
+            repository_selection: "selected",
+          }],
+        }));
+      }
+      if (parsed.hostname === "api.github.com" && parsed.pathname === "/user/installations/777/repositories") {
+        return new Response(JSON.stringify({
+          total_count: 1,
+          repositories: [{
+            id: config.github.repositoryId, full_name: config.github.repository,
+            owner: { login: "XuQ-Official-Organization", type: "Organization" },
+          }],
+        }));
+      }
       if (parsed.hostname === "api.github.com" && parsed.pathname === "/repos/" + config.github.repository) {
         return new Response(JSON.stringify({ id: config.github.repositoryId, full_name: config.github.repository, private: false }));
       }
@@ -192,6 +211,13 @@ test("completes GitHub App device enrollment and verifies repository identity", 
     assert.equal(displayed.userCode, "ABCD-EFGH");
     assert.deepEqual(result.actor, { id: 342948820, login: "bridge-owner" });
     assert.equal(result.repository.id, config.github.repositoryId);
+    assert.deepEqual(result.repositories, [{
+      id: config.github.repositoryId,
+      fullName: config.github.repository,
+      ownerType: "Organization",
+    }]);
+    assert.equal(result.installations.length, 1);
+    assert.equal(result.issuesReadAccessVerified, true);
     const encrypted = await (await import("node:fs/promises")).readFile(paths.credentialFile, "utf8");
     assert.equal(encrypted.includes("access-secret"), false);
     assert.equal(encrypted.includes("refresh-secret"), false);
@@ -260,6 +286,38 @@ test("refuses task handoff when the workspace origin no longer matches the confi
     assert.equal(runtime.taskStore.get(task.id).state, "received");
     assert.equal(networkCalls, 0);
   }, async () => { throw new Error("workspace_origin_repository_mismatch"); });
+});
+
+test("refuses queueing for inventory repositories other than the workspace-bound repository", async () => {
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.policy.allowQueueing = true;
+  config.opencode.workspaceDirectory = workspace;
+  config.opencode.workspaceRepository = task.repository;
+  config.github.repositories = [
+    { id: config.github.repositoryId, fullName: task.repository, ownerType: "Organization" },
+    { id: 333, fullName: "elianssotero/scripts", ownerType: "User" },
+  ];
+  await withRuntime(config, async () => { throw new Error("OpenCode API must not be called"); }, async (runtime) => {
+    const otherRepoTask = { ...task, id: "task_otherrepo_01", repository: "elianssotero/scripts" };
+    await runtime.taskStore.put(otherRepoTask, 1_800_000_000_001);
+    await runtime.taskStore.transition(otherRepoTask.id, "received", {}, 1_800_000_000_002);
+    await assert.rejects(
+      () => runtime.queueTask(otherRepoTask.id, { approved: true }),
+      /task_repository_workspace_mismatch/,
+    );
+    assert.equal(runtime.taskStore.get(otherRepoTask.id).state, "received");
+
+    const unauthorizedTask = { ...task, id: "task_unknownrepo1", repository: "someone-else/private-thing" };
+    await runtime.taskStore.put(unauthorizedTask, 1_800_000_000_001);
+    await runtime.taskStore.transition(unauthorizedTask.id, "received", {}, 1_800_000_000_002);
+    await assert.rejects(
+      () => runtime.queueTask(unauthorizedTask.id, { approved: true }),
+      /task_repository_not_authorized/,
+    );
+    assert.equal(runtime.taskStore.get(unauthorizedTask.id).state, "received");
+    assert.equal(runtime.status().authorizedRepositoryCount, 2);
+    assert.equal(runtime.status().workspaceRepository, task.repository);
+  });
 });
 
 test("verifies the workspace before enabling polling with queueing consent", async () => {

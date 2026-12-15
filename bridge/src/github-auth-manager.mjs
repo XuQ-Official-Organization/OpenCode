@@ -7,7 +7,6 @@ import {
 export class GitHubAuthManager {
   constructor({
     clientId,
-    repositoryId,
     credentialStore,
     fetchImpl = fetch,
     nowImpl = () => Date.now(),
@@ -18,7 +17,6 @@ export class GitHubAuthManager {
       throw new Error("github_auth_credential_store_required");
     }
     this.clientId = clientId;
-    this.repositoryId = repositoryId;
     this.credentialStore = credentialStore;
     this.fetchImpl = fetchImpl;
     this.nowImpl = nowImpl;
@@ -31,7 +29,6 @@ export class GitHubAuthManager {
     if (typeof onDeviceCode !== "function") throw new Error("github_auth_device_display_required");
     const challenge = await startGitHubDeviceFlow({
       clientId: this.clientId,
-      repositoryId: this.repositoryId,
       fetchImpl: this.fetchImpl,
     });
 
@@ -46,7 +43,6 @@ export class GitHubAuthManager {
       deviceCode: challenge.deviceCode,
       interval: challenge.interval,
       expiresIn: challenge.expiresIn,
-      repositoryId: this.repositoryId,
       fetchImpl: this.fetchImpl,
       sleepImpl: this.sleepImpl,
       nowImpl: this.nowImpl,

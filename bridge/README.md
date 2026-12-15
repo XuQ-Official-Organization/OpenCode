@@ -24,8 +24,8 @@ The bridge is the local, user-controlled connection between GitHub task intake a
 - Installer utilities available on PATH: `curl`, `tar`, `mktemp`, `cp`, `mkdir`, `chmod`, and `rm` (the installer checks for these and does not install or upgrade packages).
 - Existing Termux installation retained.
 - Existing OpenCode V2 server running locally; default endpoint is `http://127.0.0.1:4096`.
-- A GitHub App with Device Flow enabled, installed only on `XuQ-Official-Organization/OpenCode`.
-- Repository permissions: Metadata read-only and Issues read/write.
+- A GitHub App with Device Flow enabled, installed on each account/organization whose repositories the bridge may access (personal and multiple organizations supported). The bridge discovers accessible repositories per installation; one installation never implies access to another account.
+- Repository permissions: Metadata read-only and Issues read/write, on every installation.
 - The `auxqent-task` label, which the guided setup can create only after explicit user confirmation.
 
 See [GitHub App setup](../docs/integration/GITHUB_APP_SETUP.md), [task inbox protocol](../docs/integration/GITHUB_TASK_INBOX_PROTOCOL.md), [Python task encryption sender contract](../docs/integration/TASK_ENCRYPTION_INTEROP.md), and [OpenCode V2 adapter](../docs/integration/OPENCODE_V2_ADAPTER.md).
@@ -86,6 +86,18 @@ node ~/.local/share/auxqent-bridge/src/cli.mjs reset-state
 ```
 
 The command requires the exact confirmation phrase `RESET ENCRYPTED BRIDGE STATE`. It removes only encrypted credentials, queued task data, the private task key, and replay history; it preserves the non-secret bridge config. It refuses to run while the poller owns the replay lock. After reset, reconnect, publish/share the new public key, and enable polling only after verification. Previously encrypted tasks for the old key cannot be recovered. GitHub App authorization is not revoked by the local reset; revoke it separately in GitHub Settings if needed.
+
+## Multi-repository support
+
+Device Flow enrollment is deliberately **not** repository-scoped (no `repository_id` is sent during device-code creation or token exchange, per current GitHub App documentation). After authorization, the bridge discovers every repository granted by the app's installations for the authorized user — personal repositories and multiple organizations included — via `GET /user/installations` and `GET /user/installations/{id}/repositories`, and stores the result as a local inventory (`github.repositories` in config: numeric ID + canonical `owner/repo` for each). Installation boundaries are respected: repositories are only ever taken from installations of the authorized app for the authorized user.
+
+Security is enforced per task against that inventory, never by the token's scope alone:
+
+- Polling reads the `auxqent-task` inbox of every inventory repository.
+- A task is admitted only if its (encrypted, signed) repository is in the inventory and matches the repository whose issues contained it; cross-repository task bodies are rejected.
+- Queueing additionally requires the task's repository to be the one bound to the local OpenCode workspace (verified from the workspace clone's Git origin during `configure`). Tasks for other authorized repositories are received encrypted but are not queued into a mismatched workspace.
+- Repositories removed from the installations disappear from the inventory at the next enrollment and immediately stop being authorized.
+- Pre-existing single-repository configs keep working: the legacy `repository`/`repositoryId` pair acts as a one-entry seed inventory until first enrollment discovers the full set.
 
 ## Runtime behavior and limits
 
