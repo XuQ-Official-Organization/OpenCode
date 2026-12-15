@@ -1,0 +1,13 @@
+{
+  "name": "@xuqr/remote-coordinator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Provider-neutral coordination core for the remote OpenCode Server architecture: registry, scheduler, durable task ledger, layered-fencing evaluator, quota states. Phase 2 implementation (design-only until staging gates pass).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}
