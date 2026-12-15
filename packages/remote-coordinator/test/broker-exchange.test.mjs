@@ -39,6 +39,19 @@ test("App JWT: structure, claims (exp<=600s), and valid RS256 signature", () => 
   const tampered = `${parts[0]}.${Buffer.from(JSON.stringify({ ...payload, iss: "999" })).toString("base64url")}.${parts[2]}`;
   assert.equal(verifyAppJwt(tampered, publicKey), false);
   assert.throws(() => createAppJwt({ appId: "1", privateKey: privatePem, expiresInSec: 3600 }), TypeError);
+  // Fail-closed claim inputs: NaN/zero/negative/fractional expiry and malformed
+  // now/appId are refused before signing (never mint exp=NaN/null claims).
+  assert.throws(() => createAppJwt({ appId: "1", privateKey: privatePem, expiresInSec: Number.NaN }), TypeError);
+  assert.throws(() => createAppJwt({ appId: "1", privateKey: privatePem, expiresInSec: 0 }), TypeError);
+  assert.throws(() => createAppJwt({ appId: "1", privateKey: privatePem, expiresInSec: -60 }), TypeError);
+  assert.throws(() => createAppJwt({ appId: "1", privateKey: privatePem, expiresInSec: 1.5 }), TypeError);
+  assert.throws(() => createAppJwt({ appId: "1", privateKey: privatePem, now: Number.NaN }), TypeError);
+  assert.throws(() => createAppJwt({ appId: "1", privateKey: privatePem, now: -1 }), TypeError);
+  assert.throws(() => createAppJwt({ appId: "", privateKey: privatePem }), TypeError);
+  assert.throws(() => createAppJwt({ appId: "12x", privateKey: privatePem }), TypeError);
+  assert.throws(() => createAppJwt({ appId: 0, privateKey: privatePem }), TypeError);
+  const numeric = createAppJwt({ appId: 12345, privateKey: privatePem, now: T, expiresInSec: 600 });
+  assert.equal(JSON.parse(Buffer.from(numeric.jwt.split(".")[1], "base64url").toString("utf8")).iss, "12345");
 });
 
 test("broker requires a server-side ledger (caller boolean approval refused)", () => {

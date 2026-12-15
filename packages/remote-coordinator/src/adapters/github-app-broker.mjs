@@ -28,9 +28,14 @@ export class BrokerError extends Error {
 
 /** Build + sign a GitHub App JWT (RS256). privateKey: PEM string/KeyObject. */
 export function createAppJwt({ appId, privateKey, now = Date.now(), expiresInSec = 540 }) {
-  if (!appId) throw new TypeError("appId required");
+  const appIdOk = (typeof appId === "string" && /^[1-9]\d*$/.test(appId))
+    || (typeof appId === "number" && Number.isSafeInteger(appId) && appId > 0);
+  if (!appIdOk) throw new TypeError("appId must be a positive integer (number or decimal string)");
   if (!privateKey) throw new TypeError("privateKey required (inject via secret store)");
-  if (expiresInSec > 600) throw new TypeError("GitHub App JWT expiry must be <= 600s");
+  if (!Number.isFinite(now) || now < 0) throw new TypeError("now must be a finite non-negative timestamp (ms)");
+  if (!Number.isInteger(expiresInSec) || expiresInSec <= 0 || expiresInSec > 600) {
+    throw new TypeError("GitHub App JWT expiry must be an integer within 1..600s");
+  }
   const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const iat = Math.floor(now / 1000);
   const payload = b64url(JSON.stringify({ iat, exp: iat + expiresInSec, iss: String(appId) }));
