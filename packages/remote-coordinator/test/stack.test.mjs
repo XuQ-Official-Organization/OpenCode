@@ -112,3 +112,20 @@ test("composed stack: approve on A -> snapshot -> restore on B -> HTTPS ingress 
     rmSync(dirB, { recursive: true, force: true });
   }
 });
+
+test("daemon stub: internal error messages are redacted from 500 responses", async () => {
+  const handler = createLedgerBackedDaemonHandler({
+    getEpoch() { throw new Error("sqlite disk I/O secret-path-detail"); },
+  });
+  let status = null;
+  let body = null;
+  const res = {
+    writeHead(code) { status = code; },
+    end(data) { body = data; },
+  };
+  await handler({ method: "GET", url: "/api/info" }, res);
+  assert.equal(status, 500);
+  assert.equal(JSON.parse(body).error, "daemon_error");
+  assert.equal(body.includes("secret-path-detail"), false);
+  assert.equal(body.includes("detail"), false);
+});

@@ -40,9 +40,11 @@ export function createLedgerBackedDaemonHandler(ledger) {
       }
       res.writeHead(404, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "not_found" }));
-    } catch (e) {
+    } catch {
+      // Internal error details are never returned to callers (redaction):
+      // the client gets a stable code only; diagnostics stay server-side.
       res.writeHead(500, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: "daemon_error", detail: String(e?.message ?? e) }));
+      res.end(JSON.stringify({ error: "daemon_error" }));
     }
   };
 }
