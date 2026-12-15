@@ -4,3 +4,7 @@ export { validateProviderRecord, areIndependent, eligibleProviders, QUALIFICATIO
 export { evaluatePromotion, PROMOTION_SEQUENCE } from "./fencing.mjs";
 export { quotaState, isAssignable, shouldRedistribute, QUOTA_STATES } from "./quota.mjs";
 export { createAdapter, adapterEligibleForScheduling, ADAPTER_OPERATIONS, UnsupportedCapability } from "./adapters.mjs";
+export { sha256Hex, snapshotSqlite, encryptBytes, decryptBytes, createEncryptedBackup, verifyRestore } from "./backup.mjs";
+export { deriveProviderStates, stateForProvider, classifyFailure, DEFAULT_PROBE_TTL_MS } from "./monitor.mjs";
+export { buildLaunchPlan, preflight, launch, PINNED_OPENCODE_VERSION } from "./supervisor.mjs";
+export { validateTokenRequest, issueBrokerTokenRef, redactSecrets, DEFAULT_TOKEN_TTL_MS } from "./broker.mjs";
