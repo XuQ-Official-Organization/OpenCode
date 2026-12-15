@@ -62,4 +62,26 @@ Android app exact build + pairing lifetime/survival (AN-01/03) · `/api/info` un
 
 Remote PR/branch facts re-read via API before editing (§1) · all six documents read in full locally (blob-identical to remote) · every correction sourced to an official URL checked 2026-12-15 (OpenCode docs/source fixtures, OpenTunnel upstream repo/docs, Cloudflare D1 API docs, provider pricing pages from the research set) · cross-reference sweep (§7 tests, ADR numbers, document names) · secret-pattern sweep (no credential values in any document) · local commit → API publication → remote blob-hash comparison → PR changed-file verification (recorded in the PR #5 description update and final presentation).
 
+## 7. Provider-finalization pass addendum (2026-12-15, second Master Prompt)
+
+**Requested supporting-document names → existing normative home (no duplicates created):**
+
+| Requested name | Normative home in this set |
+|---|---|
+| OPENCODE_RUNTIME_AND_ANDROID_COMPATIBILITY.md | `OPENCODE_ANDROID_COMPATIBILITY_MATRIX.md` |
+| MULTI_PROVIDER_COMPUTE_QUALIFICATION.md | `PROVIDER_QUALIFICATION_MATRIX.md` §§1–3 + `PROVIDER_SELECTION_AND_TOPOLOGY.md` §§2–3 |
+| PROVIDER_REGISTRY_AND_ADAPTER_SPEC.md | Doc 1 §5.2–5.3 (registry record + adapter interface + scheduler) + Selection doc §5 |
+| WORKLOAD_SCHEDULER_AND_FAILOVER_SPEC.md | Doc 1 §5.3/§6 + `SPLIT_BRAIN_AND_FENCING_SPECIFICATION.md` §4 + Doc 4 §4 |
+| DURABLE_TASK_LEDGER_SPEC.md | `DURABLE_TASK_LEDGER_SPECIFICATION.md` |
+| PRIMARY_STANDBY_AND_FENCING_SPEC.md | `SPLIT_BRAIN_AND_FENCING_SPECIFICATION.md` |
+| STABLE_ENDPOINT_AND_NETWORK_ARCHITECTURE.md | `STABLE_ENDPOINT_AND_FAILOVER_DESIGN.md` |
+| DATA_OWNERSHIP_AND_PORTABILITY.md | `DATA_OWNERSHIP_AND_BACKUP_SPECIFICATION.md` |
+| BACKUP_AND_DISASTER_RECOVERY_SPEC.md | Doc 4 + Data Ownership Spec §§2–3 |
+| SECURITY_AND_CREDENTIAL_ARCHITECTURE.md | Same-named supporting doc 13 |
+| PROVIDER_QUOTA_AND_COST_ENFORCEMENT.md | Doc 5 §4 (thresholds NORMAL/WARNING/CRITICAL/EXHAUSTED/UNAVAILABLE) + Selection doc §§5–6 |
+| END_TO_END_ACCEPTANCE_TEST_MATRIX.md | `ARCHITECTURE_ACCEPTANCE_TEST_MATRIX.md` (A–T mapped to RT/IN/DT/BK/LT/FZ/SE/NT/SC/Z/AN suites) |
+| FINAL_ARCHITECTURE_GAP_AND_QUALIFICATION_REPORT.md | This document (§5 gates + §2 qualification dispositions G-01…G-15) |
+
+**New research this pass:** Netlify Free (300-credit serverless meter), Vercel Hobby (Fluid 4 CPU-h/mo; Sandbox/Daemons-Beta 5 CPU-h/mo; Hobby cannot purchase overage), Upstash Redis Free (250 MB/500K commands; strong consistency **No**) — recorded in Doc 2 §1.13a; selections in `PROVIDER_SELECTION_AND_TOPOLOGY.md` (ADR-018). G-16 (new): *provider selection was implicit* → dispositioned by the 16-role matrix + topology + correlated-failure register; roles 1–3/11 honestly **BLOCKED**.
+
 *STOP condition honoured: architecture finalization only. Implementation, staging, and deployment have NOT started and await explicit user approval (G0 → G2 → G4).*
