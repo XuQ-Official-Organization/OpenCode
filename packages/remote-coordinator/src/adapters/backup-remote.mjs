@@ -7,7 +7,7 @@ import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from ".
 import { readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { areIndependent } from "../registry.mjs";
 import { createHash } from "node:crypto";
-import { mkdirSync, unlinkSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 function validatePeerTransport(peer, localNode, peerNode) {
@@ -63,31 +63,25 @@ export async function backupToPeer({
   });
   const objectKey = `backups/${snapshotId}.enc.json`;
   const payloadBytes = readFileSync(payloadPath);
-  try {
-    await peer.putObject(objectKey, payloadBytes, {
+  await peer.putObject(objectKey, payloadBytes, {
       contentType: "application/vnd.auxqent.encrypted-backup+json",
       snapshotId,
       sha256Ciphertext: createHash("sha256").update(payloadBytes).digest("hex"),
-    });
-    const head = await peer.headObject(objectKey);
-    if (!head || head.size !== payloadBytes.length) {
-      throw new Error("peer backup upload size verification failed");
-    }
-    const readBack = bytesOf(await peer.getObject(objectKey), "peer.getObject");
-    if (!readBack.equals(payloadBytes)) throw new Error("peer backup ciphertext read-back mismatch");
-    verifyPeerPayload(readBack, key, manifest);
-    return {
-      ...manifest,
-      objectKey,
-      peerId: peerNode.id,
-      remoteVerified: true,
-      ciphertextSha256: createHash("sha256").update(readBack).digest("hex"),
-    };
-  } finally {
-    // Keep only the node-local encrypted snapshot if caller chooses to retain it;
-    // the temporary peer-transfer staging file is removed after verification.
-    try { unlinkSync(payloadPath); } catch { /* best-effort cleanup */ }
+  });
+  const head = await peer.headObject(objectKey);
+  if (!head || head.size !== payloadBytes.length) {
+    throw new Error("peer backup upload size verification failed");
   }
+  const readBack = bytesOf(await peer.getObject(objectKey), "peer.getObject");
+  if (!readBack.equals(payloadBytes)) throw new Error("peer backup ciphertext read-back mismatch");
+  verifyPeerPayload(readBack, key, manifest);
+  return {
+    ...manifest,
+    objectKey,
+    peerId: peerNode.id,
+    remoteVerified: true,
+    ciphertextSha256: createHash("sha256").update(readBack).digest("hex"),
+  };
 }
 
 /** Restore peer ciphertext only after independence and integrity checks pass. */
