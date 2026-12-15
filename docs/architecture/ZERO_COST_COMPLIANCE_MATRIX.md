@@ -47,7 +47,7 @@ For every candidate service the following were investigated: ① card required? 
 | Turso Free (ledger alt.; now Supabase-governed) | No card required (explicit) | 100 DBs, 5 GB, 500M reads/mo, 10M writes/mo, 3 GB syncs/mo | Terms/roadmap risk post-acquisition | Free tier ongoing | None on Free | Quota errors fail closed | **B — CONDITIONALLY QUALIFIED (alternative)** |
 | Deno Deploy | — | Edge quotas | **Sunset April 2027** | No | — | — | **UNQUALIFIED (sunset + wrong runtime class)** |
 | GitHub Actions (CI/restore-test) | GitHub account; billing only if quotas exceeded on paid plans — stay within free allowances | Public-repo minutes; private allowances; job timeouts | Ephemeral by design | CI allowances ongoing | Private-repo overage is billed — mitigated by keeping jobs tiny/public-repo docs workflows | Job failure at quota (fail-closed) | **B — QUALIFIED (CI only)** |
-| OpenTunnel (ingress) | None (open source) | Self-hosted relay: our node quotas | Relay host failure = F4 | Software, indefinite | None | Route loss fails closed (no unauth fallback) | **A (software) — CONDITIONALLY QUALIFIED (T2-gated; relay hosting conditional on node)** |
+| OpenTunnel (ingress) — **corrected** | None for the software; **hosted relay is vendor-run (Fly.io + PlanetScale MySQL, upstream docs)** — hosted free terms UNVERIFIED, check at G2 | Hosted: vendor bridge limits; self-hosted: our host quotas + MySQL DB need | Relay host failure = F4; self-hosted-on-same-node = correlated with node | Software indefinite; hosted service terms pending | None at $0 tiers | Route loss fails closed (no unauth fallback) | **A (software) — CONDITIONALLY QUALIFIED (AN-02-gated; hosted terms unverified OR self-host only on a qualified failure-independent host)** |
 | Cloudflare Tunnel | No card for Free | Tunnel/route quotas per Free plan | Zone/account issues | Free tier ongoing | None on Free | Tunnel down = closed (safe) | **B — CONDITIONALLY QUALIFIED (T2-gated alternative)** |
 | Tailscale Personal (mesh) | No card ($0 Personal) | 6 users; unlimited user devices; 3 ACL groups; 50 tagged resources, **extra tagged = $1/mo each** | Policy limits | Free tier ongoing | **Only if paid tagged resources enabled — prohibited + audited** | Tagged-resource creation disabled by policy | **B — CONDITIONALLY QUALIFIED** |
 | NetBird Free (mesh alt.) | No card (€0) | 5 users, 100 machines | Policy limits | Free tier ongoing | None at tier | Enrolment caps fail closed | **B — CONDITIONALLY QUALIFIED** |
@@ -85,7 +85,18 @@ When any quota exhausts: (1) new task creation returns `FREE_QUOTA_EXHAUSTED` wi
 
 Z1–Z5 run before production approval (G4) and monthly thereafter; Z6 quarterly.
 
-## 6. Compliance statement
+## 6. Four levels of zero-cost (finalization distinction)
+
+| Level | Claim | State |
+|---|---|---|
+| 1. Zero-cost **design** | Architecture contains no paid dependency in any role | **VERIFIED** (this matrix + ADR-001/016) |
+| 2. Zero-cost **account configuration** | Real accounts exist on Free plans with zero payment methods attached | **UNVERIFIED — no accounts created yet** (Z1 at G2 will evidence it; until then no such claim is made) |
+| 3. Zero-cost **operational testing** | Staging runs a full cycle (incl. quota-exhaustion simulation) at $0.00 billed | **NOT APPLICABLE yet** (staging not built; Z3/IN-04 specified) |
+| 4. Verified zero-cost **production operation** | Production evidence over time | **NOT APPLICABLE** — explicitly *not* claimed anywhere in this set |
+
+Conflating level 1 with level 4 is prohibited; every document here claims only level 1.
+
+## 7. Compliance statement
 
 As designed, the architecture incurs **$0 recurring cost with no payment instruments in existence to charge**. The price of that guarantee is availability honesty: only Class B/C/F resources are used, quotas pause work instead of billing for it, and the permanent compute node itself remains the one external dependency still to be obtained under gate G2. Any future relaxation (e.g. accepting Northflank/OCI with billing guardrails) requires an explicit user rule change, a new ADR superseding ADR-001/002, and re-running Z1–Z6 — it cannot happen by drift.
 
