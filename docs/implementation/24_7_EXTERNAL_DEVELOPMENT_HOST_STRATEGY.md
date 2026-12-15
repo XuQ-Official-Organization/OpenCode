@@ -1,6 +1,6 @@
 # 24/7 External Development Host Strategy
 
-**Status:** Decision recorded; provider selection and deployment are pending assessment and explicit approval.  
+**Status:** Oracle OCI Always Free A1 selected as a temporary qualification candidate only; provisioning and deployment remain unapproved and pending explicit approval.  
 **Date:** 2026-12-16  
 **Project:** Independent OpenCode Android App Remote Server  
 **Repository:** `XuQ-Official-Organization/OpenCode`  
@@ -12,7 +12,7 @@ The project will continue toward its complete planned scope across Session 1 and
 
 The current local/Termux-hosted development arrangement is an availability bottleneck: when the phone or local server disconnects, long-running implementation and remote-server work can be interrupted. The project will therefore assess a **temporary external Linux host** so development and the OpenCode server can remain reachable independently of the Android device.
 
-The temporary host is an execution and continuity environment. It does not change the long-term product requirements or make any feature complete by itself.
+The Oracle OCI host is explicitly **temporary only**: it is intended to help complete and validate all of Session 1 and Session 2 without depending on a Termux Local Server or on the Android phone acting as the server host. It is a development/qualification bridge, not the permanent hosting decision, not the final production topology, and not a new architectural dependency. It does not change the long-term product requirements or make any feature complete by itself.
 
 ## 2. Intended operating model
 
@@ -135,11 +135,11 @@ The host is not considered ready until evidence demonstrates:
 
 - Strategy decision: recorded.
 - Full Session 1 + Session 2 scope: retained.
-- Temporary external host: desired, not yet selected or provisioned.
-- Provider/pricing research: preliminary; official verification pending.
+- Temporary external host candidate: Oracle OCI Always Free Ampere A1 selected for qualification only; not provisioned.
+- Provider/pricing research: preliminary; official verification and runtime qualification pending.
 - Purchase or paid activation: not approved.
 - Cloudflare resource creation or staging writes: not approved.
-- Next action: complete a provider comparison against the actual OpenCode runtime requirements and return a recommendation with verified official sources, total cost, risks, and a temporary shutdown plan.
+- Next action: complete Oracle's pre-provisioning checks and runtime qualification plan; obtain explicit approval before signup/provisioning. Maintain a documented migration and decommission plan so the temporary host can be replaced or shut down without losing project state.
 
 ## 8. Deep provider qualification and corrected recommendation (2026-12-16)
 
@@ -251,3 +251,54 @@ Official references:
 - Singapore's published region topology is one availability domain; no same-region multi-AD standby claim is permitted.
 - Storage fit is **UNVERIFIED** until the real repository/workspace size and growth rate are measured.
 - No region selection, account signup, VM provisioning, paid upgrade, or resource creation is authorized by this research.
+
+
+## 10. Explicit temporary-host boundary — Oracle OCI (2026-12-16)
+
+### 10.1 Purpose and duration
+
+Oracle Cloud Infrastructure Always Free Ampere A1 is selected **only as a temporary external server candidate** to support the completion, integration, and verification of the full Session 1 and Session 2 work. Its purpose is to remove the current dependency on a Termux Local Server and on the Android phone remaining online as the server host, allowing the Android device to act as a client/control device instead.
+
+This selection is not a decision to make Oracle the permanent infrastructure provider. It is not a commitment to use Oracle in production, and it does not authorize account signup, VM creation, resource activation, or any potentially chargeable action. The temporary period lasts only as long as needed to complete the agreed Session 1 and Session 2 objectives and safely transition to the next approved hosting arrangement.
+
+### 10.2 Independence from Termux Local Server
+
+The completed Session 1 and Session 2 system must not require a Termux Local Server to be running on the user's Android device for its core server, coordinator, persistent task execution, workspace, recovery, or remote access functions.
+
+Acceptance evidence must demonstrate that:
+- The external server can start, supervise, and recover the required services independently of Termux.
+- The Android app can connect as a remote client while Termux is stopped or unavailable.
+- Android disconnection, app closure, device restart, or loss of the phone's network does not terminate server-side tasks or erase durable task/session state.
+- Reconnection from Android can inspect and continue eligible work using persisted state, logs, and checkpoints.
+- No hidden runtime, authentication, routing, storage, or orchestration dependency silently routes core work back through the local Termux server.
+
+Termux may remain an optional development/debugging tool if useful, but it must not be a required runtime component or single point of failure for Session 1 or Session 2.
+
+### 10.3 No scope reduction or architecture lock-in
+
+Using Oracle temporarily must not reduce, postpone indefinitely, or redefine any planned Session 1 or Session 2 capability. All existing implementation, integration, security, testing, recovery, and acceptance requirements remain in force. Provider-specific configuration must be isolated behind portable deployment/configuration boundaries so the project can migrate to another compliant host without rewriting core coordinator or task-engine behavior.
+
+The temporary Oracle environment must not become the only location holding source code, task state, credentials, logs, backups, or recovery material. GitHub remains the source of truth for code; durable state must have tested export/backup and restore procedures independent of the temporary VM. Do not claim independent disaster recovery until an actually independent recovery destination has passed the repository's failure-domain and restore tests.
+
+### 10.4 Exit, migration, and decommission gates
+
+Oracle's temporary role ends only after all of the following are evidenced:
+1. Session 1 and Session 2 implementation and integration acceptance criteria have been completed and verified; no required capability is silently omitted.
+2. The selected successor hosting arrangement has been explicitly approved and passes the applicable runtime, security, persistence, availability, and cost gates. If no successor is approved, retain the temporary host only with renewed explicit user approval; do not silently convert it into permanent infrastructure.
+3. All required repositories, configuration, non-secret operational state, task/session records, logs, and encrypted backups have been exported or migrated and restore-verified.
+4. Credentials and secrets have been rotated or re-provisioned safely for the successor; temporary credentials are revoked after cutover.
+5. Android connectivity, server supervision, task continuity, recovery, monitoring, and backup/restore have been verified on the successor.
+6. The user has approved the cutover and the exact Oracle shutdown/deletion action.
+
+After cutover approval, decommission only the project-specific temporary Oracle resources. Confirm no required data remains solely on the VM, preserve the agreed evidence/backup records, stop/delete the temporary resources, verify billing is not accruing, and record the final resource inventory. Do not delete unrelated resources or change other Cloudflare/GitHub infrastructure.
+
+### 10.5 Current decision status
+
+- Provider candidate: **Oracle OCI Always Free Ampere A1 (ARM64)**.
+- Role: **temporary qualification/development server only**.
+- Intended benefit: complete Session 1 and Session 2 without dependence on Termux Local Server or the Android phone as server host.
+- Permanent hosting decision: **not made**.
+- Production suitability: **not established**.
+- ARM64 runtime compatibility and regional capacity: **unverified**.
+- Provisioning, signup, paid upgrade, and resource creation: **not authorized**.
+- Session 1 and Session 2 scope: **full scope retained; no MVP reduction**.
