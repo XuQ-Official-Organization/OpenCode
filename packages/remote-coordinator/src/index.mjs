@@ -22,4 +22,3 @@ export { backupToR2, restoreFromR2 } from "./adapters/backup-remote.mjs";
 export { createGitHubAppBroker, createAppJwt, verifyAppJwt, BrokerError } from "./adapters/github-app-broker.mjs";
 export { buildCloudflaredConfig, buildOpenTunnelPlan, buildDnsPlan, buildRateLimitPlan, INGRESS_PORT, DAEMON_PORT, DEFAULT_TUNNEL_ORIGIN } from "./tunnel-config.mjs";
 export { buildDeploymentPlan, TARGET_ACCOUNT_ID, PROTECTED_RESOURCE_NAMES, ENVIRONMENT_APPROVALS } from "./deploy-plan.mjs";
-export { buildHermesInvocation, parseHermesOutput, classifyHermesOutcome, createHermesRunner, createHermesDispatcher, parseHermesVersion, verifyHermesRuntime, hermesChildEnv, HERMES_BINARY, HERMES_MAX_OUTPUT_BYTES, HERMES_ENV_ALLOWLIST } from "./hermes-adapter.mjs";
