@@ -5,13 +5,21 @@
 **Research baseline:** `docs/architecture/FREE_ZERO_COST_24X7_OPENCODE_RESEARCH.md` (Passes 1–24).
 **Safety baseline:** Keep the existing Termux Bridge and its checkout unchanged. No paid services, billing accounts, card entry, production deployment, production secrets, external MCP execution, or production data changes without explicit user approval.
 
+## 0. Scope lock — this plan is only for the OpenCode App Server
+
+This plan covers only the remote service that runs the official OpenCode Server and connects to the official OpenCode Android App. The Android device is a client, not the host.
+
+Claude Fable 5.2 and Astra 6.3 are separate initiatives. Their models, capabilities, orchestration, benchmarks, roadmaps, repositories, credentials, and infrastructure are explicitly excluded from this plan. They are not dependencies, acceptance criteria, or release gates for the OpenCode App Server. Do not combine their work with this repository's server implementation.
+
+OpenCode's own supported provider configuration may be used only as a normal server capability, subject to the strict-$0, privacy, and approval rules. This is not permission to build or activate a separate model platform or paid inference.
+
 ## 1. Product outcome
 
 Deliver a remotely hosted OpenCode Server that:
 - Runs independently of the Android app and phone power state.
 - Is reachable only through authenticated encrypted ingress; port 4096 is never exposed publicly.
 - Persists OpenCode sessions, configuration, workspace data, task state, and encrypted backups across restarts.
-- Supports the official Android app only after exact app/server compatibility is proven on a real device.
+- Supports only the official OpenCode Android app, and only after exact app/server compatibility is proven on a real device.
 - Uses a single active OpenCode writer. Additional workers coordinate through a separate task ledger and leases; they do not share a live SQLite database.
 - Uses only explicitly allowlisted free resources. Quota exhaustion must pause/fail closed, never spill into paid usage.
 - Reports availability honestly. No 24/7 guarantee or SLA is claimed unless an actual provider contract and measured evidence support it.
