@@ -59,6 +59,50 @@ export function quotaTrend(samples, { limit } = {}) {
   return { burnPerMs, projectedExhaustionAt, samples: pts.length };
 }
 
+export const CIRCUIT_STATES = new Set(["CLOSED", "OPEN", "HALF_OPEN"]);
+
+/**
+ * Provider circuit breaker (§6, WS-12): pure evaluation over a provider's
+ * recent outcome events [{ at, ok }] (ok === true is a success; anything
+ * else counts as a failure). Consecutive failures reset only on success.
+ * At `failureThreshold` consecutive failures the breaker is OPEN until
+ * lastFailureAt + cooldownMs, then HALF_OPEN (cooldown elapsed — a trial
+ * may be admitted by explicit coordinator/operator policy, never silently
+ * by placement). Fail-closed discipline matches the rest of monitoring:
+ * malformed events/config or a missing/invalid `now` yield OPEN, never a
+ * spurious CLOSED. A failed trial (new failure while HALF_OPEN-eligible)
+ * re-opens with a fresh cooldown via the same rule. Returns
+ * { state, consecutiveFailures, lastFailureAt, retryAfterAt, reason }.
+ */
+export function evaluateCircuitBreaker(events, { now, failureThreshold = 3, cooldownMs = 15 * 60 * 1000 } = {}) {
+  const open = (reason, consecutiveFailures = 0, lastFailureAt = null) => ({
+    state: "OPEN", consecutiveFailures, lastFailureAt, retryAfterAt: lastFailureAt == null ? null : lastFailureAt + cooldownMs, reason,
+  });
+  if (!Number.isFinite(now)) return open("invalid-now");
+  if (!Number.isInteger(failureThreshold) || failureThreshold < 1 || !Number.isFinite(cooldownMs) || cooldownMs < 0) return open("invalid-config");
+  if (!Array.isArray(events)) return open("malformed-events");
+  const sorted = [];
+  for (const e of events) {
+    if (!e || typeof e !== "object" || !Number.isFinite(e.at)) return open("malformed-events");
+    sorted.push(e);
+  }
+  sorted.sort((x, y) => x.at - y.at);
+  let consecutive = 0;
+  let lastFailureAt = null;
+  for (const e of sorted) {
+    if (e.ok === true) { consecutive = 0; lastFailureAt = null; }
+    else { consecutive += 1; lastFailureAt = e.at; }
+  }
+  if (consecutive < failureThreshold) {
+    return { state: "CLOSED", consecutiveFailures: consecutive, lastFailureAt, retryAfterAt: null, reason: "below-threshold" };
+  }
+  const retryAfterAt = lastFailureAt + cooldownMs;
+  if (now < retryAfterAt) {
+    return { state: "OPEN", consecutiveFailures: consecutive, lastFailureAt, retryAfterAt, reason: "failure-threshold-reached" };
+  }
+  return { state: "HALF_OPEN", consecutiveFailures: consecutive, lastFailureAt, retryAfterAt: null, reason: "cooldown-elapsed-trial-eligible" };
+}
+
 /** Classify a failure for audit/recovery routing (WS-03 classifyFailure). */
 export function classifyFailure(err) {
   const msg = String(err?.message ?? err ?? "");

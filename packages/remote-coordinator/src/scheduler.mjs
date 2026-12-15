@@ -11,7 +11,13 @@ export const WORKLOAD_KINDS = new Set(["server", "worker", "ci", "backup", "moni
 /**
  * Provider capability shape (measured/reported, never marketed):
  * { id, freeClass, healthy, persistentDisk, supportsDaemon, sleepPolicy,
- *   quotaState, archOk, daemonCapable }
+ *   quotaState, archOk, daemonCapable, circuitState? }
+ * circuitState is the monitor circuit-breaker evaluation
+ * (evaluateCircuitBreaker): OPEN/HALF_OPEN/malformed values are rejected
+ * here — placement never admits a half-open trial on its own; the
+ * coordinator admits trials explicitly and feeds the outcome back as
+ * events. Absent circuitState means no breaker evidence was supplied
+ * (live wiring must supply it; absence is not evidence of health).
  */
 export function evaluatePlacement(workload, providers) {
   if (!WORKLOAD_KINDS.has(workload?.kind)) throw new TypeError(`unknown workload kind: ${workload?.kind}`);
@@ -28,6 +34,9 @@ export function evaluatePlacement(workload, providers) {
     if (!FREE_CLASSES.has(p.freeClass)) reasons.push("cost-policy: unknown free class");
     else if (STRICT_FORBIDDEN_CLASSES.has(p.freeClass)) reasons.push("cost-policy: forbidden free class");
     if (!p.healthy) reasons.push("unhealthy");
+    if (p.circuitState === "OPEN") reasons.push("circuit-open");
+    else if (p.circuitState === "HALF_OPEN") reasons.push("circuit-half-open");
+    else if (p.circuitState !== undefined && p.circuitState !== "CLOSED") reasons.push("circuit-unknown");
     if (!isAssignable(p.quotaState)) reasons.push(`quota:${p.quotaState}`);
     if (needsDaemon) {
       if (!p.supportsDaemon) reasons.push("runtime: cannot run long-lived daemon");

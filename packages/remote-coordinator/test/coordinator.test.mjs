@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Ledger, evaluatePlacement, migrationPlan, evaluatePromotion,
          quotaState, isAssignable, validateProviderRecord, areIndependent,
          eligibleProviders, createAdapter, adapterEligibleForScheduling,
+         evaluateCircuitBreaker,
          UnsupportedCapability } from "../src/index.mjs";
 
 const T = 1_700_000_000_000;
@@ -443,4 +444,56 @@ test("scheduler: unknown free class, malformed provider records, and negative lo
   assert.ok(r.rejections.some((x) => x.id === null && x.reasons.includes("provider record missing")));
   // Negative load is unmeasured garbage, never "least loaded": measured "ok" first.
   assert.deepEqual(r.selected, ["ok", "negative-load"]);
+});
+
+test("circuit breaker: consecutive failures open, success resets, cooldown half-opens, failed trial re-opens (§6)", () => {
+  const f = (at) => ({ at, ok: false });
+  const s = (at) => ({ at, ok: true });
+  const COOL = 15 * 60 * 1000;
+  assert.deepEqual(
+    (({ state, consecutiveFailures, retryAfterAt }) => ({ state, consecutiveFailures, retryAfterAt }))(evaluateCircuitBreaker([], { now: T })),
+    { state: "CLOSED", consecutiveFailures: 0, retryAfterAt: null },
+  );
+  assert.equal(evaluateCircuitBreaker([f(T), f(T + 1)], { now: T + 2 }).state, "CLOSED"); // below threshold
+  const opened = evaluateCircuitBreaker([f(T), f(T + 1), f(T + 2)], { now: T + 2 });
+  assert.equal(opened.state, "OPEN");
+  assert.equal(opened.consecutiveFailures, 3);
+  assert.equal(opened.retryAfterAt, T + 2 + COOL);
+  // Cooldown elapsed -> HALF_OPEN (trial-eligible, still not silently admitted).
+  assert.equal(evaluateCircuitBreaker([f(T), f(T + 1), f(T + 2)], { now: T + 2 + COOL }).state, "HALF_OPEN");
+  assert.equal(evaluateCircuitBreaker([f(T), f(T + 1), f(T + 2)], { now: T + 2 + COOL - 1 }).state, "OPEN");
+  // Success resets the consecutive count at any point.
+  assert.equal(evaluateCircuitBreaker([f(T), f(T + 1), s(T + 2), f(T + 3), f(T + 4)], { now: T + 5 }).state, "CLOSED");
+  assert.equal(evaluateCircuitBreaker([f(T), f(T + 1), f(T + 2), s(T + 3)], { now: T + 4 }).state, "CLOSED");
+  // Unsorted event input evaluates chronologically.
+  assert.equal(evaluateCircuitBreaker([f(T + 2), f(T), f(T + 1)], { now: T + 3 }).state, "OPEN");
+  // Failed trial after cooldown: new failure re-opens with a fresh cooldown.
+  const trial = evaluateCircuitBreaker([f(T), f(T + 1), f(T + 2), f(T + 2 + COOL + 5)], { now: T + 2 + COOL + 5, cooldownMs: COOL });
+  assert.equal(trial.state, "OPEN");
+  assert.equal(trial.retryAfterAt, T + 2 + COOL + 5 + COOL);
+  // Custom threshold/cooldown boundaries (inclusive half-open instant).
+  assert.equal(evaluateCircuitBreaker([f(T), f(T + 10)], { now: T + 1009, failureThreshold: 2, cooldownMs: 1000 }).state, "OPEN");
+  assert.equal(evaluateCircuitBreaker([f(T), f(T + 10)], { now: T + 1010, failureThreshold: 2, cooldownMs: 1000 }).state, "HALF_OPEN");
+  // Fail closed on malformed evidence/config/clock.
+  assert.equal(evaluateCircuitBreaker([{ at: Number.NaN, ok: false }], { now: T }).state, "OPEN");
+  assert.equal(evaluateCircuitBreaker("nope", { now: T }).state, "OPEN");
+  assert.equal(evaluateCircuitBreaker([f(T)], { now: Number.NaN }).state, "OPEN");
+  assert.equal(evaluateCircuitBreaker([f(T)], { now: T, failureThreshold: 0 }).state, "OPEN");
+  // Non-boolean outcome is a failure (unknown outcome never counts as success).
+  assert.equal(evaluateCircuitBreaker([{ at: T }, { at: T + 1 }, { at: T + 2 }], { now: T + 3 }).state, "OPEN");
+});
+
+test("scheduler: circuit state gates placement — open/half-open/malformed rejected, closed admitted (§6)", () => {
+  const r = evaluatePlacement({ kind: "worker" }, [
+    cap({ id: "closed", circuitState: "CLOSED", activeTasks: 0 }),
+    cap({ id: "open", circuitState: "OPEN" }),
+    cap({ id: "half", circuitState: "HALF_OPEN" }),
+    cap({ id: "bogus", circuitState: "WRECKED" }),
+    cap({ id: "unevaluated", activeTasks: 1 }),
+  ]);
+  assert.ok(r.selected.includes("closed"));
+  assert.ok(r.selected.includes("unevaluated")); // absent field: no rejection (live wiring must supply it)
+  assert.ok(r.rejections.some((x) => x.id === "open" && x.reasons.includes("circuit-open")));
+  assert.ok(r.rejections.some((x) => x.id === "half" && x.reasons.includes("circuit-half-open")));
+  assert.ok(r.rejections.some((x) => x.id === "bogus" && x.reasons.includes("circuit-unknown")));
 });
