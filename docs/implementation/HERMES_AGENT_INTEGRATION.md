@@ -1,10 +1,11 @@
 # Hermes Agent Integration Architecture
 
-Status: L0 DESIGN (investigation-grounded; adapter implementation pending).
-Date: 2026-12-16. Evidence ceiling: L0 until adapter tests land; L2 after
-unit tests with an injected process double; L3 only against a real Hermes
-runtime in an approved environment. No live execution is authorized by this
-document.
+Status: PARTIAL — adapter implemented and unit-tested (L2, injected spawn
+double); real execution NOT IMPLEMENTED.
+Date: 2026-12-16. Evidence: L2 for `src/hermes-adapter.mjs` (invocation
+builder, output parser/classifier, timeout/cancel runner). L3 only against
+a real pinned Hermes runtime in an approved environment. No live execution
+is authorized by this document.
 
 ## Investigated runtime facts (local installation, verified 2026-12-16)
 
@@ -124,8 +125,15 @@ into dispatch and never counts as success.
    cancellation latency, kanban-surface evaluation if adopted.
 4. L4/L5: staging/production verification per runbook gates.
 
-## First implementation increment
+## First implementation increment (DONE, L2)
 
-`src/hermes-adapter.mjs`: pure invocation builder + injected-spawn runner
-with timeout/cancel/classification, wired to ledger task ids, tested with
-a process double (no real Hermes execution until L3 approval).
+`src/hermes-adapter.mjs`: pure invocation builder (`buildHermesInvocation`:
+explicit non-empty toolset allow-list, policy model/provider tokens,
+always `--safe-mode`, forbidden flags `--yolo/--api-key/--base-url/
+--accept-hooks` refused, query via `--query-file` only) + output
+parser/classifier (malformed output never counts as success) +
+injected-spawn runner (`shell:false`, bounded output, run-budget timeout
+and AbortSignal cancellation with SIGTERM->SIGKILL escalation,
+secret-redacted output/stderr). Exported from `src/index.mjs`; 7 unit
+tests with a process double. Remaining: dispatch-time ledger/quota/
+approval wiring and real pinned-runtime execution (L3, approved env).
