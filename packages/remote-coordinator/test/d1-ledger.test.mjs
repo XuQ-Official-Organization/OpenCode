@@ -311,6 +311,6 @@ test("D1Ledger: revokeWorker audits exactly the successful revocation", async ()
   const l = await freshD1Ledger();
   assert.equal((await l.revokeWorker("w-primary", T + 1)).ok, true);
   assert.equal((await l.auditEvents("worker.revoke")).length, 1);
-  assert.equal((await l.revokeWorker("w-primary", T + 2)).ok, false); // already revoked
+  assert.equal((await l.revokeWorker("w-primary", T + 1)).ok, false); // same timestamp replay must not duplicate audit
   assert.equal((await l.auditEvents("worker.revoke")).length, 1); // no second audit row
 });
