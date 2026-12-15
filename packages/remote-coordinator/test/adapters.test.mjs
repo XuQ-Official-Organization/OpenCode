@@ -117,3 +117,60 @@ test("R2 adapter: missing credentials refused at construction", () => {
   assert.throws(() => createR2Adapter({ accountId: "a", bucket: "b" }), TypeError);
   assert.throws(() => createR2Adapter({ accountId: "a", bucket: "b", accessKeyId: "AK", secretAccessKey: "SK", timeoutMs: Number.NaN }), TypeError);
 });
+
+test("R2 SigV4: canonical query string sorted by encoded name/value (§5.5)", () => {
+  const signed = signR2Request({
+    method: "GET",
+    url: "https://acc123.r2.cloudflarestorage.com/backups/snap.enc?b=2&a=sp ace&a=0&c=&d=%2F",
+    accessKeyId: "AKIDEXAMPLE",
+    secretAccessKey: "secretsecretsecret",
+    now: new Date("2026-12-15T00:00:00.000Z"),
+  });
+  const queryLine = signed.canonicalRequest.split("\n")[2];
+  assert.equal(queryLine, "a=0&a=sp%20ace&b=2&c=&d=%2F");
+});
+
+test("R2 adapter: malformed object keys refused before any fetch (§5.5)", async () => {
+  let calls = 0;
+  const fakeFetch = async () => { calls++; return { ok: true, status: 200, headers: new Map(), text: async () => "" }; };
+  const r2 = createR2Adapter({ accountId: "acc123", bucket: "backups", accessKeyId: "AK", secretAccessKey: "SK", fetchImpl: fakeFetch, retryBaseDelayMs: 0 });
+  for (const bad of ["", "/abs.enc", "a//b.enc", "a/./b.enc", "a/../b.enc", "trailing/", 42, null]) {
+    await assert.rejects(() => r2.putObject(bad, Buffer.from("x")), TypeError);
+    await assert.rejects(() => r2.getObject(bad), TypeError);
+  }
+  assert.equal(calls, 0); // normalization can never silently retarget a key
+  assert.throws(() => createR2Adapter({ accountId: "a", bucket: "b", accessKeyId: "AK", secretAccessKey: "SK", retryBaseDelayMs: -1 }), TypeError);
+});
+
+test("R2 adapter: bounded idempotent retry — network/503 retried, 4xx never, exhaustion typed (§5.5)", async () => {
+  const mk = (fetchImpl) => createR2Adapter({ accountId: "acc123", bucket: "backups", accessKeyId: "AK", secretAccessKey: "SK", fetchImpl, retryBaseDelayMs: 0 });
+  const okRes = () => ({ ok: true, status: 200, headers: new Map(), text: async () => "" });
+  // Network failure twice, then success -> ok after 3 attempts.
+  let n1 = 0;
+  const flakyNet = mk(async () => { n1++; if (n1 < 3) throw new Error("ECONNRESET"); return okRes(); });
+  assert.equal((await flakyNet.putObject("snap.enc", Buffer.from("x"))).ok, true);
+  assert.equal(n1, 3);
+  // 503 once, then success -> retried.
+  let n2 = 0;
+  const flaky503 = mk(async () => { n2++; return n2 === 1 ? { ok: false, status: 503, headers: new Map(), text: async () => "slow down" } : okRes(); });
+  assert.equal((await flaky503.putObject("snap.enc", Buffer.from("x"))).ok, true);
+  assert.equal(n2, 2);
+  // 403 -> never retried.
+  let n3 = 0;
+  const forbidden = mk(async () => { n3++; return { ok: false, status: 403, headers: new Map(), text: async () => "nope" }; });
+  await assert.rejects(() => forbidden.putObject("snap.enc", Buffer.from("x")), (e) => e instanceof R2AdapterError && e.status === 403);
+  assert.equal(n3, 1);
+  // Persistent network failure -> exactly 3 attempts, typed error.
+  let n4 = 0;
+  const dead = mk(async () => { n4++; throw new Error("ENOTFOUND"); });
+  await assert.rejects(() => dead.getObject("snap.enc"), (e) => e instanceof R2AdapterError && /network error/.test(e.message));
+  assert.equal(n4, 3);
+});
+
+test("R2 adapter: timeout abort is distinguished from network error (§5.5)", async () => {
+  const hanging = (_url, init) => new Promise((_resolve, reject) => {
+    init.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+  });
+  const r2 = createR2Adapter({ accountId: "acc123", bucket: "backups", accessKeyId: "AK", secretAccessKey: "SK", fetchImpl: hanging, timeoutMs: 20, retryBaseDelayMs: 0 });
+  await assert.rejects(() => r2.getObject("snap.enc"), (e) => e instanceof R2AdapterError && /timeout after 20ms/.test(e.message));
+});

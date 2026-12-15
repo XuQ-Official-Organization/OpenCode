@@ -10,6 +10,21 @@ import { createHash, createHmac } from "node:crypto";
 const sha256Hex = (data) => createHash("sha256").update(data).digest("hex");
 const hmac = (key, data) => createHmac("sha256", key).update(data).digest();
 
+// Strict RFC 3986 encoding for SigV4 canonical URI/query components: only
+// unreserved characters (A-Za-z0-9 - _ . ~) pass through; encodeURIComponent
+// additionally leaves ! * ' ( ) unescaped, which SigV4 canonicalization
+// requires percent-encoded — encode those too (uppercase hex).
+export const encodeRfc3986 = (value) =>
+  encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
+// Canonical query string (§5.5): percent-encode every name/value, sort by
+// encoded name then value, join with &, empty values render as "name=".
+function canonicalQueryString(searchParams) {
+  const pairs = [...searchParams.entries()].map(([k, v]) => [encodeRfc3986(k), encodeRfc3986(v)]);
+  pairs.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+  return pairs.map(([k, v]) => `${k}=${v}`).join("&");
+}
+
 /** Minimal SigV4 signer for R2 S3 API (region "auto"). Exported for tests/audit. */
 export function signR2Request({ method, url, body = Buffer.alloc(0), accessKeyId, secretAccessKey, region = "auto", service = "s3", now = new Date() }) {
   const u = new URL(url);
@@ -23,7 +38,7 @@ export function signR2Request({ method, url, body = Buffer.alloc(0), accessKeyId
   };
   const signedHeaders = Object.keys(headers).sort().join(";");
   const canonicalHeaders = Object.keys(headers).sort().map((k) => `${k}:${headers[k]}\n`).join("");
-  const canonicalRequest = [method, u.pathname, u.search.replace(/^\?/, ""), canonicalHeaders, signedHeaders, payloadHash].join("\n");
+  const canonicalRequest = [method, u.pathname, canonicalQueryString(u.searchParams), canonicalHeaders, signedHeaders, payloadHash].join("\n");
   const scope = `${dateStamp}/${region}/${service}/aws4_request`;
   const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, sha256Hex(canonicalRequest)].join("\n");
   const kDate = hmac(`AWS4${secretAccessKey}`, dateStamp);
@@ -50,38 +65,69 @@ export class R2AdapterError extends Error {
   }
 }
 
-export function createR2Adapter({ accountId, bucket, accessKeyId, secretAccessKey, fetchImpl = fetch, timeoutMs = 30_000 } = {}) {
+const IDEMPOTENT_METHODS = new Set(["PUT", "GET", "HEAD", "DELETE"]);
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+const MAX_ATTEMPTS = 3; // initial attempt + 2 retries, idempotent methods only
+
+export function createR2Adapter({ accountId, bucket, accessKeyId, secretAccessKey, fetchImpl = fetch, timeoutMs = 30_000, retryBaseDelayMs = 100 } = {}) {
   if (!accountId || !bucket || !accessKeyId || !secretAccessKey) {
     throw new TypeError("R2 adapter requires accountId, bucket, accessKeyId, secretAccessKey (inject via secret store)");
   }
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("R2 adapter timeoutMs must be a positive number");
-  // Strict RFC 3986 segment encoding for SigV4 canonical URIs: only
-  // unreserved characters (A-Za-z0-9 - _ . ~) pass through; encodeURIComponent
-  // additionally leaves ! * ' ( ) unescaped, which S3 canonicalization
-  // requires percent-encoded — encode those too (uppercase hex).
-  const encodeSegment = (seg) => encodeURIComponent(seg).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-  const keyUrl = (key) => `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key.split("/").map(encodeSegment).join("/")}`;
+  if (!Number.isFinite(retryBaseDelayMs) || retryBaseDelayMs < 0) throw new TypeError("R2 adapter retryBaseDelayMs must be a non-negative number");
+  const keyUrl = (key) => `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key.split("/").map(encodeRfc3986).join("/")}`;
+
+  // Object-key validation (§5.5 key edge cases): refuse empty keys and any
+  // empty/"./".." segment BEFORE URL construction — the URL parser would
+  // otherwise silently normalize dot segments, addressing a different
+  // object than the caller named. Segments are otherwise freely allowed
+  // (special characters are strictly percent-encoded by keyUrl).
+  function validateKey(key) {
+    if (typeof key !== "string" || key.length === 0) throw new TypeError("R2 object key must be a non-empty string");
+    for (const seg of key.split("/")) {
+      if (seg === "" || seg === "." || seg === "..") throw new TypeError(`R2 object key has an empty or dot segment: ${JSON.stringify(key)}`);
+    }
+  }
+
+  const sleep = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
 
   async function send(method, key, body = Buffer.alloc(0), consume = null) {
+    validateKey(key);
     const url = keyUrl(key);
-    const { headers } = signR2Request({ method, url, body, accessKeyId, secretAccessKey });
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-    try {
-      const res = await fetchImpl(url, { method, headers, body: method === "GET" || method === "HEAD" ? undefined : body, signal: ctrl.signal });
-      if (!res.ok && res.status !== 404) {
-        const text = await res.text().catch(() => "");
-        throw new R2AdapterError(`R2 ${method} ${key} failed: HTTP ${res.status} ${text.slice(0, 200)}`, { status: res.status });
+    const attempts = IDEMPOTENT_METHODS.has(method) ? MAX_ATTEMPTS : 1;
+    let lastErr = null;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      if (attempt > 0) await sleep(retryBaseDelayMs * 2 ** (attempt - 1));
+      // Re-sign per attempt so retries carry a fresh timestamp/signature.
+      const { headers } = signR2Request({ method, url, body, accessKeyId, secretAccessKey });
+      const ctrl = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutMs);
+      try {
+        const res = await fetchImpl(url, { method, headers, body: method === "GET" || method === "HEAD" ? undefined : body, signal: ctrl.signal });
+        if (!res.ok && res.status !== 404) {
+          const text = await res.text().catch(() => "");
+          const err = new R2AdapterError(`R2 ${method} ${key} failed: HTTP ${res.status} ${text.slice(0, 200)}`, { status: res.status });
+          if (RETRYABLE_STATUSES.has(res.status) && attempt < attempts - 1) { lastErr = err; continue; }
+          throw err;
+        }
+        // Bodies are consumed (when requested) while the timeout is still
+        // armed, so a stalled download fails instead of hanging forever.
+        return consume ? await consume(res) : res;
+      } catch (e) {
+        if (e instanceof R2AdapterError) throw e;
+        lastErr = new R2AdapterError(
+          timedOut
+            ? `R2 ${method} ${key} timeout after ${timeoutMs}ms`
+            : `R2 ${method} ${key} network error: ${e?.message ?? e}`,
+        );
+        if (attempt < attempts - 1) continue;
+        throw lastErr;
+      } finally {
+        clearTimeout(timer);
       }
-      // Bodies are consumed (when requested) while the timeout is still
-      // armed, so a stalled download fails instead of hanging forever.
-      return consume ? await consume(res) : res;
-    } catch (e) {
-      if (e instanceof R2AdapterError) throw e;
-      throw new R2AdapterError(`R2 ${method} ${key} network error: ${e?.message ?? e}`);
-    } finally {
-      clearTimeout(timer);
     }
+    throw lastErr;
   }
 
   return {
