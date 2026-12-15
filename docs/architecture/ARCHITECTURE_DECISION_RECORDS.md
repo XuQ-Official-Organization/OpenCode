@@ -111,6 +111,12 @@
 - **Alternatives rejected:** token-only fencing (unsafe, as shown); shared-filesystem SQLite (unsupported); active-active anything.
 - **Consequences:** Some sponsored hosts without termination control may make promotion *unavailable* (safe outage + human path) — accepted explicitly over split-brain risk.
 
+## ADR-018 Finalized provider selection per role (16-role matrix, topology, independence rules)
+- **Context:** The "Finalized Multi-Provider Free Infrastructure Architecture" prompt rightly rejects shortlists: every role needs a selected primary (+ independent secondary where viable), cooperation topology, and activation/failure/replacement procedures — or an explicit BLOCKED label.
+- **Decision:** Adopt `PROVIDER_SELECTION_AND_TOPOLOGY.md` as normative: 16-role selection matrix, definitive topology diagram, capability matrix (VERIFIED/CONDITIONALLY QUALIFIED/UNVERIFIED/UNSUITABLE/BLOCKED), correlated-failure-domain register (notably the single Cloudflare account coupling Workers+D1+R2+CF-Tunnel+DNS, mitigated by Turso/OpenTunnel independence), quota threshold states, and the rule that two services count as independent backups only if they share no host/account/region/network/storage. Roles 1–3 (compute slots) and 11 (DNS domain) are **BLOCKED** pending G2 — slots defined, providers honestly uninvented. Netlify/Vercel researched and rejected for persistent roles (credit/CPU caps; Vercel Hobby's no-purchase cap noted with approval); Upstash Redis admitted only as non-authoritative transport (Free has no strong consistency).
+- **Alternatives rejected:** leaving selection "to implementation time"; naming unqualified incumbents as primaries to fill cells; duplicate per-prompt document sprawl (existing specs mapped in Gap Analysis §7).
+- **Consequences:** No provider is VERIFIED until staging tests pass; registry records now carry independence annotations; any provider swap follows the activation procedure (evidence → label → adapter conformance → role-scoped enablement).
+
 ---
 
 ## Decision index
@@ -134,5 +140,6 @@
 | 015 | Stable endpoint; four continuities separated |
 | 016 | NO QUALIFIED COMPUTE PROVIDER AVAILABLE (formal blocker) |
 | 017 | Layered fencing supersedes token-only fencing (amends 005) |
+| 018 | Finalized 16-role provider selection + topology + independence rules |
 
 *Implementation and deployment have NOT started.*
