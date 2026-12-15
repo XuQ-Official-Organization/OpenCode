@@ -4,8 +4,9 @@
 // is refused. Launch happens only after preflight passes (binary present +
 // version matches pin). No launch is faked: failures raise/return errors.
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { decryptBytes, sha256Hex } from "./backup.mjs";
 
 export const PINNED_OPENCODE_VERSION = "2.5.1"; // official release 2026-12-09 (research baseline)
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -99,6 +100,30 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
       } catch (e) {
         return { healthy: false, reason: String(e?.message ?? e) };
       }
+    },
+
+    /**
+     * Restore an encrypted session snapshot (WS-01/WS-13 wiring): decrypts
+     * and hash-verifies IN MEMORY first; only then writes the session DB to
+     * targetPath. Refuses while running (a live writer must never be
+     * overwritten) and refuses to clobber an existing file unless force.
+     * Returns { restoredPath, sha256, bytes }.
+     */
+    restoreSnapshot({ payloadPath, key, manifest, targetPath, force = false }) {
+      if (state === "RUNNING" || state === "STARTING") {
+        throw new Error(`refusing snapshot restore while process is ${state} (live writer protection)`);
+      }
+      if (existsSync(targetPath) && !force) {
+        throw new Error(`refusing to overwrite existing session DB at ${targetPath} (pass force:true explicitly)`);
+      }
+      const enc = JSON.parse(readFileSync(payloadPath, "utf8"));
+      const plain = decryptBytes(enc, key); // throws on GCM tag failure (tamper/wrong key)
+      const digest = sha256Hex(plain);
+      if (digest !== manifest.sha256) throw new Error("snapshot integrity failure: sha256 mismatch");
+      if (plain.length !== manifest.size) throw new Error("snapshot integrity failure: size mismatch");
+      writeFileSync(targetPath, plain);
+      record("snapshot.restored", { sha256: digest, bytes: plain.length, snapshotId: manifest.snapshotId ?? null });
+      return { restoredPath: targetPath, sha256: digest, bytes: plain.length };
     },
 
     stop() {
