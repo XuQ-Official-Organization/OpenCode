@@ -2201,3 +2201,149 @@ No accounts, services, payment methods, infrastructure, DNS, secrets, deployment
 - Inngest pricing and limits: https://www.inngest.com/pricing ; https://www.inngest.com/docs/durable-execution/limits
 - Trigger.dev pricing: https://trigger.dev/pricing/
 - OpenRouter free models and limits: https://openrouter.ai/collections/free-models/ ; https://openrouter.ai/api-reference/limits ; https://openrouter.ai/pricing/
+
+
+# Thirteenth research pass — inference-provider qualification and independent storage candidates
+
+Research date: 2026-12-15
+
+## 1. Gemini API Free Tier — usable only for non-sensitive data under strict privacy rules
+
+Google's current Gemini API documentation states that rate limits vary by model and are applied per project, not per API key. Limits include RPM, input TPM, RPD, and in some cases TPD; RPD resets at midnight Pacific. Experimental/preview models have more restrictive limits. The exact active limits must be read from the AI Studio project quota page and recorded at enrollment; do not hardcode a single global quota for all models.
+
+The Gemini API Additional Terms effective March 23, 2026 distinguish Unpaid Services from Paid Services. On the unpaid/free quota, Google may use prompts and responses to improve/develop products and machine learning technologies, and human reviewers may read, annotate, and process them. Google explicitly warns not to submit sensitive, confidential, or personal information to Unpaid Services. The terms also require users to be at least 18 and restrict use to professional/business developer purposes and available regions.
+
+**Decision:** Gemini Free is conditional for public/non-sensitive prompts, synthetic data, and tasks with no credentials, private source code, personal data, or confidential context. It is not an approved endpoint for private repository contents or secrets. Do not link a billing account to improve privacy; that violates the strict no-billing/no-payment policy and can make usage billable. Confirm the Philippines is an available region at account setup.
+
+Official sources:
+- https://ai.google.dev/gemini-api/docs/rate-limits
+- https://ai.google.dev/gemini-api/terms
+
+## 2. GroqCloud Free — strongest current candidate for privacy-conscious free inference, with low quotas
+
+Groq's official rate-limit documentation exposes a Free Plan limits table and states that exact values can vary by organization/model. Current displayed free-plan examples include:
+- `openai/gpt-oss-120b`: 10 RPM, 100 RPD, 8K TPM, 200K TPD.
+- `openai/gpt-oss-20b`: 10 RPM, 100 RPD, 8K TPM, 200K TPD.
+- `qwen/qwen3.8-27b`: 10 RPM, 100 RPD, 8K TPM, 200K TPD.
+- `meta-llama/llama-prompt-guard-2-22m`: 10 RPM, 100 RPD, 15K TPM, 500K TPD.
+Limits apply at organization level; use the Console Limits page and response headers as the runtime source of truth.
+
+Groq's current data documentation says inference inputs/outputs are not retained by default. Usage metadata is retained; input/output may be temporarily retained for reliability/abuse monitoring (up to 30 days) unless Zero Data Retention is enabled. Batch and fine-tuning features retain their state and should be disabled/not used in the free path. Data is retained in US GCP buckets where retention applies. Groq's Services Agreement says customer inputs/outputs are not used to train or fine-tune models unless explicitly permitted/instructed.
+
+The Free tier can be used without upgrading. Upgrading to Developer requires a valid payment method and activates usage-based billing. Spending-limit controls are documented as paid-plan-only, so the application must enforce its own zero-cost quota stop.
+
+**Decision:** Groq Free is a conditional primary candidate for non-secret inference and may be considered for private-code inference only after reviewing current agreement, enabling ZDR if available on the account, and obtaining explicit approval for the data classification. Never use batch/fine-tuning; never upgrade; stop at free quota. The published low RPD/TPM makes it a fallback, not a continuous agent brain.
+
+Official sources:
+- https://console.groq.com/docs/rate-limits
+- https://console.groq.com/docs/your-data
+- https://console.groq.com/docs/legal/services-agreement
+- https://console.groq.com/docs/billing-faqs
+- https://console.groq.com/docs/spend-limits
+
+## 3. Cerebras Inference — exclude from strict-$0, no-card path
+
+Cerebras' official pricing page says the $5 promotional Developer credit is one-time and expires 30 days after activation. A valid payment method must be added to receive it. After the credit expires or is exhausted, API/Playground access pauses unless the user separately purchases PayGo credits. The documentation says this tier is for development/evaluation/experimentation, not production. The rate-limit FAQ explicitly says there is no permanently free tier that renews automatically.
+
+**Decision:** exclude from strict-$0 architecture. It may be useful for a separate optional evaluation only if user explicitly changes the no-card/no-payment constraint; do not activate.
+
+Official sources:
+- https://www.cerebras.ai/pricing
+- https://inference-docs.cerebras.ai/support/rate-limits
+
+## 4. GitHub Models — retired, remove from active inference candidates
+
+GitHub's official documentation confirms GitHub Models was fully retired on July 30, 2026. The playground, catalog, inference API, and BYOK are no longer available. It is separate from GitHub Copilot.
+
+**Decision:** remove GitHub Models from all active provider routing lists. Do not confuse it with GitHub Actions or Copilot. Existing research references should be understood as historical only.
+
+Official source:
+- https://docs.github.com/en/github-models
+
+## 5. Stored — new 5 GB no-card S3-compatible backup candidate, but not yet production-qualified
+
+Stored's official getting-started guide advertises:
+- S3-compatible endpoint at `https://s3.stored.cloud`;
+- 5 GB free tier;
+- no credit card;
+- no API/request fees and no minimum storage duration;
+- compatibility with rclone, restic, boto3, AWS CLI and similar S3 clients;
+- TLS 1.2+ in transit;
+- customer-managed encryption options (SSE-C or client-side encryption with restic/Kopia/rclone crypt).
+
+The same guide states server-managed SSE-S3 is not yet enabled in production at the time of the page. It describes a Smart storage class that can move data idle for 14+ days to tape and return it within hours on read. That is not suitable for hot database files or low-latency live application data.
+
+**Assessment:** promising independent encrypted backup/archive candidate, not a primary live storage or canonical database. Before relying on it, verify provider legal entity, service status/history, durability/replication, data residency, account deletion/retention, free quota enforcement, egress/restore fees, SLA, versioning/object lock, incident response, and whether free objects can be retained indefinitely without adding payment details. Run only disposable encrypted test data until all checks pass.
+
+Official sources:
+- https://docs.stored.cloud/getting-started
+- https://docs.stored.cloud/faq
+- https://stored.cloud/pricing
+
+## 6. is*hosting Hosting for Good — additional conditional persistent-compute sponsor
+
+The official program accepts open-source projects with an OSI-approved license or registered nonprofits. It offers free VPS or dedicated server hosting starting with a 12-month term, renewable annually while the project remains active. Applications are reviewed on a rolling basis, prioritizing active projects with clear infrastructure needs and visible community.
+
+The public page does not state exact resource allocation, region, no-card/billing terms, overage behavior, private coding workload permission, backup/restore, or uptime SLA.
+
+**Decision:** add as a conditional compute sponsorship lead alongside VPSDime and Simafri. Do not apply until repository licensing and public project eligibility are verified and user explicitly approves submission. Written confirmation is required for no card/no bill/no paid fallback and the intended private OpenCode workload.
+
+Official source:
+- https://ishosting.com/en/for-good
+
+## 7. Updated inference eligibility matrix
+
+| Provider | Current free path | Privacy/data treatment | Decision |
+|---|---|---|---|
+| Gemini API | Model/project-specific free quota; exact limits in AI Studio | Unpaid prompts/responses may be used to improve products and human-reviewed | Public/synthetic data only; exclude sensitive/private source |
+| GroqCloud | Model-specific Free Plan; current examples 100 RPD, 10 RPM, 8K TPM for several models | No inference retention by default; limited reliability/abuse retention up to 30 days; ZDR control documented | Conditional inference candidate; never upgrade |
+| Cerebras | One-time $5/30-day credit requiring payment method | Not a permanent free tier | Exclude |
+| GitHub Models | Retired July 30, 2026 | No longer available | Remove |
+| OpenRouter free variants | 50 requests/day, 20/minute without purchased credits | Provider/model-specific; inspect selected provider terms | Low-volume optional router only |
+| Inngest/Cloudflare Workflows | Orchestration, not inference | Not model endpoints | Do not classify as inference |
+
+## 8. Updated independent backup candidate matrix
+
+| Destination | Advertised free allowance | No-card evidence | Key risk / gate |
+|---|---|---|---|
+| Cloudflare R2 Standard | 10 GB-month plus request allowances | Account/billing setup must be checked; overage billable | Hard quota and billing controls; no paid fallback |
+| Backblaze B2 | 10 GB free | Help page says no billing method needed to start | Verify no-card production path, overage behavior, versioning, restore |
+| Stored | 5 GB, no API/request fees | Official guide explicitly says no card | New/less-established service; verify durability, legal terms, restore and data location |
+| GitHub Releases/artifacts | Limited CI/release artifact storage | Existing GitHub account | Not private backup, not canonical state; retention/size constraints |
+| Storj | 30-day trial | No-card trial | Trial only; paid afterward |
+
+All backups must be client-side encrypted before upload. Never place credentials, raw secrets, or unencrypted private repository archives in public GitHub artifacts. A second destination is useful only if its restore path has been tested.
+
+## 9. Revised provider routing and privacy policy
+
+Each inference request must carry a data classification:
+- PUBLIC: public docs, public code, synthetic examples — Gemini Free and other approved providers may be eligible.
+- INTERNAL: non-public architecture or work metadata — only providers with reviewed retention terms and explicit authorization.
+- CONFIDENTIAL: private source, business data, personal data, secrets, credentials — do not send to unpaid Gemini; redact secrets always; use only a specifically approved provider with acceptable retention controls or a self-hosted model on a qualified node.
+- SECRET: API keys, tokens, passwords, private keys — never send to any hosted inference provider; use secret broker locally/server-side and redact.
+
+Routing must not automatically downgrade privacy classification to obtain a free endpoint. If no endpoint meets the data policy and quota, pause and request a decision.
+
+## 10. Updated conclusion after thirteenth pass
+
+The most viable free inference candidate identified in this pass is GroqCloud Free, with low and model-specific limits but a comparatively clear default non-retention position and a documented ZDR control. Gemini Free is usable only with public/synthetic non-sensitive inputs because Google's unpaid-services terms allow product improvement and human review. Cerebras is not permanently free and requires a payment method for the trial credit; exclude it. GitHub Models has been retired; remove it from the provider list.
+
+Stored adds a promising 5 GB no-card S3-compatible backup destination, but its durability, legal, residency, restore, and long-term retention properties are not yet production-qualified. is*hosting adds another 12-month renewable OSS hosting sponsorship lead, pending eligibility and written no-card confirmation.
+
+**No provider has been activated or selected.** This remains research, not an operational deployment. The architecture still needs two independent qualified persistent compute nodes, verified backup restore, and a strict privacy-aware model router.
+
+## 11. Source register — thirteenth pass
+
+- Gemini API rate limits: https://ai.google.dev/gemini-api/docs/rate-limits
+- Gemini API Additional Terms: https://ai.google.dev/gemini-api/terms
+- Groq Free Plan rate limits: https://console.groq.com/docs/rate-limits
+- Groq data retention and ZDR: https://console.groq.com/docs/your-data
+- Groq Services Agreement: https://console.groq.com/docs/legal/services-agreement
+- Groq billing requirements: https://console.groq.com/docs/billing-faqs
+- Groq spend-limit availability: https://console.groq.com/docs/spend-limits
+- Cerebras pricing and payment requirement: https://www.cerebras.ai/pricing
+- Cerebras rate-limit/free-tier FAQ: https://inference-docs.cerebras.ai/support/rate-limits
+- GitHub Models retirement: https://docs.github.com/en/github-models
+- Stored no-card S3-compatible free tier: https://docs.stored.cloud/getting-started
+- Stored FAQ: https://docs.stored.cloud/faq
+- is*hosting Hosting for Good: https://ishosting.com/en/for-good
