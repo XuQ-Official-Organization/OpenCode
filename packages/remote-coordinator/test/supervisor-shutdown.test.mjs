@@ -4,8 +4,8 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { buildLaunchPlan, createSupervisor, launch, validateSupervisorEnv } from "../src/supervisor.mjs";
-import { validateSupervisorEnv as validateSupervisorEnvFromIndex } from "../src/index.mjs";
+import { buildLaunchPlan, createSupervisor, launch, validateSupervisorEnv, buildDaemonEnv, DAEMON_ENV_ALLOWLIST } from "../src/supervisor.mjs";
+import { validateSupervisorEnv as validateSupervisorEnvFromIndex, buildDaemonEnv as buildDaemonEnvFromIndex } from "../src/index.mjs";
 import { encryptBytes, sha256Hex } from "../src/backup.mjs";
 
 // Graceful-shutdown regression tests (master prompt 5D): stop() must await
@@ -114,6 +114,38 @@ test("launch: explicit env reaches spawn opts; undefined omits env; malformed en
   assert.equal(calls.length, 2); // malformed env refused before any spawn
   assert.equal(validateSupervisorEnv(undefined), undefined);
   assert.equal(validateSupervisorEnvFromIndex, validateSupervisorEnv); // index.mjs re-export is the same validator
+});
+
+test("buildDaemonEnv: allow-list only (coordinator secrets excluded), validated passthrough, secret-shaped passthrough refused", async () => {
+  const source = {
+    PATH: "/usr/bin:/bin", HOME: "/home/op", LANG: "en_US.UTF-8", TZ: "UTC",
+    INGRESS_TOKEN: "must-not-leak", BASIC_PASSWORD: "must-not-leak",
+    OPENCODE_CONFIG_DIR: "/etc/opencode",
+  };
+  const base = buildDaemonEnv(source);
+  assert.deepEqual(Object.keys(base).sort(), ["HOME", "LANG", "PATH", "TZ"]);
+  assert.equal(base.INGRESS_TOKEN, undefined);
+  assert.equal(base.BASIC_PASSWORD, undefined);
+  const withPass = buildDaemonEnv(source, ["OPENCODE_CONFIG_DIR"]);
+  assert.equal(withPass.OPENCODE_CONFIG_DIR, "/etc/opencode");
+  assert.equal(withPass.INGRESS_TOKEN, undefined);
+  assert.throws(() => buildDaemonEnv(source, ["INGRESS_TOKEN"]), /secret-shaped/);
+  assert.throws(() => buildDaemonEnv(source, ["BASIC_PASSWORD"]), /secret-shaped/);
+  assert.throws(() => buildDaemonEnv(source, ["BAD-KEY"]), /passthrough/);
+  assert.throws(() => buildDaemonEnv(source, "OPENCODE_CONFIG_DIR"), /passthrough/);
+  assert.throws(() => buildDaemonEnv(null), /sourceEnv/);
+  assert.equal(buildDaemonEnvFromIndex, buildDaemonEnv); // index.mjs re-export is the same builder
+  assert.ok(DAEMON_ENV_ALLOWLIST.every((n) => !/TOKEN|PASSWORD|SECRET|KEY/.test(n)));
+  // Supervisor spawn receives exactly the built env — secrets never reach child opts.
+  let captured = null;
+  const sup = createSupervisor({
+    plan, preflightImpl: okPreflight, healthProbe: okProbe,
+    spawnImpl: (binary, argv, opts) => { captured = opts; return coopChild(); },
+    env: withPass,
+  });
+  sup.start();
+  assert.deepEqual(Object.keys(captured.env).sort(), ["HOME", "LANG", "OPENCODE_CONFIG_DIR", "PATH", "TZ"]);
+  await sup.stop();
 });
 
 test("stop: cooperative child exits on SIGTERM, forced=false, STOPPED only after exit", async () => {

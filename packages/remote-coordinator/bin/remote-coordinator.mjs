@@ -5,7 +5,7 @@
 
 import { Ledger } from "../src/ledger.mjs";
 import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "../src/backup.mjs";
-import { buildLaunchPlan, preflight, createSupervisor, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
+import { buildLaunchPlan, preflight, createSupervisor, buildDaemonEnv, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
 import { quotaState } from "../src/quota.mjs";
 import { redactSecrets } from "../src/redact.mjs";
 import { spawn } from "node:child_process";
@@ -151,9 +151,21 @@ async function main() {
     if (!plan.ok) fail(2, { ok: false, reason: "invalid-plan", errors: plan.errors });
     const pre = preflight(plan);
     if (!pre.ok) fail(2, { ok: false, reason: "preflight-failed", detail: pre.reason, expectedVersion: PINNED_OPENCODE_VERSION });
+    // Daemon child gets an explicit minimal env (allow-list + operator-named
+    // non-secret passthrough) — never the coordinator's inherited env, so
+    // ingress tokens/basic-auth passwords above cannot leak into the daemon.
+    const daemonPassthrough = (argValue(args, "--daemon-env-passthrough") ?? "")
+      .split(",").map((s) => s.trim()).filter(Boolean);
+    let daemonEnv;
+    try {
+      daemonEnv = buildDaemonEnv(process.env, daemonPassthrough);
+    } catch (e) {
+      fail(3, { ok: false, reason: redactSecrets(String(e?.message ?? e)) });
+    }
     const sup = createSupervisor({
       plan,
       spawnImpl: spawn,
+      env: daemonEnv,
       healthProbe: async (url) => {
         const r = await fetch(url, { signal: AbortSignal.timeout(3000) });
         return { ok: r.ok, status: r.status };

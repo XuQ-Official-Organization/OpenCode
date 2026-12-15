@@ -79,6 +79,45 @@ export function validateSupervisorEnv(env) {
   return { ...env };
 }
 
+export const DAEMON_ENV_ALLOWLIST = [
+  "PATH", "HOME", "LANG", "LC_ALL", "TERM", "TZ", "TMPDIR",
+  "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR",
+];
+
+const SECRET_ENV_NAME_RE = /TOKEN|PASSWORD|PASSWD|SECRET|CREDENTIAL|AUTH|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY/i;
+
+/**
+ * Build the daemon child's environment from an explicit allow-list. The
+ * coordinator's full environment is NEVER inherited by the daemon: ingress
+ * tokens, basic-auth passwords and any other coordinator secrets stay in
+ * the coordinator process. Operators may pass through additional
+ * non-secret variables by name (e.g. daemon config dirs); secret-shaped
+ * names are refused fail-closed even then — daemon auth config belongs in
+ * daemon-owned files/env on the node, never forwarded from the coordinator.
+ */
+export function buildDaemonEnv(sourceEnv = process.env, passthrough = []) {
+  if (!sourceEnv || typeof sourceEnv !== "object" || Array.isArray(sourceEnv)) {
+    throw new TypeError("buildDaemonEnv sourceEnv must be an object map (or omitted for process.env)");
+  }
+  if (!Array.isArray(passthrough)) {
+    throw new TypeError("buildDaemonEnv passthrough must be an array of environment variable names");
+  }
+  const env = {};
+  for (const name of DAEMON_ENV_ALLOWLIST) {
+    if (typeof sourceEnv[name] === "string") env[name] = sourceEnv[name];
+  }
+  for (const name of passthrough) {
+    if (typeof name !== "string" || !ENV_NAME_RE.test(name)) {
+      throw new TypeError(`daemon env passthrough name ${JSON.stringify(name)} is not a valid environment variable name`);
+    }
+    if (SECRET_ENV_NAME_RE.test(name)) {
+      throw new TypeError(`daemon env passthrough ${name} refused: secret-shaped names never reach the daemon child`);
+    }
+    if (typeof sourceEnv[name] === "string") env[name] = sourceEnv[name];
+  }
+  return validateSupervisorEnv(env);
+}
+
 /**
  * Launch only on successful preflight. Uses spawn via injected launcher in
  * tests; default uses node:child_process spawn. Throws if preflight fails.
