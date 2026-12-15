@@ -951,3 +951,178 @@ The most promising next experiment is a no-write, disposable proof-of-concept co
 - Free-tier app host comparison checked 2026-12-11: https://freetiertracker.com/app-hosting/
 - Free LLM API comparison updated 2026-12-15: https://llmlatency.dev/free-llm-api
 - Free VPS comparison published 2026-09-18: https://vuncloud.com/en/blog/articles/2026-09-18-free-vps-ranking-always-free-cloud-host-specs-traffic-price-limits/2026-09-18-free-vps-ranking-always-free-cloud-host-specs-traffic-price-limits.html
+
+
+---
+
+# Research Addendum — Fourth Pass: Secure Remote Networking, GitHub Runners and Free Inference Guardrails
+
+**Checked:** 2026-12-15  
+**Scope:** Secure phone-to-server connectivity, GitHub runner economics, and exact free-model request caps.
+
+## 1. Tailscale Personal — strong candidate for private phone-to-server access
+
+Official sources:
+- https://tailscale.com/pricing
+- https://tailscale.com/docs/account/manage-plans/free-plans-discounts
+
+Current Personal plan advertises:
+- $0/month for personal, non-commercial use.
+- Up to 6 users.
+- Unlimited user devices.
+- Up to 3 ACL groups.
+- Up to 50 tagged resources to start.
+- Secure peer-to-peer connectivity, subnet routers, exit nodes, split tunneling, MagicDNS and ACLs.
+- Ephemeral resources have a 1,000-minute monthly allowance.
+- The current pricing page says Personal is intended for personal/non-commercial use. Open-source projects with an OSI-approved license can apply for the separate Community on GitHub program.
+
+### Why it fits this design
+
+Tailscale can connect the Android phone and remote OpenCode host over a private tailnet without publishing OpenCode's port to the public internet. It can also connect Termux as a fallback device to the same private network. This makes it a strong candidate for private administration and a recovery route.
+
+### Limitations and checks
+
+- Personal plan eligibility is non-commercial; verify the intended usage fits the provider's current definition.
+- The free plan's six-user limit and ACL-group limit are enough for a single-owner personal setup, but not necessarily a larger organization.
+- Tagged resources and ephemeral-resource rules matter if the server is registered as a tagged machine or CI worker. Do not assume every server identity is unlimited.
+- Tailscale is a network overlay, not a server host. It does not provide CPU, RAM, disk, persistent OpenCode sessions or AI inference.
+- The tailnet control plane is an external dependency; loss of account access or policy changes can affect remote connectivity.
+
+**Decision:** Preferred private-network candidate for the pilot if personal-use eligibility is confirmed. It is not a replacement for the OpenCode host.
+
+## 2. Cloudflare Tunnel — useful alternative, but domain and app-auth integration must be checked
+
+Official sources:
+- https://developers.cloudflare.com/tunnel/get-started/
+- https://developers.cloudflare.com/cloudflare-one/account-limits/
+- https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/
+
+Cloudflare Tunnel uses an outbound connector (`cloudflared`) on the host to establish a route to Cloudflare, avoiding the need to open an inbound port on the VM. Current Cloudflare documentation requires a Cloudflare account, a server/VM with internet access and a domain on Cloudflare to publish applications by hostname.
+
+### Benefits
+
+- No direct inbound port on the VM is required.
+- Tunnel connector can run beside OpenCode.
+- Cloudflare Access can add an identity check before a browser-facing application.
+- The current Cloudflare One account limits page lists up to 1,000 tunnels per account and up to 25 active `cloudflared` replicas per tunnel.
+
+### Caveats
+
+- A domain registration is a separate cost unless the user already owns a suitable domain. Cloudflare DNS hosting does not make domain registration itself free.
+- Cloudflare Access browser authentication and the OpenCode Android app's native pairing/manual server authentication may not compose transparently. Test the exact Android client, API, WebSocket and auth headers before choosing this path.
+- A Cloudflare Tunnel does not make the VM persistent or free.
+- Never configure a public hostname that bypasses the authentication layer.
+- Do not put a long-lived tunnel token in GitHub or a public configuration file.
+
+**Decision:** Keep as a secondary ingress option if a domain is already available and the Android app compatibility test passes. If the user has no domain and does not want to pay for one, prefer a private overlay network such as Tailscale for the first pilot.
+
+## 3. OpenCode native remote pairing vs Tailscale vs Cloudflare Tunnel
+
+| Method | Public internet exposure | Domain required | Android support | Security / operational notes |
+|---|---|---|---|---|
+| OpenCode `pair --remote` | Remote tunnel is intentionally exposed through OpenCode's remote mechanism | No user-owned domain in the documented pairing flow | Native OpenCode 2 pairing | Easiest native flow; verify server version, pairing expiry, tunnel lifecycle and threat model |
+| Tailscale | No public OpenCode listener; private tailnet path | No | Connect using tailnet IP/MagicDNS and supported host/password flow; verify client build | Strong private-network candidate; personal plan is non-commercial and has user/resource limits |
+| Cloudflare Tunnel + Access | Published hostname reachable through Cloudflare; Access must protect it | Yes, for published hostname | Manual connection may work, but Access login / headers / WebSocket compatibility must be tested | Useful edge controls; extra domain and identity integration complexity |
+
+**Recommendation:** First test the exact native OpenCode remote pairing supported by the installed Android client. In parallel, document Tailscale as the fallback/private admin path. Do not add Cloudflare Tunnel until a concrete need exists or native pairing/Tailscale fails.
+
+## 4. GitHub Actions self-hosted runner — free control-plane execution, not free compute
+
+Official sources:
+- https://docs.github.com/en/actions/concepts/runners/self-hosted-runners
+- https://docs.github.com/en/billing/concepts/product-billing/github-actions
+
+GitHub says self-hosted runners are free from GitHub Actions compute billing, but the user supplies and maintains the machine. This is a useful way to trigger short jobs on an already-running VM without consuming GitHub-hosted runner minutes.
+
+### Safe use cases
+
+- Run repository tests and lint checks on the host.
+- Execute a scheduled health-check that calls a local control-plane endpoint.
+- Build a disposable artifact in a restricted workspace.
+- Send a notification when a queued task needs human review.
+
+### Dangerous use cases
+
+- Do not attach a privileged persistent runner to workflows that execute arbitrary code from untrusted pull requests.
+- Do not let fork PRs or untrusted branches access the OpenCode server password, GitHub App private key, cloud credentials or Bridge credential store.
+- Do not run agent-generated shell commands under the runner account that owns production secrets.
+- Do not use the runner as an always-on daemon. GitHub Actions dispatches jobs; it does not supervise the OpenCode server.
+
+### Recommended separation
+
+Use separate OS identities and workspaces:
+- `opencode-server`: runs OpenCode only; no GitHub runner token.
+- `github-runner`: handles trusted repository CI only; no access to OpenCode credentials or production secrets.
+- `agent-worker`: executes a task in a fresh worktree/container only after approval; short-lived credentials and restricted filesystem access.
+- `backup`: read-only access to selected data; encrypts before upload.
+
+If only one low-resource VM is available, do not install all services at once. First run OpenCode and private networking, then add one isolated runner only if resource and security tests pass.
+
+## 5. OpenRouter free inference: exact account threshold matters
+
+Official references:
+- https://openrouter.ai/docs/api-reference/limits
+- https://openrouter.ai/collections/free-models/
+- https://openrouter.ai/pricing/
+
+Current official documentation states that free model variants ending in `:free` are subject to:
+- 20 requests per minute.
+- 50 requests per day when the account has purchased less than $10 in lifetime credits.
+- 1,000 requests per day after the account has purchased at least $10 in lifetime credits (the documentation notes the higher cap begins one credit below the threshold to account for rounding/top-up fees).
+- Failed attempts count toward the daily free-model request cap.
+
+The higher 1,000-request allowance depends on purchasing credits and therefore is **not eligible** for this strict $0 plan. The correct hard cap for this plan is 50 requests/day, 20/minute, and it should be lower in application policy to leave room for retries and manual testing.
+
+OpenRouter's `openrouter/free` auto-router can select a free model, but the chosen model/provider and availability can change. For reproducibility and privacy, the production router should use an explicit approved model allowlist rather than silently accepting any model selected by auto-routing.
+
+### Inference policy
+
+- Do not buy credits to raise limits.
+- Set an internal maximum below 50 requests/day.
+- Do not retry 429 responses in a tight loop.
+- Failed calls still count, so pause on repeated quota errors.
+- Use an explicit model ID and provider policy for private vs public tasks.
+- Never rely on free inference for unattended long-running autonomous coding.
+- If the free model is unavailable, task state becomes `paused_quota`; no paid fallback.
+
+## 6. Updated network and runner checklist
+
+| ID | Work item | Acceptance evidence | State |
+|---|---|---|---|
+| NET-001 | Tailscale Personal eligibility | Confirm personal/non-commercial use fits; verify free plan and device/resource limits | Not started |
+| NET-002 | Android ↔ server private connectivity | Phone connects over tailnet without public OpenCode port | Not started |
+| NET-003 | OpenCode native remote pairing | Pair, restart, reconnect and WebSocket tests pass on exact app/server versions | Not started |
+| NET-004 | Cloudflare Tunnel alternative | Domain cost, Access login, WebSocket and Android app compatibility documented | Not started |
+| RUN-001 | GitHub self-hosted runner isolation | Runner account cannot read OpenCode/Bridge/production secrets | Not started |
+| RUN-002 | Untrusted workflow containment | Fork PR and untrusted branch tests cannot execute with privileged credentials | Not started |
+| AI-003 | OpenRouter strict free quota | Application blocks above internal daily/minute cap; no credit purchase or paid fallback | Not started |
+| AI-004 | Model identity and privacy registry | Each model's ID, provider, data terms, quota and API compatibility recorded | Not started |
+
+## 7. Final networking recommendation
+
+For the first cloud pilot, use the fewest moving parts:
+1. OpenCode server on a verified persistent host.
+2. Native OpenCode pairing if the installed app/server versions support it.
+3. Tailscale Personal as the private fallback path if eligible.
+4. No public OpenCode port.
+5. Cloudflare Tunnel only if there is a demonstrated requirement and a domain is already available.
+6. GitHub Actions only for short trusted CI/health jobs, never as the server process.
+
+This reduces domain costs, public exposure, identity middleware complexity and the risk of breaking the Android app connection.
+
+## 8. Source register — fourth pass
+
+### Official networking and GitHub
+- Tailscale Personal pricing and limits: https://tailscale.com/pricing
+- Tailscale free plans: https://tailscale.com/docs/account/manage-plans/free-plans-discounts
+- Cloudflare Tunnel setup: https://developers.cloudflare.com/tunnel/get-started/
+- Cloudflare One account limits: https://developers.cloudflare.com/cloudflare-one/account-limits/
+- Cloudflare Access applications: https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/
+- GitHub self-hosted runners: https://docs.github.com/en/actions/concepts/runners/self-hosted-runners
+- GitHub Actions billing: https://docs.github.com/en/billing/concepts/product-billing/github-actions
+
+### Official free inference
+- OpenRouter rate limits: https://openrouter.ai/docs/api-reference/limits
+- OpenRouter free models: https://openrouter.ai/collections/free-models/
+- OpenRouter pricing: https://openrouter.ai/pricing/
+
