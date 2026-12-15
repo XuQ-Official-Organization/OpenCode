@@ -17,6 +17,7 @@ import {
   serializeRepositoryInventory,
   workspaceRepositoryFromConfig,
 } from "./repository-inventory.mjs";
+import { diagnoseGitHubInstallations } from "./installation-diagnostic.mjs";
 import { readHiddenInput } from "./terminal-input.mjs";
 import { resetBridgeState } from "./state-reset.mjs";
 
@@ -255,6 +256,21 @@ async function commandRediscover() {
   }
 }
 
+async function commandDiagnoseInstallations() {
+  // Strictly read-only: the saved credentials are loaded (never refreshed,
+  // never rewritten), no config or task store is touched, no Device Flow
+  // endpoint is called, and the token is never printed. The only prompt
+  // is the existing bridge passphrase, hidden, in Termux.
+  const passphrase = await secret("Enter your existing bridge passphrase (input hidden): ");
+  const credentials = await new EncryptedCredentialStore(PATHS.credentialFile).load(passphrase);
+  const report = await diagnoseGitHubInstallations({
+    accessToken: credentials.accessToken,
+    accessTokenExpiresAt: credentials.accessTokenExpiresAt,
+    refreshTokenExpiresAt: credentials.refreshTokenExpiresAt,
+  });
+  stdout.write(JSON.stringify(report, null, 2) + "\n");
+}
+
 async function commandConnect() {
   if (!(await fileExists(CONFIG_PATH))) await commandInit();
   const password = await commandConfigure();
@@ -450,6 +466,7 @@ function help() {
     "  doctor                       read-only OpenCode server diagnostic",
     "  auth enroll                  authorize GitHub App Device Flow",
     "  auth rediscover              reuse saved credentials and rediscover repositories (no Device Flow)",
+    "  auth diagnose                read-only: identity + installation visibility via saved credentials",
     "  auth clear                   clear local encrypted GitHub credentials",
     "  reset-state                  delete encrypted state after exact confirmation (config preserved)",
     "  enable-polling                explicitly enable GitHub task polling",
@@ -483,6 +500,7 @@ async function main() {
   }
   if (command === "auth" && arg1 === "enroll") return commandEnroll();
   if (command === "auth" && arg1 === "rediscover") return commandRediscover();
+  if (command === "auth" && arg1 === "diagnose") return commandDiagnoseInstallations();
   if (command === "auth" && arg1 === "clear") return commandClearAuth();
   if (command === "enable-polling") return commandEnable("polling", true);
   if (command === "disable-polling") return commandEnable("polling", false);
