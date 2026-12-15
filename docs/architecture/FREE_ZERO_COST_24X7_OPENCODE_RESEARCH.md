@@ -1720,3 +1720,214 @@ Enzonic is the newest sponsorship lead worth a written policy check, but its pub
 - NLnet grants, amount, deadlines, licensing, and active fund scope: https://nlnet.nl/funding/
 - OpenCode Mobile connection guide (protocol/client compatibility reference; not proof of the user's exact Play Store app): https://opencode-mobile.github.io/opencode-mobile-docs/connecting/
 - OpenCode Mobile setup guide (protocol and remote-network paths; exact installed app still must be identified): https://www.getopencode.app/docs/getting-started/
+
+
+# Tenth research pass — federated free-platform architecture (multi-provider, no single-host dependency)
+
+Research date: 2026-12-15
+
+## 1. Corrected objective: combine services instead of searching for one perfect VPS
+
+The architecture must not depend on one provider supplying every capability. The objective is a **federated OpenCode operations system** assembled from multiple independent free or legitimately sponsored services. Each provider contributes only the workload it can safely and sustainably support.
+
+The system has one logical control plane and task model, but may have multiple independent compute nodes, storage destinations, event sources, model endpoints, and monitoring services. A provider outage should reduce capacity rather than destroy the entire system. If all compute nodes are unavailable, tasks remain queued and the system reports degraded/offline status; it must not silently fall back to a paid service.
+
+This is best-effort high availability, not a mathematical guarantee of uninterrupted 24/7 service. Free providers can change quotas, suspend resources, reclaim idle capacity, or terminate sponsorships. Federation improves resilience and capacity diversity; it cannot create an SLA that none of the providers offers.
+
+## 2. Proposed federated topology
+
+```text
+                      OpenCode Android App
+                                |
+                      Stable authenticated URL
+                                |
+                  Access / Routing / API Gateway
+                                |
+               Cloudflare Workers (edge control plane)
+                    |            |             |
+                 D1 ledger    Durable Obj.   Queue events
+              task metadata   coordination   dispatch/retry
+                    |            |             |
+           +--------+------------+-------------+--------+
+           |                     |                      |
+      Compute Pool A        Compute Pool B         Compute Pool C
+      Sponsored VPS         Community VPS          GitHub hosted runner
+      OpenCode worker       OpenCode worker        ephemeral CI/test job
+      isolated workspace    isolated workspace     public-repo workflow
+           |                     |                      |
+           +---------- task results / artifacts -------+
+                                |
+                   Canonical task/result registry
+                                |
+                  Encrypted backup and artifact copies
+                     R2 + independent free destination
+                                |
+                     Monitoring / heartbeat / alerts
+                                |
+                  Free inference endpoints (optional)
+                  quota-aware, no paid fallback allowed
+```
+
+### Important separation: app-facing server vs distributed workers
+
+The Android app needs a stable authenticated OpenCode server endpoint. The worker pool is not a transparent replacement for that server. The initial deployment should keep one designated app-facing OpenCode server instance (or one active instance at a time) and route independent tasks to separately managed worker instances through a task adapter/orchestrator.
+
+OpenCode's official documentation states that `opencode serve` runs a foreground server process, can be supervised by systemd/Docker, and stores session database under `/root/.local/share/opencode` and global configuration under `/root/.config/opencode`. The documentation warns that session data is lost with the container if the data directory is not mounted. Therefore:
+- Do not mount one live SQLite session database read-write across multiple active OpenCode servers.
+- Do not claim that multiple OpenCode processes form a native active-active cluster.
+- Each OpenCode server/worker gets its own data/config/workspace directories and identity.
+- The task registry stores task IDs, owner, repository, branch, approval state, worker lease, checkpoint references, and result references—not a live shared session DB.
+- If the app-facing server fails, recover it from a tested backup or promote a separately restored standby only after ensuring there is a single active writer for that session state.
+- Worker tasks can continue independently if the app-facing server is temporarily unavailable, but user-facing interactive sessions may be unavailable until recovery.
+
+Official behavior and persistence requirements: https://opencode.ai/docs/cli/web/
+
+## 3. Role assignment across multiple free providers
+
+| Layer | Candidate services | What they contribute | What they must not be treated as |
+|---|---|---|---|
+| Edge/API gateway | Cloudflare Workers Free | Authenticated routing, API facade, webhook verification, health aggregation, small request transforms | Persistent OpenCode daemon or unlimited CPU |
+| Durable coordination | Cloudflare D1 + Durable Objects (where appropriate) | Task ledger, idempotency, leases, small coordination state | Shared live OpenCode SQLite database or unlimited storage |
+| Event transport | Cloudflare Queues + GitHub webhooks | Dispatch, bounded retries, short-lived message transport | Canonical task history; free queue retention is 24 hours |
+| Persistent interactive server | One qualified sponsored/community VPS | OpenCode app-facing server, interactive sessions, primary workspace | Guaranteed 24/7 unless an SLA explicitly exists |
+| Additional compute | Additional independent donated/sponsored VPS nodes | Isolated worker jobs, tests, builds, indexing, scheduled work | Shared mutable workspace or shared live session DB |
+| Ephemeral compute | GitHub-hosted public-repo Actions runners | CI, tests, lint, build, artifact generation, short bounded jobs | Permanent daemon, private secret-bearing autonomous agent without strict runner isolation |
+| Private connectivity | Tailscale Personal (if use remains non-commercial and within plan rules) | Secure connectivity between personal devices and eligible nodes | Compute, storage, or a substitute for host qualification |
+| Backup/artifact storage | Cloudflare R2 free allowance plus a second independently verified destination | Encrypted snapshots, immutable result bundles, source exports | Unlimited storage or sole copy of authoritative state |
+| Monitoring | Independent HTTP monitors + worker heartbeats + provider status checks | Detect unreachable gateway, server, worker, queue lag, disk pressure | Proof that authenticated OpenCode sessions work merely because an HTTP ping succeeds |
+| Inference | Multiple individually verified $0 model endpoints | Optional model diversity and quota-aware routing | Unlimited or guaranteed free AI |
+
+## 4. What current free quotas make possible
+
+### Cloudflare edge and coordination
+
+Current official Workers limits list 100,000 requests/day on Free, 10 ms CPU per request, 128 MB memory, 100 Workers/account, and five Cron Triggers/account. HTTP request wall time can be unlimited while the client remains connected, but disconnected background work is not a reliable daemon: `waitUntil()` extends work only up to 30 seconds. Cron, Queue consumers, and Durable Object alarm handlers have 15-minute wall-clock limits. Long-lived Durable Object requests/WebSockets can remain active while the request/connection is in flight, but this does not make Workers a general-purpose VM.
+
+Queues currently document 24-hour message retention on the Free plan, 128 KB messages, 100 retries, and a 15-minute consumer duration. Queue messages are transport, not the durable task ledger. Persist task state and idempotency before acknowledging events.
+
+Official sources:
+- https://developers.cloudflare.com/workers/platform/limits/
+- https://developers.cloudflare.com/queues/platform/limits/
+
+### GitHub-hosted compute
+
+GitHub states that standard GitHub-hosted runner usage is free and unlimited for public repositories. Current public Linux runner specifications include a 4-core / 16 GB RAM / 14 GB SSD VM for `ubuntu-latest`; `ubuntu-slim` is a 1-core / 5 GB RAM container on a shared VM. Each standard runner is a new VM (except the single-CPU container case). GitHub documents a six-hour maximum job execution time for GitHub-hosted runners and a 35-day workflow-run limit.
+
+Use these runners for:
+- CI and regression tests.
+- Static analysis, dependency/license scanning, and build verification.
+- Artifact packaging and checksum generation.
+- Short, bounded, non-interactive tasks on public source code.
+
+Do not use them as a permanent OpenCode server. Do not assume unlimited practical throughput: event queueing, concurrency, API rate limits, artifacts, and repository policy still apply. Keep private secrets away from untrusted pull-request code and never allow a public workflow to access production credentials.
+
+Official sources:
+- https://docs.github.com/en/actions/concepts/billing-and-usage
+- https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+- https://docs.github.com/en/actions/reference/limits
+
+### Private network
+
+Tailscale's current Personal plan is advertised as $0 for non-commercial personal use, up to six users, unlimited user devices, three ACL groups, and 50 tagged resources to start. It is a connectivity layer, not compute. Confirm that the actual project usage remains eligible as non-commercial personal use; a public project or commercial/organizational use may require a different plan. Do not assume all nodes can be tagged resources without checking the resource cap and account policy.
+
+Official source: https://tailscale.com/pricing
+
+### Object storage
+
+Cloudflare R2's current Standard free allowance is 10 GB-month storage, 1 million Class A operations, and 10 million Class B operations per month, with internet egress free. It is useful for small encrypted snapshots and task artifacts, but 10 GB-month is not a complete backup strategy for many full repository worktrees. Keep backups incremental, prune only after validating a newer restore point, and maintain a second independent copy if a genuinely free destination is available.
+
+Official source: https://developers.cloudflare.com/r2/pricing/
+
+## 5. Federation protocol and task lifecycle
+
+All compute nodes must implement the same small worker contract, regardless of provider:
+
+1. **Register:** node announces a unique node ID, supported capabilities, architecture, capacity, software version, and heartbeat endpoint.
+2. **Authenticate:** node receives a short-lived scoped credential. No long-lived GitHub or provider secret is embedded in a task message.
+3. **Lease:** node claims a task using a compare-and-set/transactional lease. Only one worker may own a task lease at a time.
+4. **Verify:** worker rechecks exact repository owner/name, repository authorization, installation identity, branch, commit, and requested capability.
+5. **Approval:** sensitive writes require an approval bound to exact action, repository, branch, environment, risk, actor, expiry, and payload digest. Approval is not transferable to a different action.
+6. **Execute:** task runs in a disposable worktree/container or separate OS user with least privilege, bounded CPU/RAM/disk/time, and controlled egress.
+7. **Checkpoint:** worker stores progress, log references, artifact checksums, and a recovery checkpoint without copying secrets into task metadata.
+8. **Complete:** worker writes result metadata and artifact references transactionally, then releases the lease.
+9. **Recover:** heartbeat/lease expiry marks a task as uncertain. Only idempotent tasks may be safely requeued automatically. Tasks with possible external side effects require reconciliation or human review.
+10. **Retire:** node drains active tasks, exports state, revokes its scoped credential, and unregisters.
+
+Suggested task states:
+`received`, `validated`, `awaiting_approval`, `approved`, `queued`, `leased`, `running`, `checkpointed`, `succeeded`, `failed`, `paused_quota`, `uncertain_side_effect`, `cancelled`.
+
+## 6. Scheduling and failover policy
+
+- Prefer capability-aware scheduling: ARM64 builds to ARM64 nodes; x64-only tools to x64; memory-heavy indexing to larger nodes; CI to GitHub runners.
+- Track each provider's quotas, expiry date, donor end date, region, architecture, disk persistence, network reachability, and terms in a provider registry.
+- Use weighted fair scheduling so one provider's free quota is not exhausted by a single job class.
+- Maintain per-provider circuit breakers. When a provider is unhealthy, stop assigning new tasks and preserve its last known status.
+- Use a primary/secondary app-facing server only if both instances can maintain separate state and promotion has a single-writer fence.
+- Do not replicate a live SQLite file by file-sync or object-storage sync. Use a supported database backup/snapshot operation and restore to a stopped target.
+- Never run duplicate write-capable workers for the same task. Fencing tokens and idempotency keys are required.
+- On total compute outage, queue tasks and show degraded mode; do not route to a paid compute provider.
+- On storage outage, pause state-changing tasks if durable checkpoints cannot be committed.
+- On model quota exhaustion, pause or route only to another pre-approved $0 endpoint; never use paid fallback.
+
+## 7. Security boundaries for federated nodes
+
+Federation increases attack surface. Every node is a separate trust boundary:
+- Separate control-plane credentials from worker credentials.
+- Use per-node, per-task, short-lived credentials with narrow repository permissions.
+- Do not share a global GitHub App private key with every worker. Prefer a broker that mints scoped installation tokens for the authorized repository and task.
+- Do not allow arbitrary workers to request credentials for arbitrary repositories.
+- Use repository allow/deny policy and verify organization installation authorization at dispatch and execution.
+- Treat public GitHub Actions runners as ephemeral CI only; never place production secrets in workflows triggered by untrusted forks or pull requests.
+- Keep untrusted repository code away from control-plane databases and long-lived secrets.
+- Require explicit human approval for pushes, PR writes, merges, releases, deployments, production mutations, secret changes, paid AI, and external MCP execution.
+- Audit all worker registrations, task leases, credential issuance, approvals, retries, and result publication.
+
+## 8. Critical limitation: federation is not active-active OpenCode clustering
+
+The official OpenCode server documentation describes standalone server processes, password authentication, pairing, and persistence directories. It does not document a native multi-node active-active session cluster or a shared replicated session database.
+
+Therefore the correct design is:
+- one app-facing OpenCode server per interactive session namespace;
+- additional OpenCode server processes as independent workers or task sandboxes;
+- external task coordination and result exchange;
+- explicit recovery/promotion for the app-facing server;
+- no claim that a Cloudflare Worker or a GitHub Actions runner can transparently host the full interactive server indefinitely.
+
+Official source: https://opencode.ai/docs/cli/web/
+
+## 9. Revised acceptance model: a federation must pass as a whole
+
+A provider may contribute one layer without being independently production-qualified. The system as a whole must pass:
+
+| Acceptance test | Required evidence |
+|---|---|
+| No-cost integrity | Every included service has no card/payment requirement for the chosen free tier or sponsorship, no overage, no automatic upgrade, no paid fallback |
+| Multi-provider resilience | At least two independent compute providers for worker capacity; loss of one does not corrupt task state |
+| Persistent app-facing server | Session/config/workspace persistence across restart; verified restore |
+| Stable Android access | Exact installed app version connects through authenticated TLS/WSS and reconnects after mobile network changes |
+| Task durability | Task state remains after worker restart; duplicate webhook and retry tests pass |
+| Single-writer safety | Fencing prevents two workers from executing the same write-capable task |
+| Backup recovery | Encrypted backup in at least two independent destinations where free quotas allow; clean restore drill passes |
+| Security | Scoped credentials, isolation, approval enforcement, egress policy, audit logs |
+| Quota resilience | Quota exhaustion pauses or reroutes only to another approved free service |
+| Provider exit | Export/restore without provider lock-in; donor cancellation runbook tested |
+| Availability transparency | Dashboard distinguishes gateway up, server ready, workers available, and inference available; no false single green "online" indicator |
+
+## 10. Revised conclusion after tenth pass
+
+The architecture direction is now **multi-provider federation**, not a search for a single free VPS. Cloudflare can supply a useful control plane and bounded event processing; GitHub public Actions can supply substantial ephemeral CI/build capacity; Tailscale Personal may supply private networking within non-commercial terms; R2 can hold bounded encrypted backup/artifacts; and multiple separately qualified sponsored/community VPS nodes can supply persistent OpenCode and worker compute.
+
+However, no complete provider set has yet been proven to satisfy every requirement. In particular, persistent interactive OpenCode hosting still needs at least one qualified always-on node, and genuine resilience requires a second independent compute provider plus tested recovery. The exact Android Play Store client still needs identity/version/protocol verification before a production connection design is finalized.
+
+**No single host is selected.** No infrastructure was provisioned, no provider account/payment method created, no DNS or secrets changed, no deployment or merge performed, and the existing Termux Bridge remains untouched as a fallback.
+
+## 11. Source register — tenth pass
+
+- Cloudflare Workers Free request, CPU, memory, Cron, and invocation limits: https://developers.cloudflare.com/workers/platform/limits/
+- Cloudflare Queues retention, message, retry, and consumer limits: https://developers.cloudflare.com/queues/platform/limits/
+- GitHub Actions billing and free public repository runners: https://docs.github.com/en/actions/concepts/billing-and-usage
+- GitHub-hosted public runner specifications: https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+- GitHub Actions workflow/job limits: https://docs.github.com/en/actions/reference/limits
+- Tailscale Personal plan users/devices/resources and non-commercial terms: https://tailscale.com/pricing
+- Cloudflare R2 Standard free allowance: https://developers.cloudflare.com/r2/pricing/
+- OpenCode official server, pairing, authentication, Docker, and persistence: https://opencode.ai/docs/cli/web/
