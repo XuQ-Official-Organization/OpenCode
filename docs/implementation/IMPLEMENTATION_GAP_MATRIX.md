@@ -30,7 +30,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
 | WS-13 | Backup & disaster recovery | PARTIAL | Backup core + retention policy (`planRetention`: newest verified never pruned) + local DR drill (backup -> verify -> restore into fresh dir -> working ledger with approval flow intact) all tested. Cross-provider restore NOT IMPLEMENTED. `restore_verified` set only after verify passes | G2/G3 |
 | WS-14 | Android integration | UNVERIFIED | AN-01…06 specified, NOT RUN; needs user's physical device + app build | User device |
 | WS-15 | CI/CD & release validation | PARTIAL | `.github/workflows/coordinator-tests.yml` added (tests only, no deploy). Bridge's 197-test suite pre-existing on its branch | — |
-| WS-16 | Documentation & operations | PARTIAL | 16 architecture docs (PR #5) + this blueprint set; runbooks pending implementation | WS-01…13 |
+| WS-16 | Documentation & operations | PARTIAL | 16 architecture docs (PR #5) + gap matrix/blueprint/onboarding + **`OPERATIONS_RUNBOOK.md`** (CLI, backup/DR drill, ingress/tunnel, Cloudflare staging sequence, incident response incl. `FAIL_CLOSED_NO_PROMOTE`, secret rotation procedure) | WS-01…13 live ops at G3+ |
 
 ## Existing code inventory (avoiding duplication)
 - `bridge/` (Termux Bridge, `feat/termux-one-time-bridge`): device enrollment,
@@ -40,7 +40,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **65 tests, 65 pass, 0 fail**
+`npm test` in `packages/remote-coordinator/`: **66 tests, 66 pass, 0 fail** (rehearsal runner excludes its own self-test from its suite step: 65 there)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -76,6 +76,6 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 - [x] Monitoring derivation (WS-12) — L2; live probers at G3
 - [x] Backup/DR local (WS-13) — L3-local drill; cross-provider at G3
 - [ ] Android integration (WS-14) — UNVERIFIED; needs user device + app build (AN-01)
-- [ ] CI remote-verified (WS-15) — workflow present, remote run UNVERIFIED
+- [ ] CI remote-verified (WS-15) — workflow present, remote run UNVERIFIED (no Actions-status tooling); local rehearsal runner `bin/staging-rehearsal.mjs` PASS (suite + CLI scenarios)
 - [ ] Security review — partial (redaction/auth tests); independent review pending
 - [ ] Staging verification / production approval / deployment / post-deploy — G3–G6, not authorized
