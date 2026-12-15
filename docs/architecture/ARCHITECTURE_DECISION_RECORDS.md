@@ -38,6 +38,7 @@
 - **Decision:** Exactly one promoted node owns the live DB; ownership moves only via ledger lease + fencing token + verified-snapshot restore onto the new node's own disks. Live file-sync replication is prohibited.
 - **Alternatives rejected:** Shared network filesystem; rsync/periodic copy of the live file; active-active OpenCode clustering (assumed capabilities were never verified — native clustering is not assumed anywhere in this design).
 - **Consequences:** Failover = restore+promote (minutes-to-an-hour class, measured at T14); integrity always preferred over speed.
+- **AMENDED by ADR-017 (finalization):** the ledger token alone does *not* fence a node's local SQLite writes. Ownership now requires layered fencing (guard/host/ingress/lineage) with a demonstrable-inability promotion precondition; otherwise `FAIL_CLOSED_NO_PROMOTE`. ADR-005's single-writer *goal* stands; its implied mechanism is superseded.
 
 ## ADR-006 Task ledger on Cloudflare D1 Free; other DBs are documented alternatives
 - **Context:** Ledger needs durable, fenced, low-write relational storage on a free tier that fails closed.
@@ -51,11 +52,12 @@
 - **Alternatives rejected:** GitHub repos/releases for private snapshots (wrong tool, retention/abuse risk); unencrypted object storage (credential/session exposure); single-destination backups (F11 bound too weak).
 - **Consequences:** Worst-case data loss is bounded by the last *externally held verified* snapshot; key custody = user's, tested by T13.
 
-## ADR-008 Ingress: OpenTunnel (self-hosted relay) primary; Cloudflare Tunnel conditional
+## ADR-008 Ingress: OpenTunnel primary (hosting form as amended below); Cloudflare Tunnel conditional
 - **Context:** Android app needs HTTPS/WSS to a node without exposing :4096; phone must run no relay/VPN component; route ≠ authentication.
 - **Decision:** Primary ingress OpenTunnel with self-hosted relay (`OPENTUNNEL_API`) for production; Cloudflare Tunnel acceptable only if on-device test T2 passes; pairing + Basic auth remain mandatory beneath either.
 - **Alternatives rejected:** Public :4096 with "strong password" (rejected outright); phone-side Tailscale/ZeroTier as the app path (makes the phone a network participant that must stay alive — violates scope); raw WireGuard to the app (mobile NAT/UX fragility).
 - **Consequences:** Ingress is provider-neutral by design; losing T2 for one option does not redesign the system, it switches the adapter.
+- **AMENDED (finalization):** correct upstream is **anomalyco/opentunnel** (MIT); `okwn/opentunnel` (previously cited) is 404/withdrawn. The *hosted* relay is vendor infrastructure (Fly.io + PlanetScale MySQL per upstream `docs/server.md`) with UNVERIFIED free terms; a *self-hosted* relay requires a qualified host + MySQL-compatible DB and is failure-correlated if co-located with the server node. ADR-015 governs the stable-endpoint design that wraps either hosting form; AN-02 gates reliance.
 
 ## ADR-009 Node mesh: Tailscale Personal or NetBird Free (choose one)
 - **Context:** Coordinator↔worker↔admin traffic needs a private, revocable mesh, separate from app ingress.
@@ -86,6 +88,29 @@
 - **Decision:** All work remains on an isolated documentation branch in an unmerged PR. Gates G0 (architecture approval) → G2 (external commitments) → G4 (production) each need explicit user approval. Merges, DNS, secrets, paid anything: separately approved, never implied.
 - **Consequences:** This set ends at "ready for review". The next action is the user's.
 
+## ADR-014 Selected server/pairing model: V2 `opencode serve` + shared-service pairing
+- **Context:** Finalization audit found ambiguity between generations (V1-era/phone-Termux framings vs current V2 client–server). Primary sources (official CLI/troubleshooting/API docs + source help fixtures, checked 2026-12-15) establish: shared background service owns sessions/config/permissions/tools; `opencode serve` starts "the v2 API and web server" (`--hostname/--port/--cors/--service/--stdio`); **pairing requires the shared service**; `opencode pair` issues one-time links (`--url`, `--remote` via OpenTunnel); DB at `~/.local/share/opencode/opencode.db`; Linux x86 needs SSE4.2/popcnt/AVX/AVX2 or the arm64 build.
+- **Decision:** Pin current V2 (`v2.5.1` checked; re-pin at build), loopback/private bind, injected stable `OPENCODE_PASSWORD`, pairing via `--url <stable-name>` or `--remote`. V1 behaviours are not assumed. Android compatibility is **UNVERIFIED** until AN-01 on the physical device.
+- **Alternatives rejected:** phone-hosted server (scope); phone VPN as app path; archived Android repos as target; assuming `/api/info` unauthenticated or a 5-minute pairing lifetime (both unverified — RT-04/AN-01 measure them).
+- **Consequences:** Compatibility Matrix is normative; experimental HttpApi surface (215 ops) is pin-and-smoke-tested per upgrade.
+
+## ADR-015 Stable endpoint with four separated continuities
+- **Context:** Earlier text conflated "repoint DNS/route" with session survival. A DNS/route change moves addressing only.
+- **Decision:** One stable DNS name (approval-gated) fronts swappable tunnel origins; endpoint, authentication, session, and task continuity are specified and tested separately (Doc 11, SE-01…07). Session continuity is bounded by snapshot lineage — post-snapshot writes on a fenced primary are quarantined, never promised continuous. No uninterrupted-connection promise during failover.
+- **Consequences:** Cutover order is fencing-proof → epoch claim → ingress switch → revocation; pairing survival across restore is an AN-03 verdict, not an assumption.
+
+## ADR-016 NO QUALIFIED COMPUTE PROVIDER AVAILABLE (formal verdict)
+- **Context:** Finalization requalification across hyperscalers, PaaS, edge, CI, sponsored/community, university/nonprofit programmes, and donated/owned hardware (Qualification Matrix).
+- **Decision:** Record the blocker verbatim: **NO QUALIFIED COMPUTE PROVIDER AVAILABLE** under strict no-card permanent-free rules as of 2026-12-15. Compute remains an externally-supplied CONDITIONALLY QUALIFIED dependency (sponsored/community/owned) gated at G2/G3.
+- **Alternatives rejected:** quiet downgrade to trial/sleeping/card-gated hosts (violates ADR-001 and honesty rules); treating configured-but-unqualified services as a pool.
+- **Consequences:** Deployment stays blocked until paperwork-level qualification exists; any user rule change requires a superseding ADR + Z-suite re-run.
+
+## ADR-017 Layered fencing supersedes token-only fencing (amends ADR-005)
+- **Context:** Audit showed the previous promotion protocol could split-brain: a ledger token cannot stop a partitioned node's local SQLite writes.
+- **Decision:** Adopt Fencing Specification layers L1–L5. Promotion requires demonstrable inability (guard-attested stop or host termination + ingress revocation + epoch CAS); otherwise `FAIL_CLOSED_NO_PROMOTE`. Node-local fencing guard (epoch-validating gate before the loopback daemon) is a required node component; fault-injection suite FZ-01…08 gates any promotion automation.
+- **Alternatives rejected:** token-only fencing (unsafe, as shown); shared-filesystem SQLite (unsupported); active-active anything.
+- **Consequences:** Some sponsored hosts without termination control may make promotion *unavailable* (safe outage + human path) — accepted explicitly over split-brain risk.
+
 ---
 
 ## Decision index
@@ -105,5 +130,9 @@
 | 011 | Central App key; per-task short-lived tokens |
 | 012 | Model E hybrid; best-effort honesty |
 | 013 | Docs-only until G0/G2/G4 approvals |
+| 014 | V2 `serve` + shared-service pairing; Android UNVERIFIED pending AN-01 |
+| 015 | Stable endpoint; four continuities separated |
+| 016 | NO QUALIFIED COMPUTE PROVIDER AVAILABLE (formal blocker) |
+| 017 | Layered fencing supersedes token-only fencing (amends 005) |
 
 *Implementation and deployment have NOT started.*
