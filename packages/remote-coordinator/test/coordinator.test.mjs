@@ -116,6 +116,14 @@ test("scheduler degrades closed when nothing qualifies", () => {
   const r = evaluatePlacement({ kind: "worker" }, [cap({ id: "n1", quotaState: "UNAVAILABLE" })]);
   assert.deepEqual(r.selected, []);
   assert.equal(r.degraded, true);
+  // Malformed inputs fail closed: id-less records are never selected (no
+  // undefined-id placements), and a non-array provider list reads as none.
+  const noId = evaluatePlacement({ kind: "worker" }, [cap({ id: undefined }), cap({ id: "" })]);
+  assert.deepEqual(noId.selected, []);
+  assert.equal(noId.degraded, true);
+  assert.ok(noId.rejections.every((x) => x.reasons.includes("provider id missing")));
+  assert.deepEqual(evaluatePlacement({ kind: "worker" }, "not-an-array").selected, []);
+  assert.equal(evaluatePlacement({ kind: "worker" }, null).degraded, true);
 });
 
 test("migration: server never scheduler-migrated; no checkpoint => pause", () => {
@@ -123,6 +131,11 @@ test("migration: server never scheduler-migrated; no checkpoint => pause", () =>
   assert.equal(migrationPlan({ kind: "worker" }, { selected: ["n1"] }).action, "PAUSE");
   assert.equal(migrationPlan({ kind: "worker", checkpointRef: "cp1" }, { selected: ["n1"] }).action, "REASSIGN");
   assert.equal(migrationPlan({ kind: "worker", checkpointRef: "cp1" }, { selected: [] }).action, "PAUSE");
+  // Malformed workload/placement never throws and never REASSIGNs.
+  assert.equal(migrationPlan(null, { selected: ["n1"] }).action, "PAUSE");
+  assert.equal(migrationPlan({ kind: "bogus", checkpointRef: "cp1" }, { selected: ["n1"] }).action, "PAUSE");
+  assert.equal(migrationPlan({ kind: "worker", checkpointRef: "cp1" }, null).action, "PAUSE");
+  assert.equal(migrationPlan({ kind: "worker", checkpointRef: "cp1" }, { selected: "n1" }).action, "PAUSE");
 });
 
 // ---------- fencing (WS-07) ----------

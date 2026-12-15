@@ -29,13 +29,17 @@ export function evaluatePlacement(workload, providers) {
   const needsDaemon = workload.kind === "server" || workload.kind === "worker";
   const selected = [];
   const rejections = [];
+  // Malformed provider lists fail closed as "no providers" (degraded), never
+  // an iterable-string walk or a TypeError escaping into dispatch.
+  const providerList = Array.isArray(providers) ? providers : [];
 
-  for (const p of providers ?? []) {
+  for (const p of providerList) {
     if (!p || typeof p !== "object") {
       rejections.push({ id: p?.id ?? null, reasons: ["provider record missing"] });
       continue;
     }
     const reasons = [];
+    if (typeof p.id !== "string" || p.id.length === 0) reasons.push("provider id missing");
     if (!FREE_CLASSES.has(p.freeClass)) reasons.push("cost-policy: unknown free class");
     else if (STRICT_FORBIDDEN_CLASSES.has(p.freeClass)) reasons.push("cost-policy: forbidden free class");
     if (p.workloadClasses !== undefined) {
@@ -66,7 +70,7 @@ export function evaluatePlacement(workload, providers) {
   // activeTasks load sorts ascending; unknown load sorts last (never ahead
   // of a measured-idle provider). Stable when loads are equal/absent.
   const loadOf = (id) => {
-    const p = (providers ?? []).find((x) => x?.id === id);
+    const p = providerList.find((x) => x?.id === id);
     return Number.isFinite(p?.activeTasks) && p.activeTasks >= 0 ? p.activeTasks : Number.POSITIVE_INFINITY;
   };
   selected.sort((a, b) => loadOf(a) - loadOf(b));
@@ -79,13 +83,19 @@ export function evaluatePlacement(workload, providers) {
  * through the fencing specification. Task work may move only with a checkpoint.
  */
 export function migrationPlan(workload, placement) {
-  if (workload.kind === "server") {
+  if (workload?.kind === "server") {
     return { action: "PAUSE_AND_ALERT", reason: "writer relocation requires fencing protocol, not scheduler migration" };
+  }
+  // Malformed workload/placement can never REASSIGN (or throw into dispatch):
+  // unknown kinds pause, and only an array-shaped placement with a real
+  // destination plus a checkpoint may reassign.
+  if (!WORKLOAD_KINDS.has(workload?.kind)) {
+    return { action: "PAUSE", reason: "unknown workload kind; unsafe to migrate" };
   }
   if (!workload.checkpointRef) {
     return { action: "PAUSE", reason: "no checkpoint available; unsafe to migrate" };
   }
-  if (placement.selected.length === 0) {
+  if (!Array.isArray(placement?.selected) || placement.selected.length === 0) {
     return { action: "PAUSE", reason: "no eligible destination" };
   }
   return { action: "REASSIGN", destination: placement.selected[0] };
