@@ -14,3 +14,6 @@ export { validateEndpointConfig, routesIndependent } from "./ingress.mjs";
 export { createIngressServer } from "./ingress-server.mjs";
 export { createD1Adapter, D1AdapterError } from "./adapters/cloudflare-d1.mjs";
 export { createR2Adapter, signR2Request, R2AdapterError } from "./adapters/cloudflare-r2.mjs";
+export { D1Ledger } from "./adapters/d1-ledger.mjs";
+export { SCHEMA_STATEMENTS } from "./ledger.mjs";
+export { evaluateNodeQualification, canServeRole, planNodeDrain, NODE_ROLES } from "./compute.mjs";
