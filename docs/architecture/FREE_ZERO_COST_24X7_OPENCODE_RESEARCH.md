@@ -2,7 +2,7 @@
 
 **Research date:** 2026-12-15  
 **Repository:** `XuQ-Official-Organization/OpenCode`  
-**Status:** Research baseline; no infrastructure provisioned, no paid service enabled, no existing Termux data changed.  
+**Status:** Research + design complete through **Pass 24** (2026-12-15); no infrastructure provisioned, no paid service enabled, no existing Termux data changed, nothing deployed. See Passes 15-24 completion section and Pass 24 verdict at end of document.  
 **Decision standard:** $0 recurring spend, no paid AI/API, persistent OpenCode server, Android remote access, GitHub personal + organization support, explicit human approval for sensitive actions.
 
 > **Executive conclusion:** A best-effort $0 architecture is feasible to prototype, but no combination of third-party free tiers can honestly guarantee uninterrupted 24/7 availability, unlimited compute, unlimited model inference, and permanent quota-free service. OCI Always Free Ampere A1 is a technically capable comparison candidate, but it is **not eligible for the user's strict no-card requirement** because signup requires a payment instrument and free capacity is subject to idle reclamation and regional availability. It must not be presented as the selected or recommended strict-$0 host. Cloudflare/GitHub free services can complement a persistent host for edge access, events, scheduling, and metadata, but cannot replace the long-running OpenCode process. No provider is currently qualified. If strict uninterrupted 24/7 is non-negotiable, the zero-cost requirement and the availability requirement conflict.
@@ -2518,3 +2518,403 @@ Only after the permanent OpenCode App + remote OpenCode Server service is operat
 The order is mandatory: **permanent OpenCode server service → Android App connection and persistence verification → security/reliability acceptance → then Fable 5.2/Astra 6.3 capability work.** Do not downgrade this goal to an MVP or frontend-only result. Do not activate paid services, attach payment methods, enable paid AI, deploy production infrastructure, change secrets, or modify the existing Bridge without the user's explicit approval.
 
 This decision supersedes any earlier wording that could imply model/capability benchmarking should proceed before the permanent OpenCode service is finished.
+
+---
+
+# Passes 15–24 — Completion research (2026-12-15)
+
+> Status discipline for everything below: **Research completed / Design completed only.**
+> No code implemented, no tests passed, no staging verified, no production approved/deployed.
+> No accounts created, no applications submitted, no payment methods attached, no DNS/secrets
+> changed, no Termux Bridge files modified. Defaults applied (user did not override):
+> strict no-card is absolute; sponsorship applications are NOT submitted in this phase;
+> a minimal custom coordinator is preferred over adopting an autonomous orchestrator.
+
+## Pass 15 — Official OpenCode Server & Android compatibility (primary sources re-verified)
+
+**Research date:** 2026-12-15. **Exact release checked:** `v2.5.1` (published 2026-12-09, immutable)
+via the GitHub Releases API — assets include `opencode-linux-arm64.tar.gz`, linux-x64/musl,
+darwin and windows builds, and `SHA256SUMS`. Source: https://api.github.com/repos/anomalyco/opencode/releases/latest
+
+Verified official behaviour (https://opencode.ai/docs/cli/web):
+
+- `opencode serve` runs the same server in the foreground (hostname/port), designed for
+  systemd/Docker/a supervisor on a shared, always-on, or remote host. Clients connect with
+  `opencode --server <url>`. Standalone `serve` reads `OPENCODE_PASSWORD`; otherwise it
+  **generates a new password on every start** — a stable secret is mandatory for a permanent service.
+- Authentication for other HTTP clients is **Basic auth, username always `opencode`**,
+  password is the only variable. Readiness probe (documented): authenticated `GET /api/info`.
+- Docker: official image `ghcr.io/anomalyco/opencode:<version>` (pin exact version, never
+  `:latest`); entrypoint is `opencode`, pass `serve --hostname 0.0.0.0 --port 4096`;
+  **must** persistently mount `/root/.local/share/opencode` (session database — lost with the
+  container otherwise) and `/root/.config/opencode` (global config), plus a workspace mount.
+- Pairing: `opencode pair` links work **once and expire after 5 minutes**; scanning the QR code
+  from the OpenCode app or pasting the link into the app's server-address field connects the
+  app the same way. Paired sessions stay signed in until the server password changes
+  (browser cookies expire after 400 days — do not treat the browser path as the app path).
+- Remote pairing: `opencode pair --remote` uses **OpenTunnel**; traffic is end-to-end encrypted
+  and requires the server password; first enablement prompts (or `--yes`). The public relay is
+  `opentunnel.xyz`; a **self-hosted relay** is officially supported via `OPENTUNNEL_API`
+  (both `opencode service set env` and the pairing shell must set it). A device keeps one tunnel
+  on the relay that created it — moving relays requires deleting the old tunnel first.
+- Server API (https://opencode.ai/docs/build/api): experimental HttpApi surface, **215 operations /
+  617 schemas** (OpenAPI 3.1.0). Relevant groups for this design: Server (`/api/info`, `/api/pair`,
+  `/auth/connect/{code}`), Session (create/list/get/prompt/interrupt/export/import/fork/revert),
+  Project, Worktree, VCS, Permission (pending requests + replies — the approval surface),
+  MCP, Credential, Config, Event (`GET /api/event`), PTY. **Experimental routes may change
+  between minor versions** — pin the server version and treat `/api/*` as version-coupled to the app.
+
+OpenTunnel primary facts (https://github.com/anomalyco/opentunnel, MIT):
+
+- "Blind TLS tunnel": each client gets a unique `<id>.opentunnel.xyz` hostname and **terminates
+  TLS locally, so the server never holds the certificate private key or sees HTTP plaintext**.
+- A route URL is **not authentication** ("anyone you share it with can reach the service") —
+  OpenCode password/Basic auth remains the authentication layer; never share route URLs as credentials.
+- Self-hosting is documented (`OPENTUNNEL_API`, `docs/server.md`); the hosted relay runs on
+  Fly.io + PlanetScale MySQL (upstream's infra, not ours — no cost/qualification claim transfers).
+
+**Android compatibility decision (no on-device test performed — none is claimed):**
+
+1. The documented, supported app-connection path is **pairing** (QR/link), locally or
+   `--remote` via OpenTunnel. The app's server-address field accepts a pairing link.
+2. A generic HTTPS/WSS endpoint (e.g. Cloudflare Tunnel + Access) in front of `opencode serve`
+   is **plausible but UNVERIFIED** for the Android app: pairing-code redemption
+   (`POST /api/pair` → `GET /auth/connect/{code}`), cookie behaviour, WebSocket event stream,
+   CORS origins (`opencode service set cors …`), and TLS verification by the app must be tested
+   against the **exact installed app version** before selection. Do not claim compatibility from docs alone.
+3. Therefore the design has two ingress candidates, in order:
+   (a) **OpenTunnel pairing (official path)** — public relay first for staging only;
+       self-hosted relay (on the qualified compute node or a second node) for production,
+       since it preserves the documented app flow and keeps TLS termination on our host;
+   (b) **Cloudflare Tunnel + Access** — only if the on-device test matrix (Pass 24) passes.
+4. The Android app is the client. Nothing in upstream docs makes the phone a server, gateway,
+   relay, or worker. Remote tasks/sessions must continue with the phone off — this is a
+   server-side property (foreground `serve` under a supervisor), verified in staging, not on the phone.
+
+Outstanding (needs the device, staging phase only): exact app package/version, pairing with a
+self-hosted relay, reconnection after app suspension/network change, session-list recovery,
+push/device registration routes (`/api/experimental/push/*`) behaviour.
+
+Sources: https://opencode.ai/docs/cli/web · https://opencode.ai/docs/build/api ·
+https://api.github.com/repos/anomalyco/opencode/releases/latest · https://github.com/anomalyco/opencode/opentunnel (repo: anomalyco/opentunnel)
+
+## Pass 16 — Compute provider requalification (21-field template, strict $0)
+
+Method: a candidate is **Qualified** only if *every* field is verified from official terms:
+(1) name/URL, (2) arch, (3) CPU, (4) RAM, (5) storage, (6) persistent volume, (7) bandwidth,
+(8) public IP/NAT, (9) region, (10) idle suspension, (11) reclamation, (12) runtime limits,
+(13) max process lifetime, (14) no-card, (15) billing-account requirement, (16) overage/auto-billing
+risk, (17) private-workload terms, (18) backup/restore, (19) security, (20) renewal/termination,
+(21) OpenCode-Server suitability. Categories: A permanently free · B free-with-quota ·
+C sponsorship/grant w/ renewal · D trial/promo · E free-only-with-payment-method ·
+F community-donated no-SLA · G paid. **Any unverifiable field ⇒ not Qualified.**
+
+| Candidate | Verified facts (official, this pass unless noted Passes 1–14) | Category | Decision |
+|---|---|---|---|
+| OCI Always Free A1 (Arm) | 1,500 OCPU-h + 9,000 GB-h/mo (=2 OCPU/12 GB total), 200 GB block volume total, home-region only, 10 TB/mo outbound; **idle reclamation**: 7-day p95 CPU<20% AND network<20% AND (A1) memory<20%; "out of host capacity" is a documented common error, and Oracle suggests upgrading to PAYG — expressly forbidden here. Source: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm | B/E (Passes 1–2 recorded card/phone verification at signup; **not re-verified this pass** — no account created) | **Rejected for strict-$0 primary.** Conditional *experimental comparator only* if the user later explicitly approves a payment instrument. Never artificial-load against idle reclamation. |
+| Fondation Simafri VPS for Open Source | Homepage fetched 2026-12-15 (https://www.simafri.com/fr/) shows managed paid VPS/products and open-source projects hosted "on our VPS"; **no free-grant terms, quotas, no-card, or renewal conditions found on the fetched page** | C (claimed) / unverified | **Conditional — unqualified.** Requires a written application/terms (not submitted). Do not present as free hosting until official grant terms are on record. |
+| is*hosting "Hosting for Good", BlueServers Social, Enzonic, VPSDime, FOSSVPS, Dataforest, Vultr OSS credits | Per Passes 7–13: sponsorship/credit/community programmes, variously org-only, deadline-passed, credit-based, or no-SLA. None re-verified to the 21-field standard this pass; none applied to. | C/D/F | **Conditional/Experimental — all unqualified.** Each needs primary terms + a live allocation test (staging phase, with approval) before any Qualified label. |
+| VPSFree.io | Pass 11: no-card real, but unsuitable persistent OpenCode node (constraints) | F | **Rejected as primary** (per Pass 11 evidence). |
+| Render Free / Koyeb Free / Fly.io credit | Passes 1–2: spin-down/scale-to-zero/ephemeral FS; Fly = $5 credit ≠ permanent free | D/G | **Rejected** as persistent server. |
+| GCP e2-micro free VM | Pass 2: billing account required, 1 GB RAM-class, 1 GB/mo egress, 3 US regions | E | **Rejected** for strict $0 (billing account + overage risk). |
+| Cloudflare Workers / GitHub Actions | Not VMs; bounded runtime (Workers 10 ms CPU/invocation class limits; Actions 6 h job cap). See Pass 24 role table. | B | **Qualified only for their edge/CI roles — never the OpenCode daemon.** |
+| University/research & foundation grants (e.g. NLnet-type) | Pass 9: funding routes, not hosting | C | **Experimental** — grant ≠ always-on server; multi-month cycles; renewal risk. |
+
+**Pass 16 conclusion:** After re-checking the strongest candidates, **zero persistent-compute
+providers meet all 21 fields under strict no-card/no-overage rules**. This is not a research
+failure to hide — it is the central feasibility finding carried into Pass 24. The federation
+design (Pass 21) therefore treats "a qualified always-on node" as an *external dependency to be
+obtained later* (sponsorship grant, or user-approved change to the no-card rule), and designs
+everything else so it can attach to that node without redesign.
+
+Sources: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm · https://www.simafri.com/fr/ · (Passes 1–14 source registers for Render/Koyeb/Fly/GCP/sponsors)
+
+## Pass 17 — Networking & secure remote access (verified this pass)
+
+Requirement recap: phone = client only (never gateway/relay/always-on node); no publicly exposed
+unauthenticated OpenCode port; server-to-server worker connectivity; WebSocket-capable; TLS.
+
+| Option | Verified free terms (official pricing pages fetched 2026-12-15) | Fit / decision |
+|---|---|---|
+| **OpenTunnel (official OpenCode path)** | MIT, blind TLS tunnel, local TLS termination (relay never sees plaintext/holds key), self-hostable via `OPENTUNNEL_API`; route URL ≠ authentication. https://github.com/anomalyco/opentunnel | **Primary ingress candidate** because it is the documented app-pairing path. Staging may use `opentunnel.xyz`; production should self-host the relay (needs a qualified node — see Pass 16) or accept the public relay as an availability/privacy dependency, recorded as a risk. OpenCode password still required. |
+| **Cloudflare Tunnel** | Outbound-only `cloudflared` connections; origin needs no public IP; traffic routed via Cloudflare network. https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/ | **Conditional fallback.** Excellent origin hardening, but Android-app pairing/cookie/WS compatibility through it is UNVERIFIED (Pass 15). Adopt only after the Pass 24 on-device matrix passes. No-card/plan limits to be re-checked at provisioning (not asserted here). |
+| **Tailscale Personal** | $0 "free forever" for individuals: up to 6 users, unlimited user devices, 3 ACL groups, 50 tagged resources to start; extra tagged resources $1/mo each (paid add-on — must never be enabled). https://tailscale.com/pricing | **Conditional (worker-to-worker + admin access).** Strong for private mesh between coordinator/workers and for phone-as-client *reachability*, but does not by itself give the Android app an HTTPS pairing endpoint. Eligibility caveat: Personal is for personal (non-commercial) use — confirm the project qualifies; an organisation/public project may not. No-card status not asserted (pricing page advertises free signup). |
+| **NetBird Free** | €0: up to 5 users, 100 machines; P2P + encryption, access controls, private DNS, network routes, NetBird SSH. https://netbird.io/pricing | **Conditional fallback** to Tailscale (100-machine ceiling is ample here). Same caveat: mesh ≠ app pairing endpoint. |
+| **ZeroTier Personal** | Free: 10 devices, 1 network, 1 admin, "personal, non-commercial use"; additional devices paid on higher tiers. https://www.zerotier.com/pricing/ | **Experimental.** 10-device ceiling is workable but tight for phone+server+workers+laptops; keep as tertiary fallback only. |
+| **Headscale** | Self-hosted open-source Tailscale control server; broad feature parity listed (MagicDNS, ACLs/grants, routes, DERP, OIDC registration, Android connect docs); Funnel/Serve/flow-logs still tracked as issues. https://headscale.net/stable/about/features/ | **Experimental.** Removes the SaaS control plane but **requires its own always-on host** — the very resource Pass 16 could not qualify. Revisit only after a node exists; then it can run *on* that node. |
+| **WireGuard (bare)** | Protocol, no control plane/device management/ACL tooling of its own. | **Rejected as sole layer** (key distribution/rotation burden); acceptable as the transport under Tailscale/NetBird/Headscale. |
+
+**Pass 17 design:** app ingress = OpenTunnel (official) [Cloudflare Tunnel only if on-device-verified];
+worker/coordinator mesh = Tailscale Personal *or* NetBird Free (whichever passes eligibility +
+Android-client reachability tests); every layer still requires OpenCode Basic auth + broker-issued
+task credentials. Port 4096 is never published; `serve` binds loopback/private interface behind the tunnel.
+
+## Pass 18 — Database, storage, backups & disaster recovery (verified this pass)
+
+Separation enforced: (1) live OpenCode DB (on-node, per-instance SQLite — never shared),
+(2) task ledger (external), (3) session storage (inside the OpenCode data dir),
+(4) workspaces/worktrees (on-node), (5) backup archives (encrypted, off-node), (6) temp artifacts (expiring).
+
+| Store | Verified terms | Role / decision |
+|---|---|---|
+| Cloudflare D1 (Free) | 5M rows read/day, 100K rows written/day, 5 GB total storage, 10 DBs; **on limit exceedance queries simply fail** (no silent billing on Free); no egress charges; "will always include the ability to prototype…for free". https://developers.cloudflare.com/d1/platform/pricing/ (modified 2026-10-30) | **Qualified for the task ledger** (metadata only: leases, approvals, audit refs). Daily fail-closed behaviour is acceptable *iff* the coordinator treats D1 errors as "pause writes, queue locally, alert" — never as licence to upgrade. |
+| Cloudflare R2 (Free, per Passes 1–2/10) | 10 GB-month Standard, 1M Class-A + 10M Class-B ops/mo, free egress; overage bills *if billing enabled* — keep billing disabled/absent and monitor. https://developers.cloudflare.com/r2/pricing/ | **Qualified (bounded) for encrypted backups/artifacts**, within the 10 GB-month ceiling; prune only after a newer restore is verified in the *other* destination. |
+| Backblaze B2 | **First 10 GB always free**; thereafter $6.95/TB/mo pay-as-you-go; egress free to 3× average stored, then $0.01/GB; payment by **credit card or invoice**. https://www.backblaze.com/cloud-storage/pricing | **Conditional/Experimental 2nd backup destination — within 10 GB only.** Counting on B2 beyond 10 GB violates strict $0 (Category E/G once a card is required for paid usage). Enforce a hard 10 GB client-side cap + alert at 80%; fail closed, never auto-pay. |
+| Stored (Pass 13 candidate) | Pass 13: 5 GB no-card S3-compatible candidate, not production-qualified | **Experimental** until its official terms are re-fetched to the Pass 16 standard and a restore drill passes. |
+| GitHub Actions artifacts | Pass 14: retention-bounded (default 90 d), transport only | **Rejected as backup**; allowed for CI evidence/handoff bundles only. |
+| Termux local copy | Existing device storage (user-held key) | **Qualified as the third copy** during migration; phone-as-storage is fine — phone is forbidden only as *server/worker*. |
+
+Backup protocol (design): stop-writes snapshot → archive data dir + config + workspace metadata +
+ledger export → **client-side encryption with a user-held key** → SHA-256 manifest → upload to
+R2 *and* (≤10 GB cap) B2 or local → restore drill to a clean volume → only then prune older gens.
+**A backup that has never been restored is unverified** — restore success is the completion evidence.
+
+## Pass 19 — AI inference (infrastructure only; nothing activated or benchmarked)
+
+Re-verified this pass — Cloudflare Workers AI: **10,000 Neurons/day free on Workers Free; limits
+reset 00:00 UTC; exceeding any limit fails the operation with an error** (no silent paid continuation
+on Free); named models (Kimi K2.6/K2.7-code, GLM-5.2/5.3/5.3-flash, DeepSeek V4 variants, Inkling-2-small, …)
+**require a paid billing method or prepaid AI Gateway credits and are excluded**; above-free usage on
+Paid is $0.011/1,000 Neurons — forbidden here. https://developers.cloudflare.com/workers-ai/platform/pricing/ (modified 2026-12-14)
+
+Carried forward from Passes 13–14 (dated, to be re-fetched before any activation):
+GroqCloud Free = conditional, low quotas, privacy-review per data class · Gemini API Free =
+public/synthetic data only (unpaid-tier improvement/human-review terms) · OpenRouter free variants =
+optional low-volume (50 RPD/20 RPM class limits) · Cerebras = **excluded** (card + expiring promo credit) ·
+Hugging Face Inference Providers = **excluded** (no free-plan credits) · GitHub Models = **retired** (2026-07-30).
+
+Routing policy (unchanged, now normative): explicit allowlist of model IDs verified $0 for the
+account *this month*; hard app-side ceilings below provider limits; **no paid fallback, no auto-top-up,
+no upgrade**; quota exhaustion ⇒ `FREE_QUOTA_EXHAUSTED`, tasks pause; data-class gate
+(PUBLIC/SYNTHETIC may use conditional tiers; INTERNAL/CONFIDENTIAL/SECRET never leave approved
+private endpoints). No private repo code, secrets, or prompts to unapproved providers. Phase B
+benchmarking remains blocked until Phase A is staging-verified.
+
+## Pass 20 — Public repository/tool discovery (reuse decision)
+
+Carried from Passes 1–2/C-series (re-audit checklist normative; licenses/activity to be re-fetched
+to commit-pinned evidence before any adoption — this pass does not re-claim live status):
+
+| Project | License | Reuse decision |
+|---|---|---|
+| open-mercato/cezar | MIT | **Selective reference / isolated pilot only, after the OpenCode server pilot.** Queue + worktree + workflow patterns are relevant; its autonomous mode must be provably disabled and approval nodes verified unbypassable (API/workflow/config paths) before any write-capable use. Its "uses your CLI login" property confers no free inference and no server-terms compliance. |
+| jonwiggins/optio | MIT | Second-choice orchestration reference (schedules/triggers/persistent agents). Do not run alongside Cezar. |
+| wemux-ai/wemux | Apache-2.0 (community) | Architecture reference for control-plane/worker separation; footprint (Postgres/object store) too heavy for first pilot; hosted commercial parts excluded. |
+| the-niresh/agent-deck | check before use | Vibe-Kanban-successor candidate for task-board UX only; fork maintenance/security must be evidenced. |
+| BloopAI/vibe-kanban | — | **Rejected** (upstream sunset, Pass 2). |
+| different-ai/openwork | MIT core / EE licence for control plane | **Rejected for strict-$0 control-plane use** without licence review; not a replacement for the official Android app. |
+| icco/opencode-server | none identified | **Reference only — copy no code** until a licence is confirmed. |
+| arach/awesome-agent-clients | directory | Discovery index only; every entry independently vetted. |
+
+Reuse rules (normative): pin commit + licence file; audit dependency tree and network exposure;
+no unlicensed code; no autonomous-execution defaults; keep official OpenCode Server as the runtime
+core (never replace it with a third-party server); prefer deleting features over adding dependencies.
+Default build decision: **minimal custom coordinator** (ledger + lease + broker + worktree isolation),
+borrowing Cezar/Wemux *patterns*, not their runtimes, unless a staging pilot proves otherwise.
+
+## Pass 21 — Federated compute architecture (normative design)
+
+**Core constraint (re-stated with Pass 15 evidence):** upstream documents standalone `serve`
+processes with local data directories; there is **no native active-active clustering and no
+shared/replicated session database**. One live SQLite session DB must never be mounted
+read-write by two servers. File-sync replication of the DB is forbidden; recovery = supported
+snapshot/backup → restore onto a stopped target → single-writer promotion with a fencing token.
+
+```
+Android OpenCode App ──pairing/TLS──▶ OpenTunnel relay (official path)
+                                        │  (or Cloudflare Tunnel, only if on-device-verified)
+                              App-facing OpenCode Server (ONE active writer)
+                                own data/config/workspace dirs · pinned v2.5.1-class release
+                                        │
+        ┌───────────────────────────────┼───────────────────────────────┐
+        │  Cloudflare Worker coordinator (edge, bounded): webhook verify,│
+        │  auth checks, routing · D1 ledger · Queues = transport only    │
+        └───────────────┬───────────────┬───────────────┬───────────────┘
+              Worker A (sponsored/     Worker B (independent     GitHub Actions
+              community node,           node, own dirs)           public-repo CI only
+              isolated worktree)        isolated worktree         (ephemeral, no secrets)
+                        └──── results/artifacts/checkpoints ────┘
+        Credential broker (Worker service-binding, Pass 22) · UptimeRobot Free monitors (Pass 23)
+        Encrypted backups → R2 + B2(≤10 GB cap) + local Termux copy · Free-only inference allowlist
+```
+
+Worker contract (every node, regardless of provider): register (node ID, arch, capacity, version,
+capabilities) → authenticate with revocable per-node credential → claim task via compare-and-set
+lease with **fencing token** (monotonically increasing; stale-token writes rejected) → re-verify
+repo owner/name, installation, branch, commit SHA, capability, approval → execute in disposable
+worktree/container or separate OS user with CPU/RAM/disk/time bounds and controlled egress →
+checkpoint (progress, log refs, artifact SHA-256, session ref) → commit result transactionally →
+release lease. Heartbeat required; lease expiry ⇒ task `uncertain_side_effect` unless the operation
+is provably idempotent, in which case bounded requeue is allowed. Dead-letter after max attempts;
+manual replay only.
+
+Task ledger schema (D1; metadata only — never repo files, session DB, or secrets):
+`task_id (PK) · idempotency_key (UNIQUE) · repo_owner · repo_name · installation_id · branch ·
+commit_sha · operation · data_class · approval_ref · approval_actor · approval_expiry ·
+worker_node_id · lease_token · lease_expires_at · fencing_token · checkpoint_ref · session_ref ·
+status · result_ref · artifact_sha256 · created_at · updated_at` + append-only `audit_log`
+(actor, action, target, timestamps, outcome, evidence ref; token *metadata* only, never values).
+States: `received → validated → awaiting_approval → approved → queued → leased → running →
+checkpointed → succeeded | failed | paused_quota | uncertain_side_effect | cancelled`.
+
+Scheduling: capability-aware (ARM64→ARM64, large-RAM→indexing, CI→Actions), quota-aware
+(per-provider/config ceilings + circuit breakers), region-aware; on total compute outage tasks
+stay queued in `received/queued` and status reports degraded — **never** paid fallback.
+App-facing server failover: restore latest verified backup to a standby node, increment fencing
+epoch, promote exactly one writer, re-pair if the password/relay changed (documented runbook).
+
+No native multi-server OpenCode exists ⇒ this coordinator is *our* orchestration layer, kept
+deliberately small (ledger + lease + broker), with the official Permission API
+(`/api/session/{id}/permission`, reply routes) as the in-server human-approval surface.
+
+## Pass 22 — GitHub integration, credential federation & zero-trust security model
+
+Identity model: GitHub App(s) installed per owner (personal + organisations); **dynamic**
+installation/repository discovery (no hardcoded repository ID anywhere); per-task authorisation
+re-validated at dispatch *and* at execution (owner, full name, installation, branch, commit).
+
+Broker flow (Pass 14, made normative; sources: Cloudflare service bindings + GitHub App token docs):
+
+1. Worker authenticates (per-node revocable credential) over the private mesh — never via public ingress.
+2. Coordinator validates live lease + approval (action/target/env/risk/actor/expiry/payload-digest bound;
+   non-transferable; no self-approval where Owner approval is required).
+3. Broker (GitHub App private key lives **only** here, in a scoped secret store) mints a
+   **≤1-hour installation token restricted to the exact repository + minimum permissions**
+   (read-only unless the approved operation needs a write scope).
+4. Token delivered only to the leased worker over its authenticated channel, held in memory where
+   possible; broker logs issuance metadata only (task/node/installation/repo/permissions/expiry/actor/approval-ref).
+5. Expired/revoked/lease-ended ⇒ token dead; renewal requires a *fresh* lease+approval check.
+   Workers never receive the App private key, other repos' tokens, or provider master keys.
+
+GitHub Actions OIDC (short-lived CI identity): trust policy pins repository, owner, ref/branch,
+workflow, and environment claims; `id-token: write` alone grants nothing; untrusted fork/PR jobs
+receive **no** cloud OIDC credentials and no privileged secrets; Actions is ephemeral CI/test
+capacity, never the persistent server and never a backup store (Pass 18).
+
+Zero-trust controls (all mandatory, centrally enforced — not UI-only):
+authentication (OpenCode Basic + pairing; per-node credentials; broker tokens) · authorisation
+(RBAC: owner/approver/operator/worker/service; least privilege) · network isolation (private mesh,
+no public 4096, egress allowlist) · sandboxing (per-task worktree/user, resource bounds, untrusted
+code never on the control plane) · supply chain (pinned images/versions, dependency scanning,
+no `:latest`) · audit (append-only, secret-free) · rate limits & abuse caps · backup encryption
+(client-side, user-held key) · node revocation (kill credential + fencing epoch bump) ·
+incident response (revoke → fence → snapshot → restore → postmortem; runbook in Pass 24).
+
+**Never automatic:** pushes, PR create/update, merges, releases, deployments, production DB/settings/
+secret changes, paid-AI activation, external MCP execution. Existing approval requirements are not
+weakened for orchestration convenience. Local hygiene note: a plaintext server password was observed
+in a local Termux log file during this research — rotate that password and scrub the log
+(separate approval; not performed here), and never print `serve` startup passwords into shared logs
+(redact in service units/container logs).
+
+## Pass 23 — Monitoring & 24/7 reliability design
+
+Verified free monitor: **UptimeRobot Free — $0/month, no credit card required, 50 monitors,
+5-minute intervals**, HTTP/port/ping/keyword/API/DNS/SSL/domain-expiry monitoring, heartbeat
+monitoring, false-alert re-checks from multiple data centres, 3-month retention.
+https://uptimerobot.com/pricing/ (fetched 2026-12-15). Five-minute granularity is backstop
+detection only; primary detection is worker heartbeats + coordinator self-health.
+
+Signal separation (a single green light is forbidden): `gateway_reachable` ≠ `server_ready`
+(authenticated `GET /api/info`) ≠ `workers_available` (heartbeat + lease freshness) ≠
+`inference_available` (quota headroom) ≠ `backup_fresh` (last *restored-verified* snapshot age).
+
+Monitored: server/worker availability, CPU/RAM/disk, storage-quota burn (R2/B2/D1 vs caps),
+network failures, API error rates, inference quota, queue depth/age, task duration, lease expiries,
+backup + restore-drill success, certificate expiry (TLS + tunnel), auth-failure spikes, audit anomalies.
+Recovery: supervisor restart → container/service recreate → single-writer standby promotion;
+bounded exponential retries; dead-letter for poison tasks; quota circuit breakers
+(warn ≥70% of any free allowance, pause non-essential work ≥90%, fail-closed at 100%).
+Objectives are *measured* (e.g. "report monthly: % of 5-min probes with server_ready, longest
+continuous outage, tasks paused by quota") — **no SLA is invented or implied**; free tiers offer none.
+
+## Pass 24 — Implementation blueprint (A–S), acceptance matrix, risks & $0 verdict
+
+### A–S blueprint (each row: no evidence ⇒ not complete)
+
+| # | Work item | Approach · key files/config | Acceptance evidence · rollback |
+|---|---|---|---|
+| A | Repo/app prep | Worktrees: bridge checkout untouched; research + future infra branches separate. Pin OpenCode `v2.5.1`-class release + `SHA256SUMS` verification. | Pinned manifest committed; rollback = revert pin commit. |
+| B | Server provisioning | *Blocked on Pass 16 external dependency*: obtain a qualified node (grant) or explicit user rule-change. No account/payment actions without approval. | Provider evidence of Always-Free/sponsored designation, no paid resources; rollback = release node, backups live off-node. |
+| C | OpenCode Server deployment | Official Docker image, `serve --hostname 0.0.0.0 --port 4096` *inside* container/private net only; mounts: data, config, workspace; stable `OPENCODE_PASSWORD` via secret store; non-root where image allows; healthcheck = authenticated `/api/info`. Files: `compose.yaml`, `.env.example` (no secrets), service unit. | Container recreate preserves sessions/config; rollback = previous image tag + restored data snapshot. |
+| D | Android connectivity | Pass 17 ingress (OpenTunnel official path first); pairing by QR/link; record exact app version. | On-device matrix T1–T8 below passes; rollback = Termux local server (unchanged). |
+| E | Auth & TLS | Basic auth (`opencode` user) + pairing; TLS terminated locally (OpenTunnel) or at CF edge (Tunnel); password rotation signs out paired sessions — runbook step. | Invalid-credential rejection T3; cert-expiry alert fired in drill. |
+| F | Persistent storage | Per-instance data/config/workspace volumes; ledger external (D1); no shared live SQLite. | Restart/recreate/restore tests T9–T10. |
+| G | Task coordination | Worker coordinator (Pass 21): ledger schema, lease+fencing, idempotency, retries, dead-letter. Files: coordinator service, D1 migrations. | T10–T13, T16; rollback = pause dispatcher, ledger export retained. |
+| H | Worker federation | Worker contract + capability/quota-aware scheduling; per-node credentials; isolated worktrees. | T12–T13, T18; rollback = revoke node, bump fencing epoch. |
+| I | GitHub integration | Dynamic multi-installation discovery; per-task repo/branch/SHA validation. | T14; rollback = disable webhook/dispatch. |
+| J | Credential broker | Pass 22 flow; private key only in broker; ≤1 h scoped tokens; metadata-only logging. | T15–T16 + Pass 22 tests 1–12; rollback = revoke broker signing path, tokens expire ≤1 h. |
+| K | Database & backup | Pass 18 protocol; R2 + B2(≤10 GB hard cap) + local; client-side encryption; restore drills. | T19–T21 (restore *succeeds*); rollback = restore prior generation. |
+| L | Networking | OpenTunnel (self-hosted relay when a node exists) + Tailscale/NetBird mesh; 4096 never public. | T24 external scan; rollback = Termux path. |
+| M | Monitoring | UptimeRobot Free (50 monitors, no card) + heartbeats + signal separation (Pass 23). | T22–T23; rollback = n/a (read-only). |
+| N | Security | Pass 22 zero-trust baseline; secret-scan CI; log redaction; dependency/image pinning + scanning. | T25 + security review sign-off; rollback = freeze writes. |
+| O | Testing | Matrix below executed in staging; results recorded per-test with app/server versions. | Evidence pack; any fail ⇒ stay in staging. |
+| P | Staging | Isolated node, GitHub writes + external MCP disabled, synthetic/public repos only. | 7-day observation (Pass 1 INF-014) with published interruptions. |
+| Q | Recovery/DR tests | Reboot, recreate, node-loss, relay-loss, quota-exhaustion, expired-lease drills. | T11–T13, T18, T23 evidence. |
+| R | Production readiness | Go/no-go (below) + explicit user cutover approval; Termux kept as standby. | Signed checklist; rollback = Termux primary again. |
+| S | Deploy & verify | Cutover, re-pair app, watch signals 7 days, publish availability report honestly. | Post-deploy report; no "24/7 guaranteed" language, ever. |
+
+### Acceptance test matrix (T1–T25 = Master Prompt §15; T26+ added by research)
+
+T1 Android app connects to remote server (exact app version recorded) · T2 valid auth succeeds ·
+T3 invalid credentials rejected · T4 TLS valid · T5 WebSocket/event stream works ·
+T6 reconnect after network loss/app suspension · T7 phone off ⇒ remote tasks continue ·
+T8 Termux closed ⇒ unaffected · T9 server restart preserves sessions · T10 task state survives
+worker restart · T11 duplicate events ⇒ no duplicate writes (idempotency) · T12 lease expiry handled,
+stale fencing token rejected · T13 failed worker replaced safely · T14 repo authorisation enforced
+(wrong repo/installation/branch/SHA rejected) · T15 short-lived tokens expire & cannot be renewed
+without fresh lease+approval · T16 unapproved writes blocked (push/PR/merge/deploy/secret/paid/MCP) ·
+T17 paid-provider routing rejected by allowlist · T18 quota exhaustion pauses (70/90/100% breakers) ·
+T19 backup completes (encrypted, manifest, checksums) · T20 backup restoration succeeds on clean volume ·
+T21 storage-quota exhaustion fails closed, no paid spillover · T22 monitoring detects server failure ·
+T23 recovery restores service (single-writer promotion) · T24 unauthenticated external access rejected
+(no public 4096) · T25 logs/audit contain no secrets (scan evidence) ·
+T26 self-hosted OpenTunnel relay pairing (or documented public-relay limitation) ·
+T27 password rotation signs out old sessions and re-pairing works · T28 node revocation kills
+credentials within one heartbeat interval · T29 Actions OIDC claim mismatch rejected ·
+T30 data-class gate blocks CONFIDENTIAL/SECRET payloads to conditional inference tiers.
+
+**Go only if:** qualified node obtained (B) · T1–T30 pass in staging · restore verified ·
+no-card/no-overage posture evidenced · user explicitly approves cutover.
+**No-go if:** only promo-credit/card-required compute exists · app pairing fails on the verified
+ingress · restore fails · any tier would bill on overage.
+
+### Unresolved-risk register
+
+| # | Risk | Impact · mitigation |
+|---|---|---|
+| R1 | **No qualified persistent compute node exists under strict $0** (Pass 16) | Blocks B/C/D. Mitigation: sponsorship application (needs approval) or user-approved rule change; design attaches without redesign. |
+| R2 | Android app ≠ generic-HTTPS-verified; pairing may require OpenTunnel relay availability | Public relay = third-party dependency (mitigate: self-host relay on the qualified node). |
+| R3 | Sponsorships are revocable/no-SLA (Category C/F) | Federation + off-node backups + exit runbook; never sole-copy anything on a donated node. |
+| R4 | Free-tier terms/quotas change without notice (precedents: HF credits removed, GitHub Models retired, CF paid-only models added) | Monthly re-verification job in the runbook; allowlist + fail-closed quotas. |
+| R5 | Idle-reclamation (if OCI ever piloted) | Rejected for strict $0; never fake load. |
+| R6 | Local plaintext server password observed in a Termux log | Rotate + scrub (approval-gated, not done here); redact `serve` password from all future logs. |
+| R7 | Experimental `/api/*` surface couples app↔server versions | Pin both; upgrade only via staging matrix re-run. |
+| R8 | Single app-facing server = single point of failure until a standby node exists | Honest status signalling; restore-based promotion; no HA claim. |
+| R9 | Coordinator/broker bugs could mint over-broad tokens | Metadata-audited broker, repo-scoped ≤1 h tokens, T15/T16/T25 gates, freeze-writes rollback. |
+| R10 | Phone-off ≠ zero battery/network reality; app suspension may delay notifications | Design goal is server independence, not zero device energy; user-visible status distinguishes server state from phone reachability. |
+
+### Final $0 feasibility verdict (Pass 24)
+
+1. **Guaranteed, uninterrupted 24/7 OpenCode hosting at strict $0 — with no card, no billing
+   account, no overage, unlimited inference — is NOT achievable** from any provider combination
+   verified in Passes 1–24. Stating otherwise would be fabrication.
+2. **A best-effort, honestly-labelled $0 architecture IS design-complete:** official pinned
+   `opencode serve` on a future qualified/sponsored node (or user-approved exception), OpenTunnel
+   ingress, D1 ledger + R2/B2-capped encrypted backups, UptimeRobot Free monitoring, broker-issued
+   GitHub tokens, free-only inference allowlist that pauses instead of paying.
+3. **Implementation is blocked on exactly two external dependencies**, neither purchasable within
+   the rules: (a) a qualified always-on compute node (sponsorship grant or rule change), and
+   (b) on-device Android verification in staging. Everything else can be built and tested locally.
+4. Phase A is therefore **Research: complete · Design: complete · Code: not implemented ·
+   Tests: not run · Staging: not verified · Production: not approved/deployed.**
+   Phase B (Fable 5.2 / Astra 6.3) remains blocked until Phase A staging verification passes.
+
+Source register (Passes 15–24 primaries): https://opencode.ai/docs/cli/web ·
+https://opencode.ai/docs/build/api · https://api.github.com/repos/anomalyco/opencode/releases/latest ·
+https://github.com/anomalyco/opentunnel · https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/ ·
+https://tailscale.com/pricing · https://netbird.io/pricing · https://www.zerotier.com/pricing/ ·
+https://headscale.net/stable/about/features/ · https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm ·
+https://developers.cloudflare.com/d1/platform/pricing/ · https://www.backblaze.com/cloud-storage/pricing ·
+https://developers.cloudflare.com/workers-ai/platform/pricing/ · https://uptimerobot.com/pricing/ ·
+https://www.simafri.com/fr/
