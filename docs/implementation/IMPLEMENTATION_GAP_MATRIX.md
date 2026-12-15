@@ -9,18 +9,21 @@ or contributors observed. Local worktree: `feat/remote-coordinator` off `origin/
 
 Status key: COMPLETE / PARTIAL / NOT IMPLEMENTED / BLOCKED / UNVERIFIED / FAILED.
 "Complete" requires a passing test, never a file's mere existence.
+Evidence levels (Phase 3): L0 designed · L1 implemented · L2 unit-tested ·
+L3 integration-tested (real components, controlled env) · L4 staging-verified ·
+L5 production-verified. Mocks/doubles never count as provider integration.
 
 | WS | Component | Status | Evidence / location | Depends on |
 |----|-----------|--------|--------------------|-----------|
-| WS-01 | OpenCode Server runtime (pinned build, supervision, auth, HTTPS/WS) | PARTIAL | `src/supervisor.mjs` — pinned launch plan + preflight + lifecycle supervisor (STARTING/RUNNING/CRASHED/STOPPING, crash detection, health probe hook, refuses start unless preflight passes); tests pass with labeled spawn doubles. Real daemon launch/auth/TLS NOT IMPLEMENTED; local device binary currently fails preflight (fail-closed, correct) | G2 node, AN-01 |
-| WS-02 | Provider registry | PARTIAL | `packages/remote-coordinator/src/registry.mjs` — record validation, independence, eligibility; 2 tests pass. Live discovery/quota polling absent | G2 accounts |
-| WS-03 | Adapter contract + framework | PARTIAL | `src/adapters.mjs` — declared-capability contract, fail-closed; 1 test pass. Concrete adapters (compute/D1/R2/tunnel) NOT IMPLEMENTED | G2 |
+| WS-01 | OpenCode Server runtime (pinned build, supervision, auth, HTTPS/WS) | PARTIAL (L1–L2) | `src/supervisor.mjs` — pinned plan + preflight + lifecycle (crash detection, health hook). **Binary investigation (2026-12-15):** device binary is Android ARM64 ELF (machine 183, interpreter `/system/bin/linker64`) — the `.dynamic section header not found` failure is a loader/format mismatch; Android builds are unsuitable as Linux server binaries. Official Linux arm64/x64 builds (pinned `2.5.1`, SHA256SUMS) required on a qualified node. Real daemon launch NOT IMPLEMENTED | G2 node, AN-01 |
+| WS-02 | Provider registry | PARTIAL (L2) | `src/registry.mjs` — record validation, independence, eligibility; tests pass. Live discovery/quota polling absent (adapters below feed it at G3) | G2/G3 accounts |
+| WS-03 | Adapter contract + concrete adapters | PARTIAL (L1–L2) | `src/adapters.mjs` contract (fail-closed) + **`src/adapters/cloudflare-d1.mjs`** (real REST client: query/batch/health, bearer auth, timeout, idempotent-only retry, typed errors) + **`src/adapters/cloudflare-r2.mjs`** (S3 SigV4 PUT/GET/HEAD/DELETE for ciphertext) — unit-tested request shaping with injected fetch. NOT claimed against real providers (L3 needs credentials, G3). Compute/tunnel adapters NOT IMPLEMENTED | G3 credentials |
 | WS-04 | Compute pool (primary/standby/workers) | BLOCKED | Roles 1–3 BLOCKED per ADR-016/018. Scheduler treats capacity as measured input; no nodes invented | G2 |
 | WS-05 | Workload scheduler | PARTIAL | `src/scheduler.mjs` — placement + migration safety; 3 tests pass. Live health/quota feeds absent | WS-02/03 feeds, G2 |
 | WS-06 | Task engine + durable ledger | PARTIAL | `src/ledger.mjs` — SQLite schema, CAS claim/renew, approval gate, fencing epoch, expiry sweep, audit; file-backed restart-recovery integration test passes (leased task resumes/completes after reopen). D1 network adapter NOT IMPLEMENTED | G3 staging |
 | WS-07 | Primary/standby coordination | PARTIAL | `src/fencing.mjs` + ledger epoch CAS; promotion evaluator tests pass. Node guard (L2) and host termination (L3) NOT IMPLEMENTED | G2 host proof |
 | WS-08 | Storage & portability | PARTIAL | `src/backup.mjs` — `VACUUM INTO` consistent snapshot, sha256 manifest, AES-256-GCM encrypt/decrypt, tamper-evident verify; roundtrip test passes on a real ledger file. Object-storage adapters NOT IMPLEMENTED | G2/G3 |
-| WS-09 | Networking & ingress | PARTIAL | `src/ingress.mjs` — endpoint config validation (https/wss + auth required, loopback daemon bind only, tunnel URL ≠ auth) + route-independence check; tests pass. No tunnel started (G3); stable domain still BLOCKED (role 11, user input) | G2/G3, domain decision |
+| WS-09 | Networking & ingress | PARTIAL (config L2; server **L3 local**) | `src/ingress.mjs` validation + **`src/ingress-server.mjs`** — authenticated reverse proxy in front of loopback daemon (timing-safe bearer check, per-IP rate limit → 429, open minimal `/healthz`, HTTP proxy, WS upgrade pipe only after auth) — real loopback HTTP/socket integration tests pass (upstream is a labeled double for the not-yet-available Linux daemon). Tunnel/TLS termination at G3; stable domain BLOCKED (role 11) | G2/G3, domain decision |
 | WS-10 | Security & credential broker | PARTIAL | Ledger approval gate + `src/broker.mjs` scope validation (actor/op/repo/branch/base SHA/env/expiry/one-time) + secret redaction; tests pass. Real GitHub App token exchange NOT IMPLEMENTED (G3 adapter). Bridge auth untouched | G3 |
 | WS-11 | Quota & cost enforcement | PARTIAL | `src/quota.mjs` thresholds + scheduler exclusion + `FREE_QUOTA_EXHAUSTED` ledger state; 1 test pass. Live quota polling absent | WS-02/03 adapters |
 | WS-12 | Monitoring & observability | PARTIAL | `src/monitor.mjs` — fail-closed state derivation (missing/stale/no-quota probe ⇒ UNAVAILABLE) + failure classification; tests pass. Live probers (UptimeRobot) account-gated | G2/G3 |
@@ -37,7 +40,7 @@ Status key: COMPLETE / PARTIAL / NOT IMPLEMENTED / BLOCKED / UNVERIFIED / FAILED
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **31 tests, 31 pass, 0 fail**
+`npm test` in `packages/remote-coordinator/`: **40 tests, 40 pass, 0 fail**
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -45,4 +48,25 @@ happy path/revocation/quota records, adapter contract fail-closed, encrypted
 backup roundtrip + tamper detection on a real ledger file, monitor fail-closed
 derivation, supervisor plan/preflight/lifecycle, broker scope validation +
 redaction, retention invariants, ingress validation + route independence,
-file-backed ledger restart recovery, and a local backup->restore DR drill.
+file-backed ledger restart recovery, a local backup->restore DR drill, D1/R2
+adapter request-shaping + SigV4 determinism, and real loopback ingress
+HTTP/WS-upgrade integration (401 without auth, 429 rate-limit, proxying).
+
+## Master release checklist (Phase 3 §8; evidence levels L0–L5)
+- [ ] Runtime L3+ (WS-01) — L1–L2; blocked on G2 Linux node (Android binary unsuitable, see WS-01)
+- [x] Provider registry (WS-02) — L2
+- [ ] Concrete adapters L3 (WS-03) — D1/R2 at L1–L2; real-provider test needs G3 credentials
+- [ ] Compute pool (WS-04) — BLOCKED G2
+- [x] Scheduler core (WS-05) — L2 (live feeds at G3)
+- [x] Durable ledger (WS-06) — L2 + restart integration L3-local; D1 backend at G3
+- [x] Fencing evaluator (WS-07) — L2; node-guard/host-proof at G2
+- [ ] Storage/DB integration L3 (WS-08) — local backup L3-local; R2/D1 at G3
+- [x] Ingress component (WS-09) — L3 local; tunnel/TLS/domain at G3
+- [x] Credential broker policy (WS-10) — L2; GitHub App exchange at G3
+- [x] Zero-cost enforcement logic (WS-11) — L2; account-level at G3
+- [x] Monitoring derivation (WS-12) — L2; live probers at G3
+- [x] Backup/DR local (WS-13) — L3-local drill; cross-provider at G3
+- [ ] Android integration (WS-14) — UNVERIFIED; needs user device + app build (AN-01)
+- [ ] CI remote-verified (WS-15) — workflow present, remote run UNVERIFIED
+- [ ] Security review — partial (redaction/auth tests); independent review pending
+- [ ] Staging verification / production approval / deployment / post-deploy — G3–G6, not authorized
