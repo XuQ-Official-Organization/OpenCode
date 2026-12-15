@@ -53,3 +53,63 @@ function requireDefaultSpawn() {
   // Synchronous import shim avoided: callers on real nodes import spawn and pass it.
   throw new Error("launch requires an explicit spawn implementation (pass { spawn } from node:child_process)");
 }
+
+/**
+ * Process lifecycle supervisor (WS-01). Wraps a spawned child with explicit
+ * states: STOPPED -> STARTING -> RUNNING -> STOPPING -> STOPPED, plus CRASHED
+ * when the child exits unexpectedly. start() refuses unless preflight passes.
+ * spawnImpl and healthProbe are injected (real node:child_process.spawn and a
+ * loopback HTTP probe in production; labeled test doubles in unit tests).
+ */
+export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, healthProbe }) {
+  let state = "STOPPED";
+  let child = null;
+  const events = [];
+  const record = (event, detail = {}) => events.push({ event, at: Date.now(), ...detail });
+
+  return {
+    get state() { return state; },
+    get events() { return [...events]; },
+    get pid() { return child?.pid ?? null; },
+
+    start() {
+      if (state !== "STOPPED" && state !== "CRASHED") throw new Error(`cannot start from state ${state}`);
+      const pre = preflightImpl(plan);
+      if (!pre.ok) { record("start.refused", { reason: pre.reason }); throw new Error(`preflight failed: ${pre.reason}`); }
+      if (typeof spawnImpl !== "function") throw new Error("supervisor requires spawnImpl (node:child_process.spawn on real nodes)");
+      state = "STARTING";
+      child = spawnImpl(plan.binaryPath, plan.argv, { stdio: "inherit" });
+      child.on?.("exit", (code) => {
+        if (state === "RUNNING" || state === "STARTING") {
+          state = "CRASHED";
+          record("process.crashed", { code: code ?? null });
+        }
+      });
+      state = "RUNNING";
+      record("process.started", { pid: child.pid ?? null });
+      return { ok: true, pid: child.pid ?? null };
+    },
+
+    async health() {
+      if (state !== "RUNNING") return { healthy: false, reason: `state:${state}` };
+      if (typeof healthProbe !== "function") return { healthy: false, reason: "no-health-probe-configured" };
+      try {
+        const r = await healthProbe(`http://127.0.0.1:${plan.port}/api/info`);
+        return { healthy: r?.ok === true, status: r?.status ?? null };
+      } catch (e) {
+        return { healthy: false, reason: String(e?.message ?? e) };
+      }
+    },
+
+    stop() {
+      if (state === "STOPPED") return { ok: true, alreadyStopped: true };
+      state = "STOPPING";
+      try { child?.kill?.("SIGTERM"); } catch { /* already gone */ }
+      const stoppedPid = child?.pid ?? null;
+      child = null;
+      state = "STOPPED";
+      record("process.stopped", { pid: stoppedPid });
+      return { ok: true };
+    },
+  };
+}
