@@ -1,0 +1,20 @@
+# Cloudflare Worker config — PREPARED ONLY (no resources exist).
+# Fill account_id / routes ONLY at G3 (staging) / G6 (production) approval.
+# Account identity (user-owned): auxqent@gmail.com — never commit tokens here.
+name = "opencode-ingress"
+main = "src/index.js"
+compatibility_date = "2026-12-15"
+workers_dev = false
+
+[vars]
+# Placeholder origin (tunnel hostname / private origin URL set at G3).
+ORIGIN_URL = "https://origin.example.invalid"
+RATE_LIMIT_MAX = "120"
+
+# Secrets (set via `wrangler secret put INGRESS_TOKEN` at G3; never in git):
+#   INGRESS_TOKEN — bearer token clients present; origin enforces its own too.
+#
+# Routes (custom domain route requires a Cloudflare zone + user approval):
+# [[routes]]
+# pattern = "oc.example.com/*"
+# zone_name = "example.com"
