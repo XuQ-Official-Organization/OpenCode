@@ -2060,3 +2060,144 @@ The system still requires at least one qualified persistent OpenCode server and 
 - Cloudflare Workers limits: https://developers.cloudflare.com/workers/platform/limits/
 - Cloudflare Queues limits: https://developers.cloudflare.com/queues/platform/limits/
 - GitHub Actions public runner specifications: https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+
+
+# Twelfth research pass — federation integration and provider compatibility
+
+Research date: 2026-12-15
+
+## OpenCode session integration
+
+The official OpenCode server/plugin documentation exposes session create/get/list (with pagination), agent/model switching, prompt/generation/command submission, interrupt, wait, remove, and compact operations. This is a viable API seam for a coordinator to dispatch work to multiple independent OpenCode servers through per-node adapters.
+
+This does **not** establish native active-active clustering, shared sessions across servers, or transparent live-session migration. Each server remains an independent execution domain with its own local session database and workspace. A coordinator must store task ID, node ID, local session ID, repository/branch/commit, lease/fencing token, checkpoint digest, and result manifest in the external ledger. Failover creates a new session on another node from a verified patch/checkpoint; never copy or concurrently mount a live SQLite session database.
+
+Proof plan: pin SDK/server version; validate TLS/auth/streaming and exact Android app compatibility; dispatch a harmless read-only task to node A; export patch/checkpoint; resume on node B in a new session; test duplicate delivery, stale leases, cancellation, and single-writer fencing.
+
+Source: https://opencode.ai/docs/build/plugins/server/
+
+## Private networking: NetBird
+
+NetBird's official plan documentation (updated November 24, 2026) lists Cloud Free for up to 5 users and 100 machines, with encrypted peer connectivity, access control, routing, and private DNS. This may be enough for a small federated node pool, subject to eligibility and no-payment-method verification. Paid plans are billed by active users/machines and require payment information when starting/changing a subscription; do not start a paid trial or upgrade.
+
+The self-hosted Community Edition is open source and free to run as software, but still requires a persistent host, storage, maintenance, and reachable control-plane services. It does not create free compute. Advanced HA/commercial features require a commercial license.
+
+Decision: NetBird Cloud Free is a conditional mesh candidate; self-hosted NetBird is only a software-cost-free option after a qualifying host exists. Tailscale Personal remains an alternative; do not initially deploy both.
+
+Sources:
+- https://docs.netbird.io/manage/settings/plans-and-billing
+- https://docs.netbird.io/selfhosted/enterprise
+- https://docs.netbird.io/about-netbird/how-netbird-works
+
+## Independent backups
+
+Backblaze's official help material states that B2 includes 10 GB free storage and does not require a billing method to begin exploring. It is a promising independent destination beside R2, but onboarding documentation alone does not prove permanent no-card/no-overage production use. Before selection verify regional account eligibility, exact operation/egress limits, over-quota behavior, billing activation, versioning/deletion protection, S3-compatible upload/download, checksums, and clean restore.
+
+Source: https://help.backblaze.com/hc/en-us/articles/360047425453-How-to-get-started-with-Backblaze-B2
+
+Cloudflare R2 Standard documents 10 GB-month, 1 million Class A operations, 10 million Class B operations, and free internet egress monthly. Usage above included amounts is billable; Infrequent Access does not receive the same free tier. New subscriptions from January 1, 2027 use the announced $0.0185/GB-month Standard rate. Enforce an application-side hard quota ceiling and never enable paid fallback.
+
+Source: https://developers.cloudflare.com/r2/pricing/
+
+Storj advertises a 30-day no-card free trial followed by paid storage; classify as temporary evaluation, not permanent backup. GitHub Releases/artifacts may store small non-secret build outputs, but must not be the sole backup for private workspace data, secrets, or canonical state.
+
+Source: https://www.storj.io/pricing/
+
+## Durable orchestration alternatives
+
+Inngest Free currently advertises $0/no card, 50,000 executions/month, 500,000 events/month, 5 concurrent steps, 100,000 queue depth, 256 KiB event size, 30-day maximum function run length including sleeps, 24-hour trace/log history, 3 workers, and 5 seats. Durable execution stores completed step results and resumes after failures/waits. Host runtime limits still apply; it should not replace the canonical task ledger.
+
+Decision: Inngest Free is a viable optional alternative to Cloudflare Workflows. Choose one primary orchestrator; do not duplicate every workflow across two vendors.
+
+Sources:
+- https://www.inngest.com/pricing
+- https://www.inngest.com/docs/durable-execution/limits
+- https://www.inngest.com/docs/durable-execution
+
+Trigger.dev Free advertises $5/month usage credits and 20 concurrent runs; its FAQ says tasks require an upgrade once credits are exhausted. Exclude from strict-$0 production because the allowance has a paid continuation path.
+
+Source: https://trigger.dev/pricing/
+
+## Free inference routing
+
+OpenRouter free model variants are currently limited to 20 requests/minute and 50 requests/day on accounts that have not purchased credits. The higher 1,000/day ceiling is tied to buying at least $10 credits, which is disallowed. Failed attempts count toward the daily cap. The Free plan lists 25+ free models and 4 free providers, but there is no contractual SLA or guarantee that a specific model remains available.
+
+Decision: optional quota-capped inference adapter only. Never buy credits to raise limits. Track model identity, context, tool-call support, privacy/data policy, provider availability, and rate-limit responses. Pause when free capacity is exhausted; do not silently route to paid models.
+
+Sources:
+- https://openrouter.ai/collections/free-models/
+- https://openrouter.ai/api-reference/limits
+- https://openrouter.ai/pricing/
+
+Gemini API, Groq, Cerebras, and GitHub Models remain candidates for a separate provider-by-provider review. Do not assume equal data policies, free quotas, tool calling, or no-card terms.
+
+## Provider-neutral adapter contract
+
+Every provider adapter should expose capabilities, health/quota status, atomic reserve, authenticated dispatch, checkpoint export, result collection, cancellation/reconciliation, fenced lease release, and export/restore. The coordinator issues short-lived scoped credentials only after task-level authorization. No worker receives the global GitHub App private key or unrelated secrets. Verify exact repository owner/name, installation, branch, and commit on every task.
+
+## Failure and recovery matrix
+
+| Failure | Required behavior |
+|---|---|
+| VPS node offline | Stop new leases; fence stale worker; resume only safe work from checkpoint |
+| App-facing server offline | Show degraded status; restore or promote standby only after single-writer fencing |
+| Workers quota exhausted | Fail closed on protected routes; never bypass auth |
+| Orchestrator unavailable | Keep task in canonical ledger; replay outbox event safely |
+| Queue message expires | Reconcile against ledger; missing message does not mean task lost |
+| Backup quota exhausted | Stop new backup-dependent mutations; retain other copy |
+| Mesh unavailable | Pause private-node dispatch; do not expose worker ports as fallback |
+| Inference rate-limited | Try another approved free endpoint only if policy allows; otherwise pause |
+| Worker crashes mid-write | Mark uncertain; reconcile idempotency key and side-effect ledger |
+| Duplicate/stale worker | Fencing token prevents stale worker commit |
+| All providers unavailable | Preserve queued tasks; show degraded mode; no paid fallback |
+
+## Candidate combination matrix
+
+| Layer | Primary candidate | Alternative | Qualification gate |
+|---|---|---|---|
+| OpenCode endpoint | Qualified sponsored VPS | Independent sponsored VPS | Private workload, resources, persistence, Android compatibility, no-card/no-overage |
+| Control plane | Workers Free | Export/recovery path | Hard quotas and fail-closed auth |
+| Durable orchestration | Cloudflare Workflows | Inngest Free | No-card, quotas, retention, no paid continuation |
+| Event transport | Queues | D1 outbox polling | Idempotency and ledger reconciliation |
+| Task ledger | D1 + fenced leases | Signed exported snapshots | Transaction/restore tests |
+| Mesh | NetBird Cloud Free | Tailscale Personal/WireGuard | Eligibility, user/device limits |
+| CI | GitHub Actions public runners | Ephemeral sponsored runner | No secrets to untrusted public PRs |
+| Long jobs | Sponsored VPS pool | Independent donor pool | Two independent qualified compute providers |
+| Backup | R2 Standard | Backblaze B2 | Both no-card/no-overage and verified restore |
+| Inference | Verified free provider | OpenRouter free variants | Rate limits, privacy, no payment, model compatibility |
+
+## Acceptance tests before activation
+
+1. Exact Android app version connects over TLS/WSS, authenticates, streams, reconnects after backgrounding/network changes.
+2. Two independent nodes execute distinct read-only tasks with repo identity verification.
+3. A's patch/checkpoint resumes on B in a new session without sharing SQLite.
+4. Duplicate event produces one lease and one committed side effect.
+5. Stale lease cannot commit after B receives a higher fencing token.
+6. Provider outage retains tasks and reports degraded mode.
+7. Encrypted backups restore from two independent destinations with matching checksums.
+8. Simulated 429, quota exhaustion, missing card, and storage cap all stop safely.
+9. Workers do not possess global credentials.
+10. Sensitive actions retain explicit human approval.
+11. Billing records prove zero charges, no payment instrument, no auto-upgrade, no paid fallback.
+12. Provider exit/revocation/export/restore is tested.
+
+## Updated conclusion
+
+OpenCode provides useful session-level APIs for a multi-server coordinator, but not documented native clustering. NetBird Cloud Free may cover a small mesh (5 users/100 machines), subject to no-card verification. Backblaze B2 is a promising 10 GB independent backup destination, but production overage and restore terms need validation. Inngest Free is a credible orchestration alternative (50k executions/month, 500k events/month, 5 concurrent steps, no card). OpenRouter's strict-$0 free limit is 50 requests/day and 20/minute; purchasing credits is not allowed. Storj is only a 30-day trial; Trigger.dev's credits run out and require upgrade.
+
+**No provider combination is qualified yet.** A persistent app-facing server and a second independent persistent compute/recovery node remain unverified. No free-tier SLA is promised.
+
+No accounts, services, payment methods, infrastructure, DNS, secrets, deployments, merges, or Termux/Bridge components were changed.
+
+## Source register — twelfth pass
+
+- OpenCode session operations: https://opencode.ai/docs/build/plugins/server/
+- NetBird plans/billing: https://docs.netbird.io/manage/settings/plans-and-billing
+- NetBird self-hosted edition: https://docs.netbird.io/selfhosted/enterprise
+- NetBird architecture: https://docs.netbird.io/about-netbird/how-netbird-works
+- Backblaze B2 free onboarding: https://help.backblaze.com/hc/en-us/articles/360047425453-How-to-get-started-with-Backblaze-B2
+- Cloudflare R2 pricing: https://developers.cloudflare.com/r2/pricing/
+- Storj pricing: https://www.storj.io/pricing/
+- Inngest pricing and limits: https://www.inngest.com/pricing ; https://www.inngest.com/docs/durable-execution/limits
+- Trigger.dev pricing: https://trigger.dev/pricing/
+- OpenRouter free models and limits: https://openrouter.ai/collections/free-models/ ; https://openrouter.ai/api-reference/limits ; https://openrouter.ai/pricing/
