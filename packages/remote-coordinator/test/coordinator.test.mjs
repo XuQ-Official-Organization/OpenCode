@@ -39,6 +39,9 @@ test("registry validation and eligibility", () => {
   assert.throws(() => validateProviderRecord(rec({ qualification: "MAYBE" })), TypeError);
   assert.throws(() => validateProviderRecord(rec({ freeClass: "Z" })), TypeError);
   assert.throws(() => validateProviderRecord({ id: "x" }), TypeError);
+  assert.throws(() => validateProviderRecord(rec({ id: "  " })), TypeError); // whitespace id = no evidence
+  assert.throws(() => validateProviderRecord(rec({ workloadClasses: ["worker", ""] })), TypeError);
+  assert.throws(() => validateProviderRecord(rec({ workloadClasses: [42] })), TypeError);
   const list = [
     rec(),
     rec({ id: "p2", qualification: "UNVERIFIED" }),
@@ -47,6 +50,11 @@ test("registry validation and eligibility", () => {
     rec({ id: "p5", workloadClasses: ["backup"] }),
   ];
   assert.deepEqual(eligibleProviders(list, "worker").map((p) => p.id), ["p1"]);
+  // Malformed list inputs fail closed ([]) instead of throwing; one bad
+  // record never denies the valid providers behind it.
+  assert.deepEqual(eligibleProviders(null, "worker"), []);
+  assert.deepEqual(eligibleProviders(list, ""), []);
+  assert.deepEqual(eligibleProviders([rec(), { bad: true }, null], "worker").map((p) => p.id), ["p1"]);
 });
 
 test("independence requires no shared account/region/host", () => {
@@ -82,6 +90,10 @@ test("independence requires disjoint control plane and upstream dependencies (§
   assert.equal(areIndependent(a, rec({ ...peer, upstreamDependencies: [""] })), false); // empty identifier = no evidence
   assert.equal(areIndependent(a, rec({ ...peer, upstreamDependencies: [] })), true); // explicit empty is disjoint
   assert.equal(areIndependent(rec({ ...a, upstreamDependencies: [] }), rec({ ...peer, upstreamDependencies: [] })), true);
+  // Whitespace-only / whitespace-padded evidence is unknown or shared, never independent.
+  assert.equal(areIndependent(a, rec({ ...peer, account: "  " })), false);
+  assert.equal(areIndependent(a, rec({ ...peer, account: " acc-a " })), false);
+  assert.equal(areIndependent(a, rec({ ...peer, id: " " })), false);
 });
 
 // ---------- scheduler (WS-05) ----------

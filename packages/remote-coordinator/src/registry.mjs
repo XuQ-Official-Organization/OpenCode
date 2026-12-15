@@ -23,12 +23,18 @@ const REQUIRED = [
 export function validateProviderRecord(rec) {
   if (rec === null || typeof rec !== "object") throw new TypeError("provider record must be an object");
   for (const field of REQUIRED) {
-    if (rec[field] === undefined || rec[field] === "") throw new TypeError(`provider record missing: ${field}`);
+    if (field === "workloadClasses") continue; // validated structurally below
+    // Whitespace-only strings are not evidence either: scalar identity/domain
+    // fields must be non-empty strings (after trim) to count as present.
+    if (typeof rec[field] !== "string" || rec[field].trim() === "") throw new TypeError(`provider record missing: ${field}`);
   }
   if (!QUALIFICATIONS.has(rec.qualification)) throw new TypeError(`unknown qualification: ${rec.qualification}`);
   if (!FREE_CLASSES.has(rec.freeClass)) throw new TypeError(`unknown freeClass: ${rec.freeClass}`);
   if (!Array.isArray(rec.workloadClasses) || rec.workloadClasses.length === 0) {
     throw new TypeError("workloadClasses must be a non-empty array");
+  }
+  if (!rec.workloadClasses.every((w) => typeof w === "string" && w.trim() !== "")) {
+    throw new TypeError("workloadClasses entries must be non-empty strings");
   }
   return rec;
 }
@@ -53,12 +59,12 @@ export const INDEPENDENCE_DOMAINS = ["account", "region", "hostId", "networkPath
  */
 export function areIndependent(a, b) {
   if (!a || typeof a !== "object" || !b || typeof b !== "object") return false;
-  if (a.id === undefined || b.id === undefined || a.id === b.id) return false;
+  if (typeof a.id !== "string" || a.id.trim() === "" || typeof b.id !== "string" || b.id.trim() === "" || a.id === b.id) return false;
   for (const field of INDEPENDENCE_DOMAINS) {
     const av = a[field];
     const bv = b[field];
-    if (typeof av !== "string" || av === "" || typeof bv !== "string" || bv === "") return false;
-    if (av === bv) return false;
+    if (typeof av !== "string" || av.trim() === "" || typeof bv !== "string" || bv.trim() === "") return false;
+    if (av.trim() === bv.trim()) return false;
   }
   const ua = a.upstreamDependencies;
   const ub = b.upstreamDependencies;
@@ -74,10 +80,18 @@ export function areIndependent(a, b) {
   return true;
 }
 
-/** Providers eligible for a workload class under the strict policy. */
+/**
+ * Providers eligible for a workload class under the strict policy.
+ * Malformed inputs fail closed without throwing into dispatch: a non-array
+ * list or invalid workload class yields [], and individual malformed records
+ * are skipped rather than denying service to every valid provider behind them.
+ */
 export function eligibleProviders(providers, workloadClass) {
+  if (!Array.isArray(providers) || typeof workloadClass !== "string" || workloadClass.trim() === "") return [];
   return providers
-    .map(validateProviderRecord)
+    .flatMap((p) => {
+      try { return [validateProviderRecord(p)]; } catch { return []; }
+    })
     .filter((p) => p.workloadClasses.includes(workloadClass))
     .filter((p) => p.qualification === "VERIFIED" || p.qualification === "CONDITIONALLY QUALIFIED")
     .filter((p) => !STRICT_FORBIDDEN_CLASSES.has(p.freeClass));
