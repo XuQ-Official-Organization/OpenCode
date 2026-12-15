@@ -85,7 +85,12 @@ Account: `auxqent@gmail.com` (user-owned/confirmed). Scoped token only.
   (enforced at ledger decision time in both ledgers and again at broker
   validation; rejections are audited). Self-rejection (withdrawing your own
   request) remains allowed. Lease renewal after expiry is rejected in both
-  ledgers (ownership is lost at expiry; the sweep reschedules).
+  ledgers (ownership is lost at expiry; the sweep reschedules). Approval
+  decisions commit atomically with their audit rows (SQLite transaction; D1
+  single batch); `reconcileDecidedApprovals(now)` idempotently heals any
+  crash-window task stuck in PENDING_APPROVAL — run it in the coordinator
+  loop. Promotion evaluator fails closed (`FAIL_CLOSED_NO_PROMOTE`) unless
+  every layered proof is exactly `true`.
 
 ## 7. Promoting evidence levels
 L2 (local tests) -> L3 (this runbook §0 + composed stack) -> L4 (real staging

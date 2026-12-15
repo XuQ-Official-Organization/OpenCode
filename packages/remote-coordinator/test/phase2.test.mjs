@@ -174,3 +174,27 @@ test("ledger: self-approval rejected at decision time; distinct approver succeed
   assert.equal(l.getTask("t2").state, "CANCELLED");
   l.close();
 });
+
+test("ledger: reconcileDecidedApprovals heals crash-window stuck tasks (§7 B3)", () => {
+  const l = new Ledger(":memory:");
+  l.enrollWorker({ workerId: "w1", providerId: "node-a", kind: "primary", arch: "arm64", now: T });
+  const mk = (taskId, key) => l.createTask({ taskId, idempotencyKey: key, repoOwner: "o", repoName: "r", repositoryId: 101, branch: "main", baseCommit: "abc", operation: "push" }, T);
+  mk("t1", "k-rec1");
+  l.validateAndAuthorize("t1", T);
+  l.requestApproval("t1", "appr-r1", "alice", T, { environment: "staging", expiresAt: T + 300_000 });
+  // Simulate the crash window: decision persisted, task transition lost.
+  l.db.prepare("UPDATE approvals SET decision='approved', decided_by='bob', decided_at=? WHERE approval_id='appr-r1'").run(T + 1);
+  assert.equal(l.getTask("t1").state, "PENDING_APPROVAL");
+  assert.deepEqual(l.reconcileDecidedApprovals(T + 2), { fixed: 1 });
+  assert.equal(l.getTask("t1").state, "SCHEDULED");
+  assert.ok(l.auditEvents("approval.reconciled").length >= 1);
+  assert.deepEqual(l.reconcileDecidedApprovals(T + 3), { fixed: 0 }); // idempotent
+  // Rejected-decision window heals to CANCELLED.
+  mk("t2", "k-rec2");
+  l.validateAndAuthorize("t2", T);
+  l.requestApproval("t2", "appr-r2", "alice", T, { environment: "staging", expiresAt: T + 300_000 });
+  l.db.prepare("UPDATE approvals SET decision='rejected', decided_by='bob', decided_at=? WHERE approval_id='appr-r2'").run(T + 1);
+  assert.deepEqual(l.reconcileDecidedApprovals(T + 4), { fixed: 1 });
+  assert.equal(l.getTask("t2").state, "CANCELLED");
+  l.close();
+});

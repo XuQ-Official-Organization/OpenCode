@@ -190,3 +190,16 @@ test("D1Ledger: recorded CRITICAL quota refuses lease acquisition (prompt §7 B5
   await l.recordQuota("node-a", "cpu-hours", 20, 100, T);
   assert.equal((await l.acquireLease("t1", "w-primary", "lease-q", 60_000, T)).ok, true);
 });
+
+test("D1Ledger: reconcileDecidedApprovals heals crash-window stuck tasks (§7 B3 parity)", async () => {
+  const l = await freshD1Ledger();
+  await l.createTask(mkTask({ operation: "push" }), T);
+  await l.validateAndAuthorize("t1", T);
+  await l.requestApproval("t1", "appr-rec", "alice", T, { environment: "staging", expiresAt: T + 300_000 });
+  // Simulate crash between the approval CAS and the transition batch.
+  await l.d1.query("UPDATE approvals SET decision='approved', decided_by='bob', decided_at=? WHERE approval_id='appr-rec'", [T + 1]);
+  assert.equal((await l.getTask("t1")).state, "PENDING_APPROVAL");
+  assert.deepEqual(await l.reconcileDecidedApprovals(T + 2), { fixed: 1 });
+  assert.equal((await l.getTask("t1")).state, "SCHEDULED");
+  assert.deepEqual(await l.reconcileDecidedApprovals(T + 3), { fixed: 0 }); // idempotent
+});

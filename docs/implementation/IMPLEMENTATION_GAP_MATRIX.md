@@ -40,7 +40,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **105 tests, 105 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
+`npm test` in `packages/remote-coordinator/`: **108 tests, 108 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -90,7 +90,7 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 3 | GitHub source implementation | PARTIAL (L2-L3local, CI green) | real-provider/runtime gates |
 | 4 | GitHub App authentication | PARTIAL (RS256 JWT + real exchange code L2; no live App key) | C3/G3 |
 | 5 | Credential broker | PARTIAL (server-side approval+atomic consume, replay denied; exact numeric repository-ID binding enforced scope↔request, fails closed when absent; token repository_ids server-derived from approved scope, caller override refused; self-approval denied at ledger decision + broker validation, rejection audited) L2 | C3/G3 |
-| 6 | Durable task ledger | PARTIAL (SQLite L3local, D1 adapter L2; lease renewal after expiry rejected in both ledgers, boundary inclusive) | real D1 L3 |
+| 6 | Durable task ledger | PARTIAL (SQLite L3local, D1 adapter L2; lease renewal after expiry rejected in both ledgers, boundary inclusive; D1 decideApproval audit+transition commit in one atomic batch, crash-window healed by idempotent reconcileDecidedApprovals in both ledgers) | real D1 L3 |
 | 7 | SQLite session ownership | PARTIAL (single-writer guards/restore rules) L2 | real daemon G2 |
 | 8 | D1 implementation | PARTIAL (adapter+migration+parity tests; migration file regenerated from canonical SCHEMA_STATEMENTS and verified: applies cleanly, column parity, full approval flow on migration-only DB) L2 | CF `auxqent@gmail.com` + staging |
 | 9 | R2 implementation | PARTIAL (encrypted upload/download/verify code) L2 | staging |
@@ -102,14 +102,14 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 15 | Scheduler | PARTIAL (capability/quota/health fail-closed placement; least-loaded-first fair ordering by activeTasks with unmeasured last; no paid fallback) L2 | live feeds |
 | 16 | Provider registry | PARTIAL L2 | live feeds |
 | 17 | Provider qualification | PARTIAL (compute.mjs measured qualification) L2 | real node reports |
-| 18 | Fencing | PARTIAL (epoch CAS + evaluator; host-proof missing) L2 | G2 host proof |
+| 18 | Fencing | PARTIAL (epoch CAS + evaluator requiring strict ===true layered proofs, malformed input fails closed FAIL_CLOSED_NO_PROMOTE; proof freshness/provenance is G3 caller obligation; host-proof missing) L2 | G2 host proof |
 | 19 | Backup and restore | PARTIAL (encrypted+verified local; restore refuses RUNNING/STARTING/STOPPING-unconfirmed live writers, atomic temp+rename publish, failed restore preserves target byte-identical, retention never prunes last remaining backup, no plaintext temp residue on failure; remote wiring L2) | staging |
 | 20 | Monitoring | PARTIAL (fail-closed/quotaTrend) L2 | live probers |
 | 21 | Quota enforcement | PARTIAL (planner fail-closed on unknown quota state in all 5 states; ledger dispatch backstop refuses lease acquisition at recorded CRITICAL+ in both ledgers, rejections audited) L2 | live quota |
 | 22 | Security | PARTIAL (auth/redaction/bounds/replay/separation-of-duties guards; audit_log append-only triggers in both ledgers; review pending) | indep. review+staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (PR #6 head green; local 105 pass) | keep green per head |
-| 25 | Local integration tests | VERIFIED (105 pass, composed stack/ingress/backup) | — |
+| 24 | CI | VERIFIED (PR #6 head green; local 108 pass) | keep green per head |
+| 25 | Local integration tests | VERIFIED (108 pass, composed stack/ingress/backup) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |
 | 28 | Deployment | NOT IMPLEMENTED | explicit approval |

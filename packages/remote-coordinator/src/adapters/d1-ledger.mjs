@@ -152,15 +152,52 @@ export class D1Ledger {
     }
     const { results } = await this.#q("SELECT task_id FROM approvals WHERE approval_id=?", [approvalId]);
     const taskId = results[0].task_id;
-    await this.audit(now, decidedBy, "approval.decision", { taskId, detail: { decision } });
-    // Guarded transition: D1 has no multi-statement interactive tx here, so the
-    // task update re-checks the approval row server-side in the same statement.
-    await this.#q(
-      `UPDATE tasks SET state=?, updated_at=? WHERE task_id=? AND state='PENDING_APPROVAL'
-         AND EXISTS (SELECT 1 FROM approvals WHERE approval_id=? AND decision=?)`,
-      [decision === "approved" ? "SCHEDULED" : "CANCELLED", now, taskId, approvalId, decision],
-    );
+    // Atomic audit+transition (§7 B3): the audit INSERT and the guarded task
+    // UPDATE commit in ONE D1 batch (all-or-nothing) — an auditor can never
+    // observe a state transition without its audit row or vice versa. The
+    // EXISTS guard re-checks the approval server-side in the same statement.
+    // A crash in the narrow window between the CAS above and this batch
+    // (decision persisted, transition lost) is healed idempotently by
+    // reconcileDecidedApprovals().
+    await this.d1.batch([
+      {
+        sql: "INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json) VALUES (?,?,?,?,?,?,?)",
+        params: [now, decidedBy, "approval.decision", taskId, null, null, JSON.stringify({ decision })],
+      },
+      {
+        sql: `UPDATE tasks SET state=?, updated_at=? WHERE task_id=? AND state='PENDING_APPROVAL'
+                AND EXISTS (SELECT 1 FROM approvals WHERE approval_id=? AND decision=?)`,
+        params: [decision === "approved" ? "SCHEDULED" : "CANCELLED", now, taskId, approvalId, decision],
+      },
+    ]);
     return { ok: true, changes: 1, taskId };
+  }
+
+  /**
+   * Crash-window reconciliation (§7 B3), parity with ledger.mjs: advance
+   * tasks stuck in PENDING_APPROVAL whose approval was decided but whose
+   * transition batch never landed (crash between approval CAS and batch).
+   * Idempotent; only rows actually transitioned are audited and counted.
+   */
+  async reconcileDecidedApprovals(now) {
+    const { results } = await this.#q(
+      `SELECT a.approval_id AS approval_id, a.task_id AS task_id, a.decision AS decision
+         FROM approvals a JOIN tasks t ON t.task_id = a.task_id
+        WHERE t.state = 'PENDING_APPROVAL' AND a.decision IS NOT NULL`,
+    );
+    let fixed = 0;
+    for (const r of results ?? []) {
+      const target = r.decision === "approved" ? "SCHEDULED" : "CANCELLED";
+      const { meta } = await this.#q(
+        "UPDATE tasks SET state=?, updated_at=? WHERE task_id=? AND state='PENDING_APPROVAL'",
+        [target, now, r.task_id],
+      );
+      if (meta?.changes === 1) {
+        fixed += 1;
+        await this.audit(now, "coordinator", "approval.reconciled", { taskId: r.task_id, detail: { approvalId: r.approval_id, decision: r.decision } });
+      }
+    }
+    return { fixed };
   }
 
   /** Atomic CAS claim — exactly one claimant observes meta.changes===1. */

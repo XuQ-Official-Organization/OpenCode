@@ -214,6 +214,33 @@ export class Ledger {
     return { ok: Number(r.changes) === 1, changes: Number(r.changes) };
   }
 
+  /**
+   * Crash-window reconciliation (§7 B3): advance tasks still PENDING_APPROVAL
+   * whose approval was already decided (D1 crash between the approval CAS
+   * and the follow-up transition batch). Idempotent; safe to run anytime.
+   * SQLite decideApproval is single-transaction, so here it is a parity
+   * safety net (fixed is normally 0); each fix is audited.
+   */
+  reconcileDecidedApprovals(now) {
+    return this.#tx(() => {
+      const rows = this.db.prepare(
+        `SELECT a.approval_id AS approval_id, a.task_id AS task_id, a.decision AS decision
+           FROM approvals a JOIN tasks t ON t.task_id = a.task_id
+          WHERE t.state = 'PENDING_APPROVAL' AND a.decision IS NOT NULL`,
+      ).all();
+      let fixed = 0;
+      for (const r of rows) {
+        const target = r.decision === "approved" ? "SCHEDULED" : "CANCELLED";
+        const res = this.db.prepare("UPDATE tasks SET state=?, updated_at=? WHERE task_id=? AND state='PENDING_APPROVAL'").run(target, now, r.task_id);
+        if (Number(res.changes) === 1) {
+          fixed += 1;
+          this.audit(now, "coordinator", "approval.reconciled", { taskId: r.task_id, detail: { approvalId: r.approval_id, decision: r.decision } });
+        }
+      }
+      return { fixed };
+    });
+  }
+
   decideApproval(approvalId, decision, decidedBy, now) {
     return this.#tx(() => {
       const existing = this.db.prepare("SELECT requested_by, decision FROM approvals WHERE approval_id=?").get(approvalId);

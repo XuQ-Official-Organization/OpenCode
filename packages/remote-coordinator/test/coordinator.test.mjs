@@ -112,6 +112,27 @@ test("promotion allowed only with full layered proof", () => {
   assert.equal(noSnap.allowed, false);
 });
 
+test("promotion: truthy non-boolean proofs and malformed input fail closed (fencing hardening)", () => {
+  // Truthy strings/numbers/objects are assertions, not proofs — must not promote.
+  const fuzzy = evaluatePromotion({ guardProof: "yes", ingressRevoked: 1, epochIncremented: "done", snapshotVerified: {} });
+  assert.equal(fuzzy.allowed, false);
+  assert.equal(fuzzy.action, "FAIL_CLOSED_NO_PROMOTE");
+  assert.equal(fuzzy.missing.length, 4);
+  // Each missing layer blocks independently.
+  const noEpoch = evaluatePromotion({ guardProof: true, ingressRevoked: true, snapshotVerified: true });
+  assert.equal(noEpoch.allowed, false);
+  assert.ok(noEpoch.missing.some((m) => m.includes("epoch")));
+  const noIngress = evaluatePromotion({ guardProof: true, epochIncremented: true, snapshotVerified: true });
+  assert.equal(noIngress.allowed, false);
+  assert.ok(noIngress.missing.some((m) => m.includes("ingress")));
+  // Malformed/absent input fails closed instead of throwing.
+  for (const bad of [null, undefined, "promote", 42]) {
+    const r = evaluatePromotion(bad);
+    assert.equal(r.allowed, false);
+    assert.equal(r.action, "FAIL_CLOSED_NO_PROMOTE");
+  }
+});
+
 // ---------- ledger (WS-06) ----------
 function freshLedger() {
   const l = new Ledger(":memory:");
