@@ -22,17 +22,19 @@ Commands:
   --help                                           Show this help
 Secrets: supplied via environment variables only. Exit: 0 ok, 2 refusal, 3 usage/secret, 1 error.`;
 
-const out = (obj) => console.log(JSON.stringify(obj));
-// Final log boundary: every string in a failure object (argv-derived values,
-// upstream/library error messages) is secret-redacted before stdout, so a
-// mis-pasted credential can never reach operator logs/reports raw.
+// Final log boundary: every string reaching stdout — success objects AND
+// failure objects alike — is secret-redacted first. Success payloads carry
+// argv-derived strings too (init-db path, backup --writer in the manifest),
+// so redacting only the failure path would leak a mis-pasted credential
+// exactly when the command "succeeded".
 const redactStringsDeep = (v) => {
   if (typeof v === "string") return redactSecrets(v);
   if (Array.isArray(v)) return v.map(redactStringsDeep);
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, redactStringsDeep(x)]));
   return v;
 };
-const fail = (code, obj) => { out(redactStringsDeep(obj)); process.exit(code); };
+const out = (obj) => console.log(JSON.stringify(redactStringsDeep(obj)));
+const fail = (code, obj) => { out(obj); process.exit(code); };
 
 function argValue(args, flag) {
   const i = args.indexOf(flag);

@@ -317,3 +317,20 @@ test("CLI: quota command prints threshold state", () => {
   assert.equal(r.status, 0);
   assert.equal(JSON.parse(r.stdout).state, "CRITICAL");
 });
+
+test("CLI: success-path stdout is secret-redacted too (argv-derived path never raw)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cli-redact-"));
+  try {
+    // argv-derived string in a SUCCESS object (init-db echoes the db path):
+    // the final log boundary must redact it just like failure objects.
+    const dbPath = join(dir, "token=fakeSuccessSecretValue9.db");
+    const r = runCli(["init-db", dbPath]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!r.stdout.includes("fakeSuccessSecretValue9"));
+    assert.ok(r.stdout.includes("[REDACTED]"));
+    assert.equal(JSON.parse(r.stdout).ok, true);
+    assert.equal(existsSync(dbPath), true); // on-disk path unaffected — only stdout is redacted
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
