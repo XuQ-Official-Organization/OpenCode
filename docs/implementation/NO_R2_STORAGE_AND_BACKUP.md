@@ -31,9 +31,15 @@ The system must keep functioning with **no** external object-storage service:
    decrypt + hash verification succeeds; failed restore preserves the
    target byte-identical and leaves no plaintext temp residue.
 2. **Independent encrypted copies on separately qualified nodes** — the
-   ciphertext payload (never plaintext, never keys) is transferred over an
-   authenticated channel to a second qualified node (failure-domain
-   evidence per `areIndependent`: disjoint account/region/host/storage).
+   ciphertext payload (never plaintext, never keys) is transferred through
+   `backupToPeer` / `restoreFromPeer` in `src/adapters/backup-remote.mjs`.
+   The adapter fails closed unless the injected transport declares an
+   authenticated channel, is bound to the expected peer ID, and
+   `areIndependent` proves disjoint account/region/host/network/storage/
+   control-plane domains and upstream dependencies. It verifies HEAD size,
+   reads the exact ciphertext back, checks ciphertext SHA-256, decrypts and
+   verifies plaintext SHA-256/size before accepting the copy. The receiver
+   repeats identity and integrity checks before atomic restore.
    The receiving node re-verifies integrity before accepting the copy into
    its retention set (cross-adapter-instance restore + tamper refusal are
    regression-tested locally).
@@ -66,12 +72,15 @@ The system must keep functioning with **no** external object-storage service:
 
 - Local: backup/restore/retention/DR-drill tests pass (L2, L3-local for the
   composed local drill).
-- NOT claimed: real peer-node transfer over a network (needs qualified
-  G2 nodes), real R2 (disabled legacy path only).
+- Peer adapter: L2 contract + in-memory transport tests only. No concrete
+  network receiver, mTLS/HTTPS transport implementation, real independent
+  peer, or G2 node has been qualified; therefore no real remote transfer or
+  disaster-recovery claim is made.
+- NOT claimed: real R2 (disabled legacy path only).
 
 ## Related code
 
 - `src/backup.mjs` (encrypt/verify/retain), `src/adapters/backup-remote.mjs`
-  (ciphertext transfer to an injected storage adapter), 
+  (`backupToPeer`/`restoreFromPeer` contract plus optional legacy R2 path), 
   `src/deploy-plan.mjs` (no required R2 step),
   `workers/ingress/wrangler.toml` (no default R2 binding).
