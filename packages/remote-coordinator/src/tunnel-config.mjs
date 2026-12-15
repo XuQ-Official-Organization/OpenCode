@@ -169,6 +169,10 @@ export function buildOpenTunnelPlan({ mode = "hosted", hostname, mysqlDsnEnv } =
   const warnings = [];
   if (!["hosted", "self-hosted"].includes(mode)) errors.push(`unknown mode: ${mode}`);
   if (!hostname) warnings.push("no hostname yet — tunnel-assigned hostname is interim only (role 11 BLOCKED)");
+  else if (typeof hostname !== "string" || !HOSTNAME_RE.test(hostname)) errors.push(`invalid hostname: ${hostname} — refusing to generate OpenTunnel plan`);
+  if (mysqlDsnEnv != null && (typeof mysqlDsnEnv !== "string" || !/^[A-Z_][A-Z0-9_]*$/.test(mysqlDsnEnv))) {
+    errors.push("mysqlDsnEnv must be an environment variable NAME only (never a DSN value) — refusing to embed it in a plan");
+  }
   if (mode === "self-hosted") {
     if (!mysqlDsnEnv) errors.push("self-hosted OpenTunnel requires a MySQL-compatible DSN supplied via env (name only here)");
     warnings.push("self-hosted relay must run on a qualified G2 host — it is NOT independent infrastructure if co-located with the daemon");

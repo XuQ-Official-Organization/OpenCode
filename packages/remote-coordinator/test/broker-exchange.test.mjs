@@ -279,4 +279,10 @@ test("OpenTunnel plan: self-hosted requires DSN env name; independence warned; o
   const selfHosted = buildOpenTunnelPlan({ mode: "self-hosted", hostname: "oc.example.com", mysqlDsnEnv: "OPENTUNNEL_MYSQL_DSN" });
   assert.equal(selfHosted.ok, true);
   assert.ok(selfHosted.warnings.some((w) => w.includes("NOT independent")));
+  // Fail-closed input discipline: malformed hostnames and DSN *values* (rather
+  // than env names) are refused — never echoed into a generated plan.
+  assert.equal(buildOpenTunnelPlan({ mode: "hosted", hostname: "bad host.example.com" }).ok, false);
+  assert.equal(buildOpenTunnelPlan({ mode: "hosted", hostname: "oc.example.com\ninjected: 1" }).ok, false);
+  assert.equal(buildOpenTunnelPlan({ mode: "self-hosted", hostname: "oc.example.com", mysqlDsnEnv: "mysql://u:p@db:3306/ot" }).ok, false);
+  assert.equal(buildOpenTunnelPlan({ mode: "hosted", hostname: "oc.example.com", mysqlDsnEnv: "not an env name" }).ok, false);
 });
