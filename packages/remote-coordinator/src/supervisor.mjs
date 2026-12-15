@@ -85,6 +85,8 @@ export const DAEMON_ENV_ALLOWLIST = [
   "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR",
 ];
 
+export const DAEMON_PASSWORD_ENV_NAME = "OPENCODE_PASSWORD";
+
 const SECRET_ENV_NAME_RE = /TOKEN|PASSWORD|PASSWD|SECRET|CREDENTIAL|AUTH|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY/i;
 
 /**
@@ -93,10 +95,17 @@ const SECRET_ENV_NAME_RE = /TOKEN|PASSWORD|PASSWD|SECRET|CREDENTIAL|AUTH|API[_-]
  * tokens, basic-auth passwords and any other coordinator secrets stay in
  * the coordinator process. Operators may pass through additional
  * non-secret variables by name (e.g. daemon config dirs); secret-shaped
- * names are refused fail-closed even then — daemon auth config belongs in
- * daemon-owned files/env on the node, never forwarded from the coordinator.
+ * names are refused fail-closed even then.
+ *
+ * Single dedicated exception: the daemon's OWN server password
+ * (OPENCODE_PASSWORD) may be injected via the explicit `daemonPassword`
+ * option — the only secret-shaped variable that may reach the child, and
+ * only when the operator names it deliberately (CLI --daemon-password-env).
+ * It is never read from the source env implicitly, never accepted via
+ * passthrough, and coordinator credentials are never substituted for it.
+ * Rotation = restart with a rotated value; the builder retains no history.
  */
-export function buildDaemonEnv(sourceEnv = process.env, passthrough = []) {
+export function buildDaemonEnv(sourceEnv = process.env, passthrough = [], { daemonPassword } = {}) {
   if (!sourceEnv || typeof sourceEnv !== "object" || Array.isArray(sourceEnv)) {
     throw new TypeError("buildDaemonEnv sourceEnv must be an object map (or omitted for process.env)");
   }
@@ -116,7 +125,32 @@ export function buildDaemonEnv(sourceEnv = process.env, passthrough = []) {
     }
     if (typeof sourceEnv[name] === "string") env[name] = sourceEnv[name];
   }
+  if (daemonPassword !== undefined) {
+    if (typeof daemonPassword !== "string" || daemonPassword.length === 0) {
+      throw new TypeError("buildDaemonEnv daemonPassword must be a non-empty string when supplied");
+    }
+    env[DAEMON_PASSWORD_ENV_NAME] = daemonPassword;
+  }
   return validateSupervisorEnv(env);
+}
+
+/**
+ * Authorization header for authenticated daemon readiness probes. The
+ * OpenCode server authenticates with HTTP Basic (user `opencode`, password
+ * from OPENCODE_PASSWORD); the probe presents the same dedicated password
+ * the daemon was injected with — never a coordinator ingress token.
+ * Real-daemon acceptance of this header is verified at G2 (Phase B L3);
+ * until then probes against password-protected daemons fail closed
+ * (not-ready) rather than advertising readiness unauthenticated.
+ */
+export function daemonBasicAuthHeader(password, username = "opencode") {
+  if (typeof password !== "string" || password.length === 0) {
+    throw new TypeError("daemonBasicAuthHeader password must be a non-empty string");
+  }
+  if (typeof username !== "string" || username.length === 0 || /[:\0]/.test(username)) {
+    throw new TypeError("daemonBasicAuthHeader username must be a non-empty string without ':' or NUL");
+  }
+  return `Basic ${Buffer.from(`${username}:${password}`, "utf8").toString("base64")}`;
 }
 
 export const DAEMON_LOG_LINE_CAP_CHARS = 65_536;

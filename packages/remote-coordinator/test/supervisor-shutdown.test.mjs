@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { buildLaunchPlan, createSupervisor, launch, validateSupervisorEnv, buildDaemonEnv, DAEMON_ENV_ALLOWLIST, attachRedactedDaemonStdio, DAEMON_LOG_LINE_CAP_CHARS } from "../src/supervisor.mjs";
-import { validateSupervisorEnv as validateSupervisorEnvFromIndex, buildDaemonEnv as buildDaemonEnvFromIndex, attachRedactedDaemonStdio as attachRedactedDaemonStdioFromIndex } from "../src/index.mjs";
+import { buildLaunchPlan, createSupervisor, launch, validateSupervisorEnv, buildDaemonEnv, DAEMON_ENV_ALLOWLIST, DAEMON_PASSWORD_ENV_NAME, daemonBasicAuthHeader, attachRedactedDaemonStdio, DAEMON_LOG_LINE_CAP_CHARS } from "../src/supervisor.mjs";
+import { validateSupervisorEnv as validateSupervisorEnvFromIndex, buildDaemonEnv as buildDaemonEnvFromIndex, attachRedactedDaemonStdio as attachRedactedDaemonStdioFromIndex, daemonBasicAuthHeader as daemonBasicAuthHeaderFromIndex } from "../src/index.mjs";
 import { encryptBytes, sha256Hex } from "../src/backup.mjs";
 
 // Graceful-shutdown regression tests (master prompt 5D): stop() must await
@@ -149,6 +149,30 @@ test("buildDaemonEnv: allow-list only (coordinator secrets excluded), validated 
   sup.start();
   assert.deepEqual(Object.keys(captured.env).sort(), ["HOME", "LANG", "OPENCODE_CONFIG_DIR", "PATH", "TZ"]);
   await sup.stop();
+});
+
+test("buildDaemonEnv daemonPassword: dedicated OPENCODE_PASSWORD injection only via explicit param; passthrough still refused; rotation distinct", () => {
+  assert.equal(DAEMON_PASSWORD_ENV_NAME, "OPENCODE_PASSWORD");
+  const source = { PATH: "/usr/bin:/bin", INGRESS_TOKEN: "coord-secret", OPENCODE_PASSWORD: "source-must-not-be-read" };
+  const env1 = buildDaemonEnv(source, [], { daemonPassword: "daemon-pw-one" });
+  assert.equal(env1.OPENCODE_PASSWORD, "daemon-pw-one");
+  assert.equal(env1.INGRESS_TOKEN, undefined); // coordinator secrets never substituted/forwarded
+  assert.equal(buildDaemonEnv(source).OPENCODE_PASSWORD, undefined); // never read implicitly from source env
+  assert.throws(() => buildDaemonEnv(source, ["OPENCODE_PASSWORD"]), /secret-shaped/); // passthrough path still refused
+  assert.throws(() => buildDaemonEnv(source, [], { daemonPassword: "" }), /daemonPassword/);
+  assert.throws(() => buildDaemonEnv(source, [], { daemonPassword: 42 }), /daemonPassword/);
+  assert.throws(() => buildDaemonEnv(source, [], { daemonPassword: "a\0b" }), /NUL/);
+  // Rotation: a restarted serve with a rotated value carries only the new password.
+  const env2 = buildDaemonEnv(source, [], { daemonPassword: "daemon-pw-two" });
+  assert.equal(env2.OPENCODE_PASSWORD, "daemon-pw-two");
+  assert.ok(!JSON.stringify(env2).includes("daemon-pw-one"));
+  // Readiness-probe header: Basic with the daemon's own password.
+  const h = daemonBasicAuthHeader("daemon-pw-one");
+  assert.ok(h.startsWith("Basic "));
+  assert.equal(Buffer.from(h.slice(6), "base64").toString("utf8"), "opencode:daemon-pw-one");
+  assert.throws(() => daemonBasicAuthHeader(""), /password/);
+  assert.throws(() => daemonBasicAuthHeader("x", "bad:user"), /username/);
+  assert.equal(daemonBasicAuthHeaderFromIndex, daemonBasicAuthHeader);
 });
 
 test("daemon stdio: piped output is line-buffered and secret-redacted before forwarding; tail flushed on exit; oversized lines capped", async () => {

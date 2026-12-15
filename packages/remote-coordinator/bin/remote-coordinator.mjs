@@ -5,7 +5,7 @@
 
 import { Ledger } from "../src/ledger.mjs";
 import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "../src/backup.mjs";
-import { buildLaunchPlan, preflight, createSupervisor, buildDaemonEnv, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
+import { buildLaunchPlan, preflight, createSupervisor, buildDaemonEnv, daemonBasicAuthHeader, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
 import { quotaState } from "../src/quota.mjs";
 import { redactSecrets } from "../src/redact.mjs";
 import { spawn } from "node:child_process";
@@ -18,7 +18,7 @@ Commands:
   backup <dbPath> <payloadPath> --key-env NAME     Encrypted snapshot (key = base64 32B in env NAME)
   restore <payloadPath> <targetPath> --key-env NAME --manifest <manifest.json>
   quota --used N --limit N                         Print quota threshold state as JSON
-  serve --binary <path> --port N --token-env NAME [--ingress-port N] [--sha256 HEX] [--basic-password-env NAME] [--basic-username-env NAME] [--tls-key F --tls-cert F]
+  serve --binary <path> --port N --token-env NAME [--ingress-port N] [--sha256 HEX] [--basic-password-env NAME] [--basic-username-env NAME] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--daemon-env-passthrough A,B]
                                                    Preflight-gated daemon serve (refuses without pinned binary; waits for real readiness)
   --help                                           Show this help
 Secrets: supplied via environment variables only. Exit: 0 ok, 2 refusal, 3 usage/secret, 1 error.`;
@@ -165,6 +165,16 @@ async function main() {
         fail(3, { ok: false, reason: "serve requires valid TLS key/cert PEM pair" });
       }
     }
+    // Dedicated daemon server password (value never printed, never inherited
+    // implicitly): named explicitly by the operator, injected only as
+    // OPENCODE_PASSWORD via buildDaemonEnv's dedicated option. Coordinator
+    // ingress/basic secrets are NOT forwarded as substitutes. Validated
+    // with the rest of the ingress config, before preflight/spawn.
+    const daemonPasswordEnv = argValue(args, "--daemon-password-env");
+    const daemonPassword = daemonPasswordEnv ? process.env[daemonPasswordEnv] : undefined;
+    if (daemonPasswordEnv && !daemonPassword) {
+      fail(3, { ok: false, reason: `serve requires --daemon-password-env NAME with ${daemonPasswordEnv} set in env (value never printed)` });
+    }
     const basicPasswordEnv = argValue(args, "--basic-password-env");
     const basicUsernameEnv = argValue(args, "--basic-username-env");
     if (basicPasswordEnv && !process.env[basicPasswordEnv]) {
@@ -187,7 +197,7 @@ async function main() {
       .split(",").map((s) => s.trim()).filter(Boolean);
     let daemonEnv;
     try {
-      daemonEnv = buildDaemonEnv(process.env, daemonPassthrough);
+      daemonEnv = buildDaemonEnv(process.env, daemonPassthrough, { daemonPassword });
     } catch (e) {
       fail(3, { ok: false, reason: redactSecrets(String(e?.message ?? e)) });
     }
@@ -196,7 +206,12 @@ async function main() {
       spawnImpl: spawn,
       env: daemonEnv,
       healthProbe: async (url) => {
-        const r = await fetch(url, { signal: AbortSignal.timeout(3000) });
+        // Authenticated readiness when a daemon password is configured:
+        // present the daemon's own password (Basic), never ingress tokens.
+        const r = await fetch(url, {
+          signal: AbortSignal.timeout(3000),
+          headers: daemonPassword ? { authorization: daemonBasicAuthHeader(daemonPassword) } : {},
+        });
         return { ok: r.ok, status: r.status };
       },
     });

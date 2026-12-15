@@ -308,6 +308,11 @@ test("CLI: serve validates ingress/TLS config before preflight; quota input vali
   r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--token-env", "COORD_TOKEN", "--ingress-port", "70000"], env);
   assert.equal(r.status, 3);
   assert.match(r.stdout, /ingress-port/);
+  // Dedicated daemon-password env named but unset: config refusal (exit 3)
+  // before preflight/spawn; the value is never required via argv/inheritance.
+  r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--token-env", "COORD_TOKEN", "--daemon-password-env", "COORD_DAEMON_PW_UNSET"], env);
+  assert.equal(r.status, 3);
+  assert.match(r.stdout, /daemon-password-env/);
   r = runCli(["quota", "--used", "-1", "--limit", "100"]);
   assert.equal(r.status, 3);
 });
