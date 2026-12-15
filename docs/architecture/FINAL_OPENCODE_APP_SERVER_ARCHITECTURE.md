@@ -278,7 +278,7 @@ This finalized set comprises six primary documents (Document 1 = this file) plus
 4. `MULTI_PROVIDER_FAILURE_AND_RECOVERY.md`
 5. `ZERO_COST_COMPLIANCE_MATRIX.md`
 6. `ARCHITECTURE_DECISION_RECORDS.md`
-7. `OPENCODE_ANDROID_COMPATIBILITY_MATRIX.md` · 8. `PROVIDER_QUALIFICATION_MATRIX.md` · 9. `DURABLE_TASK_LEDGER_SPECIFICATION.md` · 10. `SPLIT_BRAIN_AND_FENCING_SPECIFICATION.md` · 11. `STABLE_ENDPOINT_AND_FAILOVER_DESIGN.md` · 12. `DATA_OWNERSHIP_AND_BACKUP_SPECIFICATION.md` · 13. `SECURITY_AND_CREDENTIAL_ARCHITECTURE.md` · 14. `ARCHITECTURE_ACCEPTANCE_TEST_MATRIX.md` · 15. `FINAL_ARCHITECTURE_GAP_ANALYSIS.md`
+7. `OPENCODE_ANDROID_COMPATIBILITY_MATRIX.md` · 8. `PROVIDER_QUALIFICATION_MATRIX.md` · 9. `DURABLE_TASK_LEDGER_SPECIFICATION.md` · 10. `SPLIT_BRAIN_AND_FENCING_SPECIFICATION.md` · 11. `STABLE_ENDPOINT_AND_FAILOVER_DESIGN.md` · 12. `DATA_OWNERSHIP_AND_BACKUP_SPECIFICATION.md` · 13. `SECURITY_AND_CREDENTIAL_ARCHITECTURE.md` · 14. `ARCHITECTURE_ACCEPTANCE_TEST_MATRIX.md` · 15. `FINAL_ARCHITECTURE_GAP_ANALYSIS.md` · 16. `PROVIDER_SELECTION_AND_TOPOLOGY.md` (finalized 16-role selection, topology, correlated failure domains — normative for provider assignment)
 
 Acceptance checklist (§16 of the Master Prompt) is assessed in Document 3 §10. **Explicit confirmation: implementation and deployment have NOT started.** No accounts, resources, DNS, secrets, or production settings were created or modified for this design; documentation lives only on `docs/final-multi-provider-architecture` in an unmerged PR, awaiting user review and explicit approval before any execution.
 
