@@ -68,6 +68,9 @@ INSERT OR IGNORE INTO writer_epoch (id, epoch, writer_worker_id, lease_expires_a
 VALUES (1, 0, NULL, NULL, 0);
 `;
 
+/** Individual DDL statements (for D1 batch application at G3). */
+export const SCHEMA_STATEMENTS = SCHEMA.split(/;\s*\n/).map((s) => s.trim()).filter((s) => s.length > 0);
+
 export class Ledger {
   constructor(path = ":memory:") {
     this.db = new DatabaseSync(path);
