@@ -324,3 +324,18 @@ test("scheduler: least-loaded eligible provider first (fair scheduling, §7 B5)"
   assert.equal(r.selected.at(-1), "unmeasured"); // unmeasured load never ahead of measured
   assert.ok(r.rejections.some((x) => x.id === "exhausted" && x.reasons.includes("quota:EXHAUSTED")));
 });
+
+test("scheduler: unknown free class, malformed provider records, and negative load fail closed", () => {
+  const r = evaluatePlacement({ kind: "worker" }, [
+    cap({ id: "ok", activeTasks: 5 }),
+    cap({ id: "mystery-class", freeClass: "Z" }),
+    cap({ id: "no-class", freeClass: undefined }),
+    cap({ id: "negative-load", activeTasks: -7 }),
+    null,
+  ]);
+  assert.ok(r.rejections.some((x) => x.id === "mystery-class" && x.reasons.includes("cost-policy: unknown free class")));
+  assert.ok(r.rejections.some((x) => x.id === "no-class" && x.reasons.includes("cost-policy: unknown free class")));
+  assert.ok(r.rejections.some((x) => x.id === null && x.reasons.includes("provider record missing")));
+  // Negative load is unmeasured garbage, never "least loaded": measured "ok" first.
+  assert.deepEqual(r.selected, ["ok", "negative-load"]);
+});

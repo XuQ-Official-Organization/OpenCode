@@ -155,6 +155,29 @@ test("waitReady: readiness timeout with unconfirmable child fails closed (no uns
   assert.equal(sup.state, "STOPPED");
 });
 
+test("spawn error event: child transitions to CRASHED (no unhandled error, no wedged STARTING)", async () => {
+  const handlers = {};
+  const child = {
+    pid: 6060,
+    signals: [],
+    on(ev, fn) { handlers[ev] = fn; },
+    once(ev, fn) { handlers[ev] = fn; },
+    kill(sig) { this.signals.push(sig); },
+    emitError(err) { handlers.error?.(err); },
+  };
+  const sup = createSupervisor({ plan, spawnImpl: () => child, preflightImpl: okPreflight, healthProbe: okProbe, shutdownGraceMs: 50 });
+  sup.start();
+  assert.equal(sup.state, "STARTING");
+  child.emitError(new Error("spawn /opt/opencode ENOENT"));
+  assert.equal(sup.state, "CRASHED");
+  const r = await sup.waitReady({ timeoutMs: 100, intervalMs: 5 });
+  assert.equal(r.ready, false);
+  const stopped = await sup.stop();
+  assert.equal(stopped.ok, true);
+  assert.equal(sup.state, "STOPPED");
+  assert.deepEqual(child.signals, []); // confirmed non-start: never signalled
+});
+
 // ---------- restore safety (prompt §7 B4) ----------
 function restoreFixture(dir) {
   const key = randomBytes(32);

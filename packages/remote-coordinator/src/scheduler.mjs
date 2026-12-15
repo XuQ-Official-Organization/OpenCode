@@ -4,7 +4,7 @@
 // never selects paid-class providers, never migrates unsafe workloads.
 
 import { isAssignable } from "./quota.mjs";
-import { STRICT_FORBIDDEN_CLASSES } from "./registry.mjs";
+import { FREE_CLASSES, STRICT_FORBIDDEN_CLASSES } from "./registry.mjs";
 
 export const WORKLOAD_KINDS = new Set(["server", "worker", "ci", "backup", "monitoring", "recovery"]);
 
@@ -14,14 +14,19 @@ export const WORKLOAD_KINDS = new Set(["server", "worker", "ci", "backup", "moni
  *   quotaState, archOk, daemonCapable }
  */
 export function evaluatePlacement(workload, providers) {
-  if (!WORKLOAD_KINDS.has(workload.kind)) throw new TypeError(`unknown workload kind: ${workload.kind}`);
+  if (!WORKLOAD_KINDS.has(workload?.kind)) throw new TypeError(`unknown workload kind: ${workload?.kind}`);
   const needsDaemon = workload.kind === "server" || workload.kind === "worker";
   const selected = [];
   const rejections = [];
 
-  for (const p of providers) {
+  for (const p of providers ?? []) {
+    if (!p || typeof p !== "object") {
+      rejections.push({ id: p?.id ?? null, reasons: ["provider record missing"] });
+      continue;
+    }
     const reasons = [];
-    if (STRICT_FORBIDDEN_CLASSES.has(p.freeClass)) reasons.push("cost-policy: forbidden free class");
+    if (!FREE_CLASSES.has(p.freeClass)) reasons.push("cost-policy: unknown free class");
+    else if (STRICT_FORBIDDEN_CLASSES.has(p.freeClass)) reasons.push("cost-policy: forbidden free class");
     if (!p.healthy) reasons.push("unhealthy");
     if (!isAssignable(p.quotaState)) reasons.push(`quota:${p.quotaState}`);
     if (needsDaemon) {
@@ -43,8 +48,8 @@ export function evaluatePlacement(workload, providers) {
   // activeTasks load sorts ascending; unknown load sorts last (never ahead
   // of a measured-idle provider). Stable when loads are equal/absent.
   const loadOf = (id) => {
-    const p = providers.find((x) => x.id === id);
-    return Number.isFinite(p?.activeTasks) ? p.activeTasks : Number.POSITIVE_INFINITY;
+    const p = (providers ?? []).find((x) => x?.id === id);
+    return Number.isFinite(p?.activeTasks) && p.activeTasks >= 0 ? p.activeTasks : Number.POSITIVE_INFINITY;
   };
   selected.sort((a, b) => loadOf(a) - loadOf(b));
   return { selected, rejections, degraded: selected.length === 0 };

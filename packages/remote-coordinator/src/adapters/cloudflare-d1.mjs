@@ -59,7 +59,9 @@ export function createD1Adapter({ accountId, databaseId, apiToken, fetchImpl = f
           kind: e?.name === "AbortError" ? "NETWORK" : classifyFailure(e), cause: e,
         });
         if (!idempotent || attempt >= retries) throw lastErr;
-        await sleep(retryDelayMs);
+        // Exponential backoff for idempotent retries (health/read probes):
+        // delay doubles per attempt instead of hammering a struggling API.
+        await sleep(retryDelayMs * 2 ** attempt);
       }
     }
     throw lastErr;

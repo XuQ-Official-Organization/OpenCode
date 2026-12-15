@@ -55,6 +55,39 @@ export function buildCloudflaredConfig({ tunnelId, hostname, originUrl = DEFAULT
 }
 
 /**
+ * DNS record plan (code-side only): the single proxied CNAME a remotely-managed
+ * tunnel needs. Pure generator + validation — creating/applying the record is
+ * a G3 live write requiring explicit approval. The hostname remains a route,
+ * never authentication (ingress auth still applies).
+ */
+export function buildDnsPlan({ hostname, tunnelId } = {}) {
+  const errors = [];
+  if (!hostname || typeof hostname !== "string" || !HOSTNAME_RE.test(hostname)) {
+    errors.push(`invalid hostname: ${hostname} — refusing to generate DNS plan`);
+  }
+  if (!tunnelId || typeof tunnelId !== "string" || !TUNNEL_ID_RE.test(tunnelId)) {
+    errors.push(`invalid tunnelId: ${tunnelId} — refusing to generate DNS plan`);
+  }
+  if (errors.length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    record: {
+      type: "CNAME",
+      name: hostname,
+      content: `${tunnelId}.cfargotunnel.com`,
+      proxied: true,
+      ttl: "auto",
+      comment: "OpenCode remote ingress via tunnel (route only — ingress auth required)",
+    },
+    notes: [
+      "Apply at G3 with explicit approval only (e.g. cloudflared tunnel route dns, or the Cloudflare API/Dashboard).",
+      "Proxied CNAME to the tunnel endpoint; the DNS name is NOT authentication.",
+      "Rollback: delete this exact record (name+type+content) — never touch unrelated records in the zone.",
+    ],
+  };
+}
+
+/**
  * OpenTunnel plan descriptor. Hosted mode = vendor relay dependency (terms
  * verified at G3); self-hosted requires the user's own qualified host +
  * MySQL-compatible DB (env names only — values never embedded).

@@ -50,6 +50,12 @@ binary exists and reports the pinned version. Android binaries always refuse.
 - Tunnel: generate config with `buildCloudflaredConfig` (loopback origin
   enforced); user runs `cloudflared tunnel route dns` (their account). Tunnel
   hostname is **not** authentication — Worker/ingress bearer still required.
+- DNS: generate the single proxied CNAME with `buildDnsPlan({hostname,
+  tunnelId})` (content `<tunnelId>.cfargotunnel.com`); apply only at G3 with
+  explicit approval. Rollback = delete that exact record; never touch other
+  zone records. Cloudflare Access was read-only probed 2026-12-15 and is
+  **not enabled** on the target account (403) — enabling it is a dashboard
+  action for the account owner; ingress bearer auth does not depend on it.
 - OpenTunnel alternative: see `buildOpenTunnelPlan` (hosted = vendor
   dependency; self-hosted needs qualified host + MySQL via env DSN name).
 

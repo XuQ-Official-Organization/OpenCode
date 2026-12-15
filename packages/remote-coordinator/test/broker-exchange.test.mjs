@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { createAppJwt, verifyAppJwt, createGitHubAppBroker, BrokerError } from "../src/adapters/github-app-broker.mjs";
-import { buildCloudflaredConfig, buildOpenTunnelPlan } from "../src/tunnel-config.mjs";
+import { buildCloudflaredConfig, buildOpenTunnelPlan, buildDnsPlan } from "../src/tunnel-config.mjs";
 import { Ledger } from "../src/ledger.mjs";
 
 // LEVEL 2 evidence: real RS256 signing/verification; HTTP exchange via
@@ -147,6 +147,17 @@ test("broker mint: caller permissions cannot exceed server-derived operation pol
   assert.deepEqual(JSON.parse(seen[0].init.body).permissions, { contents: "read" });
 });
 
+test("broker mint: oversize exchange response body refused (bounded read)", async () => {
+  const broker = createGitHubAppBroker({
+    appId: "12345", privateKey: privatePem, ledger: ledgerWithApproval(), nowFn: () => T,
+    fetchImpl: async () => new Response(JSON.stringify({ token: "x".repeat(1_100_000) }), { status: 201, headers: { "content-type": "application/json" } }),
+  });
+  await assert.rejects(
+    () => broker.mintInstallationToken({ installationId: 42, approvalId: "appr-1", request }),
+    (e) => e instanceof BrokerError && /exchange-response-too-large/.test(e.message),
+  );
+});
+
 test("broker mint: GitHub 401 surfaces as AUTH BrokerError without leaking token material", async () => {
   const broker = createGitHubAppBroker({
     appId: "12345", privateKey: privatePem, ledger: ledgerWithApproval(), nowFn: () => T,
@@ -174,6 +185,19 @@ test("cloudflared config: loopback ingress origin enforced, daemon port refused,
   assert.equal(buildCloudflaredConfig({ hostname: "oc.example.com\nservice: http://127.0.0.1:4096" }).ok, false);
   assert.equal(buildCloudflaredConfig({ tunnelId: "tid\ninjected: true", hostname: "oc.example.com" }).ok, false);
   assert.equal(buildCloudflaredConfig({ hostname: "oc.example.com", credentialsFile: "/tmp/creds.json\ninjected: true" }).ok, false);
+});
+
+test("DNS plan: proxied tunnel CNAME generated; invalid/injected names refused; no live write implied", () => {
+  const ok = buildDnsPlan({ hostname: "oc.example.com", tunnelId: "tid-1" });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(
+    { type: ok.record.type, name: ok.record.name, content: ok.record.content, proxied: ok.record.proxied },
+    { type: "CNAME", name: "oc.example.com", content: "tid-1.cfargotunnel.com", proxied: true },
+  );
+  assert.ok(ok.notes.some((n) => n.includes("G3")));
+  assert.equal(buildDnsPlan({ hostname: "oc.example.com\ninjected: true", tunnelId: "tid-1" }).ok, false);
+  assert.equal(buildDnsPlan({ hostname: "oc.example.com", tunnelId: "tid\ninjected" }).ok, false);
+  assert.equal(buildDnsPlan({ hostname: "oc.example.com" }).ok, false);
 });
 
 test("OpenTunnel plan: self-hosted requires DSN env name; independence warned; origin is ingress", () => {

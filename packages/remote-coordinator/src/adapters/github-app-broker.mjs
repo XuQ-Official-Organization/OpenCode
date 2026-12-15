@@ -13,6 +13,7 @@ import { validateTokenRequest, approvalFromRecord, redactSecrets, resolveTokenPe
 import { classifyFailure } from "../monitor.mjs";
 
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
+const MAX_EXCHANGE_BODY_BYTES = 1_048_576;
 
 export class BrokerError extends Error {
   constructor(message, { kind, status, cause } = {}) {
@@ -140,9 +141,38 @@ export function createGitHubAppBroker({
           kind: e?.name === "AbortError" ? "NETWORK" : classifyFailure(e), cause: e,
         });
       }
-      let data;
+      // Bounded response read (timeout still armed): a token response is
+      // small JSON by contract; anything past the cap is refused, never
+      // buffered whole into memory.
+      let data = null;
       try {
-        data = await res.json().catch(() => null);
+        let text = null;
+        if (res.body && typeof res.body.getReader === "function") {
+          const reader = res.body.getReader();
+          const chunks = [];
+          let total = 0;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            total += value.byteLength;
+            if (total > MAX_EXCHANGE_BODY_BYTES) {
+              try { await reader.cancel(); } catch { /* ignore */ }
+              throw new BrokerError("broker policy denied token mint: exchange-response-too-large", { kind: "NETWORK", status: res.status });
+            }
+            chunks.push(Buffer.from(value));
+          }
+          text = Buffer.concat(chunks).toString("utf8");
+        } else if (typeof res.text === "function") {
+          text = await res.text().catch(() => null);
+          if (typeof text === "string" && text.length > MAX_EXCHANGE_BODY_BYTES) {
+            throw new BrokerError("broker policy denied token mint: exchange-response-too-large", { kind: "NETWORK", status: res.status });
+          }
+        } else if (typeof res.json === "function") {
+          data = await res.json().catch(() => null);
+        }
+        if (typeof text === "string") {
+          try { data = JSON.parse(text); } catch { data = null; }
+        }
       } finally {
         clearTimeout(timer);
       }

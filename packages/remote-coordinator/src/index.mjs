@@ -20,4 +20,4 @@ export { evaluateNodeQualification, canServeRole, planNodeDrain, NODE_ROLES } fr
 export { createLedgerBackedDaemonHandler } from "./daemon-stub.mjs";
 export { backupToR2, restoreFromR2 } from "./adapters/backup-remote.mjs";
 export { createGitHubAppBroker, createAppJwt, verifyAppJwt, BrokerError } from "./adapters/github-app-broker.mjs";
-export { buildCloudflaredConfig, buildOpenTunnelPlan, INGRESS_PORT, DAEMON_PORT, DEFAULT_TUNNEL_ORIGIN } from "./tunnel-config.mjs";
+export { buildCloudflaredConfig, buildOpenTunnelPlan, buildDnsPlan, INGRESS_PORT, DAEMON_PORT, DEFAULT_TUNNEL_ORIGIN } from "./tunnel-config.mjs";

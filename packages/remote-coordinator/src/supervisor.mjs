@@ -167,6 +167,18 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
           record("process.crashed", { code: code ?? null, restarts });
         }
       });
+      // Spawn-level failures (ENOENT race, EACCES) surface as "error"; without
+      // a listener Node throws on the unhandled event and "exit" may never
+      // fire, leaving supervision wedged. Treat spawn error as confirmed
+      // non-start: CRASHED, and stop() can finalize STOPPED without signaling.
+      child.on?.("error", (err) => {
+        childExited = true;
+        if (state === "RUNNING" || state === "STARTING") {
+          state = "CRASHED";
+          ready = false;
+          record("process.error", { message: String(err?.message ?? err), restarts });
+        }
+      });
       // Audit 6.4: spawned != RUNNING. State stays STARTING until waitReady()
       // observes a real readiness probe success.
       record("process.spawned", { pid: child.pid ?? null, restarts });
