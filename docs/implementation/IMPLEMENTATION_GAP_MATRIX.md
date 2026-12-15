@@ -22,8 +22,8 @@ L5 production-verified. Mocks/doubles never count as provider integration.
 | WS-05 | Workload scheduler | PARTIAL | `src/scheduler.mjs` — placement + migration safety; 3 tests pass. Live health/quota feeds absent | WS-02/03 feeds, G2 |
 | WS-06 | Task engine + durable ledger | PARTIAL (L2; L3-local for SQLite) | `src/ledger.mjs` (SQLite, restart-recovery tested) + **`src/adapters/d1-ledger.mjs`** — identical schema/CAS/approval/fencing semantics over the D1 adapter (`meta.changes`-checked single-statement CAS; schema export added to ledger.mjs); parity tests pass against a local SQLite-backed D1 transport double (L2). Real-D1 L3 verification (batch atomicity, primary sessions) at G3 | G3 staging |
 | WS-07 | Primary/standby coordination | PARTIAL | `src/fencing.mjs` + ledger epoch CAS; promotion evaluator tests pass. Node guard (L2) and host termination (L3) NOT IMPLEMENTED | G2 host proof |
-| WS-08 | Storage & portability | PARTIAL (L2–L3 local) | `src/backup.mjs` local snapshot/encrypt/verify (roundtrip tested) + R2 adapter (`src/adapters/cloudflare-r2.mjs`, L1–L2) for ciphertext egress + D1 ledger backend (`d1-ledger.mjs`, L2). Real R2/D1 L3 at G3. Session DB never in object/D1 storage (single-writer invariant) | G2/G3 |
-| WS-09 | Networking & ingress | PARTIAL (config L2; server **L3 local**) | `src/ingress.mjs` validation + **`src/ingress-server.mjs`** — authenticated reverse proxy in front of loopback daemon (timing-safe bearer check, per-IP rate limit → 429, open minimal `/healthz`, HTTP proxy, WS upgrade pipe only after auth; optional in-process TLS termination (`tls:{key,cert}` -> https server, plain HTTP to the TLS port fails) — real loopback HTTP/HTTPS/socket integration tests pass (upstream is a labeled double for the not-yet-available Linux daemon; test cert minted at runtime, no key material committed). Tunnel deployment + real cert/domain at G3; stable domain BLOCKED (role 11) | G2/G3, domain decision |
+| WS-08 | Storage & portability | PARTIAL (L2–L3 local) | `src/backup.mjs` + R2 adapter + `src/adapters/backup-remote.mjs` (encrypted backup -> R2 ciphertext -> verified restore; wrong-key refused) + D1 migrations (`migrations/d1/0001_init.sql`, generated from the ledger schema). Tests L2 with in-memory R2 double. Real R2/D1 L3 at G3. Session DB never in object/D1 storage | G2/G3 |
+| WS-09 | Networking & ingress | PARTIAL (config L2; server **L3 local**) | `src/ingress.mjs` validation + **`src/ingress-server.mjs`** — authenticated reverse proxy in front of loopback daemon (timing-safe bearer check, per-IP rate limit → 429, open minimal `/healthz`, HTTP proxy, WS upgrade pipe only after auth; optional in-process TLS termination (`tls:{key,cert}` -> https server, plain HTTP to the TLS port fails) — real loopback HTTP/HTTPS/socket integration tests pass (upstream is a labeled double for the not-yet-available Linux daemon; test cert minted at runtime, no key material committed). Tunnel deployment + real cert/domain at G3; stable domain BLOCKED (role 11). **Phase B:** `workers/ingress/` Worker (auth+proxy+security headers+/healthz, unit-tested, L1–L2) + wrangler.toml prepared; composed-stack test passes L3-local | G2/G3, domain decision |
 | WS-10 | Security & credential broker | PARTIAL | Ledger approval gate + `src/broker.mjs` scope validation (actor/op/repo/branch/base SHA/env/expiry/one-time) + secret redaction; tests pass. Real GitHub App token exchange NOT IMPLEMENTED (G3 adapter). Bridge auth untouched | G3 |
 | WS-11 | Quota & cost enforcement | PARTIAL | `src/quota.mjs` thresholds + scheduler exclusion + `FREE_QUOTA_EXHAUSTED` ledger state; 1 test pass. Live quota polling absent | WS-02/03 adapters |
 | WS-12 | Monitoring & observability | PARTIAL | `src/monitor.mjs` — fail-closed state derivation (missing/stale/no-quota probe ⇒ UNAVAILABLE) + failure classification; tests pass. Live probers (UptimeRobot) account-gated | G2/G3 |
@@ -40,7 +40,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **51 tests, 51 pass, 0 fail**
+`npm test` in `packages/remote-coordinator/`: **59 tests, 59 pass, 0 fail**
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -51,8 +51,13 @@ redaction, retention invariants, ingress validation + route independence,
 file-backed ledger restart recovery, a local backup->restore DR drill, D1/R2
 adapter request-shaping + SigV4 determinism, and real loopback ingress
 HTTP/WS-upgrade integration (401 without auth, 429 rate-limit, proxying),
-HTTPS TLS termination (runtime-minted test cert), and supervisor
-verified-snapshot restore with live-writer/clobber guards.
+HTTPS TLS termination (runtime-minted test cert), supervisor
+verified-snapshot restore with live-writer/clobber guards, a composed
+local stack scenario (approve->snapshot->restore->daemon->HTTPS ingress->
+complete), Cloudflare Worker handler tests, R2 backup wiring, and CLI
+(init-db/backup/restore/quota/serve-refusal) tests. CLI entrypoint:
+`packages/remote-coordinator/bin/remote-coordinator.mjs`.
+Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 
 ## Master release checklist (Phase 3 §8; evidence levels L0–L5)
 - [ ] Runtime L3+ (WS-01) — L1–L2; blocked on G2 Linux node (Android binary unsuitable, see WS-01)
