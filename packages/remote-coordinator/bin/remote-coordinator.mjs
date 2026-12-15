@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+// Remote coordinator CLI (WS-01/06/13 operations entrypoint).
+// Secrets come from environment variables only (never argv, never files in git).
+// Exit codes: 0 ok · 2 preflight/config refusal · 3 usage/secret error · 1 runtime error.
+
+import { Ledger } from "../src/ledger.mjs";
+import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "../src/backup.mjs";
+import { buildLaunchPlan, preflight, createSupervisor, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
+import { quotaState } from "../src/quota.mjs";
+import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+
+const USAGE = `Usage: remote-coordinator <command> [options]
+Commands:
+  init-db <path>                                   Create/open SQLite ledger at <path>
+  backup <dbPath> <payloadPath> --key-env NAME     Encrypted snapshot (key = base64 32B in env NAME)
+  restore <payloadPath> <targetPath> --key-env NAME --manifest <manifest.json>
+  quota --used N --limit N                         Print quota threshold state as JSON
+  serve --binary <path> --port N --token-env NAME [--tls-key F --tls-cert F]
+                                                   Preflight-gated daemon serve (refuses without pinned binary)
+  --help                                           Show this help
+Secrets: supplied via environment variables only. Exit: 0 ok, 2 refusal, 3 usage/secret, 1 error.`;
+
+const out = (obj) => console.log(JSON.stringify(obj));
+const fail = (code, obj) => { out(obj); process.exit(code); };
+
+function argValue(args, flag) {
+  const i = args.indexOf(flag);
+  return i >= 0 ? args[i + 1] : undefined;
+}
+function secretKey(envName) {
+  if (!envName) fail(3, { ok: false, reason: "missing --key-env/--token-env" });
+  const raw = process.env[envName];
+  if (!raw) fail(3, { ok: false, reason: `secret env var ${envName} is not set` });
+  const key = Buffer.from(raw, "base64");
+  if (key.length !== 32) fail(3, { ok: false, reason: `secret ${envName} must decode to 32 bytes (base64)` });
+  return key;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const cmd = args[0];
+  if (!cmd || cmd === "--help" || cmd === "-h" || cmd === "help") {
+    console.log(USAGE);
+    process.exit(cmd ? 0 : 2);
+  }
+
+  if (cmd === "init-db") {
+    const path = args[1];
+    if (!path) fail(3, { ok: false, reason: "init-db requires <path>" });
+    const l = new Ledger(path);
+    l.close();
+    out({ ok: true, command: "init-db", path });
+    return;
+  }
+
+  if (cmd === "backup") {
+    const [dbPath, payloadPath] = [args[1], args[2]];
+    if (!dbPath || !payloadPath) fail(3, { ok: false, reason: "backup requires <dbPath> <payloadPath>" });
+    const key = secretKey(argValue(args, "--key-env"));
+    const manifest = createEncryptedBackup(dbPath, payloadPath, key, {
+      snapshotId: `cli-${Date.now()}`,
+      writerWorkerId: argValue(args, "--writer") ?? "cli",
+      fencingEpoch: Number(argValue(args, "--epoch") ?? 0),
+      now: Date.now(),
+    });
+    out({ ok: true, command: "backup", manifest });
+    return;
+  }
+
+  if (cmd === "restore") {
+    const [payloadPath, targetPath] = [args[1], args[2]];
+    const manifestPath = argValue(args, "--manifest");
+    if (!payloadPath || !targetPath || !manifestPath) fail(3, { ok: false, reason: "restore requires <payloadPath> <targetPath> --manifest <file>" });
+    const key = secretKey(argValue(args, "--key-env"));
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    if (verifyRestore(payloadPath, key, manifest) !== true) fail(1, { ok: false, reason: "restore verification failed" });
+    const plain = decryptBytes(JSON.parse(readFileSync(payloadPath, "utf8")), key);
+    if (sha256Hex(plain) !== manifest.sha256) fail(1, { ok: false, reason: "sha256 mismatch" });
+    writeFileSync(targetPath, plain);
+    out({ ok: true, command: "restore", restoredPath: targetPath, sha256: manifest.sha256, restoreVerified: true });
+    return;
+  }
+
+  if (cmd === "quota") {
+    const used = Number(argValue(args, "--used"));
+    const limit = Number(argValue(args, "--limit"));
+    out({ ok: true, state: quotaState(used, limit) });
+    return;
+  }
+
+  if (cmd === "serve") {
+    const binary = argValue(args, "--binary");
+    const port = Number(argValue(args, "--port") ?? 4096);
+    const tokenEnv = argValue(args, "--token-env");
+    if (!binary) fail(3, { ok: false, reason: "serve requires --binary <pinned opencode path>" });
+    // token must exist in env (value never printed); daemon auth wiring at node
+    secretKey(tokenEnv);
+    const plan = buildLaunchPlan({ binaryPath: binary, port });
+    if (!plan.ok) fail(2, { ok: false, reason: "invalid-plan", errors: plan.errors });
+    const pre = preflight(plan);
+    if (!pre.ok) fail(2, { ok: false, reason: "preflight-failed", detail: pre.reason, expectedVersion: PINNED_OPENCODE_VERSION });
+    const sup = createSupervisor({
+      plan,
+      spawnImpl: spawn,
+      healthProbe: async (url) => {
+        const r = await fetch(url, { signal: AbortSignal.timeout(3000) });
+        return { ok: r.ok, status: r.status };
+      },
+    });
+    const started = sup.start();
+    out({ ok: true, command: "serve", pid: started.pid, port, version: plan.version });
+    const shutdown = () => { sup.stop(); process.exit(0); };
+    process.on("SIGINT", shutdown);
+    process.on("SIGTERM", shutdown);
+    setInterval(() => {}, 1 << 30);
+    return;
+  }
+
+  fail(3, { ok: false, reason: `unknown command: ${cmd}` });
+}
+
+main().catch((e) => fail(1, { ok: false, reason: String(e?.message ?? e) }));
