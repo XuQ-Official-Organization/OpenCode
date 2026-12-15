@@ -334,3 +334,32 @@ test("CLI: success-path stdout is secret-redacted too (argv-derived path never r
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("CLI: --key-env requires canonical base64 32-byte key; lenient spellings refused before touching files", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cli-key-"));
+  try {
+    const dbPath = join(dir, "ledger.db");
+    assert.equal(runCli(["init-db", dbPath]).status, 0);
+    const good = randomBytes(32).toString("base64"); // canonical: 44 chars, one '=' pad
+    const badForms = [
+      good.replace(/=+$/, ""), // unpadded (Buffer.from would still decode it)
+      `${good.slice(0, 10)} ${good.slice(10)}`, // inner whitespace (silently ignored by decoder)
+      `${good}!!`, // junk suffix (silently ignored by decoder)
+      randomBytes(16).toString("base64"), // canonical but wrong length
+    ];
+    for (const [i, bad] of badForms.entries()) {
+      const payload = join(dir, `snap-${i}.enc.json`);
+      const r = runCli(["backup", dbPath, payload, "--key-env", "COORD_KEY"], { COORD_KEY: bad });
+      assert.equal(r.status, 3, `bad form ${i} must be refused`);
+      assert.equal(existsSync(payload), false); // refused before any file is touched
+      assert.ok(!r.stdout.includes(bad)); // raw key material never echoed
+    }
+    // Canonical form still works end-to-end.
+    const payload = join(dir, "snap-good.enc.json");
+    const ok = runCli(["backup", dbPath, payload, "--key-env", "COORD_KEY"], { COORD_KEY: good });
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(existsSync(payload), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

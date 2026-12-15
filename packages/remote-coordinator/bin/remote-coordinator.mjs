@@ -44,8 +44,20 @@ function secretKey(envName) {
   if (!envName) fail(3, { ok: false, reason: "missing --key-env/--token-env" });
   const raw = process.env[envName];
   if (!raw) fail(3, { ok: false, reason: `secret env var ${envName} is not set` });
-  const key = Buffer.from(raw, "base64");
-  if (key.length !== 32) fail(3, { ok: false, reason: `secret ${envName} must decode to 32 bytes (base64)` });
+  // Canonical base64 only: Buffer.from(.., "base64") silently ignores
+  // invalid characters and missing padding, so unpadded, whitespace-wrapped
+  // or junk-suffixed spellings would all decode to the same 32-byte key.
+  // Exactly one spelling per key keeps backup/restore unambiguous — a
+  // corrupted paste fails here (exit 3) instead of encrypting under a
+  // silently different key.
+  const canonical = raw.trim();
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(canonical) || canonical.length % 4 !== 0) {
+    fail(3, { ok: false, reason: `secret ${envName} must be canonical base64 (44 chars incl. '=' padding, no whitespace)` });
+  }
+  const key = Buffer.from(canonical, "base64");
+  if (key.length !== 32 || key.toString("base64") !== canonical) {
+    fail(3, { ok: false, reason: `secret ${envName} must decode to 32 bytes (canonical base64)` });
+  }
   return key;
 }
 
