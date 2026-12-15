@@ -11,3 +11,6 @@ export { validateTokenRequest, issueBrokerTokenRef, redactSecrets, DEFAULT_TOKEN
 export { createSupervisor } from "./supervisor.mjs";
 export { planRetention } from "./backup.mjs";
 export { validateEndpointConfig, routesIndependent } from "./ingress.mjs";
+export { createIngressServer } from "./ingress-server.mjs";
+export { createD1Adapter, D1AdapterError } from "./adapters/cloudflare-d1.mjs";
+export { createR2Adapter, signR2Request, R2AdapterError } from "./adapters/cloudflare-r2.mjs";
