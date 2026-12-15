@@ -6,6 +6,7 @@
 
 import { existsSync, readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
 import { decryptBytes, sha256Hex } from "./backup.mjs";
 import { redactSecrets } from "./redact.mjs";
 
@@ -118,6 +119,96 @@ export function buildDaemonEnv(sourceEnv = process.env, passthrough = []) {
   return validateSupervisorEnv(env);
 }
 
+export const DAEMON_LOG_LINE_CAP_CHARS = 65_536;
+
+/**
+ * Line-buffered redacting forwarder for daemon stdio. Daemon output is
+ * piped (never stdio:"inherit"): text is held until a newline (or the line
+ * cap) so a secret split across pipe chunks is redacted whole, then passed
+ * through redactSecrets before reaching any log sink. Memory is bounded by
+ * the line cap plus one chunk; a secret straddling the cap boundary of a
+ * single >cap line can still split (residual: cap is far beyond credential
+ * sizes, and the tail fragment is redacted again on flush). Sink errors
+ * (closed terminal EPIPE) are swallowed — log forwarding must never crash
+ * or wedge supervision.
+ */
+function createRedactingLineForwarder(write, maxLineChars) {
+  let buffer = "";
+  const emit = (text) => {
+    try { write(redactSecrets(text)); } catch { /* sink gone — drop log text */ }
+  };
+  return {
+    push(text) {
+      buffer += text;
+      for (;;) {
+        const nl = buffer.indexOf("\n");
+        if (nl >= 0) {
+          emit(buffer.slice(0, nl + 1));
+          buffer = buffer.slice(nl + 1);
+          continue;
+        }
+        if (buffer.length > maxLineChars) {
+          emit(buffer.slice(0, maxLineChars));
+          buffer = buffer.slice(maxLineChars);
+          continue;
+        }
+        break;
+      }
+    },
+    flush() {
+      if (buffer.length > 0) {
+        emit(buffer);
+        buffer = "";
+      }
+    },
+  };
+}
+
+/**
+ * Attach redacted stdio forwarding to a spawned daemon child. Both stdout
+ * and stderr are forwarded (redacted, line-buffered) to logWrite — default
+ * process.stderr, keeping process.stdout reserved for CLI JSON/TAP. The
+ * partial-line tail is flushed on "exit"; any decoder remainder is flushed
+ * on "close". Children without pipe streams (test doubles) are a no-op.
+ */
+export function attachRedactedDaemonStdio(child, { logWrite, maxLineChars = DAEMON_LOG_LINE_CAP_CHARS } = {}) {
+  if (!Number.isInteger(maxLineChars) || maxLineChars <= 0) {
+    throw new TypeError("attachRedactedDaemonStdio maxLineChars must be a positive integer");
+  }
+  if (logWrite !== undefined && typeof logWrite !== "function") {
+    throw new TypeError("attachRedactedDaemonStdio logWrite must be a function");
+  }
+  const write = logWrite ?? ((s) => process.stderr.write(s));
+  const streams = [];
+  let decoderFinished = false;
+  const hook = (stream) => {
+    if (!stream || typeof stream.on !== "function") return;
+    const decoder = new StringDecoder("utf8");
+    const forwarder = createRedactingLineForwarder(write, maxLineChars);
+    streams.push({ decoder, forwarder });
+    stream.on("data", (chunk) => {
+      forwarder.push(typeof chunk === "string" ? chunk : decoder.write(chunk));
+    });
+  };
+  hook(child?.stdout);
+  hook(child?.stderr);
+  const flushAll = (final) => {
+    for (const { decoder, forwarder } of streams) {
+      if (final && !decoderFinished) {
+        const rest = decoder.end();
+        if (rest) forwarder.push(rest);
+      }
+      forwarder.flush();
+    }
+    if (final) decoderFinished = true;
+  };
+  if (typeof child?.on === "function") {
+    child.on("exit", () => flushAll(false));
+    child.on("close", () => flushAll(true));
+  }
+  return { flush: () => flushAll(true) };
+}
+
 /**
  * Launch only on successful preflight. Uses spawn via injected launcher in
  * tests; default uses node:child_process spawn. Throws if preflight fails.
@@ -126,8 +217,10 @@ export function launch(plan, preflightResult, spawnImpl, { env } = {}) {
   if (!preflightResult.ok) throw new Error(`refusing to launch: ${preflightResult.reason}`);
   const checkedEnv = validateSupervisorEnv(env);
   const { spawn } = spawnImpl ?? requireDefaultSpawn();
-  const opts = checkedEnv === undefined ? { stdio: "inherit" } : { stdio: "inherit", env: checkedEnv };
-  return spawn(plan.binaryPath, plan.argv, opts);
+  const opts = checkedEnv === undefined ? { stdio: ["ignore", "pipe", "pipe"] } : { stdio: ["ignore", "pipe", "pipe"], env: checkedEnv };
+  const child = spawn(plan.binaryPath, plan.argv, opts);
+  attachRedactedDaemonStdio(child);
+  return child;
 }
 
 function requireDefaultSpawn() {
@@ -179,7 +272,7 @@ async function terminateChild(c, graceMs) {
  * spawnImpl and healthProbe are injected (real node:child_process.spawn and a
  * loopback HTTP probe in production; labeled test doubles in unit tests).
  */
-export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, healthProbe, maxRestarts = 3, readyTimeoutMs = 30_000, readyIntervalMs = 250, shutdownGraceMs = 5_000, env }) {
+export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, healthProbe, maxRestarts = 3, readyTimeoutMs = 30_000, readyIntervalMs = 250, shutdownGraceMs = 5_000, env, logWrite, daemonLogLineCapChars = DAEMON_LOG_LINE_CAP_CHARS }) {
   // Numeric config must be finite/usable at wiring time: NaN maxRestarts
   // would make `restarts >= maxRestarts` permanently false (unlimited
   // restart budget), and non-finite timeouts silently collapse grace
@@ -189,6 +282,8 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
   if (!Number.isFinite(readyIntervalMs) || readyIntervalMs <= 0) throw new TypeError("createSupervisor readyIntervalMs must be a positive finite number");
   if (!Number.isFinite(shutdownGraceMs) || shutdownGraceMs < 0) throw new TypeError("createSupervisor shutdownGraceMs must be a non-negative finite number");
   const checkedEnv = validateSupervisorEnv(env);
+  if (logWrite !== undefined && typeof logWrite !== "function") throw new TypeError("createSupervisor logWrite must be a function");
+  if (!Number.isInteger(daemonLogLineCapChars) || daemonLogLineCapChars <= 0) throw new TypeError("createSupervisor daemonLogLineCapChars must be a positive integer");
   let state = "STOPPED";
   let child = null;
   let restarts = 0;
@@ -230,7 +325,8 @@ export function createSupervisor({ plan, spawnImpl, preflightImpl = preflight, h
       state = "STARTING";
       ready = false;
       childExited = false;
-      child = spawnImpl(plan.binaryPath, plan.argv, checkedEnv === undefined ? { stdio: "inherit" } : { stdio: "inherit", env: checkedEnv });
+      child = spawnImpl(plan.binaryPath, plan.argv, checkedEnv === undefined ? { stdio: ["ignore", "pipe", "pipe"] } : { stdio: ["ignore", "pipe", "pipe"], env: checkedEnv });
+      attachRedactedDaemonStdio(child, { logWrite, maxLineChars: daemonLogLineCapChars });
       child.on?.("exit", (code) => {
         childExited = true;
         if (state === "RUNNING" || state === "STARTING") {

@@ -4,8 +4,9 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { buildLaunchPlan, createSupervisor, launch, validateSupervisorEnv, buildDaemonEnv, DAEMON_ENV_ALLOWLIST } from "../src/supervisor.mjs";
-import { validateSupervisorEnv as validateSupervisorEnvFromIndex, buildDaemonEnv as buildDaemonEnvFromIndex } from "../src/index.mjs";
+import { EventEmitter } from "node:events";
+import { buildLaunchPlan, createSupervisor, launch, validateSupervisorEnv, buildDaemonEnv, DAEMON_ENV_ALLOWLIST, attachRedactedDaemonStdio, DAEMON_LOG_LINE_CAP_CHARS } from "../src/supervisor.mjs";
+import { validateSupervisorEnv as validateSupervisorEnvFromIndex, buildDaemonEnv as buildDaemonEnvFromIndex, attachRedactedDaemonStdio as attachRedactedDaemonStdioFromIndex } from "../src/index.mjs";
 import { encryptBytes, sha256Hex } from "../src/backup.mjs";
 
 // Graceful-shutdown regression tests (master prompt 5D): stop() must await
@@ -108,8 +109,10 @@ test("launch: explicit env reaches spawn opts; undefined omits env; malformed en
   const ok = { ok: true, reported: "opencode 2.5.1" };
   launch(plan, ok, { spawn: fakeSpawn }, { env: { PATH: "/usr/bin:/bin" } });
   assert.deepEqual(calls[0].opts.env, { PATH: "/usr/bin:/bin" });
+  assert.deepEqual(calls[0].opts.stdio, ["ignore", "pipe", "pipe"]); // never inherit: child output is piped through redaction
   launch(plan, ok, { spawn: fakeSpawn });
   assert.equal(calls[1].opts.env, undefined);
+  assert.deepEqual(calls[1].opts.stdio, ["ignore", "pipe", "pipe"]);
   assert.throws(() => launch(plan, ok, { spawn: fakeSpawn }, { env: { "BAD-KEY": "x" } }), /env/);
   assert.equal(calls.length, 2); // malformed env refused before any spawn
   assert.equal(validateSupervisorEnv(undefined), undefined);
@@ -146,6 +149,56 @@ test("buildDaemonEnv: allow-list only (coordinator secrets excluded), validated 
   sup.start();
   assert.deepEqual(Object.keys(captured.env).sort(), ["HOME", "LANG", "OPENCODE_CONFIG_DIR", "PATH", "TZ"]);
   await sup.stop();
+});
+
+test("daemon stdio: piped output is line-buffered and secret-redacted before forwarding; tail flushed on exit; oversized lines capped", async () => {
+  // logWrite/cap validated at construction (no spawn-then-throw wedge).
+  assert.throws(() => createSupervisor({ plan, spawnImpl: () => coopChild(), healthProbe: okProbe, logWrite: "x" }), /logWrite/);
+  assert.throws(() => createSupervisor({ plan, spawnImpl: () => coopChild(), healthProbe: okProbe, daemonLogLineCapChars: 0 }), /daemonLogLineCapChars/);
+  assert.throws(() => attachRedactedDaemonStdio({ on() {} }, { maxLineChars: -1 }), /maxLineChars/);
+  assert.equal(attachRedactedDaemonStdioFromIndex, attachRedactedDaemonStdio); // index.mjs re-export identity
+  assert.equal(DAEMON_LOG_LINE_CAP_CHARS, 65_536);
+
+  const child = new EventEmitter();
+  child.pid = 6100;
+  child.stdout = new EventEmitter();
+  child.stderr = new EventEmitter();
+  child.signals = [];
+  child.kill = (sig) => { child.signals.push(sig); child.emit("exit", 0); };
+  const out = [];
+  let capturedOpts = null;
+  const sup = createSupervisor({
+    plan, preflightImpl: okPreflight, healthProbe: okProbe,
+    logWrite: (s) => out.push(s),
+    spawnImpl: (binary, argv, opts) => { capturedOpts = opts; return child; },
+  });
+  sup.start();
+  assert.deepEqual(capturedOpts.stdio, ["ignore", "pipe", "pipe"]);
+
+  // Secret split across pipe chunks within one line: held (nothing forwarded
+  // mid-line), then redacted whole once the newline arrives.
+  child.stdout.emit("data", Buffer.from("auth Bearer abc123supersecret"));
+  assert.equal(out.join(""), "");
+  child.stdout.emit("data", Buffer.from("more tail\n"));
+  assert.ok(out.join("").includes("[REDACTED]"));
+  assert.ok(!out.join("").includes("abc123supersecret"));
+  assert.ok(!out.join("").includes("more tail\n".replace("more tail", "supersecretmore")));
+
+  // stderr stream is forwarded through the same redaction.
+  child.stderr.emit("data", Buffer.from("password=hunter2secret\n"));
+  assert.ok(!out.join("").includes("hunter2secret"));
+
+  // Oversized single line: cap flush emits before any newline arrives.
+  const before = out.join("").length;
+  child.stdout.emit("data", Buffer.alloc(70_000, 120)); // 'x' * 70000, no newline
+  assert.ok(out.join("").length - before >= DAEMON_LOG_LINE_CAP_CHARS);
+
+  // Unterminated tail is flushed on child exit (before stop completes).
+  child.stdout.emit("data", Buffer.from("tail-marker"));
+  await sup.stop();
+  assert.ok(out.join("").includes("tail-marker"));
+  assert.ok(!out.join("").includes("abc123supersecret"));
+  assert.ok(!out.join("").includes("hunter2secret"));
 });
 
 test("stop: cooperative child exits on SIGTERM, forced=false, STOPPED only after exit", async () => {
