@@ -1,0 +1,296 @@
+// Durable task ledger (WS-06) on SQLite via Node's built-in node:sqlite.
+// Schema/ops follow DURABLE_TASK_LEDGER_SPECIFICATION.md. This ledger owns
+// coordination facts only — never OpenCode session content (separate DB).
+// Local/staging use: pass a file path. Tests use :memory:. No network I/O.
+
+import { DatabaseSync } from "node:sqlite";
+
+export const SENSITIVE_OPERATIONS = new Set([
+  "push", "pr_create", "pr_update", "merge", "release", "deploy",
+  "prod_data_change", "secret_change", "paid_ai_enable", "external_mcp_enable",
+]);
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS workers (
+  worker_id TEXT PRIMARY KEY,
+  provider_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('primary','standby','worker')),
+  arch TEXT NOT NULL,
+  fencing_epoch INTEGER NOT NULL DEFAULT 0,
+  enrolled_at INTEGER NOT NULL,
+  revoked_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS tasks (
+  task_id TEXT PRIMARY KEY,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  repo_owner TEXT NOT NULL, repo_name TEXT NOT NULL, branch TEXT NOT NULL, base_commit TEXT NOT NULL,
+  operation TEXT NOT NULL, data_class TEXT NOT NULL DEFAULT 'code',
+  state TEXT NOT NULL CHECK (state IN ('CREATED','VALIDATED','AUTHORIZED','PENDING_APPROVAL','APPROVED',
+    'SCHEDULED','LEASED','RUNNING','CHECKPOINTED','SUCCEEDED','FAILED','CANCELLED','DEAD_LETTER','FREE_QUOTA_EXHAUSTED')),
+  worker_id TEXT REFERENCES workers(worker_id),
+  lease_id TEXT, lease_expires_at INTEGER, heartbeat_at INTEGER,
+  fencing_epoch INTEGER NOT NULL DEFAULT 0,
+  attempt_count INTEGER NOT NULL DEFAULT 0, max_attempts INTEGER NOT NULL DEFAULT 3,
+  checkpoint_ref TEXT, result_ref TEXT,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_tasks_state_expiry ON tasks(state, lease_expires_at);
+CREATE TABLE IF NOT EXISTS approvals (
+  approval_id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL REFERENCES tasks(task_id),
+  operation TEXT NOT NULL, requested_by TEXT NOT NULL, requested_at INTEGER NOT NULL,
+  decision TEXT CHECK (decision IN ('approved','rejected')),
+  decided_by TEXT, decided_at INTEGER,
+  UNIQUE (task_id, operation)
+);
+CREATE TABLE IF NOT EXISTS writer_epoch (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  epoch INTEGER NOT NULL DEFAULT 0,
+  writer_worker_id TEXT REFERENCES workers(worker_id),
+  lease_expires_at INTEGER, updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL, actor TEXT NOT NULL, event TEXT NOT NULL,
+  task_id TEXT, worker_id TEXT, fencing_epoch INTEGER, detail_json TEXT
+);
+CREATE TABLE IF NOT EXISTS snapshots (
+  snapshot_id TEXT PRIMARY KEY, task_id TEXT, writer_worker_id TEXT NOT NULL,
+  fencing_epoch INTEGER NOT NULL, object_key TEXT NOT NULL UNIQUE, sha256 TEXT NOT NULL,
+  taken_at INTEGER NOT NULL, restore_verified INTEGER NOT NULL DEFAULT 0, superseded_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS quota_records (
+  provider_id TEXT NOT NULL, resource TEXT NOT NULL,
+  used REAL NOT NULL, limit_value REAL NOT NULL, recorded_at INTEGER NOT NULL,
+  PRIMARY KEY (provider_id, resource)
+);
+INSERT OR IGNORE INTO writer_epoch (id, epoch, writer_worker_id, lease_expires_at, updated_at)
+VALUES (1, 0, NULL, NULL, 0);
+`;
+
+export class Ledger {
+  constructor(path = ":memory:") {
+    this.db = new DatabaseSync(path);
+    this.db.exec("PRAGMA foreign_keys = ON;");
+    this.db.exec(SCHEMA);
+  }
+
+  close() { this.db.close(); }
+
+  #tx(fn) {
+    this.db.exec("BEGIN IMMEDIATE");
+    try { const r = fn(); this.db.exec("COMMIT"); return r; }
+    catch (e) { this.db.exec("ROLLBACK"); throw e; }
+  }
+
+  audit(at, actor, event, { taskId = null, workerId = null, epoch = null, detail = null } = {}) {
+    this.db.prepare(
+      "INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json) VALUES (?,?,?,?,?,?,?)",
+    ).run(at, actor, event, taskId, workerId, epoch, detail ? JSON.stringify(detail) : null);
+  }
+
+  enrollWorker({ workerId, providerId, kind, arch, now }) {
+    return this.#tx(() => {
+      this.db.prepare(
+        "INSERT INTO workers (worker_id, provider_id, kind, arch, enrolled_at) VALUES (?,?,?,?,?)",
+      ).run(workerId, providerId, kind, arch, now);
+      this.audit(now, "coordinator", "worker.enroll", { workerId });
+      return { ok: true };
+    });
+  }
+
+  revokeWorker(workerId, now) {
+    const r = this.db.prepare("UPDATE workers SET revoked_at=? WHERE worker_id=? AND revoked_at IS NULL")
+      .run(now, workerId);
+    return { ok: r.changes === 1, changes: Number(r.changes) };
+  }
+
+  getEpoch() {
+    return this.db.prepare("SELECT epoch, writer_worker_id, lease_expires_at FROM writer_epoch WHERE id=1").get();
+  }
+
+  /** Idempotent creation: duplicate idempotency_key returns the existing task. */
+  createTask(t, now) {
+    return this.#tx(() => {
+      this.db.prepare(
+        `INSERT INTO tasks (task_id, idempotency_key, repo_owner, repo_name, branch, base_commit,
+                            operation, state, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?, 'CREATED', ?, ?)
+         ON CONFLICT(idempotency_key) DO NOTHING`,
+      ).run(t.taskId, t.idempotencyKey, t.repoOwner, t.repoName, t.branch, t.baseCommit, t.operation, now, now);
+      const row = this.db.prepare("SELECT task_id, state FROM tasks WHERE idempotency_key=?").get(t.idempotencyKey);
+      this.audit(now, "coordinator", "task.create", { taskId: row.task_id, detail: { idempotencyKey: t.idempotencyKey } });
+      return { taskId: row.task_id, state: row.state };
+    });
+  }
+
+  getTask(taskId) {
+    return this.db.prepare("SELECT * FROM tasks WHERE task_id=?").get(taskId) ?? null;
+  }
+
+  #transition(taskId, fromStates, apply, now, event, actor = "coordinator") {
+    return this.#tx(() => {
+      const row = this.getTask(taskId);
+      if (!row || !fromStates.includes(row.state)) return { ok: false, changes: 0, state: row?.state ?? null };
+      const r = apply(row);
+      if (Number(r.changes) !== 1) return { ok: false, changes: 0, state: this.getTask(taskId)?.state ?? null };
+      this.audit(now, actor, event, { taskId, workerId: row.worker_id, epoch: row.fencing_epoch });
+      return { ok: true, changes: 1, state: this.getTask(taskId).state };
+    });
+  }
+
+  validateAndAuthorize(taskId, now) {
+    return this.#tx(() => {
+      const row = this.getTask(taskId);
+      if (!row) return { ok: false };
+      const sensitive = SENSITIVE_OPERATIONS.has(row.operation);
+      const to = sensitive ? "PENDING_APPROVAL" : "SCHEDULED";
+      if (row.state === "CREATED") {
+        this.db.prepare("UPDATE tasks SET state='VALIDATED', updated_at=? WHERE task_id=?").run(now, taskId);
+      }
+      const cur = this.getTask(taskId);
+      if (cur.state !== "VALIDATED") return { ok: false, state: cur.state };
+      this.db.prepare("UPDATE tasks SET state=?, updated_at=? WHERE task_id=?").run(to, now, taskId);
+      this.audit(now, "coordinator", sensitive ? "task.pending_approval" : "task.authorized", { taskId });
+      return { ok: true, state: to, sensitive };
+    });
+  }
+
+  requestApproval(taskId, approvalId, requestedBy, now) {
+    const row = this.getTask(taskId);
+    if (!row) throw new Error("task not found");
+    return this.#tx(() => {
+      this.db.prepare(
+        "INSERT INTO approvals (approval_id, task_id, operation, requested_by, requested_at) VALUES (?,?,?,?,?) ON CONFLICT(task_id, operation) DO NOTHING",
+      ).run(approvalId, taskId, row.operation, requestedBy, now);
+      this.audit(now, requestedBy, "approval.request", { taskId });
+      return { ok: true };
+    });
+  }
+
+  decideApproval(approvalId, decision, decidedBy, now) {
+    return this.#tx(() => {
+      const r = this.db.prepare(
+        "UPDATE approvals SET decision=?, decided_by=?, decided_at=? WHERE approval_id=? AND decision IS NULL",
+      ).run(decision, decidedBy, now, approvalId);
+      if (Number(r.changes) !== 1) return { ok: false, changes: 0 };
+      const appr = this.db.prepare("SELECT task_id FROM approvals WHERE approval_id=?").get(approvalId);
+      this.audit(now, decidedBy, "approval.decision", { taskId: appr.task_id, detail: { decision } });
+      if (decision === "approved") {
+        this.db.prepare(
+          "UPDATE tasks SET state='SCHEDULED', updated_at=? WHERE task_id=? AND state='PENDING_APPROVAL'",
+        ).run(now, appr.task_id);
+      } else {
+        this.db.prepare(
+          "UPDATE tasks SET state='CANCELLED', updated_at=? WHERE task_id=? AND state='PENDING_APPROVAL'",
+        ).run(now, appr.task_id);
+      }
+      return { ok: true, changes: 1, taskId: appr.task_id };
+    });
+  }
+
+  /** Atomic CAS claim. Exactly one claimant observes changes===1. */
+  acquireLease(taskId, workerId, leaseId, ttlMs, now) {
+    return this.#tx(() => {
+      const r = this.db.prepare(
+        `UPDATE tasks SET state='LEASED', worker_id=?, lease_id=?, lease_expires_at=?,
+            heartbeat_at=?, fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1),
+            attempt_count=attempt_count+1, updated_at=?
+         WHERE task_id=? AND state='SCHEDULED'
+           AND (SELECT revoked_at FROM workers WHERE worker_id=?) IS NULL`,
+      ).run(workerId, leaseId, now + ttlMs, now, now, taskId, workerId);
+      const ok = Number(r.changes) === 1;
+      if (ok) this.audit(now, workerId, "lease.acquire", { taskId, workerId, epoch: this.getEpoch().epoch });
+      else this.audit(now, workerId, "lease.acquire_rejected", { taskId, workerId });
+      return { ok, changes: Number(r.changes) };
+    });
+  }
+
+  renewLease(taskId, leaseId, workerId, ttlMs, now) {
+    const r = this.db.prepare(
+      `UPDATE tasks SET lease_expires_at=?, heartbeat_at=?, updated_at=?
+       WHERE task_id=? AND lease_id=? AND worker_id=? AND state IN ('LEASED','RUNNING')
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)`,
+    ).run(now + ttlMs, now, now, taskId, leaseId, workerId);
+    return { ok: Number(r.changes) === 1, changes: Number(r.changes) };
+  }
+
+  /** Expired-lease sweep: reschedule or dead-letter. Returns affected count. */
+  expireLeases(now) {
+    return this.#tx(() => {
+      const r = this.db.prepare(
+        `UPDATE tasks SET state=CASE WHEN attempt_count>=max_attempts THEN 'DEAD_LETTER' ELSE 'SCHEDULED' END,
+            worker_id=NULL, lease_id=NULL, lease_expires_at=NULL, updated_at=?
+         WHERE state IN ('LEASED','RUNNING') AND lease_expires_at < ?`,
+      ).run(now, now);
+      if (Number(r.changes) > 0) this.audit(now, "coordinator", "lease.expire_sweep", { detail: { count: Number(r.changes) } });
+      return { changes: Number(r.changes) };
+    });
+  }
+
+  /** Fencing increment (CAS on expected epoch). Preconditions live in fencing.mjs. */
+  incrementEpoch(expectedEpoch, writerWorkerId, leaseExpiresAt, now) {
+    return this.#tx(() => {
+      const r = this.db.prepare(
+        "UPDATE writer_epoch SET epoch=epoch+1, writer_worker_id=?, lease_expires_at=?, updated_at=? WHERE id=1 AND epoch=?",
+      ).run(writerWorkerId, leaseExpiresAt, now, expectedEpoch);
+      const ok = Number(r.changes) === 1;
+      if (ok) this.audit(now, "coordinator", "fencing.increment", { workerId: writerWorkerId, epoch: expectedEpoch + 1 });
+      return { ok, changes: Number(r.changes), epoch: ok ? expectedEpoch + 1 : this.getEpoch().epoch };
+    });
+  }
+
+  #fencedWrite(taskId, leaseId, workerId, sql, params, now, event) {
+    return this.#tx(() => {
+      const r = this.db.prepare(sql).run(...params);
+      const ok = Number(r.changes) === 1;
+      this.audit(now, workerId, ok ? event : "fencing.reject", { taskId, workerId, epoch: this.getEpoch().epoch });
+      return { ok, changes: Number(r.changes) };
+    });
+  }
+
+  checkpoint(taskId, leaseId, workerId, ref, now) {
+    return this.#fencedWrite(taskId, leaseId, workerId,
+      `UPDATE tasks SET state='CHECKPOINTED', checkpoint_ref=?, heartbeat_at=?, updated_at=?
+       WHERE task_id=? AND lease_id=? AND worker_id=?
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)`,
+      [ref, now, now, taskId, leaseId, workerId], now, "task.checkpoint");
+  }
+
+  complete(taskId, leaseId, workerId, resultRef, now) {
+    return this.#fencedWrite(taskId, leaseId, workerId,
+      `UPDATE tasks SET state='SUCCEEDED', result_ref=?, updated_at=?
+       WHERE task_id=? AND lease_id=? AND worker_id=?
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)
+         AND state IN ('LEASED','RUNNING','CHECKPOINTED')`,
+      [resultRef, now, taskId, leaseId, workerId], now, "task.complete");
+  }
+
+  startRunning(taskId, leaseId, workerId, now) {
+    return this.#fencedWrite(taskId, leaseId, workerId,
+      `UPDATE tasks SET state='RUNNING', updated_at=?
+       WHERE task_id=? AND lease_id=? AND worker_id=? AND state='LEASED'
+         AND fencing_epoch=(SELECT epoch FROM writer_epoch WHERE id=1)`,
+      [now, taskId, leaseId, workerId], now, "task.start");
+  }
+
+  cancel(taskId, now) {
+    return this.#transition(taskId,
+      ["CREATED", "VALIDATED", "AUTHORIZED", "PENDING_APPROVAL", "APPROVED", "SCHEDULED", "LEASED", "RUNNING", "CHECKPOINTED"],
+      () => this.db.prepare(
+        "UPDATE tasks SET state='CANCELLED', updated_at=? WHERE task_id=? AND state NOT IN ('SUCCEEDED','CANCELLED','DEAD_LETTER')",
+      ).run(now, taskId),
+      now, "task.cancel");
+  }
+
+  recordQuota(providerId, resource, used, limitValue, now) {
+    this.db.prepare(
+      "INSERT INTO quota_records (provider_id, resource, used, limit_value, recorded_at) VALUES (?,?,?,?,?) ON CONFLICT(provider_id, resource) DO UPDATE SET used=excluded.used, limit_value=excluded.limit_value, recorded_at=excluded.recorded_at",
+    ).run(providerId, resource, used, limitValue, now);
+    return { ok: true };
+  }
+
+  auditEvents(event) {
+    return this.db.prepare("SELECT * FROM audit_log WHERE event=? ORDER BY seq").all(event);
+  }
+}
