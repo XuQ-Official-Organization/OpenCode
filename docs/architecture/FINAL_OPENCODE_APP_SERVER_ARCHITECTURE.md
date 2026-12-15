@@ -59,7 +59,7 @@ flowchart LR
     APP["Official OpenCode<br/>Android App"]
   end
   subgraph Ingress["Secure ingress (provider-neutral)"]
-    OT["OpenTunnel pairing relay<br/>(self-hosted relay preferred)"]
+    OT["OpenTunnel pairing relay<br/>(hosting form per Doc 11 §4)"]
     CF["Cloudflare Tunnel<br/>(alternative, conditional)"]
   end
   subgraph Control["Control plane"]
@@ -100,6 +100,7 @@ flowchart LR
 ```
 
 \* B2 second copy is conditional on the account/payment-method terms in Document 5; if a payment method is required merely to hold the account, B2 drops out under the strict no-card rule and R2 + local copy remain.
+\* Relay hosting (corrected at finalization): the OpenTunnel **hosted** relay is vendor infrastructure (Fly.io + PlanetScale MySQL upstream); a **self-hosted** relay needs a qualified host + MySQL-compatible DB and is failure-correlated if co-located with the server node. Neither is "independent free infrastructure" by assertion — see `STABLE_ENDPOINT_AND_FAILOVER_DESIGN.md` §4 and ADR-008 as amended.
 
 ## 4. Model selection (summary; full comparison in Document 2 §7)
 
@@ -115,11 +116,12 @@ flowchart LR
 
 ### 5.1 OpenCode Server Core (official runtime)
 
-- Runtime: official `opencode serve`, version **pinned** (evidence base checked release `v2.5.1`, 2026-12-09, with `SHA256SUMS`; the exact version must be re-confirmed against the installed Android app in staging test T1, Document 3).
-- Auth: Basic auth, username always `opencode`; password from `OPENCODE_PASSWORD` environment/secret store. If the variable is unset the server generates a new password per start, breaking pairings — therefore production configuration **must** set a stable secret. A plaintext server password was previously observed in a local Termux log; rotation and log scrubbing are approval-gated housekeeping, values are never reproduced in documents.
-- Readiness: `GET /api/info` (unauthenticated liveness/readiness probe behind ingress; detailed API is authenticated).
-- Persistence (Docker or bare-metal equivalent): `/root/.local/share/opencode` (sessions/state) and `/root/.config/opencode` (config) on volumes owned by that node only.
-- Pairing: official pairing links expire in 5 minutes; a paired app stays paired until the server password changes. The OpenTunnel route URL is **not** authentication.
+- Runtime (resolved 2026-12-15 finalization, ADR-014 + Compatibility Matrix): official **V2** server — foreground `opencode serve` (`--hostname/--port/--cors/--service/--stdio`; "Start the v2 API and web server") or the shared background service it can persist (`opencode service start`, `--service`), version **pinned** (latest checked `v2.5.1`, 2026-12-09, linux-arm64/x64 assets + `SHA256SUMS`). V1-era behaviours are **not** assumed. **Pairing requires the shared service**; clients connect via `--server <url>`. Exact Android-app build compatibility is **UNVERIFIED until on-device test AN-01** — no compatibility is claimed before that test.
+- Auth: Basic auth, username `opencode`; password from injected `OPENCODE_PASSWORD` (officially referenced env var). Prior-pass finding (verified again in staging RT-03): if unset, a password is generated per start, breaking pairings — production **must** inject a stable secret. A plaintext server password was previously observed in a local Termux log; rotation/scrubbing are approval-gated, values never reproduced.
+- Readiness: `GET /api/info` — reached in official tooling through the authenticated service-discovery flow; **unauthenticated network reachability is UNVERIFIED** (test RT-04). Monitoring must not assume it.
+- Persistence: DB `~/.local/share/opencode/opencode.db` (`OPENCODE_DB` override); config/state incl. `~/.config/opencode/service.json` (private) and `~/.local/state/opencode/service.json` (registration); logs under `~/.local/share/opencode/log/`. Container deployments persist data+config+state dirs (Doc 12).
+- CPU eligibility: Linux x86-64 builds need SSE4.2/popcnt/AVX/AVX2 (documented SIGILL failure otherwise) or use the linux-arm64 build — a node enrolment check (RT-01).
+- Pairing: `opencode pair` prints **one-time links** (`--url <stable endpoint>`, `--remote` via OpenTunnel; lifetime **UNVERIFIED** — measure at AN-01; earlier "5-minute" figure is withdrawn as unverified). Pairing redemption: `POST /api/pair`, `GET /auth/connect/{code}`. The tunnel route URL is **not** authentication (upstream README states this verbatim).
 - Upgrades: controlled — pin version, snapshot before upgrade, verify checksum, keep previous version until post-upgrade checks pass, rollback by restoring snapshot + prior binary.
 - Compatibility: verify against the *actual installed* Android app version on-device (test T1/T2). Experimental APIs are marked as such; no invented API capabilities.
 
@@ -134,6 +136,10 @@ No provider is hardcoded into components; adapters read this registry. Changing 
 ### 5.3 Compute Orchestration Layer
 
 Responsibilities: maintain registry health; check workload eligibility (runtime type, duration, disk, arch, quota headroom); place the primary server, standby, and workers; detect failure; perform *controlled* failover (promote standby only via §7 protocol). Implementation form at $0: small stateless services on platforms that can host them (e.g. Cloudflare Workers Free for API/ledger access) calling provider adapters (SSH/API/agent per node). **Serverless platforms must not be asked to run the OpenCode daemon** — they coordinate; nodes execute.
+
+**Provider adapter interface (finalization §6.3):** each adapter implements — provision *(only where permitted; approval-gated)*, health-check, resource/capacity discovery, workload-eligibility report, start/stop/terminate *(stop/terminate = approval-gated except fencing-guard-invoked safety stops)*, storage access (snapshot fetch/push), network/ingress cutover, quota reporting, failure detection, recovery support (host-termination proof, Fencing L3). Read-only operations (health, capacity, quota) are freely executable by the coordinator; mutating operations (provision, stop, DNS/ingress change, credential revocation) require the recorded approval classes in Doc 3/Doc 13.
+
+**Compute scheduler (finalization §6.4):** placement evaluates runtime compatibility (incl. CPU-class/arch build), CPU/RAM/disk minimums (Doc 8 §2), storage persistence, network capability, remaining free quota, provider health, workload priority, security eligibility (guard present, mesh enrolled), and recovery readiness (verified snapshot exists for writer roles). Any failed criterion ⇒ provider rejected for that workload; rejection outcomes are `WAIT` or `DEAD_LETTER` — **the scheduler has no code path to paid infrastructure**.
 
 ### 5.4 Persistent Data Layer (ownership model)
 
@@ -175,12 +181,15 @@ External probes (UptimeRobot Free: 50 monitors, 5-minute interval, no card requi
 - **Execution:** Worker claims via lease+fencing, works in an isolated worktree clone, checkpoints results/artifacts to object storage, and commits status transitions with its fencing token. Stale-token writes are rejected and logged (split-brain guard).
 - **Retry/cancel/recovery:** Lease expiry without heartbeat → task returns to schedulable with attempt count incremented; interrupted execution resumes from checkpoint or restarts idempotently; cancellation is a fenced transition workers must honour between checkpoints.
 
-## 7. Single-writer, split-brain, and promotion protocol
+## 7. Single-writer, split-brain, and promotion protocol — CORRECTED
 
-1. Exactly one node holds the **writer lease** in the ledger for the session DB, with fencing token `F`.
-2. Standby promotion (failure of primary, or manual): (a) verify primary lease expired/revoked; (b) increment fencing token; (c) restore latest verified snapshot onto standby's *own* disks; (d) start standby with the *same* server password; (e) repoint ingress (route/DNS) to standby; (f) announce new writer with token `F+1`. Any late write from the old primary carrying `F` is rejected by the ledger and by ingress routing.
-3. **Never** file-sync a live SQLite DB between nodes (no rsync/Dropbox-style replication of the live file); only consistent snapshots move.
-4. Network partition: minority partition cannot obtain/renew the lease and must refuse writes (fail closed). Data reconciliation after recovery = discard/branch the minority's uncommitted worktrees; the promoted writer's ledger history is authoritative; divergent checkpoints are quarantined for human inspection, never auto-merged into the session DB.
+> **Correction (finalization):** the previous §7 wording implied a ledger fencing token plus ingress repointing stops a stale primary from writing. That is **incorrect for the session DB**: a partitioned old primary keeps writing its own local SQLite regardless of ledger state. The token fences ledger-mediated effects only. Real fencing is layered and specified in `SPLIT_BRAIN_AND_FENCING_SPECIFICATION.md` (L1 ledger epoch → L2 node-local fencing guard in front of the loopback daemon → L3 host termination via provider adapter where available → L4 ingress/credential revocation → L5 snapshot lineage).
+
+1. Exactly one node holds the **writer lease/epoch** in the ledger for the session DB.
+2. **Promotion precondition (normative):** demonstrable inability of the former primary to serve/write — guard-attested daemon stop *or* host-termination proof (L2/L3) **and** ingress route revoked (L4) **and** epoch CAS-incremented after lease expiry/human revocation. Lease expiry alone is **not** sufficient. If proof is unavailable: **`FAIL_CLOSED_NO_PROMOTE`** + page the human. Never promote on ambiguous ownership.
+3. Promote: restore latest verified snapshot (`restore_verified=1`, correct lineage) onto standby's *own* disks → standby guard claims new epoch → start with same injected password → cutover ingress to the stable endpoint (Doc 11) → audit every step.
+4. **Never** file-sync a live SQLite DB between nodes; only consistent snapshots move.
+5. Network partition: a primary that cannot validate its epoch self-fences via its guard after grace (safe outage, not split-brain). Returning old primaries refuse the writer role and quarantine divergent DBs for human review; nothing auto-merges. Sequences for crash/partition/delayed-renewal/promotion/zombie/ledger-outage: Fencing Spec §4; fault-injection tests FZ-01…08.
 
 ## 8. Backup and disaster recovery (summary)
 
@@ -192,7 +201,7 @@ External probes (UptimeRobot Free: 50 monitors, 5-minute interval, no card requi
 
 ## 9. Security architecture
 
-- **Ingress security:** App → OpenTunnel (blind TLS relay; self-hosted relay via `OPENTUNNEL_API` is the production-preferred form) or conditionally Cloudflare Tunnel → node. TLS terminates only at the node/relay design point documented per route; the relay must not be able to read credentials (blind TLS property of OpenTunnel). OpenCode Basic auth + pairing still required; route URL alone grants nothing.
+- **Ingress security:** App → OpenTunnel (blind TLS relay; hosting form — vendor-hosted vs self-hosted via `OPENTUNNEL_API` on a qualified failure-independent host — decided per Doc 11 §4 at G1/G2, never assumed "independent") or conditionally Cloudflare Tunnel → node. TLS terminates only at the node/relay design point documented per route; the relay must not be able to read credentials (blind TLS property of OpenTunnel). OpenCode Basic auth + pairing still required; route URL alone grants nothing.
 - **No public unauthenticated port 4096.** The node's :4096 binds loopback or private mesh only; the only public path is the authenticated ingress.
 - **Zero-trust mesh for nodes:** Worker↔coordinator traffic over Tailscale Personal ($0; ≤6 users, unlimited user devices, 3 ACL groups — never enable paid tagged resources) or NetBird Free (5 users/100 machines) or self-hosted Headscale/WireGuard where a node exists. Mesh membership is per-node revocable.
 - **Credential broker:** Holds the GitHub App private key centrally (secret store). Mints installation tokens scoped to one repo + one task + short TTL; logs token *metadata* (installation id, repo, scopes, expiry, task id) only. Push/PR/merge/release/deploy remain human-approved regardless of token possession (tokens enable the git operation; policy gates its use).
@@ -212,7 +221,7 @@ Normative matrix: Document 5. Principles applied here:
 ## 11. Limitations and honest verdict
 
 - **Guaranteed 24/7 at strict $0: NOT achievable** from any verified provider or combination checked 2026-12-15. Best-effort 24/7 *design* is complete; availability depends on sponsored/community/conditionally-qualified nodes whose capacity, reclamation, and quota policies are outside our control.
-- No qualified strict-$0 always-on compute node was found in Pass 16-style requalification extended by Document 2: hyperscaler free tiers are trials or card-gated, PaaS free tiers sleep/ephemeral/limit duration, edge/serverless cannot run the daemon, community/sponsored capacity carries renewal and no-SLA risk.
+- **NO QUALIFIED COMPUTE PROVIDER AVAILABLE** (formalized finalization verdict, ADR-016; evidence in `PROVIDER_QUALIFICATION_MATRIX.md`): hyperscaler free tiers are trials or card-gated, PaaS free tiers sleep/ephemeral/limit duration, edge/serverless cannot run the daemon, university/nonprofit programmes are eligibility-blocked on current facts, community/sponsored capacity carries renewal and no-SLA risk. Compute is an externally-supplied dependency behind gates G2/G3 — the design does not disguise this.
 - Android compatibility of the exact installed app build against a remote pinned server is **unverified until on-device staging test T1/T2 runs** (it cannot be honestly claimed from docs alone).
 - Cloudflare Tunnel as Android ingress is conditional pending the same on-device test; OpenTunnel is the primary candidate with a self-hosted relay for production.
 
@@ -220,7 +229,7 @@ Normative matrix: Document 5. Principles applied here:
 
 ```mermaid
 flowchart TB
-  APP["Official Android App<br/>(phone, client only)"] -->|"HTTPS/WSS, pairing, Basic auth"| RELAY["OpenTunnel relay<br/>self-hosted preferred / official pairing relay"]
+  APP["Official Android App<br/>(phone, client only)"] -->|"HTTPS/WSS, pairing, Basic auth"| RELAY["OpenTunnel relay<br/>hosted or self-hosted (Doc 11 §4)"]
   RELAY -->|"TLS to node<br/>:4096 loopback/private only"| NODE["OpenCode Server node<br/>single writer"]
   APP -.->|"conditional alternative"| CFT["Cloudflare Tunnel<br/>(cloudflared on node)"]
   CFT -.-> NODE
@@ -257,25 +266,27 @@ sequenceDiagram
 
 ## 14. Architecture decisions (index)
 
-Full records in Document 6 (ADR-001…). Headline decisions: strict no-card is absolute; OCI rejected-for-strict-$0 (comparator only); sponsorship applications not submitted during research; minimal custom coordinator preferred over autonomous orchestrators; OpenTunnel primary ingress (self-hosted relay for production); Cloudflare Tunnel conditional on on-device test; mesh = Tailscale Personal or NetBird Free; ledger on D1 Free (eligibility-checked alternatives documented); encrypted backups to R2 + conditional B2≤10 GB + local copy; UptimeRobot Free monitoring; Model E hybrid with A/B as the honest $0 deployed shape.
+Full records in Document 6 (ADR-001…). Headline decisions: strict no-card is absolute; OCI rejected-for-strict-$0 (comparator only); sponsorship applications not submitted during research; minimal custom coordinator preferred over autonomous orchestrators; OpenTunnel primary ingress (hosting form per Doc 11 §4 as amended); Cloudflare Tunnel conditional on on-device test; mesh = Tailscale Personal or NetBird Free; ledger on D1 Free (eligibility-checked alternatives documented); encrypted backups to R2 + conditional B2≤10 GB + local copy; UptimeRobot Free monitoring; Model E hybrid with A/B as the honest $0 deployed shape.
 
 ## 15. Deliverables & approval boundary
 
-This finalized set comprises six documents (Document 1 = this file):
+This finalized set comprises six primary documents (Document 1 = this file) plus nine supporting specifications added at finalization (each cross-referenced, none duplicating normative content):
 
-1. `FINAL_OPENCODE_APP_SERVER_ARCHITECTURE.md` (this file)
+1. `FINAL_OPENCODE_APP_SERVER_ARCHITECTURE.md` (this file) — authoritative summary
 2. `MULTI_PROVIDER_INFRASTRUCTURE_RESEARCH.md`
 3. `FINAL_REMOTE_SERVER_EXECUTION_PLAN.md`
 4. `MULTI_PROVIDER_FAILURE_AND_RECOVERY.md`
 5. `ZERO_COST_COMPLIANCE_MATRIX.md`
 6. `ARCHITECTURE_DECISION_RECORDS.md`
+7. `OPENCODE_ANDROID_COMPATIBILITY_MATRIX.md` · 8. `PROVIDER_QUALIFICATION_MATRIX.md` · 9. `DURABLE_TASK_LEDGER_SPECIFICATION.md` · 10. `SPLIT_BRAIN_AND_FENCING_SPECIFICATION.md` · 11. `STABLE_ENDPOINT_AND_FAILOVER_DESIGN.md` · 12. `DATA_OWNERSHIP_AND_BACKUP_SPECIFICATION.md` · 13. `SECURITY_AND_CREDENTIAL_ARCHITECTURE.md` · 14. `ARCHITECTURE_ACCEPTANCE_TEST_MATRIX.md` · 15. `FINAL_ARCHITECTURE_GAP_ANALYSIS.md`
 
 Acceptance checklist (§16 of the Master Prompt) is assessed in Document 3 §10. **Explicit confirmation: implementation and deployment have NOT started.** No accounts, resources, DNS, secrets, or production settings were created or modified for this design; documentation lives only on `docs/final-multi-provider-architecture` in an unmerged PR, awaiting user review and explicit approval before any execution.
 
 ## 16. Sources (checked 2026-12-15 unless noted)
 
 - OpenCode official docs & releases: https://opencode.ai/docs/ · https://api.github.com/repos/anomalyco/opencode/releases/latest (v2.5.1)
-- OpenTunnel: https://github.com/okwn/opentunnel (MIT; blind TLS; `OPENTUNNEL_API` self-hosted relay) — verify repo URL at implementation gate G1.
+- OpenTunnel (**corrected URL**): https://github.com/anomalyco/opentunnel (MIT; blind TLS; hosted relay = vendor Rust binary on Fly.io + PlanetScale MySQL per upstream `docs/server.md`; self-hosting via `OPENTUNNEL_API` needs own host **and** MySQL-compatible DB — see Doc 11 §4). The previously cited `okwn/opentunnel` returns 404 and is withdrawn.
+- Official server/service/pairing behaviour: https://opencode.ai/docs/cli/ · https://opencode.ai/docs/troubleshooting/ · https://opencode.ai/docs/build/api (Experimental HttpApi) — all checked 2026-12-15; see Compatibility Matrix.
 - Cloudflare Tunnel / D1 / Workers AI pricing: https://www.cloudflare.com/plans/ · https://developers.cloudflare.com/d1/platform/pricing/
 - Tailscale pricing: https://tailscale.com/pricing · NetBird pricing: https://netbird.io/pricing
 - UptimeRobot pricing: https://uptimerobot.com/pricing/
