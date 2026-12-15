@@ -123,19 +123,17 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
     const origin = env.ORIGIN_URL.replace(/\/$/, "");
     const healthPath = env.ORIGIN_HEALTH_PATH ?? "/api/info";
     const timeoutMs = positiveNumber(env.UPSTREAM_TIMEOUT_MS ?? 5_000, 5_000);
+    const ctrl = new AbortController();
+    let timer;
     try {
-      const ctrl = new AbortController();
-      let timer;
-      try {
-        timer = setTimeout(() => ctrl.abort(), timeoutMs);
-        const up = await fetchImpl(origin + healthPath, { method: "GET", signal: ctrl.signal, redirect: "manual" });
-        if (!up.ok) return json({ status: "degraded", ready: false, reason: "upstream_unhealthy", upstreamStatus: up.status, service: "opencode-ingress-worker" }, 502);
-        return json({ status: "ok", ready: true, upstream: true, service: "opencode-ingress-worker" });
-      } catch (e) {
-        return json({ status: "degraded", ready: false, reason: "upstream_unreachable", service: "opencode-ingress-worker" }, 502);
-      } finally {
-        if (timer !== undefined) clearTimeout(timer);
-      }
+      timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      const up = await fetchImpl(origin + healthPath, { method: "GET", signal: ctrl.signal, redirect: "manual" });
+      if (!up.ok) return json({ status: "degraded", ready: false, reason: "upstream_unhealthy", upstreamStatus: up.status, service: "opencode-ingress-worker" }, 502);
+      return json({ status: "ok", ready: true, upstream: true, service: "opencode-ingress-worker" });
+    } catch (e) {
+      return json({ status: "degraded", ready: false, reason: "upstream_unreachable", service: "opencode-ingress-worker" }, 502);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
     }
   }
 
