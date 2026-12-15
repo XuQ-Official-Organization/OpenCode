@@ -1403,3 +1403,105 @@ No candidate yet satisfies all strict requirements simultaneously:
 - Google Cloud Compute free tier: https://cloud.google.com/products/compute
 - Cloudflare Workers Free and Paid limits: https://developers.cloudflare.com/workers/platform/pricing/
 - OpenCode standalone server and Android app connection documentation: https://www.getopencode.app/docs/getting-started/
+
+
+# Seventh research pass — infrastructure sponsorship eligibility and OpenCode server compatibility
+
+Research date: 2026-12-15
+
+## 1. Highest-priority sponsorship candidate: Fondation Simafri VPS for Open Source
+
+Official programme page: https://www.simafri.com/au/free-vps-for-open-source-projects/
+
+The Foundation's current offer describes a managed server:
+- 2 vCPU (Intel Xeon)
+- 4 GB ECC RAM
+- 50 GB mirrored NVMe
+- Monitoring and system updates managed by provider
+- Nightly encrypted off-server backups, seven nights retained
+- HTTPS certificates for project addresses
+- Linux distribution choice
+- Free for the life of an eligible active project, subject to available stock
+- No domain required by the programme page
+- A single acknowledgement line in repository README and project website: `Hosting sponsored by Simafri (managed VPS)`
+
+Eligibility is explicit:
+1. Recognised open-source licence.
+2. Active project with regular commits.
+3. Real server requirement for a demo, documentation site, or forum.
+4. Named maintainer and contact.
+5. No commercial offer hosted on the server.
+6. Code remains under project maintainer control.
+
+After 12 months without a commit, the Foundation says it gives three months' notice before stopping the server. The Foundation says the VPS can be restored on request from its nightly backups; seven nights of encrypted copies are held outside the server.
+
+**Critical scope limitation:** The public programme describes hosting for the project's demo, documentation, or forum. It does not explicitly promise to host a private personal coding-agent endpoint or arbitrary long-running development infrastructure. Do not apply by describing a private OpenCode App backend as a public demo if that is not the actual use. Before applying, obtain written confirmation from the Foundation that a password-protected OpenCode server used as the project's actual demo/development service is allowed, including persistent background process, API/WebSocket traffic, private repository access, and any AI provider calls. If they restrict it to public demo/docs/forum, this is not eligible for the intended personal OpenCode server.
+
+**Current repository eligibility finding:** A read-only inspection of `XuQ-Official-Organization/OpenCode` on `main` returned a 10-byte README containing only `# OpenCode`, and the root listing showed only `README.md`. No recognised licence, substantial project implementation, project website, or active project history was established by this inspection. The research branch contains documentation work, but this alone does not establish the Foundation's active open-source project requirement. Therefore the repository is **not presently proven eligible**. Do not add a license solely to qualify for sponsorship unless the project owners have deliberately chosen the actual license for the code and verified all provenance/third-party rights.
+
+**Decision:** Highest-priority lead to investigate, but **not yet eligible / not yet approved / not applied**. First obtain written scope clarification and establish legitimate project readiness without misrepresenting its purpose.
+
+## 2. Secondary sponsor: is*hosting “Hosting for Good”
+
+Official page: https://ishosting.com/en/for-good
+
+The provider says it may offer a free VPS or dedicated server for 12 months, renewable annually while the project remains active. It accepts open-source projects with OSI-approved licenses or registered nonprofits, reviews applications on a rolling basis, and prioritizes active projects with visible community and clear infrastructure needs.
+
+Unknowns from the public page:
+- No explicit no-credit-card statement.
+- No published CPU/RAM/disk allocation for the sponsored award.
+- No guaranteed renewal or acceptance.
+- No service-level guarantee for an individual application.
+
+**Decision:** Apply only after asking whether the award is truly zero-payment/no-card and requesting exact resource/network/backup/renewal terms in writing. Do not count it as a no-card host until confirmed.
+
+## 3. Free compute grants are not equivalent to an always-on server
+
+Third-party offer indexes currently list an “Inference R&D” free compute programme for open-source AI projects, advertised up to $10,000 and no card. No authoritative provider terms, eligibility page, infrastructure type, expiration, region, quota, or billing behavior were verified in this pass.
+
+Even if confirmed, finite compute credits are not a zero-cost permanent VPS. They may be useful later for model evaluation or experiments, but do not solve the always-on OpenCode server requirement. Do not provide payment details or activate credits until official terms are reviewed.
+
+## 4. OpenCode official server behavior relevant to hosting
+
+Official documentation: https://opencode.ai/docs/cli/web/
+
+Confirmed design facts:
+- `opencode serve` runs the server in the foreground and is suitable for a supervisor such as systemd or Docker.
+- The default listener is localhost; remote use requires deliberate network configuration.
+- The server supports password authentication. For `opencode serve`, set a stable `OPENCODE_PASSWORD`; otherwise a generated password may change on restart.
+- Official pairing uses a short-lived one-time link/code; paired sessions persist until server password changes.
+- `opencode pair --remote` uses the public OpenTunnel relay and explicitly exposes the server to the internet, although traffic is end-to-end encrypted and server-password protected. This is not automatically the preferred path; it needs threat-model and provider-terms review.
+- The official Docker example mounts `/root/.local/share/opencode` for session database persistence and `/root/.config/opencode` for global configuration. Without the data volume, sessions are lost with the container.
+- The official example recommends authenticated readiness check at `/api/info`.
+- The documented Docker image is version-tagged; pin an exact release rather than using `latest`.
+
+**Important distinction:** A hosted OpenCode server does not itself provide free AI inference. Model access still depends on the user's chosen provider/account and its current terms, quotas, privacy policy, and tool-calling support. The server-hosting plan and model-inference plan must be costed and qualified separately.
+
+## 5. Updated host/sponsorship ranking
+
+| Candidate | Resource level | No-card confirmed | Persistent/managed | Intended private OpenCode server permitted | Current decision |
+|---|---|---|---|---|---|
+| Fondation Simafri Open Source | 2 vCPU / 4 GB / 50 GB | Sponsorship described as free; application payment-card requirement not separately explicit | Managed, monitoring, updates, nightly encrypted backups | Not explicitly confirmed; public scope is demo/docs/forum | Best lead; obtain written scope + signup confirmation |
+| Simafri ordinary Free VPS | 0.5 vCPU / 512 MB / 5 GB | Yes, official page says no card | Advertised always-on while conditions/credit remain | Project-specific use only; private OpenCode server not explicitly cleared | Too small for primary server; not selected |
+| is*hosting Hosting for Good | Allocation unknown | Not stated | Free 12 months, renewable annually subject to review | Project-specific sponsorship, confirm use | Secondary application lead; no-card unknown |
+| VPSFree.io | 1 vCPU at 30%, 192 MB RAM + 64 MB swap, 3 GB; 10-day renewal with sponsor step | Yes, page says email only | Expires after 10 days unless renewed via sponsor step; expired server later deleted | Not suitable | Reject for 24/7 server |
+| Oracle A1 | Up to 2 OCPU / 12 GB | Card required | Persistent VM/disk; idle reclaim conditions | Technically suitable subject to limits | Excluded by strict no-card rule |
+| GitHub Actions | Ephemeral CI runners | Account-plan dependent | No persistent daemon | No | CI only |
+
+## 6. Updated gating decision and next steps
+
+1. Do not apply to Simafri Foundation yet. First request written confirmation that the actual intended use — a private OpenCode Server endpoint for the official OpenCode Android App, serving the OpenCode project itself — is permitted under the demo/documentation scope, and that the application requires no payment card or paid service.
+2. Inspect the repository's true code, license provenance, project activity and public project purpose. Current `main` root is not yet a demonstrated eligible open-source software project.
+3. If and only if the project is genuinely open-source under an intentionally selected OSI-approved license, active, and has a real qualifying demo/docs/forum need, prepare a truthful application. Do not add a license or artificial commits merely to game eligibility.
+4. If accepted, confirm access model, persistent volumes, port/network policy, backups, data ownership/export, support/restore process, and whether private authenticated app access is allowed.
+5. Pin OpenCode server version, use stable password management, persist session/config volumes, test Android pairing and reconnect, and run a restore drill before any production cutover.
+6. Keep Termux Bridge deferred and untouched until the remote server passes all acceptance tests.
+
+## 7. Source register — seventh pass
+
+- Fondation Simafri Open Source VPS programme, allocation, eligibility, backups, and lifecycle: https://www.simafri.com/au/free-vps-for-open-source-projects/
+- Fondation Simafri programme (alternate locale, detailed FAQ): https://www.simafri.com/sg/free-vps-for-open-source-projects/
+- Simafri ordinary no-card VPS conditions and prohibited proxy/VPN/relay use: https://www.simafri.com/en/free-vps/
+- is*hosting Hosting for Good sponsorship: https://ishosting.com/en/for-good
+- Official OpenCode server, pairing, password, Docker volumes and readiness: https://opencode.ai/docs/cli/web/
+- Third-party free compute grant discovery index (not authoritative eligibility evidence): https://yesloot.com/best/open-source-programs
