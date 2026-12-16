@@ -507,3 +507,25 @@ test("federation: degraded health event does not fabricate quota evidence", asyn
   assert.equal(after.circuit.state, "HALF_OPEN");
   assert.equal(after.quota, "UNAVAILABLE");
 });
+
+
+test("federation: failover lease expiry and checkpoint IDs use injected clock", async () => {
+  let observed;
+  const clock = () => T + 1234;
+  const ledger = {
+    getEpoch: () => ({ epoch: 4, writer_worker_id: null, lease_expires_at: null }),
+    incrementEpoch: (expected, writerId, leaseExpiresAt, at) => {
+      observed = { expected, writerId, leaseExpiresAt, at };
+      return { ok: true, changes: 1, epoch: expected + 1 };
+    },
+  };
+  const fed = createFederation({ ledger, now: clock });
+  fed.registerProvider({ record: makeRecord("clock-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("clock-primary") });
+  fed.registerProvider({ record: makeRecord("clock-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("clock-standby") });
+  await fed.providerEvent("clock-standby", "healthy");
+  fed.setQuotaSample("clock-standby", 10, 100);
+  const result = await fed.providerEvent("clock-primary", "unavailable");
+  assert.equal(result.promoted, true);
+  assert.equal(observed.at, T + 1234);
+  assert.equal(observed.leaseExpiresAt, T + 1234 + 300_000);
+});
