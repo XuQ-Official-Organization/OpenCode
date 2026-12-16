@@ -1,19 +1,16 @@
-// Authenticated ingress server (WS-09) — genuine local integration component.
-// Sits in FRONT of a loopback-only daemon: public side requires Bearer auth
-// (a tunnel hostname alone is NOT authentication), per-IP rate limiting,
-// minimal unauthenticated /healthz, HTTP proxying to the loopback upstream,
-// and WebSocket upgrade pass-through (raw TCP pipe) only after auth.
-// In production this runs behind the tunnel/TLS terminator on the node;
-// here it is integration-tested over real loopback HTTP/sockets (LEVEL 3
-// for the ingress component itself; upstream daemon is a labeled double
-// in tests, the real OpenCode daemon arrives at G2/G3).
+// Node ingress server (WS-09): private origin-authenticated proxy between
+// Cloudflare Worker and the loopback-only OpenCode daemon. The Worker adds a
+// secret x-origin-auth header that clients never receive. This server validates
+// that header, strips it, and preserves the original OpenCode Authorization,
+// Cookie, and protocol headers for the daemon. OpenCode itself owns Basic auth,
+// one-time pairing-code redemption, and paired session tokens.
 //
-// Health contract (§7 B5): GET /livez = ingress process liveness only
-// (200, never probes upstream). GET /healthz = readiness: probes the
-// upstream daemon health path and reports ready only when the daemon
-// actually responds OK — degraded (502/503) otherwise. Readiness is never
-// advertised while the daemon is unavailable. Both are unauthenticated
-// (probe traffic) and exempt from rate limiting, matching the Worker.
+// Health contract: GET /livez is public process liveness only. GET /healthz
+// requires the private origin token and probes daemon /api/info with the
+// daemon-only Basic credential. Worker /healthz adds the origin token.
+// WebSocket upgrades use the same origin-token gate and preserve the client's
+// OpenCode session Authorization header while stripping private origin metadata.
+
 
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
