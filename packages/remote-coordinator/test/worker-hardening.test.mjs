@@ -257,6 +257,7 @@ test("worker: readiness probe aborts a stalled upstream and returns degraded", a
     });
   };
   const env = {
+    ORIGIN_AUTH_TOKEN: ORIGIN_TOKEN,
     ORIGIN_URL: "https://origin.internal",
     UPSTREAM_TIMEOUT_MS: "10",
   };
@@ -273,13 +274,14 @@ test("worker: readiness probe aborts a stalled upstream and returns degraded", a
 
 test("worker: default readiness probe checks Node ingress /healthz, not daemon /api/info", async () => {
   let seenUrl = null;
-  const probeFetch = async (url) => {
+  const probeFetch = async (url, init) => {
     seenUrl = String(url);
+    assert.equal(init.headers["x-origin-auth"], ORIGIN_TOKEN);
     return new Response(JSON.stringify({ ready: true }), { status: 200, headers: { "content-type": "application/json" } });
   };
   const res = await handleRequest(
     new Request("https://ing.example/healthz"),
-    { ORIGIN_URL: "https://origin.internal" },
+    { ORIGIN_AUTH_TOKEN: ORIGIN_TOKEN, ORIGIN_URL: "https://origin.internal" },
     probeFetch,
   );
   assert.equal(res.status, 200);
