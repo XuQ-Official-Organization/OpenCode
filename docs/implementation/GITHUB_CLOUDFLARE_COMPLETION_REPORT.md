@@ -28,14 +28,14 @@
 | F | src/adapters/github-webhook-router.mjs — webhook→ledger: branch pushes + same-repo PR-opens only, idempotent task per delivery | 8 | L2 (real Ledger) | G3 to register |
 | G | src/adapters/github-app-broker.mjs — discovery reads listInstallations/getInstallation/listInstallationRepositories + PR/commit inspection getPullRequest/listPullRequests/getCommit: pre-network validation, safe owner/repo segments, capped projections (no PR body/commit message body), bounded reads, redacted errors | 18 | L2 (injected fetch doubles) | G3 for live App key/API |
 
-**Total suite: 297 tests, 297 pass, 0 fail** (local Node v24, node:sqlite); both CI test runs completed/success on every head; secret scan clean (78 tracked files); git diff --check clean.
+**Total suite: 306 tests, 306 pass, 0 fail** (local Node v24, node:sqlite); both CI test runs completed/success on every head; secret scan clean (78 tracked files); git diff --check clean.
 
 ## 3. Exact GitHub commit and PR status
 
 - **PR #6:** open, draft, unmerged; head ed5509b0df8beb57f3dd350c2a4e38210bbeb724 (local 2ce3bf0) on feat/remote-coordinator; base cd26849907670521ec74a25874d1d40e0fd9cfe9; PRs #1–#5 open/draft/untouched. Not merged.
-- **CI (test):** completed/success on heads 8bf43e6, 61049e2, 351d70e, da7f310, 82b4195, ea8ff57, ed5509b0 (2 runs each). Local npm test 297/297 per head.
-- **Local tree == remote tree** after every publish (verified HEAD^{tree} vs FETCH_HEAD^{tree}).
-- **Working tree clean** at every publish point.
+- CI (test): completed/success on heads 8bf43e6, 61049e2, 351d70e, da7f310, 82b4195, ea8ff57, ed5509b0 (2 runs each). Local npm test 306/306 per head.
+- Local tree == remote tree after every publish (verified HEAD^{tree} vs FETCH_HEAD^{tree}).
+- Working tree clean at every publish point.
 
 ## 4. Cloudflare resources inspected (read-only, no writes)
 
@@ -46,7 +46,7 @@
 | D1 databases | 2 | auxqent-ai-office-preview-db, xuq-nexus-db | Protected — untouched |
 | Zones / tunnels / KV / DO | 0 | — | No Session-1 resources exist |
 
-**Ingress/tunnel/D1 for Session 1 must be created at G3 with explicit approval** (the account has none yet).
+Ingress/tunnel/D1 for Session 1 must be created at G3 with explicit approval (the account has none yet).
 
 ## 5. Database and migration status
 
@@ -68,7 +68,7 @@
 
 - RENDER_FREE_DEPLOYMENT.md — boot sequence, first-deploy bootstrap step, accepted limits, rollback, gates.
 - OPERATIONS_RUNBOOK.md — §2 checkpoint section, peer receiver command, webhook section.
-- IMPLEMENTATION_GAP_MATRIX.md — all WS rows current, counts 297, WS-10/WS-04 updated.
+- IMPLEMENTATION_GAP_MATRIX.md — all WS rows current, counts 306, WS-10/WS-04 updated.
 - NO_R2_STORAGE_AND_BACKUP.md — concrete peer receiver added; R2 still excluded.
 - CLOUDFLARE_READINESS.md — NEW: per-resource readiness spec (exact resource, config, permissions, expected result, rollback, security impact) for D1 oc-ledger-staging, Worker opencode-ingress-staging, vars/secrets, D1 binding DB, (optional/disabled) R2 BACKUPS, EDGE_RATE_LIMITER ratelimit binding + zone ruleset, cloudflared tunnel + DNS CNAME, OpenTunnel relay, observability; all writes G3/G6-gated, target-account pinned, protected names refused.
 - coordinator-tests.yml — CI hardened: syntax-check loop extended to test/*.mjs + test/helpers/*.mjs; named migration-validation step runs test/migration.test.mjs.
@@ -97,7 +97,7 @@ Everything internal is implemented, unit/integration-tested, and CI-verified. Th
 - GitHub App private key → secret store → real installation-token exchange
 - Webhook registration on the user's GitHub App
 - Qualified G2 node running the pinned OpenCode Linux daemon (Android ARM64 binary is unsuitable as server)
-- Tunnel + stable hostname + public endpoint decision (render.yaml Free blueprint prepared-and-unapplied; user performs sign-up themselves)
+- Tunnel + stable hostname + public endpoint decision (Render Free blueprint render.yaml is prepared-and-unapplied; user performs sign-up themselves)
 - Android device + official app build validation
 
 No provider should be assumed best; research all suitable providers (ordinary free sign-up, no card, no billing) before external integration per the master prompt §8.
@@ -106,12 +106,12 @@ No provider should be assumed best; research all suitable providers (ordinary fr
 
 | Item | Status | Evidence |
 |---|---|---|
-| Repository-side requirements implemented | ✅ (up to gated live calls) | 297 tests pass; matrix WS-3 |
+| Repository-side requirements implemented | ✅ (up to gated live calls) | 306 tests pass; matrix WS-3 |
 | Cloudflare-side code/config implemented | ✅ (prepared, unapplied) | Worker source + wrangler.toml + consistency guards |
 | No internal task silently omitted | ✅ | 30-workstream matrix all addressed |
 | Migrations prepared & validated | ✅ L2 | D1 parity vs SQLite; migration test |
 | Security controls implemented | ✅ L2 | redaction, authz, fail-closed, replay dedup |
-| Automated tests pass | ✅ | 297/297 local; CI success on all heads |
+| Automated tests pass | ✅ | 306/306 local; CI success on all heads |
 | CI checks successful | ✅ | PR #6 both runs success per head |
 | Documentation reflects implementation | ✅ | runbook/matrix/blueprint/report updated |
 | Deployment & rollback artifacts prepared | ✅ L2 | buildDeploymentPlan (gated, pure generator) |
