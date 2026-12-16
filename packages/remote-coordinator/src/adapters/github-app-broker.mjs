@@ -71,12 +71,10 @@ export function createGitHubAppBroker({
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("broker timeoutMs must be a positive number");
   let parsedApiBase;
   try { parsedApiBase = new URL(apiBase); } catch { throw new TypeError("broker apiBase must be a valid URL"); }
-  const isLoopbackApiBase = ["localhost", "127.0.0.1", "::1"].includes(parsedApiBase.hostname);
-  const githubApiBase = parsedApiBase.hostname === "api.github.com"
+  const githubApiBase = parsedApiBase.origin === "https://api.github.com"
     && parsedApiBase.pathname.replace(/\/$/, "") === "";
-  if ((!githubApiBase && !isLoopbackApiBase) || parsedApiBase.username || parsedApiBase.password
-    || parsedApiBase.search || parsedApiBase.hash
-    || (parsedApiBase.protocol !== "https:" && !isLoopbackApiBase)) {
+  if (!githubApiBase || parsedApiBase.username || parsedApiBase.password
+    || parsedApiBase.search || parsedApiBase.hash) {
     throw new TypeError("broker apiBase must be api.github.com or a loopback test endpoint");
   }
   // Audit 6.2: authorization is read from the server-side ledger and consumed
