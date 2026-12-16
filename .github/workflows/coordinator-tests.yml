@@ -27,11 +27,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Syntax-check Worker and coordinator sources
+      - name: Syntax-check Worker, coordinator sources, and tests
         run: |
           node --check workers/ingress/src/index.js
-          for f in packages/remote-coordinator/src/*.mjs packages/remote-coordinator/src/adapters/*.mjs packages/remote-coordinator/bin/*.mjs; do
-            node --check "$f"
+          for f in packages/remote-coordinator/src/*.mjs packages/remote-coordinator/src/adapters/*.mjs packages/remote-coordinator/bin/*.mjs packages/remote-coordinator/test/*.mjs packages/remote-coordinator/test/helpers/*.mjs; do
+            [ -f "$f" ] && node --check "$f"
           done
       - name: Zero-dependency gate (strict-$0 supply chain; any dependency addition requires explicit review)
         run: |
@@ -44,6 +44,9 @@ jobs:
           "
       - name: Secret scan (tracked files; matched values are never printed)
         run: node .github/scripts/secret-scan.mjs
+      - name: Migration validation (D1 migration file must match canonical SCHEMA_STATEMENTS)
+        working-directory: packages/remote-coordinator
+        run: node --test test/migration.test.mjs
       - name: Run coordinator unit tests (no deploy, no secrets)
         working-directory: packages/remote-coordinator
         run: npm test
