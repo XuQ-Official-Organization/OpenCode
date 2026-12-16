@@ -4,7 +4,10 @@
 // is refused. Launch happens only after preflight passes (binary present +
 // version matches pin). No launch is faked: failures raise/return errors.
 
-import { existsSync, readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, renameSync, rmSync, mkdirSync, chmodSync } from "node:fs";
+import path from "node:path";
+import { homedir } from "node:os";
+import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { decryptBytes, sha256Hex } from "./backup.mjs";
@@ -83,9 +86,68 @@ export function validateSupervisorEnv(env) {
 export const DAEMON_ENV_ALLOWLIST = [
   "PATH", "HOME", "LANG", "LC_ALL", "TERM", "TZ", "TMPDIR",
   "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR",
+  "OPENCODE_CONFIG_DIR", "OPENCODE_CHANNEL",
 ];
 
 export const DAEMON_PASSWORD_ENV_NAME = "OPENCODE_PASSWORD";
+
+/**
+ * Persist the dedicated daemon password in OpenCode v2's private service.json.
+ * The v2.5.1 managed-service mode reads config.password (not OPENCODE_PASSWORD)
+ * and does not place that password in the environment inherited by shell/tools.
+ * Existing remote-tunnel and env entries are deliberately removed: networking
+ * belongs to the separately authenticated ingress, and coordinator secrets
+ * must never be reintroduced through service config env inheritance.
+ */
+export function writeDaemonServiceConfig({ env, password, hostname = "127.0.0.1", port, channel } = {}) {
+  const safeEnv = validateSupervisorEnv(env);
+  if (!safeEnv) throw new TypeError("writeDaemonServiceConfig requires an explicit daemon environment");
+  if (typeof password !== "string" || password.length < 32 || password.includes("\\0")) {
+    throw new TypeError("daemon service password must be at least 32 characters and contain no NUL");
+  }
+  if (!LOOPBACK.has(hostname)) throw new TypeError("daemon service hostname must be loopback");
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new TypeError("daemon service port must be 1..65535");
+  const home = safeEnv.OPENCODE_TEST_HOME ?? safeEnv.HOME ?? homedir();
+  const configDir = path.resolve(safeEnv.OPENCODE_CONFIG_DIR
+    ?? path.join(safeEnv.XDG_CONFIG_HOME ?? path.join(home, ".config"), "opencode"));
+  const selectedChannel = channel ?? safeEnv.OPENCODE_CHANNEL ?? "latest";
+  if (typeof selectedChannel !== "string" || !/^[A-Za-z0-9._-]+$/.test(selectedChannel)) {
+    throw new TypeError("OpenCode channel must contain only letters, digits, dot, underscore, or hyphen");
+  }
+  const filename = ["latest", "dev", "beta", "next"].includes(selectedChannel)
+    ? "service.json"
+    : `service-${selectedChannel}.json`;
+  const configPath = path.join(configDir, filename);
+
+  let existing = {};
+  try {
+    const parsed = JSON.parse(readFileSync(configPath, "utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid service config object");
+    existing = parsed;
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw new TypeError("existing OpenCode service config is unreadable or malformed; refusing to overwrite");
+  }
+
+  // Preserve only non-secret UI config. Do not preserve env, remote tunnel,
+  // stale disabled flags, or an old password from another service owner.
+  const config = { hostname, port, password };
+  if (Array.isArray(existing.cors) && existing.cors.every((value) => typeof value === "string")) {
+    config.cors = existing.cors;
+  }
+
+  mkdirSync(configDir, { recursive: true, mode: 0o700 });
+  chmodSync(configDir, 0o700);
+  const tempPath = `${configPath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    writeFileSync(tempPath, JSON.stringify(config, null, 2) + "\\n", { flag: "wx", mode: 0o600 });
+    renameSync(tempPath, configPath);
+    chmodSync(configPath, 0o600);
+  } catch (error) {
+    try { rmSync(tempPath, { force: true }); } catch { /* ignore cleanup failure */ }
+    throw error;
+  }
+  return { ok: true, configPath, configDir, filename, passwordStored: true };
+}
 
 const SECRET_ENV_NAME_RE = /TOKEN|PASSWORD|PASSWD|SECRET|CREDENTIAL|AUTH|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY/i;
 
@@ -126,10 +188,12 @@ export function buildDaemonEnv(sourceEnv = process.env, passthrough = [], { daem
     if (typeof sourceEnv[name] === "string") env[name] = sourceEnv[name];
   }
   if (daemonPassword !== undefined) {
-    if (typeof daemonPassword !== "string" || daemonPassword.length === 0) {
-      throw new TypeError("buildDaemonEnv daemonPassword must be a non-empty string when supplied");
+    if (typeof daemonPassword !== "string" || daemonPassword.length < 32 || daemonPassword.includes("\\0")) {
+      throw new TypeError("buildDaemonEnv daemonPassword must be at least 32 characters without NUL");
     }
-    env[DAEMON_PASSWORD_ENV_NAME] = daemonPassword;
+    // Intentionally NOT copied to env: OpenCode v2 managed service reads its
+    // password from service.json. Passing OPENCODE_PASSWORD here would expose
+    // the server credential to child shell/tool processes.
   }
   return validateSupervisorEnv(env);
 }
