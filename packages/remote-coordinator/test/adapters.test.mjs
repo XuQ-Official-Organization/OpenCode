@@ -20,7 +20,7 @@ test("D1 adapter: query sends bearer auth + sql/params; returns results/meta.cha
   const r = await d1.query("UPDATE t SET x=? WHERE id=?", [5, 1]);
   assert.equal(r.meta.changes, 1);
   assert.equal(calls.length, 1);
-  assert.match(calls[0].url, /accounts\/acc1\/d1\/database\/db1\/query$/);
+  assert.match(calls[0].url, /accounts\/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\/d1\/database\/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\/query$/);
   assert.equal(calls[0].init.headers.Authorization, "Bearer secret-token");
   assert.deepEqual(JSON.parse(calls[0].init.body), { sql: "UPDATE t SET x=? WHERE id=?", params: [5, 1] });
 });
