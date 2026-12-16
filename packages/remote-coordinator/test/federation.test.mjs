@@ -372,7 +372,7 @@ test("federation: placeWorkload non-server uses scheduler over eligible provider
 
 test("federation: placeWorkload unknown kind throws", async (t) => {
   const fed = createFederation({ ledger: makeLedger() });
-  assert.throws(() => await fed.placeWorkload({ kind: "not-a-kind" }), TypeError);
+  await assert.rejects(() => fed.placeWorkload({ kind: "not-a-kind" }), TypeError);
 });
 
 test("federation: placeWorkload unqualified provider cannot serve server workload", async (t) => {
