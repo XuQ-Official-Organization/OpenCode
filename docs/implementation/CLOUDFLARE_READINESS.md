@@ -6,6 +6,8 @@
 
 **Evidence level:** L2 code + L3-local tests; no V4/V5 (staging/production) verification. Nothing here claims live integration.
 
+**D1 runtime architecture:** The current coordinator runs as a Node process on the compute node and reaches Cloudflare D1 through `createD1Adapter()` (Cloudflare D1 REST API; API token held only in the node's private secret store) plus `D1Ledger`. The Cloudflare ingress Worker is a separate authenticated proxy and does not currently read/write D1. Therefore a `DB` binding on the ingress Worker is NOT required for the current architecture. `createCloudflareD1BindingAdapter()` is an optional native-binding bridge for a future coordinator hosted inside a Workers runtime; it is not wired into the current ingress Worker. Do not request or attach the unused binding as a release prerequisite.
+
 **Protected resources (NEVER touched/modified/reused):** Workers `auxqent-ai-office`, `auxqent-ai-studio`; D1 `auxqent-ai-office-preview-db`, `xuq-nexus-db`. Session-1 resources use NEW environment-isolated names (`oc-ledger-staging`, `opencode-ingress-staging`, …).
 
 ---
@@ -82,7 +84,7 @@
 
 ---
 
-## Resource 5 — D1 binding `DB` in wrangler.toml
+## Resource 5 — Optional native D1 binding `DB` (NOT REQUIRED for current Node coordinator)
 
 | Field | Value |
 |---|---|
@@ -90,10 +92,10 @@
 | `database_name` | `oc-ledger-staging` |
 | `database_id` | UUID from `wrangler d1 create` (filled at G3) |
 | `preview_database_id` | UUID for preview (optional, filled at G3) |
-| Status | COMMENTED OUT in wrangler.toml until G3 (template only) |
-| Permissions needed | Cloudflare: D1 binding attach on Worker environment |
-| Rollback | Comment out binding again; redeploy previous Worker version |
-| Security impact | Worker only reaches D1 through the authenticated ingress path; D1 holds coordination ledger only (no session content). Fencing via `meta.changes === 1` CAS on every write. |
+| Status | COMMENTED OUT; optional future Workers-runtime adapter only. The current ingress Worker does not reference `env.DB`. |
+| Permissions needed | None for current release path. Only if the coordinator is later hosted inside Workers: Cloudflare D1 binding attach plus native-binding adapter integration/tests. |
+| Rollback | Keep commented out; no rollback required for current architecture. |
+| Security impact | Do not expose D1 through the public ingress. Current Node coordinator authenticates to the D1 REST API with a least-privilege API token stored only in the node secret store; D1 holds coordination metadata only, never OpenCode session content. Native binding adapter is not active. |
 
 ---
 
