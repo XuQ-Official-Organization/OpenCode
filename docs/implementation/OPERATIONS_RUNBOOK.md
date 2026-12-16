@@ -5,15 +5,17 @@ Commands marked **[GATED]** require the corresponding gate approval first
 (G3 staging / G6 production). Nothing here creates external resources by itself.
 
 ## 0. Local verification (no gate)
+
 ```
 cd packages/remote-coordinator
 node bin/staging-rehearsal.mjs          # full suite + CLI scenario checks (L3-local)
 node bin/staging-rehearsal.mjs --skip-suite   # scenario checks only
-npm test                                 # 297 unit/integration tests (canonical count: gap matrix)
+npm test                                 # 306 unit/integration tests (canonical count: gap matrix)
 ```
 
 ## 1. Ledger CLI (node-local or staging)
 Secrets via env only (base64 32-byte key), never argv:
+
 ```
 export COORD_KEY=$(...from secret store...)   # never echo/commit
 node bin/remote-coordinator.mjs init-db /var/lib/oc/ledger.db
@@ -124,7 +126,7 @@ G3 operator action; nothing is registered today.
 ## 4. Cloudflare staging sequence [GATED G3/G4]
 Account: auxqent@gmail.com (user-owned/confirmed). Scoped token only.
 Generate the gated step sequence (incl. per-step rollback) with
-buildDeploymentPlan({environment: staging|production, accountId,
+buildDeploymentPlan({environment: "staging"|"production", accountId,
 workerName, d1Name, hostname, tunnelId}) — it refuses protected
 resource names, cross-environment names, and any non-target account, and
 performs no live writes itself. No R2 bucket is required or created
