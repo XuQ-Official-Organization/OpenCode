@@ -21,13 +21,20 @@ export class D1AdapterError extends Error {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function createD1Adapter({ accountId, databaseId, apiToken, fetchImpl = fetch, timeoutMs = 15_000, baseUrl = "https://api.cloudflare.com/client/v4" } = {}) {
-  if (!accountId || !databaseId) throw new TypeError("D1 adapter requires accountId and databaseId");
-  if (!apiToken) throw new TypeError("D1 adapter requires apiToken (inject via secret store; never hardcode)");
+  if (typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) throw new TypeError("D1 adapter accountId must be a 32-character Cloudflare account ID");
+  if (typeof databaseId !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(databaseId)) throw new TypeError("D1 adapter databaseId must be a UUID");
+  if (typeof apiToken !== "string" || apiToken.length < 20) throw new TypeError("D1 adapter requires a valid apiToken (inject via secret store; never hardcode)");
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("D1 adapter timeoutMs must be a positive number");
   let parsedBaseUrl;
   try { parsedBaseUrl = new URL(baseUrl); } catch { throw new TypeError("D1 adapter baseUrl must be a valid URL"); }
   const isLoopbackBase = ["localhost", "127.0.0.1", "::1"].includes(parsedBaseUrl.hostname);
-  if (parsedBaseUrl.protocol !== "https:" && !isLoopbackBase) throw new TypeError("D1 adapter baseUrl must use HTTPS (bearer token must not traverse plaintext)");
+  const cloudflareApiBase = parsedBaseUrl.hostname === "api.cloudflare.com"
+    && parsedBaseUrl.pathname.replace(/\/$/, "") === "/client/v4";
+  if ((!cloudflareApiBase && !isLoopbackBase) || parsedBaseUrl.username || parsedBaseUrl.password
+    || parsedBaseUrl.search || parsedBaseUrl.hash
+    || (parsedBaseUrl.protocol !== "https:" && !isLoopbackBase)) {
+    throw new TypeError("D1 adapter baseUrl must be the Cloudflare API endpoint or a loopback test endpoint");
+  }
   const url = `${String(baseUrl).replace(/\/$/, "")}/accounts/${accountId}/d1/database/${databaseId}/query`;
 
   async function request(payload, { idempotent = false, retries = 2, retryDelayMs = 250 } = {}) {
