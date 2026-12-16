@@ -196,7 +196,7 @@ async function main() {
     // contract). Loopback-only bind; expose via tunnel/ingress at G3,
     // never a public bind. Token arrives via an operator-named env var.
     const dir = argValue(args, "--dir");
-    const tokenEnv = argValue(args, "--token-env");
+    const tokenEnv = argValue(args, "--origin-auth-token-env") ?? argValue(args, "--token-env");
     const token = tokenEnv ? process.env[tokenEnv] : undefined;
     if (!dir) fail(3, { ok: false, reason: "peer-node requires --dir <object-root>" });
     if (!token) fail(3, { ok: false, reason: `peer-node requires --token-env NAME with ${tokenEnv ?? "<unset>"} set in env` });
@@ -236,9 +236,9 @@ async function main() {
     const port = Number(argValue(args, "--port") ?? 4096);
     const tokenEnv = argValue(args, "--token-env");
     if (!binary) fail(3, { ok: false, reason: "serve requires --binary <pinned opencode path>" });
-    // Bearer token must exist in env (value never printed); ingress enforces it.
-    const ingressToken = tokenEnv ? process.env[tokenEnv] : undefined;
-    if (!ingressToken) fail(3, { ok: false, reason: `serve requires --token-env NAME with ${tokenEnv ?? "<unset>"} set in env` });
+    // Private Worker-to-origin token must exist in env (value never printed); clients never receive it.
+    const originAuthToken = tokenEnv ? process.env[tokenEnv] : undefined;
+    if (typeof originAuthToken !== "string" || originAuthToken.length < 32) fail(3, { ok: false, reason: `serve requires --origin-auth-token-env NAME with a 32+ character secret in env` });
     // Validate/read ALL ingress configuration BEFORE starting the daemon:
     // a config failure must never orphan a running child process.
     const ingressPort = Number(argValue(args, "--ingress-port") ?? 8080);
@@ -277,16 +277,9 @@ async function main() {
     if (daemonPasswordEnv && !daemonPassword) {
       fail(3, { ok: false, reason: `serve requires --daemon-password-env NAME with ${daemonPasswordEnv} set in env (value never printed)` });
     }
-    const basicPasswordEnv = argValue(args, "--basic-password-env");
-    const basicUsernameEnv = argValue(args, "--basic-username-env");
-    if (basicPasswordEnv && !process.env[basicPasswordEnv]) {
-      fail(3, { ok: false, reason: `serve requires env var ${basicPasswordEnv} named by --basic-password-env to be set` });
-    }
-    if (basicUsernameEnv && !process.env[basicUsernameEnv]) {
-      fail(3, { ok: false, reason: `serve requires env var ${basicUsernameEnv} named by --basic-username-env to be set` });
-    }
-    if (basicUsernameEnv && !basicPasswordEnv) {
-      fail(3, { ok: false, reason: "serve requires --basic-password-env together with --basic-username-env" });
+    const monitorTokenEnv = argValue(args, "--monitor-token-env");
+    if (monitorTokenEnv && (typeof process.env[monitorTokenEnv] !== "string" || process.env[monitorTokenEnv].length < 32)) {
+      fail(3, { ok: false, reason: `serve requires env var ${monitorTokenEnv} named by --monitor-token-env to be 32+ characters` });
     }
     // Optional ephemeral-host checkpointing (final + periodic): an
     // all-or-nothing flag group validated BEFORE preflight/spawn like
@@ -382,9 +375,8 @@ async function main() {
         probeUrl: `http://127.0.0.1:${port}/api/info`,
       });
       ingress = createIngressServer({
-        upstreamPort: port, authToken: ingressToken, tls, upstreamAuthHeader: daemonBasicAuthHeader(daemonPassword),
-        basicPassword: basicPasswordEnv ? process.env[basicPasswordEnv] : undefined,
-        basicUsername: basicUsernameEnv ? process.env[basicUsernameEnv] : undefined,
+        upstreamPort: port, originAuthToken, daemonAuthHeader: daemonBasicAuthHeader(daemonPassword), tls,
+        monitorToken: monitorTokenEnv ? process.env[monitorTokenEnv] : undefined,
         monitor,
       });
       boundPort = await ingress.listen(ingressPort);
