@@ -140,4 +140,4 @@ test("isFreeClassAssignable: A-D assignable, E-I not", () => {
   assert.equal(isFreeClassAssignable("Z"), false);
   assert.equal(isFreeClassAssignable(null), false);
   assert.equal(isFreeClassAssignable(undefined), false);
-}
+});
