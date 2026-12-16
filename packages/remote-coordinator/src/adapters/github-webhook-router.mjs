@@ -1,3 +1,6 @@
+import { SENSITIVE_OPERATIONS } from "../ledger.mjs";
+import { OPERATION_TOKEN_PERMISSIONS } from "../broker.mjs";
+
 // GitHub webhook -> ledger association router (WS-06/WS-10): turns a
 // verified, classified delivery ({ event, deliveryId, payload } from
 // github-webhook.mjs) into exactly one ledger task per delivery, or an
@@ -107,12 +110,14 @@ export function extractTaskAssociation({ event, payload } = {}) {
  *   { action: "duplicate", taskId, state }
  *   { action: "ignored", reason }
  */
-export function createGitHubEventRouter({ ledger, now = () => Date.now(), operation = "webhook_push", taskIdFor } = {}) {
+const ALLOWED_WEBHOOK_TASK_OPERATIONS = new Set([...Object.keys(OPERATION_TOKEN_PERMISSIONS), ...SENSITIVE_OPERATIONS]);
+
+export function createGitHubEventRouter({ ledger, now = () => Date.now(), operation = "inspect", taskIdFor } = {}) {
   if (!ledger || typeof ledger.createTask !== "function") {
     throw new TypeError("GitHub event router requires a ledger with createTask");
   }
-  if (typeof operation !== "string" || operation.length === 0 || operation.length > 64) {
-    throw new TypeError("GitHub event router operation must be a non-empty string (<=64 chars)");
+  if (typeof operation !== "string" || !ALLOWED_WEBHOOK_TASK_OPERATIONS.has(operation)) {
+    throw new TypeError("GitHub event router operation must be a known least-privilege task operation");
   }
   const makeTaskId = taskIdFor ?? ((association, deliveryId) => `gh-${deliveryId}`);
   if (typeof makeTaskId !== "function") throw new TypeError("GitHub event router taskIdFor must be a function");
