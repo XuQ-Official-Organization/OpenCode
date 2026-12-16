@@ -2,7 +2,7 @@
 
 **Status:** PREPARED ONLY — zero resources created on Cloudflare. Every item below is a code-generated plan + exact execution spec awaiting G3/G6 explicit user approval and the target-account owner's own Cloudflare actions.
 
-**Target account:** `70b7e76c34c4b61ce0a861be747ddb43` (login `elianssotero11@gmail.com`, display "Auxqent@gmail.com's Account") — read-only inventory verified 2026-12-16: exactly 2 protected Workers + 2 protected D1s, zero Session-1 resources, nothing modified.
+**Target account:** `70b7e76c34c4b61ce0a861be747ddb43` (account display name "Auxqent@gmail.com's Account"). The Cloudflare connector profile is authenticated as `elianssotero11@gmail.com`; do not confuse profile email with account display name. Read-only inventory reverified 2026-12-17: exactly 2 protected Workers + 2 protected D1s, zero Session-1 resources, nothing modified. Account visibility does not prove Owner role or authorize writes.
 
 **Evidence level:** L2 code + L3-local tests; no V4/V5 (staging/production) verification. Nothing here claims live integration.
 
