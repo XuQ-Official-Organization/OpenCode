@@ -47,25 +47,25 @@
 | WebSocket | Upgrade only after auth; raw TCP pipe to upstream; connect phase timeout-bounded |
 | Rate limiting | `EDGE_RATE_LIMITER` binding when configured (distributed edge enforcement per client IP); isolate-local Map fallback bounded (max 4096 IPs, oldest evicted) — best-effort backstop, never distributed protection |
 | Permissions needed | Cloudflare: Workers write (deploy script), secrets write (`wrangler secret put`), D1 binding write, (optional) ratelimits binding write |
-| Expected result | Worker serves authenticated proxy + health endpoints; `wrangler` deploy succeeds; wrangler.toml consistency guard (`test/worker-config.test.mjs`) passes: every `env.*` read declared, secrets never in `[vars]`, gated bindings commented, protected names absent |
+| Expected result | Worker serves authenticated proxy + health endpoints; `wrangler` deploy succeeds; wrangler.toml consistency guard (`test/worker-config.test.mjs`) passes: every `env.*` read declared, secrets never in [vars], gated bindings commented, protected names absent |
 | Rollback | Redeploy the previous Worker version via `wrangler rollback` / deployments list; unbind DNS record if applied |
 | Security impact | Defense in depth: origin ingress enforces its own auth too. `ALLOWED_HOSTS` optional allow-list. `UPSTREAM_TIMEOUT_MS` bounds header fetch (502 on stall, streaming continues after). `NO_TLS_VERIFY: false` (TLS verified to origin). |
 
 ---
 
-## Resource 3 — Worker environment variables (`[vars]`)
+## Resource 3 — Worker environment variables ([vars])
 
 | Var | Value (staging placeholder) | Notes |
 |---|---|---|
-| `ORIGIN_URL` | `https://origin.example.invalid` | `.invalid` placeholder until G3; real value = tunnel HTTPS hostname (never raw IP); non-HTTPS refused |
-| `ORIGIN_HEALTH_PATH` | `/api/info` | Upstream daemon health path probed by `/healthz` |
-| `UPSTREAM_TIMEOUT_MS` | `15000` | Header-fetch timeout; streaming continues after |
-| `ALLOWED_HOSTS` | `""` | Optional incoming-Host allow-list; empty = any configured host |
-| `MAX_BODY_BYTES` | `1048576` | 1 MiB body cap |
-| `RATE_LIMIT_MAX` | `120` | Per-isolate fallback max req/min |
+| `ORIGIN_URL` | `https://origin.example.invalid` | .invalid placeholder until G3; real value = tunnel HTTPS hostname (never raw IP); non-HTTPS refused |
+| `ORIGIN_HEALTH_PATH` | /api/info | Upstream daemon health path probed by /healthz |
+| `UPSTREAM_TIMEOUT_MS` | 15000 | Header-fetch timeout; streaming continues after |
+| `ALLOWED_HOSTS` | "" | Optional incoming-Host allow-list; empty = any configured host |
+| `MAX_BODY_BYTES` | 1048576 | 1 MiB body cap |
+| `RATE_LIMIT_MAX` | 120 | Per-isolate fallback max req/min |
 | Permissions needed | Cloudflare: vars write on the Worker environment |
 | Rollback | Edit vars via `wrangler var put` / dashboard; redeploy previous version if needed |
-| Security impact | `ORIGIN_URL` non-HTTPS → Worker rejects proxy (403). Secrets never in `[vars]` (enforced by `worker-config.test.mjs`). |
+| Security impact | `ORIGIN_URL` non-HTTPS → Worker rejects proxy (403). Secrets never in [vars] (enforced by `worker-config.test.mjs`). |
 
 ---
 
@@ -82,12 +82,12 @@
 
 ---
 
-## Resource 5 — D1 binding `DB` in wrangler.toml
+## Resource 5 — D1 binding DB in wrangler.toml
 
 | Field | Value |
 |---|---|
-| Binding name | `DB` |
-| `database_name` | `oc-ledger-staging` |
+| Binding name | DB |
+| `database_name` | oc-ledger-staging |
 | `database_id` | UUID from `wrangler d1 create` (filled at G3) |
 | `preview_database_id` | UUID for preview (optional, filled at G3) |
 | Status | COMMENTED OUT in wrangler.toml until G3 (template only) |
@@ -97,7 +97,7 @@
 
 ---
 
-## Resource 6 — R2 bucket binding `BACKUPS` (OPTIONAL/DISABLED — NOT required)
+## Resource 6 — R2 bucket binding BACKUPS (OPTIONAL/DISABLED — NOT required)
 
 | Field | Value |
 |---|---|
@@ -110,18 +110,18 @@
 
 ---
 
-## Resource 7 — Edge rate limiting (`EDGE_RATE_LIMITER` binding + zone ruleset)
+## Resource 7 — Edge rate limiting (EDGE_RATE_LIMITER binding + zone ruleset)
 
 | Field | Value |
 |---|---|
-| Binding name | `EDGE_RATE_LIMITER` (Workers `[[ratelimits]]`) |
+| Binding name | EDGE_RATE_LIMITER (Workers [[ratelimits]]) |
 | namespace_id | CALLER-SUPPLIED, verified unique in target account; NO hardcoded defaults (collision risk) |
 | limit/period | 120 req / 60s (global per-IP), 10 req / 60s (auth endpoints stricter) |
-| Health exemption | `/healthz` and `/livez` allowed (unauthenticated probe traffic) |
-| Zone ruleset | `http_ratelimit` phase; rules: health allow, auth block (10/min), global block (120/min) per `cf.connecting_ip` |
-| Generation | `buildRateLimitPlan({environment, namespaceId, ...})` in `src/tunnel-config.mjs` — emits wrangler snippet + zone ruleset JSON |
+| Health exemption | /healthz and /livez allowed (unauthenticated probe traffic) |
+| Zone ruleset | http_ratelimit phase; rules: health allow, auth block (10/min), global block (120/min) per cf.connecting_ip |
+| Generation | buildRateLimitPlan({environment, namespaceId, ...}) in src/tunnel-config.mjs — emits wrangler snippet + zone ruleset JSON |
 | Permissions needed | Cloudflare: ratelimits binding write; zone ruleset write (once a zone exists) |
-| Rollback | Remove `[[ratelimits]]` binding + redeploy previous Worker version; delete zone ruleset by generated name only |
+| Rollback | Remove [[ratelimits]] binding + redeploy previous Worker version; delete zone ruleset by generated name only |
 | Security impact | Without binding: per-isolate fallback limiter only (best-effort, never distributed protection). Health probes exempt so liveness can't flap the service. |
 
 ---
@@ -130,13 +130,13 @@
 
 | Field | Value |
 |---|---|
-| Tunnel | User-managed via `cloudflared` on the compute node (G3); credentials file path only (env name, never value) |
-| Tunnel origin | `http://127.0.0.1:8080` (authenticated local ingress) — NEVER daemon `:4096` (auth bypass refused by `buildCloudflaredConfig`) |
+| Tunnel | User-managed via cloudflared on the compute node (G3); credentials file path only (env name, never value) |
+| Tunnel origin | http://127.0.0.1:8080 (authenticated local ingress) — NEVER daemon :4096 (auth bypass refused by buildCloudflaredConfig) |
 | Tunnel 404 catch-all | Present (returns 404 for unmatched hostnames) |
-| DNS record | Proxied CNAME: `<hostname>` → `<tunnelId>.cfargotunnel.com`, TTL auto |
-| DNS plan | `buildDnsPlan({hostname, tunnelId})` — pure generator; creating/applying the record is G3 live write with explicit approval |
+| DNS record | Proxied CNAME: <hostname> → <tunnelId>.cfargotunnel.com, TTL auto |
+| DNS plan | buildDnsPlan({hostname, tunnelId}) — pure generator; creating/applying the record is G3 live write with explicit approval |
 | Rollback | Delete exact DNS record (name+type+content) — never touch unrelated zone records |
-| Security impact | Tunnel hostname is NOT authentication — ingress Bearer/Basic still applies. TLS terminates at Cloudflare edge; origin stays loopback plain HTTP on the node. `noTLSVerify: false`. |
+| Security impact | Tunnel hostname is NOT authentication — ingress Bearer/Basic still applies. TLS terminates at Cloudflare edge; origin stays loopback plain HTTP on the node. noTLSVerify: false. |
 
 ---
 
@@ -144,12 +144,12 @@
 
 | Field | Value |
 |---|---|
-| Mode | `hosted` (vendor relay) or `self-hosted` (user's qualified host + MySQL-compatible DB) |
-| Origin | `http://127.0.0.1:8080` (ingress) |
-| DSN | Supplied via env VAR NAME ONLY (`mysqlDsnEnv`) — never embedded in plan/config |
+| Mode | hosted (vendor relay) or self-hosted (user's qualified host + MySQL-compatible DB) |
+| Origin | http://127.0.0.1:8080 (ingress) |
+| DSN | Supplied via env VAR NAME ONLY (mysqlDsnEnv) — never embedded in plan/config |
 | Self-hosted warning | Relay must run on a qualified G2 host — NOT independent infrastructure if co-located with the daemon |
 | Hosted warning | Third-party dependency (vendor binary + hosted MySQL); verify terms at G3 |
-| Status | Plan descriptor only (`buildOpenTunnelPlan`); no resources created |
+| Status | Plan descriptor only (buildOpenTunnelPlan); no resources created |
 
 ---
 
@@ -157,23 +157,23 @@
 
 | Field | Value |
 |---|---|
-| Logs | `[observability.logs] enabled = true`, head sampling 0.1, invocation logs true |
-| Traces | `[observability.traces] enabled = true`, head sampling 0.05 |
+| Logs | [observability.logs] enabled = true, head sampling 0.1, invocation logs true |
+| Traces | [observability.traces] enabled = true, head sampling 0.05 |
 | Status | COMMENTED OUT in wrangler.toml; enabled at G3 with approval |
 | Permissions needed | Cloudflare: observability write |
 | Security impact | Logs must not capture Authorization headers or request bodies; redaction at the ingress boundary (Worker does not echo secrets) |
 
 ---
 
-## Deployment plan generator (`src/deploy-plan.mjs`)
+## Deployment plan generator (src/deploy-plan.mjs)
 
-- Pure function: `buildDeploymentPlan({environment, accountId, workerName, d1Name, r2Bucket, hostname, tunnelId})`
-- `accountId` MUST equal `70b7e76c34c4b61ce0a861be747ddb43` (target account pin) — refuses any other account
-- Resource names must contain `staging`/`prod` env token; protected names (`auxqent-ai-*`, `xuq-nexus-db`) refused
-- Returns ordered gated steps: `create-d1` → `apply-d1-migration` → [`create-r2-bucket-optional`] → `deploy-worker` → `route-tunnel-dns` → `bind-and-smoke-test`
-- Every step carries the exact item-specific approval phrase (`staging approved` / `production approved`) and a rollback
-- `storage: "no-card: encrypted node-local snapshots + authenticated peer-node copies"` note
-- **Generated plan only — no resource created.** Execute a step solely after the user supplies the exact approval phrase.
+- Pure function: buildDeploymentPlan({environment, accountId, workerName, d1Name, r2Bucket, hostname, tunnelId})
+- accountId MUST equal 70b7e76c34c4b61ce0a861be747ddb43 (target account pin) — refuses any other account
+- Resource names must contain staging/prod env token; protected names (auxqent-ai-*, xuq-nexus-db) refused
+- Returns ordered gated steps: create-d1 → apply-d1-migration → [create-r2-bucket-optional] → deploy-worker → route-tunnel-dns → bind-and-smoke-test
+- Every step carries the exact item-specific approval phrase (staging approved / production approved) and a rollback
+- storage: "no-card: encrypted node-local snapshots + authenticated peer-node copies" note
+- Generated plan only — no resource created. Execute a step solely after the user supplies the exact approval phrase.
 
 ---
 
@@ -181,11 +181,11 @@
 
 | Artifact | Purpose | Evidence |
 |---|---|---|
-| `bin/staging-rehearsal.mjs` | One-command local verification battery: full suite (excl. self-test) + CLI scenario checks (init-db → backup → restore, quota CRITICAL, serve preflight refusal exit 2) | `verdict: PASS`, 6/6 checks pass (verified 2026-12-16) |
-| `npm test` | 252 tests, 0 fail (local Node 24, `node:sqlite`) | `pass 252 / fail 0` (verified) |
-| CI `.github/workflows/coordinator-tests.yml` | Syntax-check Worker + sources + tests, zero-dependency gate, secret scan, migration validation, full test run | Both `test` runs success on every head (verified via GitHub API) |
-| `test/migration.test.mjs` | D1 migration file matches `SCHEMA_STATEMENTS` column-for-column; full approval flow on migration-only DB | Passes standalone |
-| `test/worker-config.test.mjs` | wrangler.toml↔Worker env-read consistency: all `env.*` declared, secrets never `[vars]`, gated bindings commented, protected names absent, target-account pin, `.invalid` origin | Passes |
+| bin/staging-rehearsal.mjs | One-command local verification battery: full suite (excl. self-test) + CLI scenario checks (init-db → backup → restore, quota CRITICAL, serve preflight refusal exit 2) | verdict: PASS, 6/6 checks pass (verified 2026-12-16) |
+| npm test | 297 tests, 0 fail (local Node 24, node:sqlite) | pass 297 / fail 0 (verified) |
+| CI .github/workflows/coordinator-tests.yml | Syntax-check Worker + sources + tests, zero-dependency gate, secret scan, migration validation, full test run | Both test runs success on every head (verified via GitHub API) |
+| test/migration.test.mjs | D1 migration file matches SCHEMA_STATEMENTS column-for-column; full approval flow on migration-only DB | Passes standalone |
+| test/worker-config.test.mjs | wrangler.toml↔Worker env-read consistency: all env.* declared, secrets never [vars], gated bindings commented, protected names absent, target-account pin, .invalid origin | Passes |
 
 ---
 
@@ -193,14 +193,14 @@
 
 | # | Gate | Resource/action | Approval phrase needed |
 |---|---|---|---|
-| G3a | Create D1 DB `oc-ledger-staging` | Cloudflare settings/DB write | `staging approved` |
-| G3b | Apply D1 migration `0001_init.sql` | Cloudflare DB write | `staging approved` |
-| G3c | Deploy Worker `opencode-ingress-staging` + bind D1 | Cloudflare settings/secrets/deploy | `staging approved` |
-| G3d | Inject GitHub App private key into secret store | Privileged GitHub App credentials | `staging approved` (secret injection) |
-| G3e | Register webhook on real GitHub App | External service write | `staging approved` |
-| G3f | Create tunnel + DNS CNAME route + public endpoint | DNS/tunnel/public-endpoint activation | `staging approved` |
-| G3g | Staging smoke probes (D1 parity flow, backup/restore roundtrip, Worker auth/401 + /healthz) | Live traffic / compute | `staging approved` |
-| G6  | Production deploy (`oc-ledger-prod`, `opencode-ingress-prod`) | Production deployment | `production approved` |
+| G3a | Create D1 DB oc-ledger-staging | Cloudflare settings/DB write | staging approved |
+| G3b | Apply D1 migration 0001_init.sql | Cloudflare DB write | staging approved |
+| G3c | Deploy Worker opencode-ingress-staging + bind D1 | Cloudflare settings/secrets/deploy | staging approved |
+| G3d | Inject GitHub App private key into secret store | Privileged GitHub App credentials | staging approved (secret injection) |
+| G3e | Register webhook on real GitHub App | External service write | staging approved |
+| G3f | Create tunnel + DNS CNAME route + public endpoint | DNS/tunnel/public-endpoint activation | staging approved |
+| G3g | Staging smoke probes (D1 parity flow, backup/restore roundtrip, Worker auth/401 + /healthz) | Live traffic / compute | staging approved |
+| G6  | Production deploy (oc-ledger-prod, opencode-ingress-prod) | Production deployment | production approved |
 | —   | Render sign-up (user's own action) | Account creation on user's behalf | user performs personally |
 | —   | Android device + app build (AN-01) | External verification | user performs personally |
 | —   | PR #6 merge | PR merge/draft→ready | explicit approval |
