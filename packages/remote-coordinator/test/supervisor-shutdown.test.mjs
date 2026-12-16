@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { buildLaunchPlan, createSupervisor, launch, validateSupervisorEnv, buildDaemonEnv, DAEMON_ENV_ALLOWLIST, DAEMON_PASSWORD_ENV_NAME, daemonBasicAuthHeader, attachRedactedDaemonStdio, DAEMON_LOG_LINE_CAP_CHARS } from "../src/supervisor.mjs";
-import { validateSupervisorEnv as validateSupervisorEnvFromIndex, buildDaemonEnv as buildDaemonEnvFromIndex, attachRedactedDaemonStdio as attachRedactedDaemonStdioFromIndex, daemonBasicAuthHeader as daemonBasicAuthHeaderFromIndex } from "../src/index.mjs";
+import { buildLaunchPlan, createSupervisor, launch, validateSupervisorEnv, buildDaemonEnv, DAEMON_ENV_ALLOWLIST, DAEMON_PASSWORD_ENV_NAME, daemonBasicAuthHeader, writeDaemonServiceConfig, attachRedactedDaemonStdio, DAEMON_LOG_LINE_CAP_CHARS } from "../src/supervisor.mjs";
+import { validateSupervisorEnv as validateSupervisorEnvFromIndex, buildDaemonEnv as buildDaemonEnvFromIndex, writeDaemonServiceConfig as writeDaemonServiceConfigFromIndex, attachRedactedDaemonStdio as attachRedactedDaemonStdioFromIndex, daemonBasicAuthHeader as daemonBasicAuthHeaderFromIndex } from "../src/index.mjs";
 import { encryptBytes, sha256Hex } from "../src/backup.mjs";
 
 // Graceful-shutdown regression tests (master prompt 5D): stop() must await
@@ -151,21 +151,22 @@ test("buildDaemonEnv: allow-list only (coordinator secrets excluded), validated 
   await sup.stop();
 });
 
-test("buildDaemonEnv daemonPassword: dedicated OPENCODE_PASSWORD injection only via explicit param; passthrough still refused; rotation distinct", () => {
+test("buildDaemonEnv daemonPassword: validate but never pass OPENCODE_PASSWORD to child; service config owns password", () => {
   assert.equal(DAEMON_PASSWORD_ENV_NAME, "OPENCODE_PASSWORD");
   const source = { PATH: "/usr/bin:/bin", INGRESS_TOKEN: "coord-secret", OPENCODE_PASSWORD: "source-must-not-be-read" };
   const env1 = buildDaemonEnv(source, [], { daemonPassword: "daemon-pw-one" });
-  assert.equal(env1.OPENCODE_PASSWORD, "daemon-pw-one");
+  assert.equal(env1.OPENCODE_PASSWORD, undefined);
   assert.equal(env1.INGRESS_TOKEN, undefined); // coordinator secrets never substituted/forwarded
   assert.equal(buildDaemonEnv(source).OPENCODE_PASSWORD, undefined); // never read implicitly from source env
   assert.throws(() => buildDaemonEnv(source, ["OPENCODE_PASSWORD"]), /secret-shaped/); // passthrough path still refused
   assert.throws(() => buildDaemonEnv(source, [], { daemonPassword: "" }), /daemonPassword/);
   assert.throws(() => buildDaemonEnv(source, [], { daemonPassword: 42 }), /daemonPassword/);
   assert.throws(() => buildDaemonEnv(source, [], { daemonPassword: "a\0b" }), /NUL/);
-  // Rotation: a restarted serve with a rotated value carries only the new password.
+  // Neither current nor prior daemon password appears in the child environment.
   const env2 = buildDaemonEnv(source, [], { daemonPassword: "daemon-pw-two" });
-  assert.equal(env2.OPENCODE_PASSWORD, "daemon-pw-two");
+  assert.equal(env2.OPENCODE_PASSWORD, undefined);
   assert.ok(!JSON.stringify(env2).includes("daemon-pw-one"));
+  assert.ok(!JSON.stringify(env2).includes("daemon-pw-two"));
   // Readiness-probe header: Basic with the daemon's own password.
   const h = daemonBasicAuthHeader("daemon-pw-one");
   assert.ok(h.startsWith("Basic "));
@@ -405,5 +406,38 @@ test("restoreSnapshot: failed restore leaves existing DB untouched; successful f
     assert.equal(existsSync(targetPath + ".restore.tmp"), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("writeDaemonServiceConfig: private OpenCode v2 service.json, no env or remote tunnel inheritance", () => {
+  const root = mkdtempSync(join(tmpdir(), "opencode-service-config-"));
+  try {
+    const xdg = join(root, "xdg");
+    const configDir = join(xdg, "opencode");
+    const fs = await import("node:fs");
+    fs.mkdirSync(configDir, { recursive: true });
+    writeFileSync(join(configDir, "service.json"), JSON.stringify({
+      password: "old-password", remote: { route: "old-tunnel" },
+      env: { INGRESS_TOKEN: "must-not-survive" }, cors: ["https://app.example"],
+    }));
+    const env = buildDaemonEnv({ HOME: root, XDG_CONFIG_HOME: xdg, PATH: "/usr/bin" });
+    const password = "daemon-password-".padEnd(48, "x");
+    const result = writeDaemonServiceConfig({ env, password, hostname: "127.0.0.1", port: 4096 });
+    const config = JSON.parse(readFileSync(result.configPath, "utf8"));
+    assert.equal(config.password, password);
+    assert.equal(config.hostname, "127.0.0.1");
+    assert.equal(config.port, 4096);
+    assert.equal(config.remote, undefined);
+    assert.equal(config.env, undefined);
+    assert.deepEqual(config.cors, ["https://app.example"]);
+    assert.equal((fs.statSync(result.configPath).mode & 0o777), 0o600);
+    assert.equal((fs.statSync(configDir).mode & 0o777), 0o700);
+    assert.equal(result.passwordStored, true);
+    assert.equal(writeDaemonServiceConfigFromIndex, writeDaemonServiceConfig);
+    assert.throws(() => writeDaemonServiceConfig({ env, password: "short", port: 4096 }), /32 characters/);
+    assert.throws(() => writeDaemonServiceConfig({ env, password, hostname: "0.0.0.0", port: 4096 }), /loopback/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
