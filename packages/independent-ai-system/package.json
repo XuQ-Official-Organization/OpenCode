@@ -1,0 +1,18 @@
+{
+  "name": "@ioais/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent OpenCode AI System — deterministic control plane core (Phase 2 foundation)",
+  "engines": { "node": ">=22.5" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./db": "./src/db.mjs",
+    "./audit": "./src/audit.mjs",
+    "./rbac": "./src/rbac.mjs",
+    "./checkpoints": "./src/checkpoints.mjs",
+    "./ledger": "./src/ledger.mjs",
+    "./backup": "./src/backup.mjs"
+  }
+}
