@@ -330,7 +330,7 @@ export function createFederation({
 
       // Fencing: increment the writer epoch to bar the old writer. Mandatory.
       const cur = ledger.getEpoch();
-      const epochResult = ledger.incrementEpoch(cur.epoch, candidate, Date.now() + 300_000, now());
+      const epochResult = ledger.incrementEpoch(cur.epoch, candidate, now() + 300_000, now());
       if (!epochResult.ok) {
         emit({ type: "failover-failed", reason: "fencing-epoch-cas-failed", at: now(), epoch: cur.epoch });
         return { promoted: false, reason: "fencing-epoch-cas-failed", epoch: cur.epoch };
@@ -414,7 +414,7 @@ export function createFederation({
           sourceProviderId,
           targetProviderId: rid,
           sourceEpoch,
-          snapshotId: `ckpt-${sourceEpoch}-${Date.now()}`,
+          snapshotId: `ckpt-${sourceEpoch}-${now()}`,
         });
         if (!result || result.ok !== true) {
           errors.push({ target: rid, reason: "snapshot-not-ok", detail: result });
