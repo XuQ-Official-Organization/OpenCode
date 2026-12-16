@@ -1,0 +1,164 @@
+# Project Separation Charter — Sessions 1, 2, and 3
+
+**Status:** Authoritative project-boundary document  
+**Date:** 2026-12-16  
+**Repository context:** `XuQ-Official-Organization/OpenCode`  
+**Working branch:** `feat/remote-coordinator`
+
+> **This document is the source of truth for the meaning and separation of Session 1, Session 2, and Session 3.** If another document, issue, prompt, task, or conversation uses conflicting numbering, follow this charter and correct the conflicting reference without discarding valid technical requirements.
+
+## 1. The three sessions — definitive definitions
+
+### Session 1 — Permanent 24/7 Customized OpenCode App Server
+
+**Purpose:** Build the complete, permanent, production-grade customized remote server infrastructure for the official OpenCode Android App.
+
+This is the original server project and the primary scope of this repository.
+
+The target is a persistent, secure, observable, recoverable server platform that allows the official OpenCode Android App to connect remotely. The Android phone is the client/control device, not the permanent server host.
+
+The word **permanent** describes the intended product and architecture, not a claim that any particular free hosting provider guarantees uptime. The 24/7 objective must be supported by qualified infrastructure, persistence, monitoring, recovery, security, and measured operational evidence.
+
+Session 1 includes the complete agreed architecture and implementation scope, including:
+- Official OpenCode V2 runtime and pinned release management.
+- Persistent server process, supervision, restart and recovery.
+- Secure Android pairing, authentication, HTTPS/WSS ingress and revocation.
+- Persistent sessions, configuration, workspaces and server state.
+- Coordinator, task engine, scheduler, workers and provider adapters.
+- Durable task ledger, idempotency, leases, approvals, audit and fencing.
+- Single-writer protection, split-brain prevention and controlled failover.
+- Encrypted backup, restore, retention and disaster recovery.
+- GitHub App integration and credential broker.
+- Monitoring, quota enforcement, security controls and operational runbooks.
+- Real Linux, real database, real network, Android-device, staging and production verification.
+
+**Completion rule:** Session 1 is not complete merely because a daemon starts, local tests pass, a temporary host exists, or the Android app pairs once. It must pass the complete approved acceptance matrix, security review, staging verification, production approval, deployment and post-deployment verification.
+
+### Session 2 — OpenCode AI System to Surpass Fable 5.2 and Astra 6.3
+
+**Purpose:** Independently design and build the advanced OpenCode AI System intended to surpass the capabilities and performance targets associated with Fable 5.2 and Astra 6.3.
+
+This is a separate AI-system initiative. It is not the customized permanent server project and must not be conflated with Session 1.
+
+Its requirements, architecture, model/provider research, agent intelligence, planning, coding performance, evaluation benchmarks, safety, orchestration and release criteria must be maintained in its own authoritative project documentation and implementation workspace.
+
+The competitive objective is an engineering target, not a pre-verified performance claim. Superiority must be demonstrated with reproducible benchmarks, representative tasks, cost/latency measurements, reliability tests and documented comparisons. Do not claim that Session 2 surpasses either system until the evidence supports that conclusion.
+
+**Boundary:** Session 2 may use Session 1's completed server capabilities and Session 3's temporary development infrastructure where appropriate, but it retains its own product scope, source-of-truth documents, implementation plan, acceptance criteria and progress tracking.
+
+### Session 3 — Find and Qualify a Temporary OpenCode Server
+
+**Purpose:** Research, compare, select and (only after explicit approval) establish a temporary external OpenCode/Linux server so development and execution of Session 1 and Session 2 can continue without continually depending on the Termux Local Server on the Android phone.
+
+Session 3 is an infrastructure-enablement workstream, not the permanent product and not the AI system.
+
+Its responsibilities are:
+- Research suitable temporary remote Linux/OpenCode hosting options.
+- Verify actual access method from the user's Android device without requiring Termux or Codespaces.
+- Check CPU architecture, RAM, disk, persistence, runtime compatibility, networking and ingress.
+- Verify account eligibility, payment-card requirements, free-tier limits, expiry, reclamation, billing, overage and cancellation terms.
+- Evaluate data durability, checkpoints, export, backup and migration.
+- Recommend the best option with explicit limitations and evidence.
+- Obtain the user's approval before signup, provisioning, account changes, paid activation or any potentially billable operation.
+- Configure secure remote access and use the host as a temporary development/execution environment only after approval.
+- Preserve all work in GitHub and approved durable storage before an ephemeral host expires.
+- Decommission or migrate the temporary environment safely when its purpose ends.
+
+**Core outcome:** Session 1 and Session 2 must be able to continue their approved development work when the Android phone is offline and Termux Local Server is stopped. The temporary host must not become the sole copy of code, credentials, task state, sessions, logs or backups.
+
+**Not the permanent server:** A temporary VM, free trial, ephemeral box, or short-lived hosting allowance cannot be labelled the Session 1 permanent 24/7 server. It does not satisfy Session 1 production acceptance by itself.
+
+## 2. Relationship between the sessions
+
+| Dimension | Session 1 | Session 2 | Session 3 |
+|---|---|---|---|
+| Identity | Permanent customized OpenCode App Server | Advanced OpenCode AI System | Temporary server research and enablement |
+| Primary goal | Secure, persistent, production-grade remote server | Surpass Fable 5.2 and Astra 6.3 capability targets | Remove ongoing Termux Local Server dependency during development |
+| Duration | Long-term product | Independent long-term AI initiative | Temporary, until approved successor/exit criteria |
+| Main deliverable | Complete server platform | Complete AI system | Qualified temporary host and safe operating workflow |
+| Acceptance | Full server, security, device, staging and production evidence | Reproducible capability and performance benchmarks | Verified access, runtime fit, cost limits, persistence/export and safe exit |
+| Must not be confused with | Temporary VM or AI model | Server infrastructure or temporary host | Permanent production server or either product |
+
+Session 3 supports Session 1 and Session 2. It does not own, replace, redefine, or reduce their requirements.
+
+Session 1 and Session 2 may share approved temporary infrastructure, but they must keep separate:
+- Repositories or clearly isolated repository/workspace boundaries.
+- Branches, commits, task IDs and project plans.
+- Configuration and secrets.
+- Workspaces, logs, artifacts and data ownership.
+- Acceptance matrices and completion status.
+- External integrations and approval records.
+
+Shared infrastructure must enforce isolation and least privilege.
+
+## 3. Repository and documentation ownership
+
+This repository, `XuQ-Official-Organization/OpenCode`, is the implementation repository for the OpenCode remote-server work associated with Session 1 and the Session 3 temporary-host enablement work.
+
+Session 2 is a separate initiative. Mentioning it in this repository is for dependency coordination and scope separation only; it does not authorize importing Session 2's implementation into this repository or treating Session 2 as part of Session 1's deliverables.
+
+The Session 1 architecture and implementation documents remain authoritative for technical design and implementation details. This charter is authoritative only for session identity, boundaries, dependencies and naming.
+
+The temporary-host strategy document is subordinate to this charter and must use **Session 3** when referring to temporary-server research/provisioning. Any older references that describe the temporary server as “Session 1” are historical numbering and must be corrected or explicitly marked superseded.
+
+## 4. Global execution and approval rules
+
+- Preserve the full intended scope of all three sessions. Do not silently downgrade any session to an MVP or frontend-only deliverable.
+- Do not repeat completed work. Verify the current repository, branches, code, tests and evidence before assigning work.
+- Keep separate implementation matrices and progress reports for Session 1, Session 2 and Session 3.
+- A shared temporary host does not make the three workstreams one project.
+- No local Termux server or Codespaces dependency may be required for the intended Session 3 outcome.
+- Prefer Android-accessible workflows; do not require the user to run local CLI commands.
+- No payment card, paid service, paid upgrade, billing commitment, automatic overage, production deployment, production data change, secret change, PR merge, or external MCP execution without the user's explicit approval.
+- Staging writes and external resource provisioning also require explicit approval.
+- Never put secrets or private keys in chat, repository files, issues, logs or generated prompts.
+- A test double, local mock, design document, or successful CI run must not be presented as real-provider or production evidence.
+- Keep all status claims evidence-based and identify blocked work and the exact approval or external dependency required.
+
+## 5. Required reporting format
+
+Every project update must identify the session explicitly:
+
+**Session 1 — Permanent 24/7 Customized OpenCode App Server**
+- Completed work and evidence level.
+- Remaining implementation.
+- Integration/device/security/release blockers.
+- Next safe action.
+
+**Session 2 — OpenCode AI System**
+- Completed work and benchmark evidence.
+- Remaining AI-system capabilities.
+- Evaluation and comparison status.
+- Next safe action.
+
+**Session 3 — Temporary OpenCode Server**
+- Provider research and qualification status.
+- Android access method.
+- Cost/card/expiry/reclamation risks.
+- Approval status.
+- Host setup, persistence/export and exit status.
+
+Never use an unqualified phrase such as “the server session” when it is unclear whether it means Session 1 or Session 3.
+
+## 6. Current known state at charter creation
+
+This is a point-in-time repository checkpoint, not a claim of completion:
+
+- Session 1 implementation repository: `XuQ-Official-Organization/OpenCode`.
+- Working branch: `feat/remote-coordinator`.
+- Known branch head: `bace6bb60f5a85226e7bba8182201d23746fc003`.
+- PR #6: open, draft, unmerged at the last verified checkpoint.
+- Latest user-provided implementation report: 181 tests passed, 0 failed; two CI runs successful.
+- Real Linux daemon qualification, real D1/Worker staging, GitHub App exchange, Android device validation and production release remain separately gated.
+- Session 3 temporary-host research exists in `docs/implementation/24_7_EXTERNAL_DEVELOPMENT_HOST_STRATEGY.md`. Oracle OCI A1 was a candidate for qualification only; no provisioning was authorized. Railway anonymous VM was considered only for bounded ephemeral work, not a persistent host.
+- Session 2 is a separate initiative and must not be treated as implemented or complete based on Session 1 repository evidence.
+
+Re-verify all branch, PR, test, provider and account facts before relying on this checkpoint in a future execution.
+
+## 7. Governing instruction
+
+**Session 1 = permanent customized OpenCode App Server.**  
+**Session 2 = OpenCode AI System intended to surpass Fable 5.2 and Astra 6.3.**  
+**Session 3 = find and qualify a temporary OpenCode server to continue Sessions 1 and 2 without continual dependence on Termux Local Server.**
+
+These definitions are final unless the user explicitly changes them. Keep the three sessions separate in all documentation, prompts, implementation plans, issue labels, reports and execution decisions.
