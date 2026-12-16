@@ -1,6 +1,6 @@
 # GitHub + Cloudflare Completion Report (Phase 5)
 
-**Generated:** 2026-12-16 · Branch: `feat/remote-coordinator` @ `ea8ff57` · PR #6 (open/draft/unmerged)
+**Generated:** 2026-12-16 · Branch: `feat/remote-coordinator` @ `ed5509b0` (local `2ce3bf0`) · PR #6 (open/draft/unmerged)
 **Evidence level:** L2 local + CI-verified throughout; L3-local for composed stack/ingress/backup/peer transport.
 **Nothing deployed, no account created, no secret injected.** Production/staging requires explicit user approval (G3→G6).
 
@@ -32,8 +32,8 @@
 
 ## 3. Exact GitHub commit and PR status
 
-- **PR #6:** open, draft, unmerged; head ea8ff578ea0af461c2ca875e100dba5141a46b73 on feat/remote-coordinator; base cd26849…; PRs #1–#5 open/draft/untouched.
-- **CI (test):** completed/success on heads 8bf43e6, 61049e2, 351d70e, da7f310, 82b4195, ea8ff57 (2 runs each). Local npm test 297/297 per head.
+- **PR #6:** open, draft, unmerged; head ed5509b0df8beb57f3dd350c2a4e38210bbeb724 (local 2ce3bf0) on feat/remote-coordinator; base cd26849907670521ec74a25874d1d40e0fd9cfe9; PRs #1–#5 open/draft/untouched. Not merged.
+- **CI (test):** completed/success on heads 8bf43e6, 61049e2, 351d70e, da7f310, 82b4195, ea8ff57, ed5509b0 (2 runs each). Local npm test 297/297 per head.
 - **Local tree == remote tree** after every publish (verified HEAD^{tree} vs FETCH_HEAD^{tree}).
 - **Working tree clean** at every publish point.
 
@@ -97,7 +97,7 @@ Everything internal is implemented, unit/integration-tested, and CI-verified. Th
 - GitHub App private key → secret store → real installation-token exchange
 - Webhook registration on the user's GitHub App
 - Qualified G2 node running the pinned OpenCode Linux daemon (Android ARM64 binary is unsuitable as server)
-- Tunnel + stable hostname + public endpoint decision (Render Free blueprint render.yaml is prepared-and-unapplied; user performs sign-up themselves)
+- Tunnel + stable hostname + public endpoint decision (render.yaml Free blueprint prepared-and-unapplied; user performs sign-up themselves)
 - Android device + official app build validation
 
 No provider should be assumed best; research all suitable providers (ordinary free sign-up, no card, no billing) before external integration per the master prompt §8.
