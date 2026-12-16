@@ -274,9 +274,10 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     const connectTimer = setTimeout(() => upstream.destroy(), upstreamTimeoutMs);
     const upstream = netConnect(upstreamPort, upstreamHost, () => {
       clearTimeout(connectTimer);
+      const upstreamHeaders = { ...req.headers, authorization: upstreamAuthHeader };
       const requestHead = Buffer.from(
         `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n` +
-        Object.entries(req.headers).map(([k, v]) => `${k}: ${v}`).join("\r\n") +
+        Object.entries(upstreamHeaders).map(([k, v]) => `${k}: ${v}`).join("\r\n") +
         "\r\n\r\n",
       );
       upstream.write(requestHead);
