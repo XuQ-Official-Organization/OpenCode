@@ -483,3 +483,16 @@ test("createMonitor: concurrent ticks share one in-flight probe cycle", async ()
   assert.strictEqual(a, b);
   assert.equal(calls, 1);
 });
+
+
+test("createHealthProber: sends configured daemon auth header and rejects CRLF injection", async () => {
+  let seen;
+  const p = createHealthProber({
+    fetchImpl: async (url, init) => { seen = init; return { ok: true, status: 200 }; },
+    headers: { authorization: "Basic b3BlbmNvZGU6c2VjcmV0" },
+  });
+  const result = await p.probe("http://127.0.0.1:4096/api/info");
+  assert.equal(result.ok, true);
+  assert.equal(seen.headers.authorization, "Basic b3BlbmNvZGU6c2VjcmV0");
+  assert.throws(() => createHealthProber({ headers: { authorization: "Basic bad\\r\\nInjected: yes" } }), /safe string header/);
+});
