@@ -1,6 +1,12 @@
 // Multi-provider federation coordinator (WS-02/WS-04/WS-05/WS-08/WS-12).
 // L2: injected doubles for ledger, monitor, and adapters; no external calls,
 // no account creation, no credentials, no live provider verification.
+//
+// All provider records pass canonical registry validation (validateProviderRecord).
+// The ledger is MANDATORY — no standby may become an active writer without
+// successful fencing epoch CAS.
+// Health and quota are separate: "healthy" does not reset quota to NORMAL.
+// Use setQuotaSample() to assign a quota state before testing failover/placement.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -11,15 +17,23 @@ const T = 1_700_000_000_000;
 
 // ---------- test doubles ----------
 
-function makeLedger({ epoch = 0, writerWorkerId = null } = {}) {
+function makeLedger({ epoch = 0 } = {}) {
   let currentEpoch = epoch;
   return {
-    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: writerWorkerId, lease_expires_at: null }),
+    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: null, lease_expires_at: null }),
     incrementEpoch: (expected, writerId, leaseExpiresAt, now) => {
       if (expected !== currentEpoch) return { ok: false, changes: 0, epoch: currentEpoch };
       currentEpoch = expected + 1;
       return { ok: true, changes: 1, epoch: currentEpoch };
     },
+  };
+}
+
+function makeFailingLedger({ epoch = 0 } = {}) {
+  let currentEpoch = epoch;
+  return {
+    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: null, lease_expires_at: null }),
+    incrementEpoch: () => ({ ok: false, changes: 0, epoch: currentEpoch }),
   };
 }
 
@@ -40,7 +54,7 @@ function makeMonitor() {
   };
 }
 
-function makeAdapter({ id, providerId, healthy = true, quota = "NORMAL", failHealth = false, snapshotFn = null } = {}) {
+function makeAdapter({ id, providerId, healthy = true, failHealth = false, snapshotFn = null } = {}) {
   return {
     id, providerId,
     health: async () => ({ healthy: !failHealth, circuitState: failHealth ? "OPEN" : "CLOSED", quota: { used: 10, limit: 100 } }),
@@ -50,12 +64,58 @@ function makeAdapter({ id, providerId, healthy = true, quota = "NORMAL", failHea
   };
 }
 
+// A fully valid registry record for tests (all REQUIRED fields present).
+function makeRecord(id, over = {}) {
+  return {
+    id,
+    type: "compute",
+    service: `svc-${id}`,
+    workloadClasses: ["worker", "server"],
+    qualification: "CONDITIONALLY QUALIFIED",
+    freeClass: "B",
+    account: `acc-${id}`,
+    region: `reg-${id}`,
+    hostId: `host-${id}`,
+    networkPath: `net-${id}`,
+    storageSystem: `store-${id}`,
+    controlPlane: `cp-${id}`,
+    upstreamDependencies: [],
+    ...over,
+  };
+}
+
+// Qualified Linux node for daemon-capable providers.
+function makeNode(id, over = {}) {
+  return {
+    id, providerId: id, arch: "x64", binaryKind: "linux",
+    cpuFlags: ["sse4_2", "popcnt", "avx", "avx2"],
+    diskGb: 100, persistentDisk: true, daemonAllowed: true, sleepPolicy: "none",
+    freeClass: "B", quotaState: "NORMAL",
+    account: `acc-${id}`, region: `reg-${id}`, hostId: `host-${id}`,
+    ...over,
+  };
+}
+
+// ---------- constructor ----------
+
+test("federation: constructor requires a ledger", (t) => {
+  assert.throws(() => createFederation(), TypeError);
+  assert.throws(() => createFederation({ ledger: null }), TypeError);
+  assert.throws(() => createFederation({ ledger: {} }), TypeError);
+  const fed = createFederation({ ledger: makeLedger() });
+  assert.ok(fed);
+});
+
+test("federation: constructor rejects invalid monitor", (t) => {
+  assert.throws(() => createFederation({ ledger: makeLedger(), monitor: {} }), TypeError);
+});
+
 // ---------- registration ----------
 
 test("federation: register and unregister providers", (t) => {
   const fed = createFederation({ ledger: makeLedger(), monitor: makeMonitor() });
   const r = fed.registerProvider({
-    record: { id: "p1", service: "svc-1", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" },
+    record: makeRecord("p1", { type: "compute", workloadClasses: ["worker"] }),
     adapter: makeAdapter({ id: "a1", providerId: "p1" }),
     role: "worker",
   });
@@ -70,25 +130,39 @@ test("federation: register and unregister providers", (t) => {
 });
 
 test("federation: unregister unknown provider returns not-found", (t) => {
-  const fed = createFederation();
+  const fed = createFederation({ ledger: makeLedger() });
   const r = fed.unregisterProvider("nope");
   assert.equal(r.ok, false);
   assert.equal(r.reason, "provider-not-found");
 });
 
 test("federation: register duplicate provider throws", (t) => {
-  const fed = createFederation();
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" } });
-  assert.throws(() => fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" } }), Error);
+  const fed = createFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["worker"]}) });
+  assert.throws(() => fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["worker"]}) }), Error);
+});
+
+test("federation: register rejects malformed record (validateProviderRecord)", (t) => {
+  const fed = createFederation({ ledger: makeLedger() });
+  // Missing required field: type
+  assert.throws(() => fed.registerProvider({
+    record: { id: "p1", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" },
+  }), TypeError);
+  // Invalid qualification
+  assert.throws(() => fed.registerProvider({
+    record: makeRecord("p1", { qualification: "NOT-A-REAL-QUAL" }),
+  }), TypeError);
+  // Note: forbidden free classes (E/G/H/I) are rejected by evaluateNodeQualification,
+  // not by validateProviderRecord (which only checks FREE_CLASSES membership).
 });
 
 // ---------- roles ----------
 
 test("federation: assign and query roles", (t) => {
-  const fed = createFederation();
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "primary" });
-  fed.registerProvider({ record: { id: "p2", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "b", region: "r", hostId: "h2" }, role: "standby" });
-  fed.registerProvider({ record: { id: "p3", service: "s", workloadClasses: ["backup"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "c", region: "r", hostId: "h3" }, role: "recovery" });
+  const fed = createFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary" });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["worker"] }), role: "standby" });
+  fed.registerProvider({ record: makeRecord("p3", { workloadClasses: ["backup"] }), role: "recovery" });
 
   assert.deepEqual(fed.getProvidersByRole("primary"), ["p1"]);
   assert.deepEqual(fed.getProvidersByRole("standby"), ["p2"]);
@@ -97,15 +171,15 @@ test("federation: assign and query roles", (t) => {
 });
 
 test("federation: unknown role throws", (t) => {
-  const fed = createFederation();
+  const fed = createFederation({ ledger: makeLedger() });
   assert.throws(() => fed.getProvidersByRole("master"), TypeError);
 });
 
 // ---------- provider events ----------
 
 test("federation: provider event updates health/quota state", (t) => {
-  const fed = createFederation();
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" } });
+  const fed = createFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["worker"]}) });
   const before = fed.getProviderState("p1");
   assert.equal(before.health, false);
   assert.equal(before.quota, "UNAVAILABLE");
@@ -113,21 +187,34 @@ test("federation: provider event updates health/quota state", (t) => {
   fed.providerEvent("p1", "healthy");
   const after = fed.getProviderState("p1");
   assert.equal(after.health, true);
-  assert.equal(after.quota, "NORMAL");
+  // Quota is NOT reset by "healthy" — remains UNAVAILABLE until explicitly sampled.
+  assert.equal(after.quota, "UNAVAILABLE");
   assert.equal(after.lastEvent.event, "healthy");
 });
 
-test("federation: unknown provider event is rejected", (t) => {
-  const fed = createFederation();
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" } });
-  const r = fed.providerEvent("p1", "exploded");
+test("federation: quota-sample updates quota independently of health", (t) => {
+  const fed = createFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["worker"]}) });
+  fed.providerEvent("p1", "healthy");
+  assert.equal(fed.getProviderState("p1").quota, "UNAVAILABLE");
+
+  fed.setQuotaSample("p1", 70, 100);
+  assert.equal(fed.getProviderState("p1").quota, "WARNING");
+  // Health remains true from the "healthy" event.
+  assert.equal(fed.getProviderState("p1").health, true);
+});
+
+test("federation: unknown provider event is rejected", async (t) => {
+  const fed = createFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["worker"]}) });
+  const r = await fed.providerEvent("p1", "exploded");
   assert.equal(r.ok, false);
   assert.equal(r.reason, "unknown-provider-event");
 });
 
-test("federation: event on unknown provider returns not-found", (t) => {
-  const fed = createFederation();
-  const r = fed.providerEvent("nope", "healthy");
+test("federation: event on unknown provider returns not-found", async (t) => {
+  const fed = createFederation({ ledger: makeLedger() });
+  const r = await fed.providerEvent("nope", "healthy");
   assert.equal(r.ok, false);
   assert.equal(r.reason, "provider-not-found");
 });
@@ -137,14 +224,16 @@ test("federation: event on unknown provider returns not-found", (t) => {
 test("federation: failover promotes standby when primary goes unavailable", async (t) => {
   const ledger = makeLedger({ epoch: 5 });
   const fed = createFederation({ ledger });
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "primary" });
-  fed.registerProvider({ record: { id: "p2", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "b", region: "r2", hostId: "h2" }, role: "standby" });
-  fed.providerEvent("p2", "healthy"); // standby must be eligible for promotion
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
+  fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100); // standby must be assignable for promotion
   assert.equal(fed.getWriter(), "p1");
 
-  const result = fed.providerEvent("p1", "unavailable");
+  const result = await fed.providerEvent("p1", "unavailable");
   assert.equal(result.promoted, true);
   assert.equal(result.newPrimary, "p2");
+  assert.equal(result.oldPrimary, "p1"); // old writer captured before ownership change
   assert.equal(result.epoch, 6); // fencing epoch incremented
   assert.equal(fed.getWriter(), "p2");
   assert.equal(fed.getProviderState("p2").role, "primary");
@@ -155,12 +244,12 @@ test("federation: failover promotes standby when primary goes unavailable", asyn
 test("federation: failover fail-closed when no eligible standby", async (t) => {
   const ledger = makeLedger({ epoch: 1 });
   const fed = createFederation({ ledger });
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "primary" });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   // Standby exists but is unhealthy.
-  fed.registerProvider({ record: { id: "p2", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "b", region: "r2", hostId: "h2" }, role: "standby" });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
   fed.providerEvent("p2", "unavailable");
 
-  const result = fed.providerEvent("p1", "unavailable");
+  const result = await fed.providerEvent("p1", "unavailable");
   assert.equal(result.promoted, false);
   assert.equal(result.reason, "no-eligible-standby");
   assert.equal(fed.getWriter(), "p1"); // writer unchanged when failover fails
@@ -169,39 +258,42 @@ test("federation: failover fail-closed when no eligible standby", async (t) => {
 test("federation: quota-exhausted primary triggers failover", async (t) => {
   const ledger = makeLedger({ epoch: 3 });
   const fed = createFederation({ ledger });
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "primary" });
-  fed.registerProvider({ record: { id: "p2", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "b", region: "r2", hostId: "h2" }, role: "standby" });
-  fed.providerEvent("p2", "healthy"); // standby must be eligible for failover
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
+  fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100); // standby must be eligible for failover
 
-  const result = fed.providerEvent("p1", "quota-exhausted");
+  const result = await fed.providerEvent("p1", "quota-exhausted");
   assert.equal(result.promoted, true);
   assert.equal(fed.getWriter(), "p2");
   assert.equal(result.epoch, 4);
 });
 
 test("federation: fencing epoch CAS failure blocks failover", async (t) => {
-  // Ledger that rejects epoch increments.
-  const ledger = {
-    getEpoch: () => ({ epoch: 9, writer_worker_id: null }),
-    incrementEpoch: () => ({ ok: false, changes: 0, epoch: 9 }),
-  };
+  const ledger = makeFailingLedger({ epoch: 9 });
   const fed = createFederation({ ledger });
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "primary" });
-  fed.registerProvider({ record: { id: "p2", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "b", region: "r2", hostId: "h2" }, role: "standby" });
-  fed.providerEvent("p2", "healthy"); // standby must be eligible for failover
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
+  fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100); // standby must be eligible for failover
 
-  const result = fed.providerEvent("p1", "unavailable");
+  const result = await fed.providerEvent("p1", "unavailable");
   assert.equal(result.promoted, false);
   assert.equal(result.reason, "fencing-epoch-cas-failed");
   assert.equal(fed.getWriter(), "p1"); // writer unchanged when fencing fails
 });
 
 test("federation: replacement transfers roles and workloads", (t) => {
-  const fed = createFederation();
-  fed.registerProvider({ record: { id: "old", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "standby" });
-  fed.registerProvider({ record: { id: "new", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "c", region: "r2", hostId: "h2" }, role: "worker" });
+  const fed = createFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("old", { workloadClasses: ["worker"] }), role: "standby", node: makeNode("old") });
+  fed.registerProvider({ record: makeRecord("new", { workloadClasses: ["worker"] }), role: "worker", node: makeNode("new") });
 
-  const result = fed.replaceProvider("old", { id: "new-replacement", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "d", region: "r3", hostId: "h3" }, makeAdapter({ id: "a3", providerId: "new-replacement" }), "standby");
+  const result = fed.replaceProvider(
+    "old",
+    makeRecord("new-replacement"),
+    makeAdapter({ id: "a3", providerId: "new-replacement" }),
+    "standby"
+  );
   assert.equal(result.ok, true);
   assert.equal(result.newProviderId, "new-replacement");
   assert.ok(fed.getProvidersByRole("standby").includes("new-replacement"));
@@ -210,46 +302,42 @@ test("federation: replacement transfers roles and workloads", (t) => {
 });
 
 test("federation: replacement of unknown provider throws", (t) => {
-  const fed = createFederation();
-  assert.throws(() => fed.replaceProvider("nope", { id: "x", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, makeAdapter(), "worker"), Error);
+  const fed = createFederation({ ledger: makeLedger() });
+  assert.throws(() => fed.replaceProvider("nope", makeRecord("x"), makeAdapter(), "worker"), Error);
 });
 
 // ---------- placement ----------
 
 test("federation: placeWorkload sends server workload to writer primary only", (t) => {
   const fed = createFederation({ ledger: makeLedger({ epoch: 2 }) });
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "primary" });
-  fed.registerProvider({ record: { id: "p2", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "b", region: "r2", hostId: "h2" }, role: "standby" });
-
-  // No writer yet → degraded.
-  let r = fed.placeWorkload({ kind: "server", taskId: "t1" });
-  assert.equal(r.degraded, true);
-  assert.equal(r.selected.length, 0);
-
-  // Promote p1 to writer via failover path: set writer directly by making p1 healthy and available.
-  // Simulate: p1 is the only primary and healthy.
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["worker"] }), role: "standby", node: makeNode("p2") });
   fed.providerEvent("p1", "healthy");
-  // Manually set writer for test (promoteStandby would need a standby-to-primary flow).
-  // Instead test with writer set by promoteStandby. Use a ledger-backed promotion.
-  const fed2 = createFederation({ ledger: makeLedger({ epoch: 7 }) });
-  fed2.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "primary" });
-  fed2.registerProvider({ record: { id: "p2", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "b", region: "r2", hostId: "h2" }, role: "standby" });
-  fed2.providerEvent("p2", "healthy"); // standby eligible for promotion
-  fed2.providerEvent("p1", "unavailable"); // triggers failover → p2 becomes writer
-  r = fed2.placeWorkload({ kind: "server", taskId: "t2" });
+  fed.setQuotaSample("p1", 10, 100); // writer must be assignable
+
+  let r = fed.placeWorkload({ kind: "server", taskId: "t1" });
   assert.equal(r.degraded, false);
-  assert.deepEqual(r.selected, ["p2"]);
-  assert.equal(r.writer, "p2");
-  assert.equal(r.fencingEpoch, 8);
+  assert.deepEqual(r.selected, ["p1"]);
+  assert.equal(r.writer, "p1");
+  assert.equal(r.fencingEpoch, 2);
 });
 
 test("federation: placeWorkload writer not assignable → degraded", (t) => {
   const ledger = makeLedger({ epoch: 1 });
   const fed = createFederation({ ledger });
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "primary" });
-  fed.registerProvider({ record: { id: "p2", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "b", region: "r2", hostId: "h2" }, role: "standby" });
-  fed.providerEvent("p1", "unavailable"); // p2 becomes writer via failover
-  // Now make the writer unhealthy.
+  fed.registerProvider({
+    record: makeRecord("p1", { workloadClasses: ["server"] }),
+    role: "primary",
+    node: makeNode("p1"),
+  });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
+  fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
+  fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100);
+  // Failover: p1 goes down → p2 becomes writer
+  fed.providerEvent("p1", "unavailable");
+  // Now make the writer (p2) unhealthy.
   fed.providerEvent("p2", "unavailable");
   const r = fed.placeWorkload({ kind: "server", taskId: "t3" });
   assert.equal(r.degraded, true);
@@ -259,10 +347,20 @@ test("federation: placeWorkload writer not assignable → degraded", (t) => {
 test("federation: placeWorkload non-server uses scheduler over eligible providers", (t) => {
   const ledger = makeLedger({ epoch: 1 });
   const fed = createFederation({ ledger, schedulerPlacement: evaluatePlacement });
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "worker" });
-  fed.registerProvider({ record: { id: "p2", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "b", region: "r2", hostId: "h2" }, role: "worker" });
+  fed.registerProvider({
+    record: makeRecord("p1", { workloadClasses: ["worker"] }),
+    role: "worker",
+    node: makeNode("p1"),
+  });
+  fed.registerProvider({
+    record: makeRecord("p2", { workloadClasses: ["worker"] }),
+    role: "worker",
+    node: makeNode("p2"),
+  });
   fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
   fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100);
 
   const r = fed.placeWorkload({ kind: "worker", taskId: "t4" }, ["p1", "p2"]);
   assert.equal(r.degraded, false);
@@ -271,16 +369,32 @@ test("federation: placeWorkload non-server uses scheduler over eligible provider
 });
 
 test("federation: placeWorkload unknown kind throws", (t) => {
-  const fed = createFederation();
+  const fed = createFederation({ ledger: makeLedger() });
   assert.throws(() => fed.placeWorkload({ kind: "not-a-kind" }), TypeError);
+});
+
+test("federation: placeWorkload unqualified provider cannot serve server workload", (t) => {
+  const fed = createFederation({ ledger: makeLedger({ epoch: 1 }) });
+  // Register p1 as primary WITHOUT node qualification → fail-closed, cannot serve server.
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary" });
+  fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
+  const r = fed.placeWorkload({ kind: "server", taskId: "t5" });
+  assert.equal(r.degraded, true);
+  assert.equal(r.selected.length, 0);
 });
 
 // ---------- workload tracking ----------
 
 test("federation: releaseWorkload and releaseProviderWorkloads", (t) => {
-  const fed = createFederation();
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "worker" });
+  const fed = createFederation({ ledger: makeLedger() });
+  fed.registerProvider({
+    record: makeRecord("p1", { workloadClasses: ["worker"] }),
+    role: "worker",
+    node: makeNode("p1"),
+  });
   fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
   fed.placeWorkload({ kind: "worker", taskId: "w1" }, ["p1"]);
   assert.equal(fed.getProviderState("p1").workloads, 1);
 
@@ -300,10 +414,16 @@ test("federation: releaseWorkload and releaseProviderWorkloads", (t) => {
 test("federation: snapshot reflects roles, writer, provider states", (t) => {
   const ledger = makeLedger({ epoch: 42 });
   const fed = createFederation({ ledger });
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["server"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" }, role: "primary" });
-  fed.registerProvider({ record: { id: "p2", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "b", region: "r2", hostId: "h2" }, role: "standby" });
+  fed.registerProvider({
+    record: makeRecord("p1", { workloadClasses: ["server"] }),
+    role: "primary",
+    node: makeNode("p1"),
+  });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["worker"] }), role: "standby", node: makeNode("p2") });
   fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
   fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100);
 
   const snap = fed.snapshot();
   assert.equal(snap.fencingEpoch, 42);
@@ -319,7 +439,7 @@ test("federation: snapshot reflects roles, writer, provider states", (t) => {
 });
 
 test("federation: empty federation snapshot is UNAVAILABLE", (t) => {
-  const fed = createFederation();
+  const fed = createFederation({ ledger: makeLedger() });
   const snap = fed.snapshot();
   assert.equal(snap.health, "UNAVAILABLE");
   assert.equal(snap.providerCount, 0);
@@ -329,12 +449,45 @@ test("federation: empty federation snapshot is UNAVAILABLE", (t) => {
 // ---------- independence ----------
 
 test("federation: areProvidersIndependent uses registry rule", (t) => {
-  const fed = createFederation();
-  fed.registerProvider({ record: { id: "p1", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r1", hostId: "h1", networkPath: "n1", storageSystem: "s1", controlPlane: "c1", upstreamDependencies: [] } });
-  fed.registerProvider({ record: { id: "p2", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "b", region: "r2", hostId: "h2", networkPath: "n2", storageSystem: "s2", controlPlane: "c2", upstreamDependencies: [] } });
+  const fed = createFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["worker"], account: "a", region: "r1", hostId: "h1", networkPath: "n1", storageSystem: "s1", controlPlane: "c1", upstreamDependencies: [] }) });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["worker"], account: "b", region: "r2", hostId: "h2", networkPath: "n2", storageSystem: "s2", controlPlane: "c2", upstreamDependencies: [] }) });
   assert.equal(fed.areProvidersIndependent("p1", "p2"), true);
 
-  fed.registerProvider({ record: { id: "p3", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r1", hostId: "h1", networkPath: "n1", storageSystem: "s1", controlPlane: "c1", upstreamDependencies: [] } });
+  fed.registerProvider({ record: makeRecord("p3", { workloadClasses: ["worker"], account: "a", region: "r1", hostId: "h1", networkPath: "n1", storageSystem: "s1", controlPlane: "c1", upstreamDependencies: [] }) });
   assert.equal(fed.areProvidersIndependent("p1", "p3"), false); // same everything
   assert.equal(fed.areProvidersIndependent("p1", "nope"), false); // unknown
-}
+});
+
+// ---------- setQuotaSample ----------
+
+test("federation: setQuotaSample updates quota state", (t) => {
+  const fed = createFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["worker"]}) });
+  const r = fed.setQuotaSample("p1", 70, 100);
+  assert.equal(r.ok, true);
+  assert.equal(r.quotaState, "WARNING");
+  assert.equal(fed.getProviderState("p1").quota, "WARNING");
+});
+
+test("federation: setQuotaSample on unknown provider returns not-found", (t) => {
+  const fed = createFederation({ ledger: makeLedger() });
+  const r = fed.setQuotaSample("nope", 10, 100);
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, "provider-not-found");
+});
+
+// ---------- PROVIDER_EVENTS and FEDERATION_ROLES ----------
+
+test("federation: PROVIDER_EVENTS and FEDERATION_ROLES exported", () => {
+  assert.ok(PROVIDER_EVENTS.has("healthy"));
+  assert.ok(PROVIDER_EVENTS.has("unavailable"));
+  assert.ok(PROVIDER_EVENTS.has("quota-exhausted"));
+  assert.ok(PROVIDER_EVENTS.has("quota-sample"));
+  assert.ok(PROVIDER_EVENTS.has("restarted"));
+  assert.ok(PROVIDER_EVENTS.has("replaced"));
+  assert.ok(FEDERATION_ROLES.has("primary"));
+  assert.ok(FEDERATION_ROLES.has("standby"));
+  assert.ok(FEDERATION_ROLES.has("recovery"));
+  assert.ok(FEDERATION_ROLES.has("worker"));
+});
