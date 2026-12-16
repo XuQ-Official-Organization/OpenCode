@@ -186,6 +186,75 @@ export function createGitHubAppBroker({
     };
   }
 
+  const REPO_PART_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+  const COMMIT_SHA_RE = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+
+  function assertRepoRef(owner, repo) {
+    for (const [label, v] of [["owner", owner], ["repo", repo]]) {
+      if (typeof v !== "string" || !REPO_PART_RE.test(v) || v.includes("..")) {
+        throw new TypeError(`${label} must be a safe single path segment`);
+      }
+    }
+  }
+
+  function bearerFor(installationToken, op) {
+    if (installationToken !== undefined && (typeof installationToken !== "string" || installationToken.length === 0)) {
+      throw new TypeError(`${op}: installationToken must be a non-empty string when supplied (inject via secret store)`);
+    }
+    return installationToken ?? appJwt();
+  }
+
+  function projectPullRequest(raw) {
+    if (!raw || typeof raw !== "object" || !Number.isSafeInteger(raw.number) || raw.number <= 0) {
+      throw new BrokerError("GitHub discovery returned a malformed pull request record", { kind: "NETWORK" });
+    }
+    const headSha = raw.head?.sha;
+    const baseSha = raw.base?.sha;
+    if ((headSha !== undefined && headSha !== null && !COMMIT_SHA_RE.test(String(headSha)))
+      || (baseSha !== undefined && baseSha !== null && !COMMIT_SHA_RE.test(String(baseSha)))) {
+      throw new BrokerError("GitHub discovery returned a pull request with a malformed commit sha", { kind: "NETWORK" });
+    }
+    // Body is deliberately excluded (unbounded, may carry sensitive text);
+    // title is capped for the same reason.
+    return {
+      number: raw.number,
+      title: typeof raw.title === "string" ? raw.title.slice(0, 256) : null,
+      state: typeof raw.state === "string" ? raw.state : null,
+      draft: raw.draft === true,
+      merged: raw.merged === true,
+      mergeable: typeof raw.mergeable === "boolean" ? raw.mergeable : null,
+      headRef: typeof raw.head?.ref === "string" ? raw.head.ref : null,
+      headSha: typeof headSha === "string" ? headSha : null,
+      baseRef: typeof raw.base?.ref === "string" ? raw.base.ref : null,
+      baseSha: typeof baseSha === "string" ? baseSha : null,
+      userLogin: typeof raw.user?.login === "string" ? raw.user.login : null,
+    };
+  }
+
+  function projectCommit(raw) {
+    if (!raw || typeof raw !== "object" || typeof raw.sha !== "string" || !COMMIT_SHA_RE.test(raw.sha)) {
+      throw new BrokerError("GitHub discovery returned a malformed commit record", { kind: "NETWORK" });
+    }
+    const treeSha = raw.commit?.tree?.sha;
+    if (treeSha !== undefined && treeSha !== null && !COMMIT_SHA_RE.test(String(treeSha))) {
+      throw new BrokerError("GitHub discovery returned a commit with a malformed tree sha", { kind: "NETWORK" });
+    }
+    const parents = Array.isArray(raw.parents)
+      ? raw.parents.map((p) => p?.sha).filter((s) => typeof s === "string" && COMMIT_SHA_RE.test(s))
+      : [];
+    // Only the subject line is surfaced (capped); full message bodies are not.
+    const subject = typeof raw.commit?.message === "string" ? raw.commit.message.split("\n")[0].slice(0, 200) : null;
+    return {
+      sha: raw.sha,
+      treeSha: typeof treeSha === "string" ? treeSha : null,
+      subject,
+      authorDate: typeof raw.commit?.author?.date === "string" ? raw.commit.author.date : null,
+      committerDate: typeof raw.commit?.committer?.date === "string" ? raw.commit.committer.date : null,
+      parents,
+      verified: raw.commit?.verification?.verified === true,
+    };
+  }
+
   function projectRepository(raw) {
     if (!raw || typeof raw !== "object" || !Number.isSafeInteger(raw.id) || raw.id <= 0 || typeof raw.full_name !== "string" || raw.full_name.length === 0) {
       throw new BrokerError("GitHub discovery returned a malformed repository record", { kind: "NETWORK" });
@@ -396,6 +465,52 @@ export function createGitHubAppBroker({
         path = `${nextUrl.pathname}${nextUrl.search}`;
       }
       return { repositories: out, totalCount, repositorySelection };
+    },
+
+    /**
+     * PR/commit inspection reads (repo-scoped). Prefer a caller-held
+     * installation token (minted via mintInstallationToken); falls back
+     * to the App JWT. All arguments are validated before any network
+     * call; responses are least-exposure projections (no PR body).
+     */
+    async getPullRequest({ owner, repo, number, installationToken } = {}) {
+      assertRepoRef(owner, repo);
+      if (!Number.isSafeInteger(number) || number <= 0) throw new TypeError("number must be a positive integer");
+      const bearer = bearerFor(installationToken, "getPullRequest");
+      const { data } = await appGetJson(
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${number}`,
+        bearer, "getPullRequest",
+      );
+      return projectPullRequest(data);
+    },
+
+    async listPullRequests({ owner, repo, state = "open", perPage = 30, page = 1, installationToken } = {}) {
+      assertRepoRef(owner, repo);
+      if (!["open", "closed", "all"].includes(state)) throw new TypeError('state must be "open", "closed" or "all"');
+      assertPageArgs(perPage, page, undefined);
+      const bearer = bearerFor(installationToken, "listPullRequests");
+      const qs = new URLSearchParams({ state, per_page: String(perPage), page: String(page) });
+      const { data } = await appGetJson(
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls?${qs}`,
+        bearer, "listPullRequests",
+      );
+      if (!Array.isArray(data)) {
+        throw new BrokerError("GitHub discovery: pull request list response is not an array", { kind: "NETWORK" });
+      }
+      return data.map(projectPullRequest);
+    },
+
+    async getCommit({ owner, repo, sha, installationToken } = {}) {
+      assertRepoRef(owner, repo);
+      if (typeof sha !== "string" || !COMMIT_SHA_RE.test(sha)) {
+        throw new TypeError("sha must be 40 or 64 lowercase hex characters");
+      }
+      const bearer = bearerFor(installationToken, "getCommit");
+      const { data } = await appGetJson(
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits/${sha}`,
+        bearer, "getCommit",
+      );
+      return projectCommit(data);
     },
   };
 }
