@@ -10,7 +10,7 @@ signature-verified). Test cmd: `npm test` in `packages/independent-ai-system`.
 | # | Module | FE | BE | DB | Integ. | Security | Tests | Ops | Remaining gap / deps | Acceptance |
 |---|--------|----|----|----|--------|----------|-------|-----|----------------------|------------|
 | 1 | Intent & Context | — | VERIFIED-LOCAL (intent.mjs) | core | — | ambiguity never invented | phase5 | — | model-based intent needs provider (O4) | deterministic parse suite |
-| 2 | Reasoning | — | PARTIAL (reasoning.mjs pipeline) | core | — | no hidden-CoT exposure | phase5 core | — | live-model reasoning (O4) | pipeline suite |
+| 2 | Reasoning | — | VERIFIED-LOCAL core + live integration (reasoning-live.mjs) | core | routes via Module 7 provider router | no hidden-CoT exposure; deterministic fallback when no free provider | phase5/reasoning-live | — | live-model inference requires credentials (O4); integration code complete, routing tested | pipeline + live-routing suites |
 | 3 | Planning | — | VERIFIED-LOCAL core (planner.mjs) | core | quota ledger exists | — | phase5 | — | planner not yet quota-aware end-to-end (O4) | DAG/criteria suite |
 | 4 | Decomposition | — | VERIFIED-LOCAL | ioais_tasks/ deps | claim-time topo | cycle rejected | phases3/5 | — | priority ordering PARTIAL (claim order = insertion) | cycle + batch suites |
 | 5 | Workforce Registry | UI list | VERIFIED-LOCAL (workforce.mjs, 21 roles) | ioais_workforce (0004) | orchestrator | chief verifies:false | phase5 | — | — | registry suite |
