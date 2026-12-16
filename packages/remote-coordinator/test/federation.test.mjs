@@ -516,6 +516,7 @@ test("federation: failover lease expiry and checkpoint IDs use injected clock", 
   const clock = () => T + 1234;
   const ledger = {
     getEpoch: () => ({ epoch: 4, writer_worker_id: null, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: (expected, writerId, leaseExpiresAt, at) => {
       observed = { expected, writerId, leaseExpiresAt, at };
       return { ok: true, changes: 1, epoch: expected + 1 };
@@ -530,4 +531,26 @@ test("federation: failover lease expiry and checkpoint IDs use injected clock", 
   assert.equal(result.promoted, true);
   assert.equal(observed.at, T + 1234);
   assert.equal(observed.leaseExpiresAt, T + 1234 + 300_000);
+});
+
+
+test("federation: promotion resolves provider ID to enrolled worker ID before D1 epoch CAS", async () => {
+  let writerWorkerId = null;
+  const ledger = {
+    getEpoch: async () => ({ epoch: 12, writer_worker_id: "worker-old", lease_expires_at: T + 1000 }),
+    getWorkerForProvider: async (providerId) => providerId === "provider-standby" ? { worker_id: "worker-standby", provider_id: providerId } : null,
+    incrementEpoch: async (expected, workerId) => {
+      writerWorkerId = workerId;
+      return { ok: true, changes: 1, epoch: expected + 1 };
+    },
+  };
+  const fed = createFederation({ ledger });
+  fed.registerProvider({ record: makeRecord("provider-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("provider-primary") });
+  fed.registerProvider({ record: makeRecord("provider-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("provider-standby") });
+  await fed.providerEvent("provider-standby", "healthy");
+  fed.setQuotaSample("provider-standby", 10, 100);
+  const result = await fed.providerEvent("provider-primary", "unavailable");
+  assert.equal(result.promoted, true);
+  assert.equal(result.newPrimary, "provider-standby");
+  assert.equal(writerWorkerId, "worker-standby");
 });
