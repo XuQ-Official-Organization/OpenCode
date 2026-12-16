@@ -617,3 +617,45 @@ test("federation: invalid restore lineage proof never announces the standby as w
   assert.equal(result.reason, "snapshot-lineage-or-restore-proof-invalid");
   assert.equal(fed.getWriter(), "lineage-primary");
 });
+
+
+test("federation: failed restore proof compensates epoch and fences intermediate candidate", async () => {
+  let epoch = 5;
+  const writes = [];
+  const ledger = {
+    getEpoch: () => ({ epoch, writer_worker_id: null, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: `worker-${providerId}`, provider_id: providerId }),
+    incrementEpoch: (expected, workerId, leaseExpiresAt, at) => {
+      if (expected !== epoch) return { ok: false, epoch };
+      writes.push({ expected, workerId, leaseExpiresAt, at });
+      epoch += 1;
+      return { ok: true, epoch };
+    },
+  };
+  const fed = createFederation({ ledger, promotionProof: async ({ oldWorkerId, sourceEpoch, newEpoch, at }) => ({
+    leaseExpiredOrRevoked: true, leaseExpiredOrRevokedAt: at,
+    guardProof: true, guardProofAt: at,
+    ingressRevoked: true, ingressRevokedAt: at,
+    epochIncremented: true, epochIncrementedAt: at,
+    snapshotVerified: true, snapshotVerifiedAt: at,
+    snapshotId: "bad-lineage", snapshotWriterWorkerId: oldWorkerId,
+    snapshotEpoch: sourceEpoch - 1, snapshotSha256: "c".repeat(64),
+    snapshotEncrypted: true, snapshotReadBackVerified: true,
+    snapshotRestoreVerified: true, candidateGuardClaimedEpoch: newEpoch,
+  }) });
+  fed.registerProvider({ record: makeRecord("rollback-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("rollback-primary") });
+  fed.registerProvider({ record: makeRecord("rollback-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("rollback-standby") });
+  await fed.providerEvent("rollback-standby", "healthy");
+  fed.setQuotaSample("rollback-standby", 10, 100);
+  const result = await fed.providerEvent("rollback-primary", "unavailable");
+  assert.equal(result.promoted, false);
+  assert.equal(result.reason, "snapshot-lineage-or-restore-proof-invalid");
+  assert.equal(result.rollbackEpoch, 7);
+  assert.equal(writes.length, 2);
+  assert.equal(writes[0].workerId, "worker-rollback-standby");
+  assert.equal(writes[1].expected, 6);
+  assert.equal(writes[1].workerId, "worker-rollback-primary");
+  assert.equal(writes[1].leaseExpiresAt, writes[1].at, "compensating writer lease is already expired");
+  assert.equal(epoch, 7);
+  assert.equal(fed.getWriter(), "rollback-primary");
+});
