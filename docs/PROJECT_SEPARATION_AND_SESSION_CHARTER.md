@@ -321,3 +321,13 @@ The agent should do the research and technical preparation autonomously, then as
 
 **Selection principle:** choose the simplest useful free service that the user can access with ordinary sign-up/sign-in, accept its documented limits, and avoid providers that demand extra prerequisites when a suitable lower-friction alternative exists.
 
+
+
+### Continue-until-complete operating protocol (2026-12-17)
+
+- The user's default continuation instruction is the single word **"Continue"**. Treat it as direction to resume the next safe, highest-priority Session 1 task without asking the user to restate the plan or approve ordinary read-only GitHub work, branch-scoped code/documentation changes, or non-production tests.
+- ChatGPT must maintain and execute the end-to-end Session 1 checklist, select the next dependency-aware task, verify its result, update the canonical execution log, and continue iteratively until the GitHub and Cloudflare implementation/integration/test/security/readiness workstreams have been completed to the extent possible without owner-only actions or external-provider activation.
+- **Prioritize the complete GitHub and Cloudflare sides first.** Cover repository/workflow/source integration, GitHub App and webhook implementation/evidence, Cloudflare Worker/ingress/D1 integration plans and code, security boundaries, tests, configuration validation, operational documentation, and readiness evidence. Do not claim live integration or deployment until independently verified.
+- **Defer owner-only steps and external-provider onboarding/activation until the end**, after the implementation and verification work that can be completed by ChatGPT. Identify each remaining owner-only action precisely and ask the user to perform it only when it genuinely requires the user's personal account authority, identity, acceptance of terms, billing choice, or a credential that must remain private. Never request secrets in chat.
+- The word "Continue" is not blanket approval. Existing explicit-approval requirements remain in force for PR merges, staging writes, production database/settings/secrets changes, production deployment, paid services/AI, account creation or terms acceptance, external MCP execution, destructive/irreversible operations, and any other gated action.
+- Keep Sessions 2 and 3 paused until the user explicitly reactivates them. This protocol applies only to Session 1 in `XuQ-Official-Organization/OpenCode` on `feat/remote-coordinator`.
