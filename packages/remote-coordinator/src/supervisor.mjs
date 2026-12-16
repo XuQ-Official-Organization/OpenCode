@@ -86,7 +86,6 @@ export function validateSupervisorEnv(env) {
 export const DAEMON_ENV_ALLOWLIST = [
   "PATH", "HOME", "LANG", "LC_ALL", "TERM", "TZ", "TMPDIR",
   "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR",
-  "OPENCODE_CONFIG_DIR", "OPENCODE_CHANNEL",
 ];
 
 export const DAEMON_PASSWORD_ENV_NAME = "OPENCODE_PASSWORD";
