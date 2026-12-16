@@ -58,7 +58,7 @@ function rateLimited(key, { max = 120, windowMs = 60_000 } = {}, now = Date.now(
 
 /**
  * Core handler with injectable fetch (for local unit tests).
- * env: { INGRESS_TOKEN, OPENCODE_BASIC_PASSWORD?, OPENCODE_BASIC_USERNAME?,
+ * env: { ORIGIN_AUTH_TOKEN,
  *        ORIGIN_URL, ORIGIN_HEALTH_PATH?, UPSTREAM_TIMEOUT_MS?,
  *        MAX_BODY_BYTES?, RATE_LIMIT_MAX?, ALLOWED_HOSTS? }
  */
@@ -70,22 +70,7 @@ function positiveNumber(value, fallback) {
 }
 
 function authorized(request, env) {
-  const auth = request.headers.get("authorization") ?? "";
-  const scheme = auth.toLowerCase();
-  if (scheme.startsWith("bearer ") && env.INGRESS_TOKEN) {
-    return timingSafeEqualStr(auth.slice(7), env.INGRESS_TOKEN);
-  }
-  if (scheme.startsWith("basic ") && env.OPENCODE_BASIC_PASSWORD) {
-    let decoded = "";
-    try { decoded = atob(auth.slice(6)); } catch { return false; }
-    const idx = decoded.indexOf(":");
-    if (idx < 0) return false;
-    const user = decoded.slice(0, idx);
-    const pass = decoded.slice(idx + 1);
-    const userOk = env.OPENCODE_BASIC_USERNAME ? timingSafeEqualStr(user, env.OPENCODE_BASIC_USERNAME) : user.length > 0;
-    return userOk && timingSafeEqualStr(pass, env.OPENCODE_BASIC_PASSWORD);
-  }
-  return false;
+  return typeof env.ORIGIN_AUTH_TOKEN === "string" && env.ORIGIN_AUTH_TOKEN.length >= 32;
 }
 
 // Origin/host policy: the Worker is only ever reached on its configured public
@@ -122,12 +107,13 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
     if (!env.ORIGIN_URL) return json({ status: "degraded", ready: false, reason: "origin_not_configured", service: "opencode-ingress-worker" }, 503);
     const origin = env.ORIGIN_URL.replace(/\/$/, "");
     const healthPath = env.ORIGIN_HEALTH_PATH ?? "/healthz";
+    if (typeof env.ORIGIN_AUTH_TOKEN !== "string" || env.ORIGIN_AUTH_TOKEN.length < 32) return json({ status: "degraded", ready: false, reason: "origin_auth_not_configured", service: "opencode-ingress-worker" }, 503);
     const timeoutMs = positiveNumber(env.UPSTREAM_TIMEOUT_MS ?? 5_000, 5_000);
     const ctrl = new AbortController();
     let timer;
     try {
       timer = setTimeout(() => ctrl.abort(), timeoutMs);
-      const up = await fetchImpl(origin + healthPath, { method: "GET", signal: ctrl.signal, redirect: "manual" });
+      const up = await fetchImpl(origin + healthPath, { method: "GET", headers: { "x-origin-auth": env.ORIGIN_AUTH_TOKEN }, signal: ctrl.signal, redirect: "manual" });
       if (!up.ok) return json({ status: "degraded", ready: false, reason: "upstream_unhealthy", upstreamStatus: up.status, service: "opencode-ingress-worker" }, 502);
       return json({ status: "ok", ready: true, upstream: true, service: "opencode-ingress-worker" });
     } catch (e) {
@@ -160,15 +146,12 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
     return json({ error: "rate_limited" }, 429);
   }
 
-  if (!authorized(request, env)) {
-    return json({ error: "unauthorized" }, 401, { "www-authenticate": 'Bearer, Basic realm="opencode"' });
-  }
-
   const violation = originPolicyViolation(request, env);
   if (violation) return json({ error: violation }, 403);
 
-  if (!env.ORIGIN_URL) {
-    return json({ error: "origin_not_configured" }, 500);
+  if (!env.ORIGIN_URL) return json({ error: "origin_not_configured" }, 500);
+  if (typeof env.ORIGIN_AUTH_TOKEN !== "string" || env.ORIGIN_AUTH_TOKEN.length < 32) {
+    return json({ error: "origin_auth_not_configured" }, 503);
   }
 
   // WebSocket upgrade: auth already enforced above. Pass the upgrade through
@@ -180,6 +163,12 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
   const target = origin + url.pathname + url.search;
   const headers = new Headers(request.headers);
   headers.delete("host");
+  // Never trust caller-supplied origin credentials or client IP metadata.
+  // The Worker injects its private token and Cloudflare-observed client IP.
+  headers.delete("x-origin-auth");
+  headers.delete("x-client-ip");
+  headers.set("x-origin-auth", env.ORIGIN_AUTH_TOKEN);
+  headers.set("x-client-ip", clientKey);
   const init = { method: request.method, headers, redirect: "manual" };
 
   // True bounded streaming (§3.4): the request body is piped through a
