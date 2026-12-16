@@ -222,5 +222,6 @@ test("D1 adapter: Cloudflare account/database identifiers and token endpoint are
   assert.throws(() => createD1Adapter({ ...valid, databaseId: "../other-db" }), /databaseId/);
   assert.throws(() => createD1Adapter({ ...valid, apiToken: "short" }), /apiToken/);
   assert.throws(() => createD1Adapter({ ...valid, baseUrl: "https://attacker.example/client/v4" }), /Cloudflare API endpoint/);
+  assert.throws(() => createD1Adapter({ ...valid, baseUrl: "http://127.0.0.1:8787/client/v4" }), /Cloudflare API endpoint/);
   assert.throws(() => createD1Adapter({ ...valid, baseUrl: "https://user:pass@api.cloudflare.com/client/v4" }), /Cloudflare API endpoint/);
 });
