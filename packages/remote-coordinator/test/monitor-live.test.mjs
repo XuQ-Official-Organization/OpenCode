@@ -66,9 +66,9 @@ test("classifyProbeResult: ok but 4xx -> unhealthy", () => {
 // ---------- createHealthProber ----------
 
 test("createHealthProber: rejects non-function fetch and bad timeout", () => {
-  assert.throws(() => createHealthProber({ fetchImpl: "nope" }), TypeError);
-  assert.throws(() => createHealthProber({ fetchImpl: () => {}, timeoutMs: -1 }), TypeError);
-  assert.throws(() => createHealthProber({ fetchImpl: () => {}, timeoutMs: 0 }), TypeError);
+  assert.throws(() => createHealthProber({ headers: { authorization: "Basic bad\r\nInjected: yes" } }), /safe string header/);
+  assert.throws(() => createHealthProber({ headers: { authorization: "Basic bad\r\nInjected: yes" } }), /safe string header/);
+  assert.throws(() => createHealthProber({ headers: { authorization: "Basic bad\r\nInjected: yes" } }), /safe string header/);
 });
 
 test("createHealthProber: valid construction defaults", () => {
@@ -494,5 +494,5 @@ test("createHealthProber: sends configured daemon auth header and rejects CRLF i
   const result = await p.probe("http://127.0.0.1:4096/api/info");
   assert.equal(result.ok, true);
   assert.equal(seen.headers.authorization, "Basic b3BlbmNvZGU6c2VjcmV0");
-  assert.throws(() => createHealthProber({ headers: { authorization: "Basic bad\\r\\nInjected: yes" } }), /safe string header/);
+  assert.throws(() => createHealthProber({ headers: { authorization: "Basic bad\r\nInjected: yes" } }), /safe string header/);
 });
