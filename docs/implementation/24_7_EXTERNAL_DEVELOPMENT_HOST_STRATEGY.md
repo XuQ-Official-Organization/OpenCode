@@ -363,3 +363,20 @@ Railway's temporary role ends when the bounded Session 1/Session 2 work session 
 - Railway connected account: Trial, $5 credit remaining, $0 usage at inspection, no hard usage cap reported.
 - Permanent provider: not selected.
 - Session 1 and Session 2: full scope retained; no MVP reduction and no feature omissions authorized.
+
+
+## 12. Authoritative session numbering correction
+
+The authoritative session definitions are in [Project Separation Charter](../PROJECT_SEPARATION_AND_SESSION_CHARTER.md). This section supersedes any earlier session numbering or wording in this host-strategy document.
+
+- **Session 1** is the permanent 24/7 Customized OpenCode App Server. It is the long-term product and must satisfy the full server architecture, security, persistence, recovery, Android validation, staging and production acceptance requirements.
+- **Session 2** is the separate OpenCode AI System intended to surpass the capability and performance targets of Fable 5.2 and Astra 6.3. It is not the Session 1 server.
+- **Session 3** is this temporary-server research and enablement workstream: find, qualify and, only after explicit approval, use a temporary external OpenCode/Linux server so Session 1 and Session 2 can continue without continual dependence on Termux Local Server.
+
+Accordingly, this document belongs to **Session 3**, not Session 1. Its Oracle, Railway and other provider assessments are temporary-host candidates only. No temporary VM, free trial, ephemeral box or short-lived allowance may be described as the permanent Session 1 server or as proof of Session 1 production readiness.
+
+Session 3 must preserve separate Session 1 and Session 2 workspaces, source-of-truth documents, branches, secrets, task records and acceptance evidence. It may provide shared approved compute, but it does not merge the two product scopes.
+
+All earlier references in this document to “Session 1 and Session 2” as the work supported by the temporary host should now be read as **Session 1 and Session 2 supported by Session 3**. Where the document's Track A describes temporary-host assessment, that is Session 3. Where it describes permanent server implementation, that is Session 1. Where it describes the advanced AI system, that is Session 2.
+
+No approval to create an account, provision a VM, attach a payment method, activate paid resources, deploy production, or modify secrets is implied by this numbering correction.
