@@ -25,7 +25,7 @@
 | Schema applied | `migrations/d1/0001_init.sql` — GENERATED from canonical `SCHEMA_STATEMENTS` in `src/ledger.mjs`; never hand-edited; applied via `wrangler d1 execute oc-ledger-staging --file=migrations/d1/0001_init.sql` |
 | Schema validation | `test/migration.test.mjs` proves migration file matches `SCHEMA_STATEMENTS` column-for-column and suffices for the full approval flow without `D1Ledger.init()` |
 | Real-D1 evidence gap | `D1Ledger` atomicity (`batch()` = one transaction, connection-local `changes()` semantics, identical-timestamp replay guards) is L2 (SQLite transport double). Re-verification against real D1 is G3-gated |
-| Permissions needed | Cloudflare: D1 write on the target account (create database, execute migration) |
+| Permissions needed | Cloudflare: D1 Edit (or equivalent least-privilege read/write scope) for database creation/query/migration. Store the API token only in the compute node's private secret store; never in the ingress Worker vars or source. |
 | Expected result | Empty `workers`, `tasks`, `approvals`, `writer_epoch`, `audit_log`, `snapshots`, `quota_records` tables; append-only `audit_log` triggers present; `writer_epoch` seeded `(id=1, epoch=0)` |
 | Rollback | Delete only `oc-ledger-staging` if created by this plan and holds no promoted data; forward-fix migration only — never drop audit/task tables in place |
 | Security impact | Ledger holds coordination facts only (task ids, repo owner/name/branch/base-commit, operation, state, fencing epoch) — NEVER OpenCode session content (session SQLite stays node-local). Self-approval denied at SQL layer. Fenced writes require `meta.changes === 1`. |
