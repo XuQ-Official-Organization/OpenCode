@@ -365,3 +365,12 @@ test("D1Ledger: concurrent identical-timestamp double sweep emits exactly one sw
   assert.deepEqual(JSON.parse(sweeps[0].detail_json), { count: 1 });
   assert.equal((await l.getTask("t1")).state, "SCHEDULED");
 });
+
+
+test("D1Ledger: provider resolution requires exactly one active enrolled worker", async () => {
+  const l = await freshD1Ledger();
+  assert.equal((await l.getWorkerForProvider("node-a")).worker_id, "w-primary");
+  assert.equal(await l.getWorkerForProvider("missing-provider"), null);
+  await l.enrollWorker({ workerId: "w-primary-2", providerId: "node-a", kind: "worker", arch: "x64", now: T + 1 });
+  assert.equal(await l.getWorkerForProvider("node-a"), null, "ambiguous active mapping must fail closed");
+});
