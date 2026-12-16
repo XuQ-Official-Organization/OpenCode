@@ -562,7 +562,7 @@ test("federation: promotion resolves provider ID to enrolled worker ID before D1
   let writerWorkerId = null;
   const ledger = {
     getEpoch: async () => ({ epoch: 12, writer_worker_id: "worker-old", lease_expires_at: T + 1000 }),
-    getWorkerForProvider: async (providerId) => ({ worker_id: providerId === "provider-standby" ? "worker-standby" : "worker-primary", provider_id: providerId }),
+    getWorkerForProvider: async (providerId) => ({ worker_id: providerId === "provider-standby" ? "worker-standby" : "worker-old", provider_id: providerId }),
     incrementEpoch: async (expected, workerId) => {
       writerWorkerId = workerId;
       return { ok: true, changes: 1, epoch: expected + 1 };
