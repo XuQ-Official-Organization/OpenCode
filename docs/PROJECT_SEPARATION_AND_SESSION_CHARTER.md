@@ -162,3 +162,66 @@ Re-verify all branch, PR, test, provider and account facts before relying on thi
 **Session 3 = find and qualify a temporary OpenCode server to continue Sessions 1 and 2 without continual dependence on Termux Local Server.**
 
 These definitions are final unless the user explicitly changes them. Keep the three sessions separate in all documentation, prompts, implementation plans, issue labels, reports and execution decisions.
+
+## 8. User's standing priority and autonomous execution direction for Session 1
+
+The user's primary requirement is straightforward: **complete the permanent 24/7 customized OpenCode server for the official OpenCode Android App using the best viable free external services, accepting documented free-tier limits where necessary.**
+
+The user does not want to be responsible for technical architecture decisions, infrastructure comparisons, implementation sequencing, or deciding whether each routine engineering step should be approved. The implementation agent is expected to understand the existing plan, use its engineering judgment, and carry out the work.
+
+### 8.1 Primary objective
+
+- Deliver the actual customized OpenCode remote server, not merely a plan, audit, prototype, ordinary daemon, or frontend.
+- Make the server remotely accessible to the official OpenCode Android App without requiring the Android phone or Termux Local Server to remain online as the server host.
+- Prefer a combination of genuinely free external services that best satisfies compute, persistence, networking, database, backup, monitoring, and security requirements.
+- Accept free-tier limits when they are transparent and the resulting design remains useful, secure, and operationally responsible.
+- Research alternatives and combine services where appropriate instead of stopping at the first provider or assuming one provider must supply everything.
+- Preserve the complete planned Session 1 scope. Do not downgrade the project to an MVP or silently omit capabilities.
+
+### 8.2 Free-service and cost policy
+
+Free external services are the preferred infrastructure strategy. A free-tier limit is not, by itself, a reason to abandon a provider; assess whether the limit can be handled through scheduling, workload placement, caching, backups, recovery, service composition, or documented availability expectations.
+
+However:
+- Never describe a limited, sleeping, reclaimable, ephemeral, or quota-bound service as guaranteed 24/7.
+- Do not assume that a provider's “free” label means no card, no billing exposure, or no automatic overage.
+- No payment card, paid plan, paid upgrade, paid AI, paid infrastructure, chargeable resource, or surprise billing is permitted without the user's explicit approval.
+- Do not silently consume trial credits or use an account with no enforceable cost ceiling where a charge could occur.
+- If a candidate cannot meet a requirement within the free limits, document the exact limitation and investigate other free-service combinations and recovery designs.
+- If a requirement genuinely cannot be met under the no-cost constraints, explain the trade-off plainly and present the safest technically viable alternatives. Do not conceal the limitation or claim a guarantee that the evidence does not support.
+
+### 8.3 Autonomous execution for routine work
+
+The user expects the implementation agent to continue from the existing plan and verified progress without repeatedly asking the user to make technical decisions.
+
+Proceed independently with safe, non-billable work, including:
+- Read-only repository, branch, PR, CI, and infrastructure inspection.
+- Free-service research and comparison.
+- Architecture and compatibility analysis.
+- Local implementation and refactoring on the existing feature branch.
+- Automated tests, static analysis, build checks, and security checks.
+- Documentation and implementation-matrix maintenance.
+- Preparation of staging, recovery, migration, and deployment plans.
+- Safe troubleshooting and evidence collection.
+
+When a technical choice is needed, investigate the alternatives, choose the best compliant option, record the rationale, and continue. Ask the user only when a real user-controlled action or an authorization boundary makes it unavoidable.
+
+### 8.4 Explicit authorization boundaries remain in force
+
+This standing direction is not blanket permission to make external or irreversible changes. Explicit user approval is still required before:
+- Creating accounts or provisioning external infrastructure.
+- Performing staging writes or creating/modifying external resources.
+- Adding payment methods, enabling paid services, or taking any action that may incur charges.
+- Changing production resources, production databases, production settings, or production secrets.
+- Merging pull requests or deploying to production.
+- Activating external MCP execution.
+- Performing destructive, irreversible, or security-sensitive credential operations.
+
+If one of these gates blocks a task, continue all independent safe work and explain the exact action that needs authorization in plain language. Do not ask the user to make unrelated technical decisions.
+
+### 8.5 Required interpretation
+
+The user's lack of familiarity with technical approval terminology must not be treated as consent to a risky action, nor as a reason to stop ordinary engineering work. The agent must distinguish routine safe engineering from actions that genuinely require authorization.
+
+The controlling priority is: **build and complete the real permanent 24/7 customized OpenCode Android App server using the best viable free external-service architecture, transparently handling free-tier limits and never introducing unapproved cost or risk.**
+
