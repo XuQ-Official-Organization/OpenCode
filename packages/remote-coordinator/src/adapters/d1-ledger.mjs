@@ -78,6 +78,16 @@ export class D1Ledger {
     return results[0] ?? null;
   }
 
+  /** Resolve one active enrolled worker for a provider. Ambiguous mappings fail closed. */
+  async getWorkerForProvider(providerId) {
+    if (typeof providerId !== "string" || providerId.length === 0) throw new TypeError("providerId required");
+    const { results } = await this.#q(
+      "SELECT worker_id, provider_id, kind, arch, enrolled_at FROM workers WHERE provider_id=? AND revoked_at IS NULL ORDER BY enrolled_at DESC LIMIT 2",
+      [providerId],
+    );
+    return results?.length === 1 ? results[0] : null;
+  }
+
   async createTask(t, now) {
     if (t.repositoryId != null && !(Number.isInteger(t.repositoryId) && t.repositoryId > 0)) {
       throw new TypeError("repositoryId must be a positive integer when provided");
