@@ -22,7 +22,7 @@
 | Recorded output | `database_id` (UUID) → written into wrangler.toml `[[d1_databases]]` database_id; preview id optional |
 | Schema applied | `migrations/d1/0001_init.sql` — GENERATED from canonical `SCHEMA_STATEMENTS` in `src/ledger.mjs`; never hand-edited; applied via `wrangler d1 execute oc-ledger-staging --file=migrations/d1/0001_init.sql` |
 | Schema validation | `test/migration.test.mjs` proves migration file matches `SCHEMA_STATEMENTS` column-for-column and suffices for the full approval flow without `D1Ledger.init()` |
-| Real-D1 evidence gap | `D1Ledger` atomicity (batch() = one transaction, connection-local `changes()` semantics, identical-timestamp replay guards) is L2 (SQLite transport double). Re-verification against real D1 is G3-gated |
+| Real-D1 evidence gap | `D1Ledger` atomicity (`batch()` = one transaction, connection-local `changes()` semantics, identical-timestamp replay guards) is L2 (SQLite transport double). Re-verification against real D1 is G3-gated |
 | Permissions needed | Cloudflare: D1 write on the target account (create database, execute migration) |
 | Expected result | Empty `workers`, `tasks`, `approvals`, `writer_epoch`, `audit_log`, `snapshots`, `quota_records` tables; append-only `audit_log` triggers present; `writer_epoch` seeded `(id=1, epoch=0)` |
 | Rollback | Delete only `oc-ledger-staging` if created by this plan and holds no promoted data; forward-fix migration only — never drop audit/task tables in place |
@@ -110,16 +110,16 @@
 
 ---
 
-## Resource 7 — Edge rate limiting (EDGE_RATE_LIMITER binding + zone ruleset)
+## Resource 7 — Edge rate limiting (`EDGE_RATE_LIMITER` binding + zone ruleset)
 
 | Field | Value |
 |---|---|
-| Binding name | EDGE_RATE_LIMITER (Workers [[ratelimits]]) |
+| Binding name | `EDGE_RATE_LIMITER` (Workers `[[ratelimits]]`) |
 | namespace_id | CALLER-SUPPLIED, verified unique in target account; NO hardcoded defaults (collision risk) |
 | limit/period | 120 req / 60s (global per-IP), 10 req / 60s (auth endpoints stricter) |
 | Health exemption | /healthz and /livez allowed (unauthenticated probe traffic) |
-| Zone ruleset | http_ratelimit phase; rules: health allow, auth block (10/min), global block (120/min) per cf.connecting_ip |
-| Generation | buildRateLimitPlan({environment, namespaceId, ...}) in src/tunnel-config.mjs — emits wrangler snippet + zone ruleset JSON |
+| Zone ruleset | `http_ratelimit` phase; rules: health allow, auth block (10/min), global block (120/min) per cf.connecting_ip |
+| Generation | `buildRateLimitPlan({environment, namespaceId, ...})` in `src/tunnel-config.mjs` — emits wrangler snippet + zone ruleset JSON |
 | Permissions needed | Cloudflare: ratelimits binding write; zone ruleset write (once a zone exists) |
 | Rollback | Remove [[ratelimits]] binding + redeploy previous Worker version; delete zone ruleset by generated name only |
 | Security impact | Without binding: per-isolate fallback limiter only (best-effort, never distributed protection). Health probes exempt so liveness can't flap the service. |
@@ -131,7 +131,7 @@
 | Field | Value |
 |---|---|
 | Tunnel | User-managed via cloudflared on the compute node (G3); credentials file path only (env name, never value) |
-| Tunnel origin | http://127.0.0.1:8080 (authenticated local ingress) — NEVER daemon :4096 (auth bypass refused by buildCloudflaredConfig) |
+| Tunnel origin | http://127.0.0.1:8080 (authenticated local ingress) — NEVER daemon :8080 (auth bypass refused by buildCloudflaredConfig) |
 | Tunnel 404 catch-all | Present (returns 404 for unmatched hostnames) |
 | DNS record | Proxied CNAME: <hostname> → <tunnelId>.cfargotunnel.com, TTL auto |
 | DNS plan | buildDnsPlan({hostname, tunnelId}) — pure generator; creating/applying the record is G3 live write with explicit approval |
@@ -173,7 +173,7 @@
 - Returns ordered gated steps: create-d1 → apply-d1-migration → [create-r2-bucket-optional] → deploy-worker → route-tunnel-dns → bind-and-smoke-test
 - Every step carries the exact item-specific approval phrase (staging approved / production approved) and a rollback
 - storage: "no-card: encrypted node-local snapshots + authenticated peer-node copies" note
-- Generated plan only — no resource created. Execute a step solely after the user supplies the exact approval phrase.
+- **Generated plan only — no resource created.** Execute a step solely after the user supplies the exact approval phrase.
 
 ---
 
@@ -182,10 +182,10 @@
 | Artifact | Purpose | Evidence |
 |---|---|---|
 | bin/staging-rehearsal.mjs | One-command local verification battery: full suite (excl. self-test) + CLI scenario checks (init-db → backup → restore, quota CRITICAL, serve preflight refusal exit 2) | verdict: PASS, 6/6 checks pass (verified 2026-12-16) |
-| npm test | 297 tests, 0 fail (local Node 24, node:sqlite) | pass 297 / fail 0 (verified) |
+| npm test | 306 tests, 0 fail (local Node 24, node:sqlite) | pass 306 / fail 0 (verified) |
 | CI .github/workflows/coordinator-tests.yml | Syntax-check Worker + sources + tests, zero-dependency gate, secret scan, migration validation, full test run | Both test runs success on every head (verified via GitHub API) |
 | test/migration.test.mjs | D1 migration file matches SCHEMA_STATEMENTS column-for-column; full approval flow on migration-only DB | Passes standalone |
-| test/worker-config.test.mjs | wrangler.toml↔Worker env-read consistency: all env.* declared, secrets never [vars], gated bindings commented, protected names absent, target-account pin, .invalid origin | Passes |
+| test/worker-config.test.mjs | wrangler.toml↔Worker env-read consistency: all env.* declared, secrets never [vars], gated bindings commented, protected names absent, target-account pin, .invalid origin placeholder | Passes |
 
 ---
 
