@@ -4,6 +4,7 @@
 
 /**
  * inputs (each must be exactly `true` — truthy strings/objects are NOT proofs):
+ *  leaseExpiredOrRevoked - the previous writer lease is expired or revoked
  *  guardProof      - node fencing guard attests daemon stopped (L2)
  *  hostProof       - host termination demonstrated via adapter (L3)
  *  ingressRevoked  - old route/endpoint revoked or cut over (L4)
@@ -20,6 +21,7 @@
  * Absent/malformed input fails closed, never throws.
  */
 const PROOF_TS_FIELDS = [
+  ["leaseExpiredOrRevoked", "leaseExpiredOrRevokedAt"],
   ["guardProof", "guardProofAt"],
   ["hostProof", "hostProofAt"],
   ["ingressRevoked", "ingressRevokedAt"],
@@ -32,6 +34,7 @@ export function evaluatePromotion(p, opts) {
     return { allowed: false, action: "FAIL_CLOSED_NO_PROMOTE", missing: ["no-promotion-input"] };
   }
   const missing = [];
+  if (p.leaseExpiredOrRevoked !== true) missing.push("previous writer lease not expired/revoked");
   if (!(p.guardProof === true || p.hostProof === true)) missing.push("demonstrable-inability: need guardProof or hostProof");
   if (p.ingressRevoked !== true) missing.push("ingress not revoked/cut over");
   if (p.epochIncremented !== true) missing.push("epoch not incremented");
@@ -51,6 +54,7 @@ export function evaluatePromotion(p, opts) {
     } else {
       const fresh = (ts) => Number.isFinite(ts) && ts <= now && ts >= now - maxAge;
       const rely = [];
+      if (p.leaseExpiredOrRevoked === true) rely.push("leaseExpiredOrRevokedAt");
       if (p.guardProof === true) rely.push("guardProofAt");
       if (p.hostProof === true) rely.push("hostProofAt");
       if (p.ingressRevoked === true) rely.push("ingressRevokedAt");
