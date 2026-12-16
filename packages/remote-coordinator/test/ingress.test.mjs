@@ -337,6 +337,8 @@ test("ingress: replace caller credential with daemon-only Basic auth upstream", 
     assert.deepEqual(seen, [daemonAuth, daemonAuth]);
     assert.ok(!seen.includes("Bearer client-ingress-token"));
   } finally {
+    clientSocket?.destroy();
+    upstreamSocket?.destroy();
     await ingress.close();
     upstream.closeAllConnections?.();
     await new Promise((resolve) => upstream.close(resolve));
@@ -346,9 +348,12 @@ test("ingress: replace caller credential with daemon-only Basic auth upstream", 
 
 test("ingress: WebSocket upgrade replaces client Bearer token with daemon Basic auth", async () => {
   let resolveSeen;
+  let upstreamSocket;
+  let clientSocket;
   const seenAuth = new Promise((resolve) => { resolveSeen = resolve; });
   const upstream = createServer();
   upstream.on("upgrade", (req, socket) => {
+    upstreamSocket = socket;
     resolveSeen(req.headers.authorization ?? null);
     socket.write("HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\n\\r\\n");
     socket.end();
@@ -359,7 +364,7 @@ test("ingress: WebSocket upgrade replaces client Bearer token with daemon Basic 
   const port = await ingress.listen(0);
   try {
     const response = await new Promise((resolve, reject) => {
-      const socket = netConnect(port, "127.0.0.1", () => {
+      const socket = clientSocket = netConnect(port, "127.0.0.1", () => {
         socket.write("GET /global/event HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\nAuthorization: Bearer client-ingress-token\\r\\n\\r\\n");
       });
       let data = "";
