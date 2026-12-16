@@ -102,7 +102,7 @@ export const DAEMON_PASSWORD_ENV_NAME = "OPENCODE_PASSWORD";
 export function writeDaemonServiceConfig({ env, password, hostname = "127.0.0.1", port, channel } = {}) {
   const safeEnv = validateSupervisorEnv(env);
   if (!safeEnv) throw new TypeError("writeDaemonServiceConfig requires an explicit daemon environment");
-  if (typeof password !== "string" || password.length < 32 || password.includes("\\0")) {
+  if (typeof password !== "string" || password.length < 32 || password.includes("\0")) {
     throw new TypeError("daemon service password must be at least 32 characters and contain no NUL");
   }
   if (!LOOPBACK.has(hostname)) throw new TypeError("daemon service hostname must be loopback");
@@ -139,7 +139,7 @@ export function writeDaemonServiceConfig({ env, password, hostname = "127.0.0.1"
   chmodSync(configDir, 0o700);
   const tempPath = `${configPath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
   try {
-    writeFileSync(tempPath, JSON.stringify(config, null, 2) + "\\n", { flag: "wx", mode: 0o600 });
+    writeFileSync(tempPath, JSON.stringify(config, null, 2) + "\n", { flag: "wx", mode: 0o600 });
     renameSync(tempPath, configPath);
     chmodSync(configPath, 0o600);
   } catch (error) {
@@ -159,13 +159,10 @@ const SECRET_ENV_NAME_RE = /TOKEN|PASSWORD|PASSWD|SECRET|CREDENTIAL|AUTH|API[_-]
  * non-secret variables by name (e.g. daemon config dirs); secret-shaped
  * names are refused fail-closed even then.
  *
- * Single dedicated exception: the daemon's OWN server password
- * (OPENCODE_PASSWORD) may be injected via the explicit `daemonPassword`
- * option — the only secret-shaped variable that may reach the child, and
- * only when the operator names it deliberately (CLI --daemon-password-env).
- * It is never read from the source env implicitly, never accepted via
- * passthrough, and coordinator credentials are never substituted for it.
- * Rotation = restart with a rotated value; the builder retains no history.
+ * The daemon's OWN server password is validated here but is never placed
+ * in the child environment. OpenCode v2 managed-service mode reads it from
+ * its private service.json, preventing shell/tool children from inheriting
+ * the credential. The CLI writes that file before spawning the daemon.
  */
 export function buildDaemonEnv(sourceEnv = process.env, passthrough = [], { daemonPassword } = {}) {
   if (!sourceEnv || typeof sourceEnv !== "object" || Array.isArray(sourceEnv)) {
@@ -188,7 +185,7 @@ export function buildDaemonEnv(sourceEnv = process.env, passthrough = [], { daem
     if (typeof sourceEnv[name] === "string") env[name] = sourceEnv[name];
   }
   if (daemonPassword !== undefined) {
-    if (typeof daemonPassword !== "string" || daemonPassword.length < 32 || daemonPassword.includes("\\0")) {
+    if (typeof daemonPassword !== "string" || daemonPassword.length < 32 || daemonPassword.includes("\0")) {
       throw new TypeError("buildDaemonEnv daemonPassword must be at least 32 characters without NUL");
     }
     // Intentionally NOT copied to env: OpenCode v2 managed service reads its
