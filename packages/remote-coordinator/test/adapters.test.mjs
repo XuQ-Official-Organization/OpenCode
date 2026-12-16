@@ -21,7 +21,7 @@ test("D1 adapter: query sends bearer auth + sql/params; returns results/meta.cha
   assert.equal(r.meta.changes, 1);
   assert.equal(calls.length, 1);
   assert.match(calls[0].url, /accounts\/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\/d1\/database\/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\/query$/);
-  assert.equal(calls[0].init.headers.Authorization, "Bearer secret-token");
+  assert.equal(calls[0].init.headers.Authorization, "Bearer test-token-value-0123456789");
   assert.deepEqual(JSON.parse(calls[0].init.body), { sql: "UPDATE t SET x=? WHERE id=?", params: [5, 1] });
 });
 
