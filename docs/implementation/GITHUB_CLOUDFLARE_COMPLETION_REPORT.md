@@ -130,3 +130,10 @@ No provider should be assumed best; research all suitable providers (ordinary fr
 - Evidence ceiling remains L2 local + L3-local + CI; no V4 (staging) or V5 (production) verification has occurred.
 
 **Do not merge PR #6 or deploy production without explicit user approval.**
+
+## 7. Verification addendum — 2026-12-17
+
+- Current tested code head: `5a91e4a1d1ffee2a75e18f0d9d56f686dba49319`. Workflow run `49862011414` completed SUCCESS; syntax, zero-dependency, secret scan, D1 migration validation, and complete coordinator test step passed. A prior PR-only run on `efbcb439` exposed a nondeterministic test certificate DER integer encoding issue; the fixture was corrected and the subsequent complete workflow is green.
+- Cloudflare read-only inventory reverified: authenticated connector profile `elianssotero11@gmail.com`, selected account record "Auxqent@gmail.com's Account"; two protected Workers and two protected D1 databases only; no Session-1 resources. No Cloudflare writes or deployments performed.
+- Important remaining blocker: federation still uses synchronous ledger expectations while the Cloudflare D1 adapter is asynchronous; provider ID vs enrolled worker ID mapping also needs correction. Automated failover/checkpoint recovery is not production-safe until proof-gated durability and restore verification are enforced.
+- This addendum supersedes the report's older baseline timestamps/counts where they conflict; see the canonical execution log for latest evidence. No merge, staging write, production write, or deployment.
