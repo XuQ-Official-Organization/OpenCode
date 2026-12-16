@@ -17,6 +17,30 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Ledger } from "../src/ledger.mjs";
 import { createFederation, FEDERATION_ROLES } from "../src/federation.mjs";
+
+
+// L2-only proof fixture. Production must supply a real adapter that verifies
+// node/host fencing, snapshot lineage + restore, and ingress revocation.
+async function testPromotionProof({ oldWorkerId, sourceEpoch, newEpoch, at }) {
+  return {
+    leaseExpiredOrRevoked: true, leaseExpiredOrRevokedAt: at,
+    guardProof: true, guardProofAt: at,
+    ingressRevoked: true, ingressRevokedAt: at,
+    epochIncremented: true, epochIncrementedAt: at,
+    snapshotVerified: true, snapshotVerifiedAt: at,
+    snapshotId: `test-snapshot-${sourceEpoch}`,
+    snapshotWriterWorkerId: oldWorkerId,
+    snapshotEpoch: sourceEpoch,
+    snapshotSha256: "a".repeat(64),
+    snapshotEncrypted: true,
+    snapshotReadBackVerified: true,
+    snapshotRestoreVerified: true,
+    candidateGuardClaimedEpoch: newEpoch,
+  };
+}
+function createTestFederation(options) {
+  return createFederation({ ...options, promotionProof: options?.promotionProof ?? testPromotionProof });
+}
 import { createMonitor, createHealthProber, createProbeStore, createQuotaObservable } from "../src/monitor-live.mjs";
 import { evaluatePlacement } from "../src/scheduler.mjs";
 import { buildLaunchPlan, createSupervisor } from "../src/supervisor.mjs";
@@ -53,7 +77,7 @@ test("wiring: monitor alert -> federation providerEvent triggers fenced failover
   const ledger = new Ledger(":memory:");
   ledger.enrollWorker({ workerId: "p1", providerId: "p1", kind: "primary", arch: "x64", now: T });
   ledger.enrollWorker({ workerId: "p2", providerId: "p2", kind: "standby", arch: "x64", now: T });
-  const fed = createFederation({ ledger });
+  const fed = createTestFederation({ ledger });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
   fed.providerEvent("p2", "healthy");
@@ -88,7 +112,7 @@ test("wiring: monitor alert -> federation providerEvent triggers fenced failover
 
 test("wiring: monitor quota sample -> federation.setQuotaSample (separate from health)", async () => {
   const ledger = new Ledger(":memory:");
-  const fed = createFederation({ ledger });
+  const fed = createTestFederation({ ledger });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["worker"] }), role: "worker", node: makeNode("p1") });
   fed.providerEvent("p1", "healthy");
   assert.equal(fed.getProviderState("p1").quota, "UNAVAILABLE"); // healthy does NOT set quota
@@ -116,7 +140,7 @@ test("wiring: monitor quota sample -> federation.setQuotaSample (separate from h
 
 test("wiring: federation placeWorkload uses scheduler over eligible providers (server -> writer only)", async () => {
   const ledger = new Ledger(":memory:");
-  const fed = createFederation({ ledger, schedulerPlacement: evaluatePlacement });
+  const fed = createTestFederation({ ledger, schedulerPlacement: evaluatePlacement });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["worker"] }), role: "worker", node: makeNode("p2") });
   fed.providerEvent("p1", "healthy");
@@ -144,7 +168,7 @@ test("wiring: writer unhealthy -> server workload degraded (fail closed, no sile
   // when promoteStandby writes writer_worker_id=candidate.
   ledger.enrollWorker({ workerId: "p1", providerId: "p1", kind: "primary", arch: "x64", now: T });
   ledger.enrollWorker({ workerId: "p2", providerId: "p2", kind: "standby", arch: "x64", now: T });
-  const fed = createFederation({ ledger, schedulerPlacement: evaluatePlacement });
+  const fed = createTestFederation({ ledger, schedulerPlacement: evaluatePlacement });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
   fed.providerEvent("p1", "healthy");
@@ -205,7 +229,7 @@ test("wiring: supervisor refuses start when preflight fails (no orphaned child)"
 
 test("wiring: registry validation is enforced at federation register (fail closed)", () => {
   const ledger = new Ledger(":memory:");
-  const fed = createFederation({ ledger });
+  const fed = createTestFederation({ ledger });
   // Missing required field: type
   assert.throws(() => fed.registerProvider({
     record: { id: "p1", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r", hostId: "h" },
@@ -217,7 +241,7 @@ test("wiring: full composed stack - monitor alert causes failover, workload rero
   const ledger = new Ledger(":memory:");
   ledger.enrollWorker({ workerId: "p1", providerId: "p1", kind: "primary", arch: "x64", now: T });
   ledger.enrollWorker({ workerId: "p2", providerId: "p2", kind: "standby", arch: "x64", now: T });
-  const fed = createFederation({ ledger, schedulerPlacement: evaluatePlacement });
+  const fed = createTestFederation({ ledger, schedulerPlacement: evaluatePlacement });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
   fed.providerEvent("p1", "healthy"); fed.setQuotaSample("p1", 10, 100);
