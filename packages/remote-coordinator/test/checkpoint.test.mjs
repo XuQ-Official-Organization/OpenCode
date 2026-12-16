@@ -1,0 +1,214 @@
+// Ephemeral-host checkpoint/recovery tests (spin-down simulation):
+// local file loss/corruption + tampered/partial checkpoints must fail
+// closed; a verified checkpoint must restore identical ledger state;
+// a valid local ledger must never be downgraded. Store doubles are
+// in-memory (LEVEL 2) — no network peer or Render service is claimed.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomBytes } from "node:crypto";
+import { Ledger } from "../src/ledger.mjs";
+import {
+  probeLocalLedger, planBootRecovery, runCheckpoint, runBootRecovery,
+  CheckpointError, CHECKPOINT_PAYLOAD_KEY, CHECKPOINT_MANIFEST_KEY,
+} from "../src/checkpoint.mjs";
+import { createPeerNodeStore } from "../src/adapters/backup-peer.mjs";
+import { sha256Hex } from "../src/backup.mjs";
+
+const T = 1_700_000_900_000;
+const KEY = randomBytes(32);
+
+class MemoryStore {
+  constructor() { this.map = new Map(); }
+  async putObject(key, bytes) { this.map.set(key, Buffer.from(bytes)); return { ok: true, size: bytes.length }; }
+  async getObject(key) { const b = this.map.get(key); return b ? Buffer.from(b) : null; }
+  async headObject(key) { const b = this.map.get(key); return b ? { size: b.length } : null; }
+}
+
+function tmpLedger(t) {
+  const dir = mkdtempSync(join(tmpdir(), "coord-checkpoint-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return join(dir, "ledger.db");
+}
+
+function seedLedger(path, taskId = "t1") {
+  const l = new Ledger(path);
+  l.createTask(
+    { taskId, idempotencyKey: `k-${taskId}`, repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", operation: "edit_file" },
+    T,
+  );
+  l.close();
+}
+
+test("planBootRecovery decision table is fail-closed", () => {
+  assert.equal(planBootRecovery({ localState: "valid" }).action, "keep-local");
+  assert.equal(planBootRecovery({ localState: "valid", hasCheckpoint: true }).action, "keep-local");
+  assert.equal(planBootRecovery({ localState: "missing", hasCheckpoint: true }).action, "restore-checkpoint");
+  assert.equal(planBootRecovery({ localState: "corrupt", hasCheckpoint: true }).action, "restore-checkpoint");
+  assert.equal(planBootRecovery({ localState: "missing", hasCheckpoint: false, allowBootstrap: true }).action, "bootstrap-empty");
+  assert.equal(planBootRecovery({ localState: "missing", hasCheckpoint: false }).action, "fail-closed");
+  assert.equal(planBootRecovery({ localState: "corrupt", hasCheckpoint: false }).action, "fail-closed");
+  assert.equal(planBootRecovery({ localState: "corrupt", hasCheckpoint: false, allowBootstrap: 1 }).action, "fail-closed");
+  assert.equal(planBootRecovery({ localState: "garbage", hasCheckpoint: true }).action, "fail-closed");
+  assert.equal(planBootRecovery({}).action, "fail-closed");
+  assert.equal(planBootRecovery().action, "fail-closed");
+});
+
+test("probeLocalLedger classifies missing/valid/corrupt/empty", (t) => {
+  const path = tmpLedger(t);
+  assert.equal(probeLocalLedger(path), "missing");
+  seedLedger(path);
+  assert.equal(probeLocalLedger(path), "valid");
+  writeFileSync(path, "not a sqlite file at all");
+  assert.equal(probeLocalLedger(path), "corrupt");
+  writeFileSync(path, "");
+  assert.equal(probeLocalLedger(path), "corrupt");
+  assert.equal(probeLocalLedger(""), "corrupt");
+  assert.equal(probeLocalLedger(undefined), "corrupt");
+});
+
+test("boot without checkpoint refuses unless bootstrap explicitly allowed", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  await assert.rejects(
+    runBootRecovery({ ledgerPath: path, store, key: KEY }),
+    (e) => e instanceof CheckpointError && e.code === "no-valid-local-ledger-no-checkpoint",
+  );
+  assert.equal(existsSync(path), false);
+  const r = await runBootRecovery({ ledgerPath: path, store, key: KEY, allowBootstrap: true });
+  assert.equal(r.action, "bootstrap-empty");
+  assert.equal(probeLocalLedger(path), "valid");
+});
+
+test("checkpoint roundtrip survives local loss (spin-down simulation)", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  const before = new Ledger(path).getTask("t1");
+  const m = await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
+  assert.equal(m.readBackVerified, true);
+  assert.match(m.sha256, /^[0-9a-f]{64}$/);
+  // Simulate spin-down/redeploy: local filesystem gone.
+  rmSync(path, { force: true });
+  rmSync(`${path}-wal`, { force: true });
+  rmSync(`${path}-shm`, { force: true });
+  const r = await runBootRecovery({ ledgerPath: path, store, key: KEY });
+  assert.equal(r.action, "restore-checkpoint");
+  assert.equal(r.sha256, m.sha256);
+  assert.equal(r.quarantinedPath, null);
+  assert.equal(probeLocalLedger(path), "valid");
+  const restored = new Ledger(path);
+  const after = restored.getTask("t1");
+  restored.close();
+  assert.equal(after.task_id, before.task_id);
+  assert.equal(after.state, before.state);
+  assert.equal(after.repo_owner, before.repo_owner);
+});
+
+test("corrupt local ledger is quarantined and replaced from checkpoint", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
+  writeFileSync(path, "GARBAGE-CORRUPTION");
+  const r = await runBootRecovery({ ledgerPath: path, store, key: KEY, now: T + 1 });
+  assert.equal(r.action, "restore-checkpoint");
+  assert.equal(r.quarantinedPath, `${path}.corrupt-${T + 1}`);
+  assert.equal(readFileSync(r.quarantinedPath, "utf8"), "GARBAGE-CORRUPTION");
+  assert.equal(probeLocalLedger(path), "valid");
+});
+
+test("tampered checkpoint payload refuses boot and creates no ledger", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
+  const payload = store.map.get(CHECKPOINT_PAYLOAD_KEY);
+  payload[payload.length - 5] ^= 0xff;
+  rmSync(path, { force: true });
+  await assert.rejects(runBootRecovery({ ledgerPath: path, store, key: KEY }), Error);
+  assert.equal(existsSync(path), false);
+});
+
+test("partial checkpoint (payload without manifest) refuses boot", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
+  store.map.delete(CHECKPOINT_MANIFEST_KEY);
+  rmSync(path, { force: true });
+  await assert.rejects(
+    runBootRecovery({ ledgerPath: path, store, key: KEY, allowBootstrap: true }),
+    (e) => e instanceof CheckpointError && e.code === "checkpoint-partial",
+  );
+  assert.equal(existsSync(path), false);
+});
+
+test("valid local ledger is kept (never downgraded to checkpoint)", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path, "t1");
+  await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
+  // Local progress after the checkpoint.
+  const l = new Ledger(path);
+  l.createTask(
+    { taskId: "t2", idempotencyKey: "k-t2", repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc", operation: "edit_file" },
+    T + 1,
+  );
+  l.close();
+  const shaBefore = sha256Hex(readFileSync(path));
+  const r = await runBootRecovery({ ledgerPath: path, store, key: KEY });
+  assert.equal(r.action, "keep-local");
+  assert.equal(sha256Hex(readFileSync(path)), shaBefore);
+  const reopened = new Ledger(path);
+  assert.equal(reopened.getTask("t2").task_id, "t2");
+  reopened.close();
+});
+
+test("checkpoint works over the authenticated peer-store contract", async (t) => {
+  const path = tmpLedger(t);
+  const backing = new Map();
+  const calls = [];
+  const transport = {
+    async put(key, bytes, { authorization } = {}) { calls.push({ op: "put", auth: !!authorization }); backing.set(key, Buffer.from(bytes)); },
+    async head(key, { authorization } = {}) { calls.push({ op: "head", auth: !!authorization }); const b = backing.get(key); return b ? { size: b.length } : null; },
+    async get(key, { authorization } = {}) { calls.push({ op: "get", auth: !!authorization }); const b = backing.get(key); return b ? Buffer.from(b) : null; },
+  };
+  const store = createPeerNodeStore({ transport, peerId: "peer-node-1", authHeader: "Bearer test-peer-token" });
+  seedLedger(path);
+  const m = await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
+  assert.equal(m.readBackVerified, true);
+  rmSync(path, { force: true });
+  const r = await runBootRecovery({ ledgerPath: path, store, key: KEY });
+  assert.equal(r.action, "restore-checkpoint");
+  assert.equal(probeLocalLedger(path), "valid");
+  assert.ok(calls.length >= 4 && calls.every((c) => c.auth === true), "every peer call must be authenticated");
+});
+
+test("runCheckpoint refuses a missing/corrupt local ledger", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  await assert.rejects(
+    runCheckpoint({ ledgerPath: path, store, key: KEY, now: T }),
+    (e) => e instanceof CheckpointError && e.code === "local-ledger-not-valid",
+  );
+  writeFileSync(path, "junk");
+  await assert.rejects(runCheckpoint({ ledgerPath: path, store, key: KEY, now: T }), CheckpointError);
+  assert.equal(store.map.size, 0);
+});
+
+test("render.yaml blueprint stays free-plan, checkpoint-first, pinned binary", () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+  const yaml = readFileSync(join(root, "render.yaml"), "utf8");
+  assert.match(yaml, /plan:\s*free\b/);
+  assert.match(yaml, /autoDeploy:\s*false/);
+  assert.match(yaml, /healthCheckPath:\s*\/livez/);
+  assert.ok(yaml.includes("checkpoint-boot"), "start must run boot recovery before serve");
+  assert.ok(yaml.includes("opencode-linux-x64.tar.gz"), "build must fetch the pinned linux-x64 asset");
+  assert.ok(yaml.includes("44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def"), "build must pin the v2.5.1 sha256");
+  assert.ok(!/plan:\s*(starter|standard|pro|professional)/.test(yaml), "blueprint must not drift to a paid plan");
+  assert.ok(yaml.includes("sync: false"), "secrets must be dashboard-supplied, never inline values");
+});

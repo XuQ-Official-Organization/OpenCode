@@ -9,7 +9,7 @@ Commands marked **[GATED]** require the corresponding gate approval first
 cd packages/remote-coordinator
 node bin/staging-rehearsal.mjs          # full suite + CLI scenario checks (L3-local)
 node bin/staging-rehearsal.mjs --skip-suite   # scenario checks only
-npm test                                 # 181 unit/integration tests (canonical count: gap matrix)
+npm test                                 # 192 unit/integration tests (canonical count: gap matrix)
 ```
 
 ## 1. Ledger CLI (node-local or staging)
@@ -43,6 +43,23 @@ binary exists and reports the pinned version. Android binaries always refuse.
    peer-copy restore/CLI restore use the same temp+rename publication.
    Scheduler/lease quota guard: new leases are refused for providers with
    recorded CRITICAL+ quota.
+
+### Ephemeral-host checkpoint (Render Free blueprint)
+
+Free-tier hosts that spin down and wipe local disk (see
+`RENDER_FREE_DEPLOYMENT.md`): durability comes from peer checkpoints,
+not the local filesystem.
+
+- `checkpoint-take <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID`
+  snapshots → encrypts → stores on the peer → read-back verifies.
+  Refuses missing/corrupt locals; a failed read-back is never "taken".
+- `checkpoint-boot <dbPath> …` (runs before `serve` in render.yaml):
+  valid local kept; missing/corrupt restored from the last verified
+  checkpoint (corrupt file quarantined `<db>.corrupt-<ts>`, preserved);
+  partial/tampered checkpoint or no checkpoint → boot refuses.
+  `--allow-bootstrap` starts empty and is for first deploy only.
+- Tracked gap: periodic/SIGTERM checkpoint triggers are not wired yet;
+  until then RPO = last manual take.
 
 ## 3. Ingress & tunnel **[setup GATED G3]**
 - Node side: daemon binds loopback only (`opencode serve --hostname 127.0.0.1`

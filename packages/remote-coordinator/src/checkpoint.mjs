@@ -1,0 +1,208 @@
+// Ephemeral-host checkpoint/recovery (WS-08/WS-13): Free-tier hosts such as
+// Render spin down idle services and lose their local filesystem, so durable
+// state must survive outside the instance. A checkpoint is the existing
+// encrypted-backup payload (backup.mjs: VACUUM snapshot -> sha256 ->
+// AES-256-GCM) stored on an authenticated peer node (backup-peer.mjs
+// contract: putObject/getObject, ciphertext only) under two fixed keys.
+// Boot recovery is fail-closed:
+//   - a valid local ledger is never downgraded to an older checkpoint;
+//   - a corrupt local file is quarantined (renamed, never deleted);
+//   - checkpoint bytes must pass GCM + sha256 + size verification before
+//     they replace anything, and the restored file must probe valid;
+//   - a partial checkpoint (payload without manifest, or vice versa) is
+//     corruption: boot refuses instead of falling through to bootstrap;
+//   - with neither a valid local ledger nor a checkpoint, boot refuses
+//     unless bootstrap-empty was explicitly allowed by the caller.
+// Evidence: LEVEL 2 (local files + in-memory/peer-double stores in tests);
+// no real Render service or network peer is claimed. Server-side peer
+// endpoint contract: see docs/implementation/RENDER_FREE_DEPLOYMENT.md.
+
+import { DatabaseSync } from "node:sqlite";
+import { existsSync, readFileSync, writeFileSync, renameSync, rmSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { Ledger } from "./ledger.mjs";
+import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "./backup.mjs";
+
+export const CHECKPOINT_PAYLOAD_KEY = "checkpoints/latest.enc.json";
+export const CHECKPOINT_MANIFEST_KEY = "checkpoints/latest.manifest.json";
+
+export class CheckpointError extends Error {
+  constructor(message, code) {
+    super(message);
+    this.name = "CheckpointError";
+    this.code = code ?? null;
+  }
+}
+
+/**
+ * Local ledger classification: "missing" | "valid" | "corrupt".
+ * "valid" requires SQLite integrity_check == ok AND the tasks table to
+ * exist (an empty/foreign SQLite file is not a coordinator ledger).
+ * Anything unprobeable fails toward "corrupt" (never boots on doubt).
+ */
+export function probeLocalLedger(path) {
+  if (typeof path !== "string" || path.length === 0) return "corrupt";
+  if (!existsSync(path)) return "missing";
+  let db = null;
+  try {
+    db = new DatabaseSync(path, { readOnly: true });
+    const row = db.prepare("PRAGMA integrity_check").get();
+    if (!row || row.integrity_check !== "ok") return "corrupt";
+    const t = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tasks'").get();
+    return t ? "valid" : "corrupt";
+  } catch {
+    return "corrupt";
+  } finally {
+    try { db?.close(); } catch { /* ignore */ }
+  }
+}
+
+/**
+ * Pure boot decision. Fail-closed on unknown state; only an explicit
+ * allowBootstrap === true permits starting from an empty ledger.
+ */
+export function planBootRecovery({ localState, hasCheckpoint, allowBootstrap } = {}) {
+  if (localState === "valid") return { action: "keep-local" };
+  if (localState !== "missing" && localState !== "corrupt") {
+    return { action: "fail-closed", reason: "unknown-local-state" };
+  }
+  if (hasCheckpoint === true) return { action: "restore-checkpoint" };
+  if (allowBootstrap === true) return { action: "bootstrap-empty" };
+  return { action: "fail-closed", reason: "no-valid-local-ledger-no-checkpoint" };
+}
+
+function assertStore(store) {
+  if (!store || typeof store.putObject !== "function" || typeof store.getObject !== "function") {
+    throw new TypeError("checkpoint store requires putObject/getObject functions (peer-store contract)");
+  }
+}
+
+function parseManifest(raw) {
+  if (!raw) return null;
+  try {
+    const m = JSON.parse(Buffer.from(raw).toString("utf8"));
+    if (!m || typeof m !== "object") return null;
+    if (!/^[0-9a-f]{64}$/.test(m.sha256 ?? "")) return null;
+    if (!Number.isInteger(m.size) || m.size <= 0) return null;
+    if (!Number.isFinite(m.takenAt)) return null;
+    return m;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Snapshot the local ledger, encrypt, store payload+manifest on the peer,
+ * then read both back and verify (decrypt + sha256 + size). Returns the
+ * manifest plus readBackVerified: true. Refuses missing/corrupt locals.
+ */
+export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), snapshotId, writerWorkerId = "checkpoint", fencingEpoch = 0 } = {}) {
+  assertStore(store);
+  if (typeof ledgerPath !== "string" || ledgerPath.length === 0) {
+    throw new TypeError("runCheckpoint requires a ledgerPath");
+  }
+  if (probeLocalLedger(ledgerPath) !== "valid") {
+    throw new CheckpointError("refusing to checkpoint a missing/corrupt local ledger", "local-ledger-not-valid");
+  }
+  const tmpPayload = `${ledgerPath}.checkpoint.enc.tmp`;
+  const tmpVerify = `${ledgerPath}.checkpoint.verify.tmp`;
+  try {
+    const manifest = createEncryptedBackup(ledgerPath, tmpPayload, key, {
+      snapshotId: snapshotId ?? `checkpoint-${now}`,
+      writerWorkerId,
+      fencingEpoch,
+      now,
+    });
+    const storedManifest = { ...manifest, objectKey: CHECKPOINT_PAYLOAD_KEY };
+    const payload = readFileSync(tmpPayload);
+    await store.putObject(CHECKPOINT_PAYLOAD_KEY, payload, { sha256: manifest.sha256 });
+    await store.putObject(CHECKPOINT_MANIFEST_KEY, Buffer.from(JSON.stringify(storedManifest), "utf8"), { sha256: manifest.sha256 });
+    const storedPayload = await store.getObject(CHECKPOINT_PAYLOAD_KEY);
+    if (!storedPayload || storedPayload.length === 0) {
+      throw new CheckpointError("checkpoint read-back returned no payload", "readback-missing");
+    }
+    writeFileSync(tmpVerify, storedPayload);
+    // Throws on GCM/sha256/size mismatch — a checkpoint that does not
+    // verify on read-back is never reported as taken.
+    if (verifyRestore(tmpVerify, key, manifest) !== true) {
+      throw new CheckpointError("checkpoint read-back verification failed", "readback-verify-failed");
+    }
+    const storedManifestNow = parseManifest(await store.getObject(CHECKPOINT_MANIFEST_KEY));
+    if (!storedManifestNow || storedManifestNow.sha256 !== manifest.sha256 || storedManifestNow.size !== manifest.size) {
+      throw new CheckpointError("checkpoint manifest read-back mismatch", "manifest-readback-mismatch");
+    }
+    return { ...manifest, readBackVerified: true };
+  } finally {
+    rmSync(tmpPayload, { force: true });
+    rmSync(tmpVerify, { force: true });
+  }
+}
+
+/**
+ * Boot-time recovery for ephemeral filesystems. Order matters: valid
+ * local wins without any store round-trip; corrupt local is quarantined
+ * before restore; unverifiable checkpoints throw and leave no ledger
+ * masquerading as good. Returns { action, sha256?, quarantinedPath? }.
+ */
+export async function runBootRecovery({ ledgerPath, store, key, allowBootstrap = false, now = Date.now() } = {}) {
+  assertStore(store);
+  if (typeof ledgerPath !== "string" || ledgerPath.length === 0) {
+    throw new TypeError("runBootRecovery requires a ledgerPath");
+  }
+  const localState = probeLocalLedger(ledgerPath);
+  if (localState === "valid") return { action: "keep-local" };
+  mkdirSync(dirname(ledgerPath), { recursive: true });
+  const [manifestRaw, payload] = await Promise.all([
+    store.getObject(CHECKPOINT_MANIFEST_KEY),
+    store.getObject(CHECKPOINT_PAYLOAD_KEY),
+  ]);
+  const manifest = parseManifest(manifestRaw);
+  const hasManifest = manifest !== null;
+  const hasPayload = !!payload && payload.length > 0;
+  if (hasManifest !== hasPayload) {
+    throw new CheckpointError(
+      "checkpoint store holds a partial checkpoint (payload/manifest mismatch); refusing to boot",
+      "checkpoint-partial",
+    );
+  }
+  const plan = planBootRecovery({ localState, hasCheckpoint: hasManifest && hasPayload, allowBootstrap });
+  if (plan.action === "fail-closed") {
+    throw new CheckpointError(`boot recovery refused: ${plan.reason}`, plan.reason);
+  }
+  if (plan.action === "bootstrap-empty") {
+    const ledger = new Ledger(ledgerPath);
+    ledger.close();
+    if (probeLocalLedger(ledgerPath) !== "valid") {
+      throw new CheckpointError("bootstrap did not produce a valid ledger", "bootstrap-invalid");
+    }
+    return { action: "bootstrap-empty" };
+  }
+  // restore-checkpoint: quarantine corrupt local first (evidence retained),
+  // verify before publish, atomic rename, re-probe before reporting success.
+  let quarantinedPath = null;
+  if (localState === "corrupt") {
+    quarantinedPath = `${ledgerPath}.corrupt-${now}`;
+    renameSync(ledgerPath, quarantinedPath);
+  }
+  const tmpEnc = `${ledgerPath}.restore.enc.tmp`;
+  const tmpPlain = `${ledgerPath}.restore.tmp`;
+  try {
+    writeFileSync(tmpEnc, payload);
+    if (verifyRestore(tmpEnc, key, manifest) !== true) {
+      throw new CheckpointError("checkpoint verification failed", "verify-failed");
+    }
+    const plain = decryptBytes(JSON.parse(readFileSync(tmpEnc, "utf8")), key);
+    if (sha256Hex(plain) !== manifest.sha256 || plain.length !== manifest.size) {
+      throw new CheckpointError("checkpoint plaintext mismatch", "plaintext-mismatch");
+    }
+    writeFileSync(tmpPlain, plain);
+    renameSync(tmpPlain, ledgerPath);
+  } finally {
+    rmSync(tmpEnc, { force: true });
+    rmSync(tmpPlain, { force: true });
+  }
+  if (probeLocalLedger(ledgerPath) !== "valid") {
+    throw new CheckpointError("restored checkpoint is not a valid ledger; refusing to boot", "restored-invalid");
+  }
+  return { action: "restore-checkpoint", sha256: manifest.sha256, quarantinedPath };
+}

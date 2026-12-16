@@ -5,6 +5,8 @@
 
 import { Ledger } from "../src/ledger.mjs";
 import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "../src/backup.mjs";
+import { runCheckpoint, runBootRecovery } from "../src/checkpoint.mjs";
+import { createPeerNodeStore } from "../src/adapters/backup-peer.mjs";
 import { buildLaunchPlan, preflight, createSupervisor, buildDaemonEnv, daemonBasicAuthHeader, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
 import { quotaState } from "../src/quota.mjs";
 import { redactSecrets } from "../src/redact.mjs";
@@ -17,6 +19,10 @@ Commands:
   init-db <path>                                   Create/open SQLite ledger at <path>
   backup <dbPath> <payloadPath> --key-env NAME     Encrypted snapshot (key = base64 32B in env NAME)
   restore <payloadPath> <targetPath> --key-env NAME --manifest <manifest.json>
+  checkpoint-take <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--writer W] [--epoch N]
+                                                    Encrypted checkpoint to peer node (read-back verified)
+  checkpoint-boot <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--allow-bootstrap]
+                                                    Boot recovery: keep valid local / restore verified checkpoint / refuse
   quota --used N --limit N                         Print quota threshold state as JSON
   serve --binary <path> --port N --token-env NAME [--ingress-port N] [--sha256 HEX] [--basic-password-env NAME] [--basic-username-env NAME] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--daemon-env-passthrough A,B]
                                                    Preflight-gated daemon serve (refuses without pinned binary; waits for real readiness)
@@ -126,6 +132,78 @@ async function main() {
       fail(3, { ok: false, reason: "quota requires --used >= 0 and --limit > 0" });
     }
     out({ ok: true, state: quotaState(used, limit) });
+    return;
+  }
+
+  // Authenticated peer-node store for checkpoint commands, built from
+  // operator-named env vars (values never printed). Peer HTTP contract:
+  // PUT/GET/HEAD {origin}/objects/{url-encoded-namespaced-key} with an
+  // Authorization header; 404 on GET/HEAD means "absent". The peer
+  // endpoint itself is a G3 deliverable — see
+  // docs/implementation/RENDER_FREE_DEPLOYMENT.md.
+  function checkpointPeerStore() {
+    const urlEnv = argValue(args, "--peer-url-env");
+    const tokenEnv = argValue(args, "--peer-token-env");
+    const peerId = argValue(args, "--peer-id");
+    const base = urlEnv ? process.env[urlEnv] : undefined;
+    const token = tokenEnv ? process.env[tokenEnv] : undefined;
+    if (!base || !token || !peerId) {
+      fail(3, { ok: false, reason: "checkpoint commands require --peer-url-env/--peer-token-env with env vars set, plus --peer-id" });
+    }
+    let baseUrl;
+    try { baseUrl = new URL(base); } catch { fail(3, { ok: false, reason: "--peer-url-env value is not a valid URL" }); }
+    if (baseUrl.protocol !== "https:" && baseUrl.protocol !== "http:") {
+      fail(3, { ok: false, reason: "peer URL must be http(s)" });
+    }
+    const objectUrl = (key) => new URL(`/objects/${encodeURIComponent(key)}`, baseUrl);
+    const failStatus = (op, status) => { const e = new Error(`peer ${op} failed`); e.status = status; throw e; };
+    const authorization = `Bearer ${token}`;
+    return createPeerNodeStore({
+      peerId,
+      authHeader: authorization,
+      transport: {
+        async put(key, bytes, { authorization: auth } = {}) {
+          const r = await fetch(objectUrl(key), { method: "PUT", headers: { authorization: auth, "content-type": "application/octet-stream" }, body: bytes });
+          if (!r.ok) failStatus("put", r.status);
+        },
+        async get(key, { authorization: auth } = {}) {
+          const r = await fetch(objectUrl(key), { headers: { authorization: auth } });
+          if (r.status === 404) return null;
+          if (!r.ok) failStatus("get", r.status);
+          return Buffer.from(await r.arrayBuffer());
+        },
+        async head(key, { authorization: auth } = {}) {
+          const r = await fetch(objectUrl(key), { method: "HEAD", headers: { authorization: auth } });
+          if (r.status === 404) return null;
+          if (!r.ok) failStatus("head", r.status);
+          const n = Number(r.headers.get("content-length"));
+          return Number.isFinite(n) ? { size: n } : null;
+        },
+      },
+    });
+  }
+
+  if (cmd === "checkpoint-take" || cmd === "checkpoint-boot") {
+    const dbPath = args[1];
+    if (!dbPath) fail(3, { ok: false, reason: `${cmd} requires <dbPath>` });
+    const key = secretKey(argValue(args, "--key-env"));
+    const store = checkpointPeerStore();
+    if (cmd === "checkpoint-take") {
+      const epoch = Number(argValue(args, "--epoch") ?? 0);
+      if (!Number.isInteger(epoch) || epoch < 0) fail(3, { ok: false, reason: "--epoch must be a non-negative integer" });
+      const m = await runCheckpoint({
+        ledgerPath: dbPath, store, key,
+        writerWorkerId: argValue(args, "--writer") ?? "checkpoint-take",
+        fencingEpoch: epoch,
+      });
+      out({ ok: true, command: cmd, sha256: m.sha256, size: m.size, takenAt: m.takenAt, readBackVerified: m.readBackVerified });
+    } else {
+      const r = await runBootRecovery({
+        ledgerPath: dbPath, store, key,
+        allowBootstrap: args.includes("--allow-bootstrap"),
+      });
+      out({ ok: true, command: cmd, action: r.action, sha256: r.sha256 ?? null, quarantined: !!r.quarantinedPath });
+    }
     return;
   }
 
