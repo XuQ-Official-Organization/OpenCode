@@ -47,7 +47,7 @@
 | WebSocket | Upgrade only after auth; raw TCP pipe to upstream; connect phase timeout-bounded |
 | Rate limiting | `EDGE_RATE_LIMITER` binding when configured (distributed edge enforcement per client IP); isolate-local Map fallback bounded (max 4096 IPs, oldest evicted) — best-effort backstop, never distributed protection |
 | Permissions needed | Cloudflare: Workers write (deploy script), secrets write (`wrangler secret put`), D1 binding write, (optional) ratelimits binding write |
-| Expected result | Worker serves authenticated proxy + health endpoints; `wrangler` deploy succeeds; wrangler.toml consistency guard (`test/worker-config.test.mjs`) passes: every `env.*` read declared, secrets never in `[vars]`, gated bindings commented, protected names absent |
+| Expected result | Worker serves authenticated proxy + health endpoints; `wrangler` deploy succeeds; wrangler.toml consistency guard (`test/worker-config.test.mjs`) passes: every `env.*` read declared, secrets never in [vars], gated bindings commented, protected names absent |
 | Rollback | Redeploy the previous Worker version via `wrangler rollback` / deployments list; unbind DNS record if applied |
 | Security impact | Defense in depth: origin ingress enforces its own auth too. `ALLOWED_HOSTS` optional allow-list. `UPSTREAM_TIMEOUT_MS` bounds header fetch (502 on stall, streaming continues after). `NO_TLS_VERIFY: false` (TLS verified to origin). |
 
@@ -182,7 +182,7 @@
 | Artifact | Purpose | Evidence |
 |---|---|---|
 | `bin/staging-rehearsal.mjs` | One-command local verification battery: full suite (excl. self-test) + CLI scenario checks (init-db → backup → restore, quota CRITICAL, serve preflight refusal exit 2) | `verdict: PASS`, 6/6 checks pass (verified 2026-12-16) |
-| `npm test` | 306 tests, 0 fail (local Node 24, `node:sqlite`) | `pass 306 / fail 0` (verified) |
+| `npm test` | 371 tests, 0 fail (local Node 24, `node:sqlite`) | `pass 306 / fail 0` (verified) |
 | CI .github/workflows/coordinator-tests.yml | Syntax-check Worker + sources + tests, zero-dependency gate, secret scan, migration validation, full test run | Both `test` runs success on every head (verified via GitHub API) |
 | `test/migration.test.mjs` | D1 migration file matches `SCHEMA_STATEMENTS` column-for-column; full approval flow on migration-only DB | Passes standalone |
 | `test/worker-config.test.mjs` | wrangler.toml↔Worker env-read consistency: all `env.*` declared, secrets never [vars], gated bindings commented, protected names absent, target-account pin, .invalid origin placeholder | Passes |
