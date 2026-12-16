@@ -17,14 +17,6 @@ const SECURITY_HEADERS = {
   "cache-control": "no-store",
 };
 
-function timingSafeEqualStr(a, b) {
-  if (typeof a !== "string" || typeof b !== "string") return false;
-  const len = Math.max(a.length, b.length);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < len; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  return diff === 0;
-}
-
 const json = (obj, status = 200, extraHeaders = {}) =>
   new Response(JSON.stringify(obj), {
     status,
@@ -67,10 +59,6 @@ export const MAX_BODY_BYTES = 1_048_576;
 function positiveNumber(value, fallback) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : fallback;
-}
-
-function authorized(request, env) {
-  return typeof env.ORIGIN_AUTH_TOKEN === "string" && env.ORIGIN_AUTH_TOKEN.length >= 32;
 }
 
 // Origin/host policy: the Worker is only ever reached on its configured public
