@@ -249,7 +249,7 @@ test("federation: failover fail-closed when no eligible standby", async (t) => {
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   // Standby exists but is unhealthy.
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
-  fed.providerEvent("p2", "unavailable");
+  await fed.providerEvent("p2", "unavailable");
 
   const result = await fed.providerEvent("p1", "unavailable");
   assert.equal(result.promoted, false);
@@ -338,9 +338,9 @@ test("federation: placeWorkload writer not assignable → degraded", async (t) =
   fed.providerEvent("p2", "healthy");
   fed.setQuotaSample("p2", 10, 100);
   // Failover: p1 goes down → p2 becomes writer
-  fed.providerEvent("p1", "unavailable");
+  await fed.providerEvent("p1", "unavailable");
   // Now make the writer (p2) unhealthy.
-  fed.providerEvent("p2", "unavailable");
+  await fed.providerEvent("p2", "unavailable");
   const r = await fed.placeWorkload({ kind: "server", taskId: "t3" });
   assert.equal(r.degraded, true);
   assert.equal(r.selected.length, 0);
