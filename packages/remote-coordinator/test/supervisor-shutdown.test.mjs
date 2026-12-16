@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -415,8 +415,7 @@ test("writeDaemonServiceConfig: private OpenCode v2 service.json, no env or remo
   try {
     const xdg = join(root, "xdg");
     const configDir = join(xdg, "opencode");
-    const fs = await import("node:fs");
-    fs.mkdirSync(configDir, { recursive: true });
+    mkdirSync(configDir, { recursive: true });
     writeFileSync(join(configDir, "service.json"), JSON.stringify({
       password: "old-password", remote: { route: "old-tunnel" },
       env: { INGRESS_TOKEN: "must-not-survive" }, cors: ["https://app.example"],
@@ -431,8 +430,8 @@ test("writeDaemonServiceConfig: private OpenCode v2 service.json, no env or remo
     assert.equal(config.remote, undefined);
     assert.equal(config.env, undefined);
     assert.deepEqual(config.cors, ["https://app.example"]);
-    assert.equal((fs.statSync(result.configPath).mode & 0o777), 0o600);
-    assert.equal((fs.statSync(configDir).mode & 0o777), 0o700);
+    assert.equal((statSync(result.configPath).mode & 0o777), 0o600);
+    assert.equal((statSync(configDir).mode & 0o777), 0o700);
     assert.equal(result.passwordStored, true);
     assert.equal(writeDaemonServiceConfigFromIndex, writeDaemonServiceConfig);
     assert.throws(() => writeDaemonServiceConfig({ env, password: "short", port: 4096 }), /32 characters/);
