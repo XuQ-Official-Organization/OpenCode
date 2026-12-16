@@ -225,3 +225,74 @@ The user's lack of familiarity with technical approval terminology must not be t
 
 The controlling priority is: **build and complete the real permanent 24/7 customized OpenCode Android App server using the best viable free external-service architecture, transparently handling free-tier limits and never introducing unapproved cost or risk.**
 
+## 9. User's external-service discovery and access preference
+
+When researching external services for Session 1 (and temporary infrastructure that supports it), apply this service-selection rule:
+
+**Prefer services that become usable through ordinary account sign-up or sign-in alone. The user is willing to accept reasonable free-tier limits; the priority is being able to access and use the service without extra prerequisites, payment, or complicated setup.**
+
+### 9.1 Preferred access model
+
+Prioritize providers where:
+- A normal free account can be created or an existing account can be signed into.
+- The required free capability is available immediately after sign-up/sign-in, subject only to ordinary account access and the provider's published free-tier limits.
+- No payment card or billing instrument is required.
+- No paid trial conversion, subscription, upgrade, or purchase is required.
+- No manual sales contact, enterprise approval, invitation, waitlist, special eligibility application, or lengthy human review is required.
+- No phone/SMS verification or identity-document submission is required where an alternative provider offers equivalent functionality without it.
+- The service can be configured through a straightforward web dashboard or supported integration, without requiring the user to operate a local terminal.
+
+Normal sign-up/sign-in is acceptable. Ordinary authentication and a clearly explained, necessary account-connection authorization (such as a user-approved OAuth consent screen) may be unavoidable; explain these plainly and do not bypass them.
+
+### 9.2 Accept free-tier limitations
+
+Do not reject an otherwise suitable provider merely because it has:
+- Monthly usage quotas.
+- CPU, RAM, storage, bandwidth, or request limits.
+- Limited build minutes or execution time.
+- Sleep/idle behavior.
+- Instance or project limits.
+- Retention limits.
+- Rate limits.
+- A bounded free allowance.
+
+Instead, determine whether the system can work safely within those limits through service composition, workload scheduling, caching, backups, recovery, rotation, or failover. Record the actual limits and their operational consequences.
+
+A free-tier limit may reduce availability or capacity; never hide that fact or claim guaranteed 24/7 service where the provider does not support it.
+
+### 9.3 Exclude unnecessary access barriers
+
+Prefer another provider when a candidate requires additional steps or conditions beyond ordinary sign-up/sign-in, especially:
+- Adding a payment card.
+- Enabling billing or accepting possible automatic charges.
+- Purchasing a plan or consuming trial credits that may later bill.
+- Applying for special access or waiting for manual approval.
+- Obtaining an invitation or referral.
+- Providing unnecessary identity documents or personal verification.
+- Completing complicated setup that can be avoided with an equivalent service.
+
+Do not spend the user's time repeatedly asking them to complete provider-specific hurdles when a simpler compliant alternative exists.
+
+### 9.4 Research and recommendation method
+
+For each candidate, report:
+1. What capability it provides.
+2. Whether ordinary sign-up/sign-in is sufficient.
+3. Any additional verification or account permissions required.
+4. Whether a payment card or billing activation is required.
+5. Its actual free-tier limits and expiry/reclamation behavior.
+6. Whether it can be combined with other free services.
+7. Its security, privacy, reliability, and compatibility implications.
+8. The simplest Android-friendly access/setup path.
+9. The reason to select it or reject it.
+
+Search broadly across current free external services and maintain an evolving shortlist. Do not restrict research to providers already mentioned in older plans.
+
+### 9.5 Account and authorization boundary
+
+The preference for sign-up/sign-in-only services does not authorize the agent to create accounts in the user's name, accept legal terms on the user's behalf, grant account permissions, connect private accounts, or provision external resources without the user's required authorization.
+
+The agent should do the research and technical preparation autonomously, then ask only for the specific user-controlled sign-up/sign-in or consent action that is genuinely necessary. Never request passwords, recovery codes, private keys, or access tokens in chat.
+
+**Selection principle:** choose the simplest useful free service that the user can access with ordinary sign-up/sign-in, accept its documented limits, and avoid providers that demand extra prerequisites when a suitable lower-friction alternative exists.
+
