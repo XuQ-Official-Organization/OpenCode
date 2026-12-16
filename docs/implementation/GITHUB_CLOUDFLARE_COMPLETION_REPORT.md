@@ -57,7 +57,7 @@
 
 ## 6. Security results
 
-- Secret redaction: cycle-free `src/redact.mjs` (Bearer/Basic/JWT/SigV4/key=value/URL-userinfo/AWS-key-id/private-key shapes), wired into adapter errors + retained causes + supervisor surfaces + CLI `out()` on success AND failure; CLI scanner clean (76 files).
+- Secret redaction: cycle-free `src/redact.mjs` (Bearer/Basic/JWT/SigV4/key=value/URL-userinfo/AWS-key-id/private-key shapes), wired into adapter errors + retained causes + supervisor surfaces + CLI `out()` on success AND failure; CLI scanner clean (77 files).
 - GitHub token handling: App-scoped, short-lived JWT (expiry 1–600s integer, finite now, positive-int appId, fail-closed), atomic approval consume-before-exchange, server-derived permissions (caller may only narrow), self-approval denied, replay denied.
 - Webhook: HMAC-SHA256 constant-time verify before JSON parsing, 1MiB bounded reads (declared-length + counting drain), replay dedup recorded only post-handler-success (redelivery retries failures), stable reason codes only.
 - Worker: Bearer/Basic constant-time auth, 1MiB cap + true bounded streaming on both ingresses, `/livez` liveness-only, `/healthz` probes upstream, ALLOWED_HOSTS policy, EDGE_RATE_LIMITER binding plan (caller-supplied namespaceId, no hardcoded defaults).
@@ -70,6 +70,8 @@
 - `OPERATIONS_RUNBOOK.md` — §2 checkpoint section, peer receiver command, webhook section.
 - `IMPLEMENTATION_GAP_MATRIX.md` — all WS rows current, counts 252, WS-10/WS-04 updated.
 - `NO_R2_STORAGE_AND_BACKUP.md` — concrete peer receiver added; R2 still excluded.
+- `CLOUDFLARE_READINESS.md` — NEW: per-resource readiness spec (exact resource, config, permissions, expected result, rollback, security impact) for D1 `oc-ledger-staging`, Worker `opencode-ingress-staging`, vars/secrets, D1 binding `DB`, (optional/disabled) R2 `BACKUPS`, `EDGE_RATE_LIMITER` ratelimit binding + zone ruleset, cloudflared tunnel + DNS CNAME, OpenTunnel relay, observability; all writes G3/G6-gated, target-account pinned, protected names refused.
+- `coordinator-tests.yml` — CI hardened: syntax-check loop extended to `test/*.mjs` + `test/helpers/*.mjs`; named migration-validation step runs `test/migration.test.mjs`.
 - `GITHUB_CLOUDFLARE_COMPLETION_REPORT.md` — this report.
 
 ## 8. Remaining approval-gated operations (all G3–G6)
