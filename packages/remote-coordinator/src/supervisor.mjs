@@ -160,8 +160,10 @@ const SECRET_ENV_NAME_RE = /TOKEN|PASSWORD|PASSWD|SECRET|CREDENTIAL|AUTH|API[_-]
  *
  * The daemon's OWN server password is validated here but is never placed
  * in the child environment. OpenCode v2 managed-service mode reads it from
- * its private service.json, preventing shell/tool children from inheriting
- * the credential. The CLI writes that file before spawning the daemon.
+ * service.json and also records it in its private service-registration file.
+ * Both files are mode 0600, but same-UID shell tools can still read them;
+ * this is not a sandbox boundary. Production must isolate the daemon/tool
+ * runtime from the coordinator OS identity and other host secrets.
  */
 export function buildDaemonEnv(sourceEnv = process.env, passthrough = [], { daemonPassword } = {}) {
   if (!sourceEnv || typeof sourceEnv !== "object" || Array.isArray(sourceEnv)) {
