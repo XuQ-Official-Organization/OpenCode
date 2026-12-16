@@ -38,6 +38,13 @@ export function signCheckpoint(db, keys, { id, scope = "global", taskId = null, 
   return { id, ...p, signature, keyId: keys.keyId, createdAt: now, message };
 }
 
+export function assertCheckpoint(row, publicKeyPem) {
+  if (!row || !verifyCheckpoint(row, publicKeyPem)) {
+    const e = new Error(`checkpoint ${row?.id ?? "(missing)"} failed signature/state verification`);
+    e.code = "CHECKPOINT_CORRUPT"; throw e;
+  }
+  return true;
+}
 export function verifyCheckpoint(row, publicKeyPem) {
   const message = canonical({ seqHead: row.seq_head, stateHash: row.state_hash, eventCount: Number(row.event_count), scope: row.scope, taskId: row.task_id, createdAt: row.created_at, keyId: row.signing_key_id });
   try {

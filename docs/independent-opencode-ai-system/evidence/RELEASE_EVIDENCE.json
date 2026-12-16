@@ -1,7 +1,7 @@
 {
   "kind": "IOAIS_EVIDENCE_PACK",
   "version": 1,
-  "generatedAt": "2026-12-16T07:28:31.805Z",
+  "generatedAt": "2026-12-16T07:38:39.933Z",
   "integrity": {
     "ok": true,
     "integrity": "ok",
@@ -10,9 +10,9 @@
   "auditChain": {
     "ok": true,
     "count": 5,
-    "head": "7701e6cb97f7355805ee82374f0f764fbb0f2851e94528713bc73929b23ac03b"
+    "head": "243fd677b300d2f6c0f675e8da1fe3426ea5729ae6db8216c24537d2222884c3"
   },
-  "auditHead": "7701e6cb97f7355805ee82374f0f764fbb0f2851e94528713bc73929b23ac03b",
+  "auditHead": "243fd677b300d2f6c0f675e8da1fe3426ea5729ae6db8216c24537d2222884c3",
   "ledger": {
     "ok": true,
     "count": 0
@@ -47,11 +47,16 @@
       "version": 6,
       "file": "0006_security_veto.sql",
       "checksum": "7a3002852544f06eaf216e47e54b48b65b8f74161fca9d74ff4a5ed854729b2c"
+    },
+    {
+      "version": 7,
+      "file": "0007_checkpoint_seqhead_text.sql",
+      "checksum": "b65e6fb53e750acf593527ed5c0cfe11f15cb892444739594d4823271e905632"
     }
   ],
   "checkpointPayload": {
-    "seqHead": "7701e6cb97f7355805ee82374f0f764fbb0f2851e94528713bc73929b23ac03b",
-    "stateHash": "ecee28e81014210d188f662acea6dcec3dbe04a6baaa63f9af3e1a819510aba2",
+    "seqHead": "243fd677b300d2f6c0f675e8da1fe3426ea5729ae6db8216c24537d2222884c3",
+    "stateHash": "0103c6da3ca8365620010f31a737718f4670556ec3cbec2844c0e428f1b65d44",
     "eventCount": 5
   },
   "counts": {
@@ -66,8 +71,8 @@
   },
   "testSummary": {
     "provided": true,
-    "tests": 63,
-    "pass": 63,
+    "tests": 69,
+    "pass": 69,
     "fail": 0,
     "exitCode": 0,
     "note": "from `node --test test/` executed by this script"
@@ -117,8 +122,8 @@
     }
   ],
   "honesty": "This pack evidences local Tier-A/deterministic behavior only. It does not evidence model superiority, Tier-B results, production deployment, or external-profile readiness.",
-  "packHash": "0d24e481c33189e182f284cfff68f7a4bef653855ffa8722afce1a5a74494476",
+  "packHash": "7de67169b2c60a0473e1547414aeb251c5f67b51bce7115dcc3b1429d037a685",
   "signingKeyId": "8c3406f44b5df694",
-  "signature": "o77t7HoEcNJHEu2lutGA/OuFSuSanKzAa4GHrSWCBeeczXxWBlZp+xZR0d2RMYuqQLPGValn4lkBIfB5z6GLCQ==",
+  "signature": "qshM7wMlhnxU3T1MKCtKfNK/gIQEMlDVzGlqZ9ufQ50Sm2ZU6O31pi3DzwXrE5IabZzhEU7Gtk8lya/FJ3c6AA==",
   "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAYzyUoDgYiCrhVxdwODFqqE9Xd9ove2ES/I6sOADHFb4=\n-----END PUBLIC KEY-----\n"
 }

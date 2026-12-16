@@ -29,7 +29,7 @@ function appendEvent(db, taskId, kind, actorRole, detail, ts) {
 export class ExecutionAdapter {
   constructor(store, { profile = "mock", maxParallelTasks = 4 } = {}) {
     this.store = store; this.db = store.db; this.profile = profile;
-    this.maxParallelTasks = maxParallelTasks; this.closed = false;
+    this.maxParallelTasks = maxParallelTasks; this.closed = false; this.degraded = false;
   }
   get contractVersion() { return "1.0.0"; }
 
@@ -41,8 +41,22 @@ export class ExecutionAdapter {
   async health(now = Date.now()) {
     if (this.closed) return { status: "down", contractVersion: "1.0.0" };
     const running = this.db.prepare("SELECT COUNT(*) n FROM ioais_tasks WHERE status='RUNNING'").get().n;
-    return { status: Number(running) >= this.maxParallelTasks ? "degraded" : "ok", contractVersion: "1.0.0",
+    const degraded = this.degraded || Number(running) >= this.maxParallelTasks;
+    return { status: degraded ? "degraded" : "ok", contractVersion: "1.0.0", degraded: Boolean(this.degraded),
       capacity: { maxParallelTasks: this.maxParallelTasks }, checkedAt: now };
+  }
+  // Degraded mode: safe reads + enqueue continue; dispatch is refused (fail-closed).
+  async setDegraded(flag, actor = { actorId: "owner", role: "owner" }, now = Date.now()) {
+    if (!["owner", "administrator"].includes(actor.role)) throw err("APPROVAL_REQUIRED", "only owner/administrator may set degraded mode");
+    this.degraded = Boolean(flag);
+    appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: this.degraded ? "adapter.degraded_on" : "adapter.degraded_off", targetRef: null, detail: {}, ts: now });
+    return this.health(now);
+  }
+  async negotiate(requiredCaps = []) {
+    const caps = await this.capabilities();
+    const missing = requiredCaps.filter((c) => !caps[c]);
+    if (missing.length) throw err("ADAPTER_UNSUPPORTED", `missing capabilities: ${missing.join(", ")}`);
+    return caps;
   }
   async initialize() {
     const caps = await this.capabilities(); const health = await this.health(); const rec = await this.recover();
@@ -134,6 +148,7 @@ export class ExecutionAdapter {
   async heartbeat(lease, leaseMs, idem, now) { return this.renewLease(lease, leaseMs, idem, now); }
 
   async dispatch(lease, ctx = {}, idem, now = Date.now()) {
+    if (this.degraded) throw err("PROVIDER_UNAVAILABLE", "adapter degraded: dispatch refused (reads/enqueue still allowed)");
     // Phase 4 policy gate (registered providers only): egress + $0 quota, fail-closed.
     // Limitation: policy pre-check runs before idempotent replay lookup, so a
     // replay after quota exhaustion may be rejected instead of replayed.
@@ -344,7 +359,11 @@ export class ExecutionAdapter {
       let approval = null;
       if (t.requires_approval) {
         approval = this.db.prepare("SELECT * FROM ioais_approvals WHERE task_id=? AND action='completion' AND decision='approve' AND used_at IS NULL AND expires_at>? ORDER BY requested_at DESC LIMIT 1").get(taskId, now);
-        if (!approval) throw err("APPROVAL_REQUIRED", "task requires a valid, unused completion approval");
+        if (!approval) {
+          const denied = this.db.prepare("SELECT id FROM ioais_approvals WHERE task_id=? AND action='completion' AND decision='deny' ORDER BY requested_at DESC LIMIT 1").get(taskId);
+          if (denied) throw err("APPROVAL_DENIED", `completion approval explicitly denied (${denied.id})`);
+          throw err("APPROVAL_REQUIRED", "task requires a valid, unused completion approval");
+        }
       }
       const criteria = JSON.parse(t.criteria_json || "[]");
       const results = JSON.parse(v.criteria_results_json || "[]");
@@ -508,6 +527,11 @@ export class ExecutionAdapter {
   }
 
   async getEvents(taskId, fromSeq = 0, limit = 200) {
+    const head = taskId
+      ? (this.db.prepare("SELECT MAX(seq) m FROM ioais_task_events WHERE task_id=?").get(taskId).m ?? 0)
+      : (this.db.prepare("SELECT MAX(seq) m FROM ioais_task_events").get().m ?? 0);
+    if (!Number.isInteger(fromSeq) || fromSeq < 0 || fromSeq > head)
+      throw err("EVENT_GAP", `requested fromSeq ${fromSeq} beyond event head ${head}`);
     const lim = Math.min(limit, 1000);
     return taskId
       ? this.db.prepare("SELECT * FROM ioais_task_events WHERE task_id=? AND seq>? ORDER BY seq LIMIT ?").all(taskId, fromSeq, lim)

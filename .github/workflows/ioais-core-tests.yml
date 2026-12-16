@@ -23,6 +23,7 @@ jobs:
         with:
           node-version: "24"
       - run: node --version && node -e "import('node:sqlite').then(()=>console.log('node:sqlite OK'))"
+      - run: npm run check
       - run: npm test
       - name: Tier-A evidence report (deterministic, $0)
         run: npm run report:tier-a -- /tmp/TIER_A_EVIDENCE_CI.md && head -n 12 /tmp/TIER_A_EVIDENCE_CI.md

@@ -24,7 +24,7 @@ import { listAgents, getAgent } from "./workforce.mjs";
 import { runTierA, runAblation, summarizeRuns, FIXTURE_SET_HASH, FIXTURES } from "./benchmarks.mjs";
 import { registerGap, listGaps, getGap, transitionGap, recordExperiment, listExperiments, checkRegression, importDiscoveredTechnologies, evaluateTechnologyForGap } from "./cie.mjs";
 import { listTechnologies, getTechnology, transitionTechnology, setSecurityStatus } from "./ecosystem.mjs";
-import { signCheckpoint, verifyCheckpoint, ensureKeyPair } from "./checkpoints.mjs";
+import { signCheckpoint, verifyCheckpoint, assertCheckpoint, ensureKeyPair } from "./checkpoints.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const UI_PATH = join(here, "..", "ui", "index.html");
@@ -81,11 +81,27 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
       req.on("error", reject);
     });
   }
+  const mutationHits = new Map(); // ip -> [timestamps] (simple loopback rate limit)
+  function rateLimited(req) {
+    const ip = req.socket?.remoteAddress ?? "unknown";
+    const now = Date.now(), win = mutationHits.get(ip)?.filter((t) => now - t < 60000) ?? [];
+    win.push(now); mutationHits.set(ip, win);
+    return win.length > 600;
+  }
   function authed(req) {
     const hdr = req.headers["x-ioais-token"];
     if (hdr && tokenEq(hdr, serverToken)) return true;
     const cookie = (req.headers.cookie || "").match(/(?:^|;\s*)ioais_token=([^;]+)/)?.[1];
-    return cookie ? tokenEq(decodeURIComponent(cookie), serverToken) : false;
+    if (!cookie || !tokenEq(decodeURIComponent(cookie), serverToken)) return false;
+    // Cookie-auth mutations: reject cross-origin requests (CSRF defense beyond SameSite).
+    const origin = req.headers.origin;
+    if (origin) {
+      try {
+        const host = new URL(origin).hostname;
+        if (!LOOPBACK.has(host)) return false;
+      } catch { return false; }
+    }
+    return true;
   }
   const needLedger = () => { if (!ledger) throw new HttpError(503, "NOT_CONFIGURED", "deletion ledger not configured on this server"); };
 
@@ -103,6 +119,7 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
     const api = seg.slice(1);
     const isMutation = method !== "GET";
     if (isMutation && !authed(req)) throw new HttpError(403, "RBAC_DENIED", "valid IOAIS UI token required for mutations");
+    if (isMutation && rateLimited(req)) throw new HttpError(429, "PLAN_INVALID", "mutation rate limit exceeded (600/min loopback)");
     const body = method === "GET" ? {} : await readBody(req);
 
     // ---- health / capabilities / meta
@@ -220,6 +237,9 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
       return send(res, 200, await adapter.quarantineEvidence(decodeURIComponent(api[1]), actorOf(body), idem(body)));
     }
     if (api[0] === "recover" && method === "POST") return send(res, 200, await adapter.recover());
+    if (api[0] === "admin" && api[1] === "degraded" && method === "POST") {
+      return send(res, 200, await adapter.setDegraded(Boolean(body.degraded), actorOf(body)));
+    }
 
     // ---- providers / domains / quota (read views over real registries)
     if (api[0] === "providers" && method === "GET") {
@@ -312,7 +332,8 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
         const keys = ensureKeyPair(keysDir);
         const cp = signCheckpoint(db, keys, { id: `cp-${randomUUID()}`, scope: body.scope ?? "global", taskId: body.taskId ?? null });
         const row = db.prepare("SELECT * FROM ioais_checkpoints WHERE id=?").get(cp.id);
-        return send(res, 201, { checkpoint: cp, verified: verifyCheckpoint(row, keys.publicKey) });
+        assertCheckpoint(row, keys.publicKey); // throws CHECKPOINT_CORRUPT if state/signature mismatch
+        return send(res, 201, { checkpoint: cp, verified: true });
       }
     }
     throw new HttpError(404, "PLAN_INVALID", "route not found");

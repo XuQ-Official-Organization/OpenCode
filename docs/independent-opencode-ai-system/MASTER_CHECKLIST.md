@@ -44,6 +44,8 @@ Documentation · Deployment · Post-deployment verification.
 | 12 Production + CI loop | IN_PROGRESS (CI only) | TESTED (CI workflow) / BLOCKED (deploy) | .github/workflows/ioais-core-tests.yml runs tests+Tier-A on PR/push; production deployment BLOCKED pending separate Owner approval — nothing deployed |
 | 17 Tier-B (paid refs) | BLOCKED | BLOCKED | U5 — no authorized budget |
 
+| 00 Phase 0 audit (latest prompt) | TESTED (core) | TESTED | Baseline reconfirmed vs remote main cd26849; 63/63 reproduced → 69/69 after fixes; EVENT_GAP/ADAPTER_UNSUPPORTED/APPROVAL_DENIED/CHECKPOINT_CORRUPT implemented+tested; degraded mode real; CSRF Origin + rate limit; migration 0007 checkpoint seq_head fix; evidence pack regenerated + independently verified (hash/keyId/signature); deliverables in audit/; §12 canonical doc names added. Remote CI/PR/branch-push UNVERIFIED (not pushed — needs Owner approval) |
+
 ## Phase gates
 - P2: migration + integrity + restore-replay suites green.
 - P3: kill-recovery, fencing-race, conformance green on device.
