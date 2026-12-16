@@ -75,7 +75,7 @@ export function createGitHubAppBroker({
     && parsedApiBase.pathname.replace(/\/$/, "") === "";
   if (!githubApiBase || parsedApiBase.username || parsedApiBase.password
     || parsedApiBase.search || parsedApiBase.hash) {
-    throw new TypeError("broker apiBase must be api.github.com or a loopback test endpoint");
+    throw new TypeError("broker apiBase must be canonical api.github.com endpoint");
   }
   // Audit 6.2: authorization is read from the server-side ledger and consumed
   // atomically there. Caller-supplied approval/scope/consumed booleans are
