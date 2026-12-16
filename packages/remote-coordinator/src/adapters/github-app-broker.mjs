@@ -310,7 +310,9 @@ export function createGitHubAppBroker({
       if (!permissionVerdict.ok) {
         throw new BrokerError(`broker policy denied token mint: ${permissionVerdict.reason}`, { kind: "AUTH" });
       }
-      if (!installationId) throw new TypeError("installationId required");
+      if (!Number.isSafeInteger(installationId) || installationId <= 0) {
+        throw new TypeError("installationId must be a positive safe integer");
+      }
       // Prove local signing works before consuming the one-time approval.
       const { jwt } = createAppJwt({ appId, privateKey, now: nowFn() });
       const used = await ledger.consumeApproval(approvalId, now);
