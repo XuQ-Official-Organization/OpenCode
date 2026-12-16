@@ -288,7 +288,9 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       upstream.pipe(socket);
     });
     upstream.on("error", () => { clearTimeout(connectTimer); socket.destroy(); });
+    upstream.on("close", () => socket.destroy());
     socket.on("error", () => upstream.destroy());
+    socket.on("close", () => upstream.destroy());
   });
 
   return {
