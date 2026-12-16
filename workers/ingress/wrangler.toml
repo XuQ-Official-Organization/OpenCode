@@ -1,5 +1,6 @@
 # Cloudflare Worker ingress config — PREPARED ONLY (no resources exist).
-# Fill account_id / routes / D1 bindings ONLY at G3 (staging) / G6 (production) approval.
+# Fill account_id / routes only at G3 (staging) / G6 (production) approval.
+# The D1 binding below is optional future Workers-runtime wiring; current ingress does not use it.
 # R2 is NOT required and must not be bound by default (owner cannot enable R2 without a card).
 # Target account: auxqent@gmail.com (ID 70b7e76c34c4b61ce0a861be747ddb43).
 # Worker hostname alone is NOT authentication; every non-health route requires
@@ -33,7 +34,9 @@ RATE_LIMIT_MAX = "120"
 #   OPENCODE_BASIC_PASSWORD — pairing-compat Basic auth password
 #   OPENCODE_BASIC_USERNAME — optional Basic username (default "opencode")
 
-# ===== D1 Database binding (staging) — G3: `wrangler d1 create oc-ledger-staging` =====
+# ===== Optional future native D1 binding (NOT required by current ingress) =====
+# Current Node coordinator uses the D1 REST API adapter with a node-local secret token.
+# Do not attach DB to this proxy Worker unless the coordinator is intentionally moved into Workers.
 # [[d1_databases]]
 # binding = "DB"
 # database_name = "oc-ledger-staging"
