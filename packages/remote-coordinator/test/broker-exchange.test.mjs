@@ -326,5 +326,6 @@ test("broker pins App JWT and installation tokens to api.github.com", () => {
   assert.throws(() => createGitHubAppBroker({ ...options, apiBase: "https://attacker.example" }), /api.github.com/);
   assert.throws(() => createGitHubAppBroker({ ...options, apiBase: "https://user:pass@api.github.com" }), /api.github.com/);
   assert.throws(() => createGitHubAppBroker({ ...options, apiBase: "http://api.github.com" }), /api.github.com/);
+  assert.throws(() => createGitHubAppBroker({ ...options, apiBase: "http://127.0.0.1:8787" }), /api.github.com/);
   assert.doesNotThrow(() => createGitHubAppBroker({ ...options, apiBase: "https://api.github.com" }));
 });
