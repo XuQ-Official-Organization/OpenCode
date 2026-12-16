@@ -100,3 +100,29 @@ export function migrationPlan(workload, placement) {
   }
   return { action: "REASSIGN", destination: placement.selected[0] };
 }
+
+/**
+ * Convert a WS-12 monitor snapshot into scheduler-compatible provider records.
+ * Each record gains `healthy` (from providerStates), `quotaState`, and
+ * `circuitState` (from circuitStates). Providers absent from the monitor
+ * snapshot get circuitState "OPEN" (fail closed — no breaker evidence is
+ * treated as unhealthy, never as CLOSED).
+ * @param {object} snapshot — Monitor.snapshot() output
+ * @param {Array} providers — provider records (must carry `id`)
+ * @returns {Array} provider records with monitor-derived fields merged
+ */
+export function monitorToSchedulerProviders(snapshot, providers = []) {
+  const providerStates = snapshot && snapshot.providerStates ? snapshot.providerStates : new Map();
+  const circuitStates = snapshot && snapshot.circuitStates ? snapshot.circuitStates : new Map();
+  return providers.map((p) => {
+    if (!p || typeof p !== "object" || typeof p.id !== "string") return p;
+    const ps = providerStates.get(p.id);
+    const cs = circuitStates.get(p.id);
+    return {
+      ...p,
+      healthy: ps && typeof ps === "object" ? ps.healthy === true : false,
+      quotaState: ps && typeof ps === "object" ? ps.quotaState : "UNAVAILABLE",
+      circuitState: cs && typeof cs === "object" ? cs.state : "OPEN",
+    };
+  });
+}
