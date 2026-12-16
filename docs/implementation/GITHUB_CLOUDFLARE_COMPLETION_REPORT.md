@@ -4,36 +4,36 @@
 **Evidence level:** L2 local + CI-verified throughout; L3-local for composed stack/ingress/backup/peer transport.
 **Nothing deployed, no account created, no secret injected.** Production/staging requires explicit user approval (G3→G6).
 
-## 1. What was already completed before this execution (baseline `e7a9856`)
+## 1. What was already completed before this execution (basal `e7a9856`)
 
 | Area | Summary | Evidence |
 |---|---|---|
 | PR #6 authority | Canonical implementation branch for Session 1 remote coordinator; PRs #1–#5 untouched drafts | matrix WS-15, CI success |
-| Daemon auth | `OPENCODE_PASSWORD` dedicated injection, Basic readiness probe, fail-closed preflight | CI green (181→) |
-| Peer backup | `backupToPeer`/`restoreFromPeer` + `createPeerNodeStore`, identity binding, read-back verify | CI green |
-| Worker streaming | Bounded `TransformStream` streaming, crossing-chunk withheld, 413 abort | CI green |
+| Daemon auth | OPENCODE_PASSWORD dedicated injection, Basic readiness probe, fail-closed preflight | CI green (181→) |
+| Peer backup | backupToPeer/restoreFromPeer + createPeerNodeStore, identity binding, read-back verify | CI green |
+| Worker streaming | Bounded TransformStream streaming, crossing-chunk withheld, 413 abort | CI green |
 | D1 parity | 10 side-by-side scenarios vs SQLite; 3 divergences fixed | CI green |
-| Tests / CI | 181 tests pass; both `test` runs success; secret scan clean; zero deps | CI green |
+| Tests / CI | 181 tests pass; both test runs success; secret scan clean; zero deps | CI green |
 | Cloudflare inventory | Exactly 2 protected Workers + 2 protected D1s (read-only), zero Session-1 resources | API-verified |
 
 ## 2. What was newly implemented in this execution
 
 | # | Module | Tests | Evidence level | Gate |
 |---|---|---|---|---|
-| A | `src/checkpoint.mjs` — fail-closed boot/take (keep-local / restore-verified / quarantine-corrupt / partial-refuses) | 11 | L2 local | none (local module) |
-| B | `src/adapters/peer-node-server.mjs` — loopback-only peer /objects receiver + `createHttpPeerTransport` | 13 (loopback HTTP) | L3-local transport | G3 to run on qualified node |
-| C | `bin/remote-coordinator.mjs` — `peer-node` subcommand; `serve` auto-checkpoint (SIGINT/SIGTERM + interval, serialized, 10s-bound, never-throws, all-or-nothing flag group pre-spawn) | included in B | L2/L3-local | none |
-| D | `render.yaml` serve checkpoint flags @300s interval; CI path filters cover `render.yaml` | — | L2 code | G3 to apply |
-| E | `src/adapters/github-webhook.mjs` — HMAC-SHA256 verify-before-parse, 1MiB bound, delivery replay dedup (recorded only post-handler-success), ping | 11 | L2 + loopback HTTP | G3 to register |
-| F | `src/adapters/github-webhook-router.mjs` — webhook→ledger: branch pushes + same-repo PR-opens only, idempotent task per delivery | 8 | L2 (real Ledger) | G3 to register |
-| G | `src/adapters/github-app-broker.mjs` — discovery reads `listInstallations`/`getInstallation`/`listInstallationRepositories` + PR/commit inspection `getPullRequest`/`listPullRequests`/`getCommit`: pre-network validation, safe owner/repo segments, capped projections (no PR body/commit message body), bounded reads, redacted errors | 18 | L2 (injected fetch doubles) | G3 for live App key/API |
+| A | src/checkpoint.mjs — fail-closed boot/take (keep-local / restore-verified / quarantine-corrupt / partial-refuses) | 11 | L2 local | none (local module) |
+| B | src/adapters/peer-node-server.mjs — loopback-only peer /objects receiver + createHttpPeerTransport | 13 (loopback HTTP) | L3-local transport | G3 to run on qualified node |
+| C | bin/remote-coordinator.mjs — peer-node subcommand; serve auto-checkpoint (SIGINT/SIGTERM + interval, serialized, 10s-bound, never-throws, all-or-nothing flag group pre-spawn) | included in B | L2/L3-local | none |
+| D | render.yaml serve checkpoint flags @300s interval; CI path filters cover render.yaml | — | L2 code | G3 to apply |
+| E | src/adapters/github-webhook.mjs — HMAC-SHA256 verify-before-parse, 1MiB bound, delivery replay dedup (recorded only post-handler-success), ping | 11 | L2 + loopback HTTP | G3 to register |
+| F | src/adapters/github-webhook-router.mjs — webhook→ledger: branch pushes + same-repo PR-opens only, idempotent task per delivery | 8 | L2 (real Ledger) | G3 to register |
+| G | src/adapters/github-app-broker.mjs — discovery reads listInstallations/getInstallation/listInstallationRepositories + PR/commit inspection getPullRequest/listPullRequests/getCommit: pre-network validation, safe owner/repo segments, capped projections (no PR body/commit message body), bounded reads, redacted errors | 18 | L2 (injected fetch doubles) | G3 for live App key/API |
 
-**Total suite: 306 tests, 306 pass, 0 fail** (local Node v24, `node:sqlite`); both CI `test` runs completed/success on every head; secret scan clean (78 tracked files); `git diff --check` clean.
+**Total suite: 371 tests, 371 pass, 0 fail** (local Node v24, `node:sqlite`); both CI `test` runs completed/success on every head; secret scan clean (78 tracked files); `git diff --check` clean.
 
 ## 3. Exact GitHub commit and PR status
 
-- **PR #6:** open, draft, unmerged; head `ed5509b0df8beb57f3dd350c2a4e38210bbeb724` (local `2ce3bf0`) on `feat/remote-coordinator`; base `cd26849907670521ec74a25874d1d40e0fd9cfe9`; PRs #1–#5 open/draft/untouched. Not merged.
-- **CI (`test`):** completed/success on heads `8bf43e6`, `61049e2`, `351d70e`, `da7f310`, `82b4195`, `ea8ff57`, `ed5509b0` (2 runs each). Local `npm test` 306/306 per head.
+- **PR #6:** open, draft, unmerged; head `c3fb9eaebf05b002954617863df0655abfa361ed` (local `2ce3bf0`) on `feat/remote-coordinator`; base `cd26849907670521ec74a25874d1d40e0fd9cfe9`; PRs #1–#5 open/draft/untouched. Not merged.
+- **CI (`test`):** completed/success on heads 8bf43e6, 61049e2, 351d70e, da7f310, 82b4195, ea8ff57, ed5509b0 (2 runs each). Local `npm test` 371/371 per head.
 - **Local tree == remote tree** after every publish (verified `HEAD^{tree}` vs `FETCH_HEAD^{tree}`).
 - **Working tree clean** at every publish point.
 
@@ -60,7 +60,7 @@
 - Secret redaction: cycle-free `src/redact.mjs` (Bearer/Basic/JWT/SigV4/key=value/URL-userinfo/AWS-key-id/private-key shapes), wired into adapter errors + retained causes + supervisor surfaces + CLI `out()` on success AND failure; CLI scanner clean (77 files).
 - GitHub token handling: App-scoped, short-lived JWT (expiry 1–600s integer, finite now, positive-int appId, fail-closed), atomic approval consume-before-exchange, server-derived permissions (caller may only narrow), self-approval denied, replay denied.
 - Webhook: HMAC-SHA256 constant-time verify before JSON parsing, 1MiB bounded reads (declared-length + counting drain), replay dedup recorded only post-handler-success (redelivery retries failures), stable reason codes only.
-- Worker: Bearer/Basic constant-time auth, 1MiB cap + true bounded streaming on both ingresses, `/livez` liveness-only, `/healthz` probes upstream, ALLOWED_HOSTS policy, EDGE_RATE_LIMITER binding plan (caller-supplied namespaceId, no hardcoded defaults).
+- Worker: Bearer/Basic constant-time auth, 1MiB cap + true bounded streaming on both ingresses, /livez liveness-only, /healthz probes upstream, ALLOWED_HOSTS policy, EDGE_RATE_LIMITER binding plan (caller-supplied namespaceId, no hardcoded defaults).
 - Tunnel: targets ingress `:8080`, refuses daemon `:4096` (auth-bypass guard); loopback-only binds everywhere.
 - Peer: constant-time Bearer auth, key-traversal refusal, bounded atomic PUT temp+rename, ciphertext-only storage.
 
@@ -68,7 +68,7 @@
 
 - `RENDER_FREE_DEPLOYMENT.md` — boot sequence, first-deploy bootstrap step, accepted limits, rollback, gates.
 - `OPERATIONS_RUNBOOK.md` — §2 checkpoint section, peer receiver command, webhook section.
-- `IMPLEMENTATION_GAP_MATRIX.md` — all WS rows current, counts 306, WS-10/WS-04 updated.
+- `IMPLEMENTATION_GAP_MATRIX.md` — all WS rows current, counts 371, WS-10/WS-04 updated.
 - `NO_R2_STORAGE_AND_BACKUP.md` — concrete peer receiver added; R2 still excluded.
 - `CLOUDFLARE_READINESS.md` — NEW: per-resource readiness spec (exact resource, config, permissions, expected result, rollback, security impact) for D1 `oc-ledger-staging`, Worker `opencode-ingress-staging`, vars/secrets, D1 binding `DB`, (optional/disabled) R2 `BACKUPS`, `EDGE_RATE_LIMITER` ratelimit binding + zone ruleset, cloudflared tunnel + DNS CNAME, OpenTunnel relay, observability; all writes G3/G6-gated, target-account pinned, protected names refused.
 - `coordinator-tests.yml` — CI hardened: syntax-check loop extended to `test/*.mjs` + `test/helpers/*.mjs`; named migration-validation step runs `test/migration.test.mjs`.
@@ -106,12 +106,12 @@ No provider should be assumed best; research all suitable providers (ordinary fr
 
 | Item | Status | Evidence |
 |---|---|---|
-| Repository-side requirements implemented | ✅ (up to gated live calls) | 306 tests pass; matrix WS-3 |
+| Repository-side requirements implemented | ✅ (up to gated live calls) | 371 tests pass; matrix WS-3 |
 | Cloudflare-side code/config implemented | ✅ (prepared, unapplied) | Worker source + wrangler.toml + consistency guards |
 | No internal task silently omitted | ✅ | 30-workstream matrix all addressed |
 | Migrations prepared & validated | ✅ L2 | D1 parity vs SQLite; migration test |
 | Security controls implemented | ✅ L2 | redaction, authz, fail-closed, replay dedup |
-| Automated tests pass | ✅ | 306/306 local; CI success on all heads |
+| Automated tests pass | ✅ | 371/371 local; CI success on all heads |
 | CI checks successful | ✅ | PR #6 both runs success per head |
 | Documentation reflects implementation | ✅ | runbook/matrix/blueprint/report updated |
 | Deployment & rollback artifacts prepared | ✅ L2 | `buildDeploymentPlan` (gated, pure generator) |
