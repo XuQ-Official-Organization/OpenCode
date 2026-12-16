@@ -147,3 +147,11 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Full CI on workflow/code commit `4322a902a2dc2e7afcec08b8233708ed8662edd2`: push run `49870419251` and PR run `49870434983` both SUCCESS; **403 tests passed, 0 failed**; syntax, strict zero-dependency gate, secret scan, and D1 migration validation all passed.
 - Wrangler/readiness docs now state that D1 binding is optional future Workers-runtime wiring only; current Node coordinator uses the Cloudflare D1 REST adapter and stores its API token in the compute node's private secret store. No unused DB binding should be attached to the ingress proxy Worker.
 - Updated the implementation matrix and completion report to the 403-test and immutable-action evidence. Latest documentation commits will receive their own CI verification; do not transfer the prior green result to a later head until checked.
+
+
+### GitHub App URL and pagination hardening — 2026-12-17
+
+- `mintInstallationToken()` now requires a positive safe-integer installation ID before any token exchange URL is constructed. Invalid numbers, fractional IDs, NaN, and string/path-injection attempts are rejected before consuming the one-time approval or contacting GitHub.
+- GitHub App discovery pagination now follows only HTTPS links on the exact `api.github.com` origin and exact expected path (`/app/installations` or `/installation/repositories`). External origins and unexpected same-origin paths stop pagination; tests cover both cases.
+- Latest code head `c55bd399f447c709979ead7f36e03ffe42634772`: push run `49871095549` and PR run `49871114085` both SUCCESS; **405 tests passed, 0 failed**; syntax, zero-dependency, secret scan, and migration validation passed. CI uses immutable action SHAs and checkout credentials are not persisted.
+- Updated matrix and completion report with the new verified count and controls. No live GitHub App key/exchange/webhook registration or Cloudflare write occurred.
