@@ -19,6 +19,7 @@ import { evaluateNodeQualification, canServeRole, NODE_ROLES } from "./compute.m
 import { evaluatePlacement, monitorToSchedulerProviders, WORKLOAD_KINDS } from "./scheduler.mjs";
 import { quotaState, isAssignable, QUOTA_STATES } from "./quota.mjs";
 import { deriveSystemHealth } from "./monitor-live.mjs";
+import { evaluatePromotion } from "./fencing.mjs";
 
 export const FEDERATION_ROLES = new Set(["primary", "standby", "recovery", "worker"]);
 
@@ -52,6 +53,8 @@ export function createFederation({
   schedulerPlacement = evaluatePlacement,
   now = Date.now,
   onEvent,
+  promotionProof,
+  maxPromotionProofAgeMs = 30_000,
 } = {}) {
   if (!ledger || typeof ledger.getEpoch !== "function" || typeof ledger.incrementEpoch !== "function") {
     throw new TypeError("ledger is REQUIRED and must provide getEpoch/incrementEpoch");
@@ -61,6 +64,8 @@ export function createFederation({
   }
   if (typeof schedulerPlacement !== "function") throw new TypeError("schedulerPlacement must be a function");
   if (typeof now !== "function") throw new TypeError("now must be a function");
+  if (promotionProof !== undefined && typeof promotionProof !== "function") throw new TypeError("promotionProof must be a function");
+  if (!Number.isFinite(maxPromotionProofAgeMs) || maxPromotionProofAgeMs <= 0) throw new TypeError("maxPromotionProofAgeMs must be positive");
   if (onEvent !== undefined && typeof onEvent !== "function") throw new TypeError("onEvent must be a function");
 
   // providerId -> { record, adapter, node?, role, quota, health, circuit,
@@ -328,7 +333,24 @@ export function createFederation({
       standbys.sort((a, b) => providers.get(a).workloads.size - providers.get(b).workloads.size);
       const candidate = standbys[0];
 
-      // Fencing: increment the writer epoch to bar the old writer. Mandatory.
+      // A durable epoch CAS alone is not sufficient to promote. A real
+      // promotion proof provider must verify old-writer lease/host fencing,
+      // restore the correct checkpoint on the candidate, and revoke/cut over
+      // ingress. Without that integration, fail closed before touching epoch.
+      if (typeof promotionProof !== "function") {
+        emit({ type: "failover-failed", reason: "promotion-proof-provider-unavailable", at: now() });
+        return { promoted: false, reason: "promotion-proof-provider-unavailable" };
+      }
+
+      // Capture old writer before any ownership transition.
+      const oldWriterId = writerProviderId;
+      if (!oldWriterId || !providers.has(oldWriterId)) {
+        emit({ type: "failover-failed", reason: "old-writer-identity-unavailable", at: now() });
+        return { promoted: false, reason: "old-writer-identity-unavailable" };
+      }
+
+      // Fencing: read the durable epoch and resolve both provider IDs to
+      // exactly one enrolled worker identity. Never pass provider IDs to D1.
       let cur;
       try { cur = await ledger.getEpoch(); } catch {
         emit({ type: "failover-failed", reason: "fencing-ledger-unavailable", at: now() });
@@ -351,6 +373,17 @@ export function createFederation({
         emit({ type: "failover-failed", reason: "candidate-not-enrolled-or-ambiguous", at: now(), candidate });
         return { promoted: false, reason: "candidate-not-enrolled-or-ambiguous" };
       }
+      let oldWorker;
+      try { oldWorker = await ledger.getWorkerForProvider(oldWriterId); } catch {
+        emit({ type: "failover-failed", reason: "old-writer-resolution-failed", at: now() });
+        return { promoted: false, reason: "old-writer-resolution-failed" };
+      }
+      if (!oldWorker || typeof oldWorker.worker_id !== "string" || oldWorker.worker_id.length === 0
+        || (cur.writer_worker_id && cur.writer_worker_id !== oldWorker.worker_id)) {
+        emit({ type: "failover-failed", reason: "old-writer-not-enrolled-or-stale", at: now() });
+        return { promoted: false, reason: "old-writer-not-enrolled-or-stale" };
+      }
+
       let epochResult;
       try { epochResult = await ledger.incrementEpoch(cur.epoch, enrolledWorker.worker_id, now() + 300_000, now()); } catch {
         emit({ type: "failover-failed", reason: "fencing-epoch-cas-error", at: now(), epoch: cur.epoch });
@@ -361,9 +394,45 @@ export function createFederation({
         return { promoted: false, reason: "fencing-epoch-cas-failed", epoch: cur.epoch };
       }
 
-      // Capture old writer ID BEFORE changing ownership (failover correctness).
-      const oldWriterId = writerProviderId;
+      // The callback is the trusted adapter boundary. It may return success
+      // only after lease expiry/revocation, demonstrable old-writer inability,
+      // candidate restore verification, candidate guard epoch claim, and
+      // ingress revocation/cutover have all completed.
+      let proof;
+      try {
+        proof = await promotionProof({
+          oldProviderId: oldWriterId,
+          oldWorkerId: oldWorker.worker_id,
+          candidateProviderId: candidate,
+          candidateWorkerId: enrolledWorker.worker_id,
+          sourceEpoch: cur.epoch,
+          newEpoch: epochResult.epoch,
+          at: now(),
+        });
+      } catch {
+        emit({ type: "failover-failed", reason: "promotion-proof-provider-failed", at: now(), epoch: epochResult.epoch });
+        return { promoted: false, reason: "promotion-proof-provider-failed", epoch: epochResult.epoch };
+      }
+      const decisionAt = now();
+      const proofDecision = evaluatePromotion(proof, { now: decisionAt, maxProofAgeMs: maxPromotionProofAgeMs });
+      const snapshotMetadataValid = proof
+        && typeof proof.snapshotId === "string"
+        && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(proof.snapshotId)
+        && !proof.snapshotId.includes("..")
+        && proof.snapshotWriterWorkerId === oldWorker.worker_id
+        && proof.snapshotEpoch === cur.epoch
+        && /^[0-9a-f]{64}$/.test(proof.snapshotSha256 ?? "")
+        && proof.snapshotEncrypted === true
+        && proof.snapshotReadBackVerified === true
+        && proof.snapshotRestoreVerified === true
+        && proof.candidateGuardClaimedEpoch === epochResult.epoch;
+      if (!proofDecision.allowed || !snapshotMetadataValid) {
+        const reason = !proofDecision.allowed ? "promotion-proof-incomplete-or-stale" : "snapshot-lineage-or-restore-proof-invalid";
+        emit({ type: "failover-failed", reason, missing: proofDecision.missing ?? [], at: decisionAt, epoch: epochResult.epoch });
+        return { promoted: false, reason, missing: proofDecision.missing ?? [], epoch: epochResult.epoch };
+      }
 
+      // Only after every fresh proof passes may in-memory ownership change.
       // Re-role: old primary -> worker (if still alive), candidate -> primary.
       if (oldWriterId && providers.has(oldWriterId) && oldWriterId !== candidate) {
         removeRole(oldWriterId, "primary");
@@ -384,9 +453,10 @@ export function createFederation({
         newPrimary: candidate,
         epoch: epochResult.epoch,
         replication,
+        proof: { snapshotId: proof.snapshotId, snapshotEpoch: proof.snapshotEpoch, snapshotSha256: proof.snapshotSha256 },
         at: now(),
       });
-      return { promoted: true, newPrimary: candidate, oldPrimary: oldWriterId, epoch: epochResult.epoch, replication };
+      return { promoted: true, newPrimary: candidate, oldPrimary: oldWriterId, epoch: epochResult.epoch, replication, proof: { snapshotId: proof.snapshotId, snapshotEpoch: proof.snapshotEpoch } };
     } finally {
       failoverInProgress = false;
     }
