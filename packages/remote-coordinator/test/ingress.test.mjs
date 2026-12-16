@@ -38,13 +38,16 @@ async function startStubUpstream() {
       method: req.method,
       path: req.url,
       body: Buffer.concat(chunks).toString("utf8"),
+      authorization: req.headers.authorization ?? null,
+      originAuth: req.headers["x-origin-auth"] ?? null,
+      cookie: req.headers.cookie ?? null,
     }));
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   return { server, port: server.address().port };
 }
 
-test("ingress: /healthz open, API requires bearer auth, authorized request proxies to loopback daemon", async () => {
+test("ingress: private origin auth gates proxy; client Authorization passes through to OpenCode", async () => {
   const up = await startStubUpstream();
   const ing = createTestIngressServer({ upstreamPort: up.port, rateLimit: { max: 5, windowMs: 60_000 } });
   const port = await ing.listen(0);
@@ -59,13 +62,16 @@ test("ingress: /healthz open, API requires bearer auth, authorized request proxi
     assert.equal(noauth.status, 401);
 
     const wrong = await fetchIngress(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer wrong-token" } });
-    assert.equal(wrong.status, 401);
+    assert.equal(wrong.status, 200, "the origin proxy must not reinterpret OpenCode client credentials");
+    assert.equal((await wrong.json()).authorization, "Bearer wrong-token");
 
     const ok = await fetchIngress(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer test-token-123" } });
     assert.equal(ok.status, 200);
     const j = await ok.json();
     assert.equal(j.upstream, true);
     assert.equal(j.path, "/api/info");
+    assert.equal(j.authorization, "Bearer test-token-123");
+    assert.equal(j.originAuth, null);
 
     const post = await fetchIngress(`http://127.0.0.1:${port}/api/session`, {
       method: "POST",
@@ -189,14 +195,15 @@ test("ingress: websocket upgrade without auth is rejected with 401 at socket lev
   }
 });
 
-test("ingress: construction requires upstream port and token (fail closed)", () => {
-  assert.throws(() => createIngressServer({ authToken: "x" }), /upstreamAuthHeader/);
-  assert.throws(() => createIngressServer({ upstreamPort: 4096, upstreamAuthHeader: "Bearer bad" }), /upstreamAuthHeader/);
-  assert.throws(() => createIngressServer({ upstreamPort: 4096 }), TypeError);
-  assert.throws(() => createIngressServer({ upstreamPort: 70_000, authToken: "x" }), TypeError);
-  assert.throws(() => createIngressServer({ upstreamPort: 4096, upstreamHost: "203.0.113.1", authToken: "x" }), TypeError);
-  assert.throws(() => createIngressServer({ upstreamPort: 4096, maxBodyBytes: 0 }), TypeError);
-  assert.throws(() => createIngressServer({ upstreamPort: 4096, rateLimit: { max: Number.NaN, windowMs: 1000 } }), TypeError);
+test("ingress: construction requires private origin auth and daemon health auth", () => {
+  assert.throws(() => createIngressServer({ upstreamPort: 4096 }), /originAuthToken/);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, originAuthToken: "short", daemonAuthHeader: TEST_DAEMON_AUTH }), /originAuthToken/);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, originAuthToken: TEST_ORIGIN_AUTH }), /daemonAuthHeader/);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, originAuthToken: TEST_ORIGIN_AUTH, daemonAuthHeader: "Bearer bad" }), /daemonAuthHeader/);
+  assert.throws(() => createIngressServer({ upstreamPort: 70_000, originAuthToken: TEST_ORIGIN_AUTH, daemonAuthHeader: TEST_DAEMON_AUTH }), TypeError);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, upstreamHost: "203.0.113.1", originAuthToken: TEST_ORIGIN_AUTH, daemonAuthHeader: TEST_DAEMON_AUTH }), TypeError);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, originAuthToken: TEST_ORIGIN_AUTH, daemonAuthHeader: TEST_DAEMON_AUTH, maxBodyBytes: 0 }), TypeError);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, originAuthToken: TEST_ORIGIN_AUTH, daemonAuthHeader: TEST_DAEMON_AUTH, rateLimit: { max: Number.NaN, windowMs: 1000 } }), TypeError);
 });
 
 test("ingress proxy: hung upstream headers bounded by upstreamTimeoutMs, client gets 502 (§7 B6)", async () => {
@@ -323,30 +330,31 @@ test("ingress request streaming: first chunk reaches daemon before client finish
 });
 
 
-test("ingress: replace caller credential with daemon-only Basic auth upstream", async () => {
+test("ingress: preserves OpenCode paired session credentials and strips private origin token", async () => {
   const seen = [];
   const upstream = createServer((req, res) => {
-    seen.push(req.headers.authorization ?? null);
+    seen.push({
+      authorization: req.headers.authorization ?? null,
+      originAuth: req.headers["x-origin-auth"] ?? null,
+      cookie: req.headers.cookie ?? null,
+    });
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true }));
   });
   await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));
-  const daemonAuth = `Basic ${Buffer.from("opencode:daemon-secret-value").toString("base64")}`;
-  const ingress = createIngressServer({
-    upstreamPort: upstream.address().port,
-    authToken: "client-ingress-token",
-    upstreamAuthHeader: daemonAuth,
-  });
+  const ingress = createTestIngressServer({ upstreamPort: upstream.address().port });
   const port = await ingress.listen(0);
   try {
     const health = await fetchIngress(`http://127.0.0.1:${port}/healthz`);
     assert.equal(health.status, 200);
     const api = await fetchIngress(`http://127.0.0.1:${port}/api/info`, {
-      headers: { authorization: "Bearer client-ingress-token" },
+      headers: { authorization: TEST_CLIENT_AUTH, cookie: "opencode_session=paired" },
     });
     assert.equal(api.status, 200);
-    assert.deepEqual(seen, [daemonAuth, daemonAuth]);
-    assert.ok(!seen.includes("Bearer client-ingress-token"));
+    assert.deepEqual(seen, [
+      { authorization: TEST_DAEMON_AUTH, originAuth: null, cookie: null },
+      { authorization: TEST_CLIENT_AUTH, originAuth: null, cookie: "opencode_session=paired" },
+    ]);
   } finally {
     await ingress.close();
     upstream.closeAllConnections?.();
@@ -355,7 +363,7 @@ test("ingress: replace caller credential with daemon-only Basic auth upstream", 
 });
 
 
-test("ingress: WebSocket upgrade replaces client Bearer token with daemon Basic auth", async () => {
+test("ingress: WebSocket upgrade preserves OpenCode paired session token and strips origin token", async () => {
   let resolveSeen;
   let upstreamSocket;
   let clientSocket;
@@ -364,18 +372,17 @@ test("ingress: WebSocket upgrade replaces client Bearer token with daemon Basic 
   const upstream = createServer();
   upstream.on("upgrade", (req, socket) => {
     upstreamSocket = socket;
-    resolveSeen(req.headers.authorization ?? null);
-    socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n");
+    resolveSeen({ authorization: req.headers.authorization ?? null, originAuth: req.headers["x-origin-auth"] ?? null });
+    socket.write("HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\n\\r\\n");
     socket.end();
   });
   await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));
-  const daemonAuth = `Basic ${Buffer.from("opencode:daemon-secret-value").toString("base64")}`;
-  const ingress = createTestIngressServer({ upstreamPort: upstream.address().port, authToken: "client-ingress-token", upstreamAuthHeader: daemonAuth });
+  const ingress = createTestIngressServer({ upstreamPort: upstream.address().port });
   const port = await ingress.listen(0);
   try {
     const response = await new Promise((resolve, reject) => {
       const socket = clientSocket = netConnect(port, "127.0.0.1", () => {
-        socket.write("GET /global/event HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nAuthorization: Bearer client-ingress-token\r\n\r\n");
+        socket.write("GET /global/event HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\nAuthorization: ${TEST_CLIENT_AUTH}\\r\\nx-origin-auth: ${TEST_ORIGIN_AUTH}\\r\\n\\r\\n");
       });
       let data = "";
       socket.on("data", (chunk) => { data += chunk.toString(); });
@@ -385,8 +392,7 @@ test("ingress: WebSocket upgrade replaces client Bearer token with daemon Basic 
       timeout.unref?.();
     });
     assert.match(response, /101 Switching Protocols/);
-    assert.equal(await seenAuth, daemonAuth);
-    assert.ok(!(await seenAuth).includes("client-ingress-token"));
+    assert.deepEqual(await seenAuth, { authorization: TEST_CLIENT_AUTH, originAuth: null });
   } finally {
     clearTimeout(timeout);
     clientSocket?.destroy();
@@ -396,3 +402,25 @@ test("ingress: WebSocket upgrade replaces client Bearer token with daemon Basic 
     await new Promise((resolve) => upstream.close(resolve));
   }
 });;
+
+
+test("ingress: one-time pairing route is forwarded without client Authorization", async () => {
+  let seen;
+  const upstream = createServer((req, res) => {
+    seen = { path: req.url, authorization: req.headers.authorization ?? null };
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ paired: true }));
+  });
+  await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));
+  const ingress = createTestIngressServer({ upstreamPort: upstream.address().port });
+  const port = await ingress.listen(0);
+  try {
+    const response = await fetchIngress(`http://127.0.0.1:${port}/auth/connect/one-time-code`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(seen, { path: "/auth/connect/one-time-code", authorization: null });
+  } finally {
+    await ingress.close();
+    upstream.closeAllConnections?.();
+    await new Promise((resolve) => upstream.close(resolve));
+  }
+});
