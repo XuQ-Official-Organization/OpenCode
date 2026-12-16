@@ -8,12 +8,13 @@ import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from ".
 import { runCheckpoint, runBootRecovery, runBestEffortCheckpoint } from "../src/checkpoint.mjs";
 import { createPeerNodeStore } from "../src/adapters/backup-peer.mjs";
 import { createPeerNodeServer, createHttpPeerTransport } from "../src/adapters/peer-node-server.mjs";
-import { buildLaunchPlan, preflight, createSupervisor, buildDaemonEnv, daemonBasicAuthHeader, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
+import { buildLaunchPlan, preflight, createSupervisor, buildDaemonEnv, daemonBasicAuthHeader, writeDaemonServiceConfig, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
 import { quotaState } from "../src/quota.mjs";
 import { createMonitor, createHealthProber, createProbeStore } from "../src/monitor-live.mjs";
 import { redactSecrets } from "../src/redact.mjs";
 import { spawn } from "node:child_process";
 import { createSecureContext } from "node:tls";
+import { randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 
 const USAGE = `Usage: remote-coordinator <command> [options]
@@ -271,7 +272,7 @@ async function main() {
     // ingress/basic secrets are NOT forwarded as substitutes. Validated
     // with the rest of the ingress config, before preflight/spawn.
     const daemonPasswordEnv = argValue(args, "--daemon-password-env");
-    const daemonPassword = daemonPasswordEnv ? process.env[daemonPasswordEnv] : undefined;
+    const daemonPassword = daemonPasswordEnv ? process.env[daemonPasswordEnv] : randomBytes(32).toString("base64url");
     if (daemonPasswordEnv && !daemonPassword) {
       fail(3, { ok: false, reason: `serve requires --daemon-password-env NAME with ${daemonPasswordEnv} set in env (value never printed)` });
     }
@@ -323,6 +324,10 @@ async function main() {
     let daemonEnv;
     try {
       daemonEnv = buildDaemonEnv(process.env, daemonPassthrough, { daemonPassword });
+      // OpenCode v2.5.1 --service reads config.password from service.json.
+      // Store the password with mode 0600; never place it in OPENCODE_PASSWORD,
+      // which would be inherited by shell/tool processes launched by the agent.
+      writeDaemonServiceConfig({ env: daemonEnv, password: daemonPassword, hostname: plan.hostname, port: plan.port });
     } catch (e) {
       fail(3, { ok: false, reason: redactSecrets(String(e?.message ?? e)) });
     }
@@ -335,7 +340,7 @@ async function main() {
         // present the daemon's own password (Basic), never ingress tokens.
         const r = await fetch(url, {
           signal: AbortSignal.timeout(3000),
-          headers: daemonPassword ? { authorization: daemonBasicAuthHeader(daemonPassword) } : {},
+          headers: { authorization: daemonBasicAuthHeader(daemonPassword) },
         });
         return { ok: r.ok, status: r.status };
       },
@@ -356,7 +361,7 @@ async function main() {
       // on a fixed interval, evaluates circuit breakers, and emits transition
       // alerts. The monitor is unauthenticated-local (probes loopback) but its
       // snapshot endpoint (/monitor) requires ingress auth.
-      const healthProbe = createHealthProber({ fetchImpl: fetch, timeoutMs: 3000 });
+      const healthProbe = createHealthProber({ fetchImpl: fetch, timeoutMs: 3000, headers: { authorization: daemonBasicAuthHeader(daemonPassword) } });
       const probeStore = createProbeStore();
       monitor = createMonitor({
         prober: healthProbe,
@@ -376,7 +381,7 @@ async function main() {
         probeUrl: `http://127.0.0.1:${port}/api/info`,
       });
       ingress = createIngressServer({
-        upstreamPort: port, authToken: ingressToken, tls,
+        upstreamPort: port, authToken: ingressToken, tls, upstreamAuthHeader: daemonBasicAuthHeader(daemonPassword),
         basicPassword: basicPasswordEnv ? process.env[basicPasswordEnv] : undefined,
         basicUsername: basicUsernameEnv ? process.env[basicUsernameEnv] : undefined,
         monitor,
