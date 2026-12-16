@@ -394,6 +394,25 @@ export function createFederation({
         return { promoted: false, reason: "fencing-epoch-cas-failed", epoch: cur.epoch };
       }
 
+      // If proof completion fails after the first CAS, advance the epoch
+      // again with the old (now expired) writer identity. This fences any
+      // candidate that may have claimed the intermediate epoch and leaves no
+      // active writer. If compensation fails, remain fail-closed and surface
+      // an explicit recovery-required state.
+      const rollbackFailedPromotion = async (reason, details = {}) => {
+        try {
+          const rollback = await ledger.incrementEpoch(epochResult.epoch, oldWorker.worker_id, now(), now());
+          if (!rollback || rollback.ok !== true || rollback.epoch !== epochResult.epoch + 1) {
+            throw new Error("rollback epoch CAS failed");
+          }
+          emit({ type: "failover-failed", reason, rollbackEpoch: rollback.epoch, at: now(), ...details });
+          return { promoted: false, reason, rollbackEpoch: rollback.epoch };
+        } catch {
+          emit({ type: "failover-recovery-required", reason: "promotion-proof-failed-rollback-failed", failedReason: reason, epoch: epochResult.epoch, at: now() });
+          return { promoted: false, reason: "promotion-proof-failed-rollback-failed", failedReason: reason, epoch: epochResult.epoch, recoveryRequired: true };
+        }
+      };
+
       // The callback is the trusted adapter boundary. It may return success
       // only after lease expiry/revocation, demonstrable old-writer inability,
       // candidate restore verification, candidate guard epoch claim, and
@@ -410,8 +429,7 @@ export function createFederation({
           at: now(),
         });
       } catch {
-        emit({ type: "failover-failed", reason: "promotion-proof-provider-failed", at: now(), epoch: epochResult.epoch });
-        return { promoted: false, reason: "promotion-proof-provider-failed", epoch: epochResult.epoch };
+        return rollbackFailedPromotion("promotion-proof-provider-failed");
       }
       const decisionAt = now();
       const proofDecision = evaluatePromotion(proof, { now: decisionAt, maxProofAgeMs: maxPromotionProofAgeMs });
@@ -428,8 +446,7 @@ export function createFederation({
         && proof.candidateGuardClaimedEpoch === epochResult.epoch;
       if (!proofDecision.allowed || !snapshotMetadataValid) {
         const reason = !proofDecision.allowed ? "promotion-proof-incomplete-or-stale" : "snapshot-lineage-or-restore-proof-invalid";
-        emit({ type: "failover-failed", reason, missing: proofDecision.missing ?? [], at: decisionAt, epoch: epochResult.epoch });
-        return { promoted: false, reason, missing: proofDecision.missing ?? [], epoch: epochResult.epoch };
+        return rollbackFailedPromotion(reason, { missing: proofDecision.missing ?? [] });
       }
 
       // Only after every fresh proof passes may in-memory ownership change.
