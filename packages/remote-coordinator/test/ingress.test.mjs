@@ -4,8 +4,19 @@ import { createServer } from "node:http";
 import { connect as netConnect } from "node:net";
 import { createIngressServer } from "../src/ingress-server.mjs";
 
+const TEST_ORIGIN_AUTH = "origin-auth-token-0123456789-ABCDEFGH";
 const TEST_DAEMON_AUTH = `Basic ${Buffer.from("opencode:test-daemon-password").toString("base64")}`;
-const createTestIngressServer = (options) => createIngressServer({ upstreamAuthHeader: TEST_DAEMON_AUTH, ...options });
+const TEST_CLIENT_AUTH = `Basic ${Buffer.from("opencode:paired-session-token").toString("base64")}`;
+const createTestIngressServer = (options = {}) => createIngressServer({
+  originAuthToken: TEST_ORIGIN_AUTH,
+  daemonAuthHeader: TEST_DAEMON_AUTH,
+  ...options,
+});
+async function fetchIngress(url, init = {}) {
+  const headers = new Headers(init.headers);
+  headers.set("x-origin-auth", TEST_ORIGIN_AUTH);
+  return globalThis.fetch(url, { ...init, headers });
+}
 
 // LEVEL 3 (local): real HTTP roundtrip ingress <-> stub upstream on loopback.
 // The upstream here is a labeled test double standing in for the loopback
@@ -35,28 +46,28 @@ async function startStubUpstream() {
 
 test("ingress: /healthz open, API requires bearer auth, authorized request proxies to loopback daemon", async () => {
   const up = await startStubUpstream();
-  const ing = createTestIngressServer({ upstreamPort: up.port, authToken: "test-token-123", rateLimit: { max: 5, windowMs: 60_000 } });
+  const ing = createTestIngressServer({ upstreamPort: up.port, rateLimit: { max: 5, windowMs: 60_000 } });
   const port = await ing.listen(0);
   try {
-    const health = await fetch(`http://127.0.0.1:${port}/healthz`);
+    const health = await fetchIngress(`http://127.0.0.1:${port}/healthz`);
     assert.equal(health.status, 200);
     const hj = await health.json();
     assert.equal(hj.ready, true);
     assert.equal(hj.upstream, true);
 
-    const noauth = await fetch(`http://127.0.0.1:${port}/api/info`);
+    const noauth = await globalThis.fetch(`http://127.0.0.1:${port}/api/info`);
     assert.equal(noauth.status, 401);
 
-    const wrong = await fetch(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer wrong-token" } });
+    const wrong = await fetchIngress(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer wrong-token" } });
     assert.equal(wrong.status, 401);
 
-    const ok = await fetch(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer test-token-123" } });
+    const ok = await fetchIngress(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer test-token-123" } });
     assert.equal(ok.status, 200);
     const j = await ok.json();
     assert.equal(j.upstream, true);
     assert.equal(j.path, "/api/info");
 
-    const post = await fetch(`http://127.0.0.1:${port}/api/session`, {
+    const post = await fetchIngress(`http://127.0.0.1:${port}/api/session`, {
       method: "POST",
       headers: { Authorization: "Bearer test-token-123", "Content-Type": "application/json" },
       body: JSON.stringify({ hello: "world" }),
@@ -69,7 +80,7 @@ test("ingress: /healthz open, API requires bearer auth, authorized request proxi
     // next authenticated calls should start hitting 429 within a few tries
     let saw429 = false;
     for (let i = 0; i < 6 && !saw429; i++) {
-      const r = await fetch(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer test-token-123" } });
+      const r = await fetchIngress(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer test-token-123" } });
       if (r.status === 429) saw429 = true;
     }
     assert.equal(saw429, true);
@@ -87,11 +98,11 @@ test("ingress: streamed upstream response reaches client before upstream complet
     new Promise((resolve) => { release = resolve; }).then(() => res.end("data: second\n\n"));
   });
   await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
-  const ing = createTestIngressServer({ upstreamPort: upstream.address().port, authToken: "test-token-123" });
+  const ing = createTestIngressServer({ upstreamPort: upstream.address().port,  });
   const port = await ing.listen(0);
   let reader;
   try {
-    const resp = await fetch(`http://127.0.0.1:${port}/events`, { headers: { Authorization: "bearer test-token-123" } });
+    const resp = await fetchIngress(`http://127.0.0.1:${port}/events`, { headers: { Authorization: "bearer test-token-123" } });
     assert.equal(resp.status, 200);
     reader = resp.body.getReader();
     const first = await Promise.race([
@@ -125,11 +136,11 @@ test("ingress: client disconnect mid-stream cancels the upstream response (no or
     res.on("close", () => signalUpstreamClose());
   });
   await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
-  const ing = createTestIngressServer({ upstreamPort: upstream.address().port, authToken: "test-token-123" });
+  const ing = createTestIngressServer({ upstreamPort: upstream.address().port,  });
   const port = await ing.listen(0);
   const client = new AbortController();
   try {
-    const resp = await fetch(`http://127.0.0.1:${port}/events`, {
+    const resp = await fetchIngress(`http://127.0.0.1:${port}/events`, {
       headers: { Authorization: "Bearer test-token-123" },
       signal: client.signal,
     });
@@ -156,7 +167,7 @@ test("ingress: client disconnect mid-stream cancels the upstream response (no or
 
 test("ingress: websocket upgrade without auth is rejected with 401 at socket level", async () => {
   const up = await startStubUpstream();
-  const ing = createTestIngressServer({ upstreamPort: up.port, authToken: "test-token-123" });
+  const ing = createTestIngressServer({ upstreamPort: up.port,  });
   const port = await ing.listen(0);
   try {
     const resp = await new Promise((resolve) => {
@@ -180,23 +191,23 @@ test("ingress: websocket upgrade without auth is rejected with 401 at socket lev
 
 test("ingress: construction requires upstream port and token (fail closed)", () => {
   assert.throws(() => createIngressServer({ authToken: "x" }), /upstreamAuthHeader/);
-  assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", upstreamAuthHeader: "Bearer bad" }), /upstreamAuthHeader/);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, upstreamAuthHeader: "Bearer bad" }), /upstreamAuthHeader/);
   assert.throws(() => createIngressServer({ upstreamPort: 4096 }), TypeError);
   assert.throws(() => createIngressServer({ upstreamPort: 70_000, authToken: "x" }), TypeError);
   assert.throws(() => createIngressServer({ upstreamPort: 4096, upstreamHost: "203.0.113.1", authToken: "x" }), TypeError);
-  assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", upstreamAuthHeader: TEST_DAEMON_AUTH, maxBodyBytes: 0 }), TypeError);
-  assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", upstreamAuthHeader: TEST_DAEMON_AUTH, rateLimit: { max: Number.NaN, windowMs: 1000 } }), TypeError);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, maxBodyBytes: 0 }), TypeError);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, rateLimit: { max: Number.NaN, windowMs: 1000 } }), TypeError);
 });
 
 test("ingress proxy: hung upstream headers bounded by upstreamTimeoutMs, client gets 502 (§7 B6)", async () => {
   const hanging = createServer(() => { /* never respond */ });
   await new Promise((r) => hanging.listen(0, "127.0.0.1", r));
   const upPort = hanging.address().port;
-  const ing = createTestIngressServer({ upstreamPort: upPort, authToken: "tok", upstreamTimeoutMs: 300 });
+  const ing = createTestIngressServer({ upstreamPort: upPort, upstreamTimeoutMs: 300 });
   const port = await ing.listen(0);
   try {
     const started = Date.now();
-    const r = await fetch(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer tok" } });
+    const r = await fetchIngress(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer tok" } });
     assert.equal(r.status, 502);
     assert.ok(Date.now() - started < 5_000, "must fail fast, not hang");
   } finally {
@@ -212,14 +223,14 @@ test("ingress health contract: /livez liveness without upstream; /healthz readin
   await new Promise((r) => probe.listen(0, "127.0.0.1", r));
   const deadPort = probe.address().port;
   await new Promise((r) => probe.close(r));
-  const ing = createTestIngressServer({ upstreamPort: deadPort, authToken: "t", healthTimeoutMs: 1_000 });
+  const ing = createTestIngressServer({ upstreamPort: deadPort, healthTimeoutMs: 1_000 });
   const port = await ing.listen(0);
   try {
-    const live = await fetch(`http://127.0.0.1:${port}/livez`);
+    const live = await fetchIngress(`http://127.0.0.1:${port}/livez`);
     assert.equal(live.status, 200);
     const lj = await live.json();
     assert.equal(lj.liveness, true);
-    const health = await fetch(`http://127.0.0.1:${port}/healthz`);
+    const health = await fetchIngress(`http://127.0.0.1:${port}/healthz`);
     assert.equal(health.status, 503);
     const hj = await health.json();
     assert.equal(hj.ready, false);
@@ -231,7 +242,7 @@ test("ingress health contract: /livez liveness without upstream; /healthz readin
 
 test("ingress cancellation: client disconnect mid-upload does not crash ingress (§7 B6)", async () => {
   const up = await startStubUpstream();
-  const ing = createTestIngressServer({ upstreamPort: up.port, authToken: "tok" });
+  const ing = createTestIngressServer({ upstreamPort: up.port,  });
   const port = await ing.listen(0);
   try {
     const socket = netConnect(port, "127.0.0.1");
@@ -241,7 +252,7 @@ test("ingress cancellation: client disconnect mid-upload does not crash ingress 
     );
     socket.destroy();
     await new Promise((r) => setTimeout(r, 150));
-    const live = await fetch(`http://127.0.0.1:${port}/livez`);
+    const live = await fetchIngress(`http://127.0.0.1:${port}/livez`);
     assert.equal(live.status, 200);
   } finally {
     await ing.close();
@@ -271,14 +282,14 @@ test("ingress request streaming: first chunk reaches daemon before client finish
     });
   });
   await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
-  const ing = createTestIngressServer({ upstreamPort: upstream.address().port, authToken: "tok", maxBodyBytes: 64 });
+  const ing = createTestIngressServer({ upstreamPort: upstream.address().port, maxBodyBytes: 64 });
   const port = await ing.listen(0);
   let controller;
   try {
     const stream = new ReadableStream({
       start(c) { controller = c; },
     });
-    const responsePromise = fetch(`http://127.0.0.1:${port}/api/echo`, {
+    const responsePromise = fetchIngress(`http://127.0.0.1:${port}/api/echo`, {
       method: "POST",
       headers: { Authorization: "Bearer tok", "Content-Type": "text/plain" },
       body: stream,
@@ -297,7 +308,7 @@ test("ingress request streaming: first chunk reaches daemon before client finish
     const tooBigStream = new ReadableStream({
       start(c) { c.enqueue(new TextEncoder().encode("x".repeat(65))); c.close(); },
     });
-    const tooBig = await fetch(`http://127.0.0.1:${port}/api/echo`, {
+    const tooBig = await fetchIngress(`http://127.0.0.1:${port}/api/echo`, {
       method: "POST",
       headers: { Authorization: "Bearer tok", "Content-Type": "text/plain" },
       body: tooBigStream,
@@ -328,9 +339,9 @@ test("ingress: replace caller credential with daemon-only Basic auth upstream", 
   });
   const port = await ingress.listen(0);
   try {
-    const health = await fetch(`http://127.0.0.1:${port}/healthz`);
+    const health = await fetchIngress(`http://127.0.0.1:${port}/healthz`);
     assert.equal(health.status, 200);
-    const api = await fetch(`http://127.0.0.1:${port}/api/info`, {
+    const api = await fetchIngress(`http://127.0.0.1:${port}/api/info`, {
       headers: { authorization: "Bearer client-ingress-token" },
     });
     assert.equal(api.status, 200);
