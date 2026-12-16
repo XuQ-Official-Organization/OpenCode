@@ -1,3 +1,28 @@
+## Session 1 execution leadership and continuity protocol (2026-12-17)
+
+### Active session and leadership
+
+- **Session 1 — Permanent 24/7 Customized OpenCode App Server — is the only active project session.**
+- ChatGPT is the current technical lead and execution coordinator for Session 1, responsible for architecture decisions, repository inspection, implementation planning, code changes, test evidence, provider research, documentation reconciliation, and release-readiness tracking.
+- The user remains the project owner and final approval authority for gated actions.
+- **Sessions 2 and 3 are PAUSED** until the user explicitly reactivates them. Do not research, code, review, merge, deploy, or otherwise advance those sessions while paused.
+- Keep all work isolated to Session 1's designated branch and artifacts. Do not modify the Session 2 branch/PR or Session 3-only temporary infrastructure as part of Session 1.
+
+### Response-to-document continuity requirement
+
+To prevent decisions, requirements, progress, blockers, and next steps from being lost between conversations:
+
+1. At the end of **every substantive ChatGPT response/work cycle** about Session 1, update the canonical Session 1 execution log/checkpoint in the repository with the decision, work performed, evidence, current status, blockers/approvals, and exact next action.
+2. Keep the log concise and append-only where practical; correct factual errors transparently rather than silently rewriting history.
+3. Each entry must distinguish VERIFIED, IMPLEMENTED-BUT-UNVERIFIED, BLOCKED, and APPROVAL-REQUIRED. Never turn a plan, code presence, or unrun test into a verified completion claim.
+4. Update the implementation gap matrix whenever implementation status or evidence changes. Keep detailed technical design in its existing canonical document; do not duplicate entire plans into the log.
+5. If a response is purely conversational and makes no project decision or progress claim, do not create a meaningless documentation commit. The continuity requirement is for every substantive Session 1 response/work cycle, not empty/no-op chatter.
+6. If repository writes are temporarily unavailable, state that the checkpoint was not persisted and carry forward the exact pending entry for the next work cycle. Never claim documentation was updated unless the commit is confirmed.
+
+### Approval and safety boundaries remain unchanged
+
+ChatGPT's technical-lead role does not grant authority to merge PRs, deploy production, modify production databases/settings/secrets, perform staging writes, activate external MCP execution, enable paid AI/services, create external accounts, accept terms, or perform destructive/irreversible operations. Obtain the user's explicit approval before any such action. Continue safe read-only research, coding on the authorized Session 1 branch, documentation, and non-production tests without repeatedly asking for approval.
+
 # Project Separation Charter — Sessions 1, 2, and 3
 
 **Status:** Authoritative project-boundary document  
