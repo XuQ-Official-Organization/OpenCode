@@ -56,3 +56,9 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - A code path or mock test is not proof of a live external integration.
 - A generated deployment plan is not a deployment.
 - A free tier is not a contractual 24/7 SLA.
+
+### CI follow-up — 2026-12-17 checkpoint
+
+- GitHub Actions run `49859270144` was observed on checkpoint commit `34ffd3ac07155e0df2bb41cb0daa6aed849abcd3`.
+- At the time checked, the `test` job was **IN PROGRESS**. Syntax-check had started; zero-dependency, secret-scan, migration-validation, and coordinator unit-test steps were still pending.
+- No pass/fail conclusion is claimed. Recheck the newest branch-head workflow before relying on the result.
