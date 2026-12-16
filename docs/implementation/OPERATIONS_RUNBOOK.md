@@ -9,7 +9,7 @@ Commands marked **[GATED]** require the corresponding gate approval first
 cd packages/remote-coordinator
 node bin/staging-rehearsal.mjs          # full suite + CLI scenario checks (L3-local)
 node bin/staging-rehearsal.mjs --skip-suite   # scenario checks only
-npm test                                 # 209 unit/integration tests (canonical count: gap matrix)
+npm test                                 # 220 unit/integration tests (canonical count: gap matrix)
 ```
 
 ## 1. Ledger CLI (node-local or staging)
@@ -67,6 +67,18 @@ not the local filesystem.
   checkpoints on interval (serialized, 10 s bound) and on SIGINT/SIGTERM
   shutdown; failures are logged as codes, never blocking exit. Without
   the flag group, take is manual only (RPO = last manual take).
+
+### GitHub webhooks **[registration GATED G3]**
+
+`createGitHubWebhookProcessor` (`src/adapters/github-webhook.mjs`) +
+`createGitHubWebhookHttpHandler`: HMAC-SHA256 `X-Hub-Signature-256`
+verified in constant time before JSON parsing, 1 MiB bound, delivery-id
+replay dedup (24 h window, bounded; recorded only after the handler
+succeeds, so GitHub redelivery retries failures). The processor only
+authenticates/classifies `{event, deliveryId, payload}` — routing into
+ledger tasks is the caller's `onEvent` policy and must stay idempotent.
+Registering the hook on the real GitHub App (dashboard/API write) is a
+G3 operator action; nothing is registered today.
 
 ## 3. Ingress & tunnel **[setup GATED G3]**
 - Node side: daemon binds loopback only (`opencode serve --hostname 127.0.0.1`

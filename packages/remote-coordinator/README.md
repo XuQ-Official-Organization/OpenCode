@@ -21,7 +21,7 @@ Node ≥ 24 (`node:sqlite`, built-in fetch/crypto/http).
 
 ## Quick start (local)
 ```
-npm test                                # 209 tests (canonical count: gap matrix)
+npm test                                # 220 tests (canonical count: gap matrix)
 node bin/staging-rehearsal.mjs          # full suite + CLI scenarios -> PASS/FAIL
 node bin/remote-coordinator.mjs --help
 ```
