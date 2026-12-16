@@ -4,3 +4,6 @@ export * from "./rbac.mjs";
 export * from "./checkpoints.mjs";
 export * from "./ledger.mjs";
 export * from "./backup.mjs";
+export * from "./state-machine.mjs";
+export * from "./adapter.mjs";
+export * from "./termux-adapter.mjs";

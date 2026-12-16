@@ -17,7 +17,10 @@ Documentation · Deployment · Post-deployment verification.
 | 13 Policy/RBAC core | IN_PROGRESS (Phase 2) | IN_PROGRESS | Identities/memberships/roles |
 | 19 Audit core | IN_PROGRESS (Phase 2) | IN_PROGRESS | Hash-chain append/verify |
 | 20 Checkpoint core | IN_PROGRESS (Phase 2) | IN_PROGRESS | Ed25519 sign/verify |
-| 01–12, 14–18, 21, 23 | NOT_STARTED | NOT_STARTED | Per IMPLEMENTATION_ROADMAP.md phases |
+| 09 Execution Adapter | TESTED (Phase 3 core) | TESTED | Async v1.0.0 + mock/Termux fail-closed; conformance/fencing/recovery suites |
+| 10 Queue & Lease Manager | TESTED (Phase 3 core) | TESTED | Leases/fencing epochs/retry/cancel/recover |
+| 04 Task Decomposition (engine core) | IN_PROGRESS | TESTED (state machine) | DAG deps enforced at claim; planner Ph.5 |
+| 01–08, 11–12, 14–18, 21, 23 | NOT_STARTED | NOT_STARTED | Per IMPLEMENTATION_ROADMAP.md phases (evidence/verification workflows exist at adapter level, full engines Ph.5–8) |
 | 09/10 External profile (Ph.10) | BLOCKED | BLOCKED | Session 1 G2/G3 + U4 + approval |
 | 17 Tier-B (paid refs) | BLOCKED | BLOCKED | U5 — no authorized budget |
 

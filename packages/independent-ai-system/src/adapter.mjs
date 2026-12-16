@@ -1,0 +1,395 @@
+// ExecutionAdapter v1.0.0 — async contract over the SQLite store (Phase 3).
+// ADR-C1: initialize() = capabilities()+health()+recover(); heartbeat() = renewLease*.
+import { randomUUID } from "node:crypto";
+import { canonical, sha256 } from "./db.mjs";
+import { appendAudit } from "./audit.mjs";
+import { assertTransition } from "./state-machine.mjs";
+
+export class AdapterError extends Error {
+  constructor(code, message) { super(message || code); this.name = "AdapterError"; this.code = code; }
+}
+const err = (code, m) => new AdapterError(code, m);
+const GENESIS = "0".repeat(64);
+
+function tx(db, fn) {
+  db.exec("BEGIN IMMEDIATE");
+  try { const r = fn(); db.exec("COMMIT"); return r; }
+  catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
+}
+function appendEvent(db, taskId, kind, actorRole, detail, ts) {
+  const last = db.prepare("SELECT hash FROM ioais_task_events ORDER BY seq DESC LIMIT 1").get();
+  const prev = last ? last.hash : GENESIS;
+  const hash = sha256(canonical({ taskId, ts, kind, actorRole, detail, prev }));
+  const info = db.prepare("INSERT INTO ioais_task_events(task_id,ts,kind,actor_role,detail_json,prev_hash,hash) VALUES (?,?,?,?,?,?,?)")
+    .run(taskId, ts, kind, actorRole, JSON.stringify(detail), prev, hash);
+  return Number(info.lastInsertRowid);
+}
+
+export class ExecutionAdapter {
+  constructor(store, { profile = "mock", maxParallelTasks = 4 } = {}) {
+    this.store = store; this.db = store.db; this.profile = profile;
+    this.maxParallelTasks = maxParallelTasks; this.closed = false;
+  }
+  get contractVersion() { return "1.0.0"; }
+
+  async capabilities() {
+    return { contractVersion: "1.0.0", fencing: true, verificationLeases: true, serverSideApprovals: true,
+      evidenceStore: true, eventReplay: true, checkpointRestart: true, maxParallelTasks: this.maxParallelTasks,
+      profiles: [this.profile], memoryFTS: true };
+  }
+  async health(now = Date.now()) {
+    if (this.closed) return { status: "down", contractVersion: "1.0.0" };
+    const running = this.db.prepare("SELECT COUNT(*) n FROM ioais_tasks WHERE status='RUNNING'").get().n;
+    return { status: Number(running) >= this.maxParallelTasks ? "degraded" : "ok", contractVersion: "1.0.0",
+      capacity: { maxParallelTasks: this.maxParallelTasks }, checkedAt: now };
+  }
+  async initialize() {
+    const caps = await this.capabilities(); const health = await this.health(); const rec = await this.recover();
+    return { capabilities: caps, health, recovery: rec };
+  }
+  async close() { this.closed = true; }
+
+  // Idempotency: same key+payload replays stored result; different payload conflicts.
+  _idem(method, key, payload, produce, now) {
+    if (!key) throw err("PLAN_INVALID", "idempotency key required for mutating call");
+    const payloadHash = sha256(canonical({ method, payload }));
+    const existing = this.db.prepare("SELECT * FROM ioais_idempotency WHERE idem_key=?").get(key);
+    if (existing) {
+      if (existing.payload_hash !== payloadHash) throw err("IDEMPOTENCY_CONFLICT", `idempotency key ${key} reused with different payload`);
+      return JSON.parse(existing.result_json);
+    }
+    const result = produce();
+    this.db.prepare("INSERT INTO ioais_idempotency VALUES (?,?,?,?,?)").run(key, method, payloadHash, JSON.stringify(result), now);
+    return result;
+  }
+
+  _taskRow(id) { return this.db.prepare("SELECT * FROM ioais_tasks WHERE id=?").get(id); }
+  _requireLease(task, lease, now, verification = false) {
+    if (!lease) throw err(verification ? "LEASE_LOST_VERIFICATION" : "LEASE_LOST", "lease required");
+    if (task.lease_id !== lease.leaseId || task.fencing_epoch !== lease.fencingEpoch || (task.lease_expires_at && task.lease_expires_at <= now))
+      throw err(verification ? "LEASE_LOST_VERIFICATION" : "LEASE_LOST", "stale or expired lease");
+  }
+
+  async enqueue(spec, actor = { actorId: "scheduler", role: "scheduler" }, now = Date.now()) {
+    const idem = spec.idempotencyKey;
+    return tx(this.db, () => this._idem("enqueue", idem, spec, () => {
+      if (!spec.title || !spec.role || !spec.capability || !Array.isArray(spec.acceptanceCriteria))
+        throw err("PLAN_INVALID", "title/role/capability/acceptanceCriteria[] required");
+      const task = this._taskRowByKey(idem);
+      if (task) return { task, created: false };
+      const id = spec.id || `task-${randomUUID()}`;
+      this.db.prepare(`INSERT INTO ioais_tasks(id,idempotency_key,project_id,title,role,capability,status,workspace,repo,branch,files_owned_json,deps_json,criteria_json,data_class,verification_class,requires_approval,max_attempts,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,'PROPOSED',?,?,?,?,?,?,?,?,?,?,?,?)`)
+        .run(id, idem, spec.projectId ?? null, spec.title, spec.role, spec.capability, spec.workspace ?? null, spec.repo ?? null, spec.branch ?? null,
+          JSON.stringify(spec.filesOwned ?? []), JSON.stringify(spec.dependsOn ?? []), JSON.stringify(spec.acceptanceCriteria),
+          spec.dataClass ?? "INTERNAL", spec.verificationClass ?? "standard", spec.requiresApproval ? 1 : 0, spec.maxAttempts ?? 3, now, now);
+      this.db.prepare("UPDATE ioais_tasks SET status='QUEUED', updated_at=? WHERE id=?").run(now, id);
+      appendEvent(this.db, id, "enqueued", actor.role, { title: spec.title }, now);
+      appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: "task.enqueue", targetRef: id, detail: { title: spec.title }, ts: now });
+      return { task: this._taskRow(id), created: true };
+    }, now));
+  }
+  _taskRowByKey(key) { return this.db.prepare("SELECT * FROM ioais_tasks WHERE idempotency_key=?").get(key); }
+  async getTask(id) { return this._taskRow(id) ?? null; }
+  async listTasks({ status, cursor = 0, limit = 50 } = {}) {
+    const lim = Math.min(limit, 200);
+    const rows = status
+      ? this.db.prepare("SELECT * FROM ioais_tasks WHERE status=? AND rowid>? ORDER BY rowid LIMIT ?").all(status, cursor, lim + 1)
+      : this.db.prepare("SELECT * FROM ioais_tasks WHERE rowid>? ORDER BY rowid LIMIT ?").all(cursor, lim + 1);
+    const items = rows.slice(0, lim);
+    return { items, nextCursor: rows.length > lim ? items[items.length - 1].rowid : undefined };
+  }
+
+  async claim(taskId, workerId, leaseMs = 120000, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("claim", idem, { taskId, workerId }, () => {
+      const t = this._taskRow(taskId); if (!t) throw err("PLAN_INVALID", "task not found");
+      assertTransition(t.status, "ASSIGNED");
+      for (const depId of JSON.parse(t.deps_json || "[]")) {
+        const dep = this._taskRow(depId);
+        if (!dep || dep.status !== "COMPLETED") throw err("PLAN_INVALID", `dependency ${depId} not completed`);
+      }
+      if (t.data_class === "SECRET") throw err("SECRET_REJECTED", "SECRET tasks are never dispatched");
+      const epoch = t.fencing_epoch + 1, leaseId = randomUUID(), expires = now + leaseMs;
+      const attemptId = `att-${randomUUID()}`, attemptNo = t.attempts + 1;
+      this.db.prepare("UPDATE ioais_tasks SET status='ASSIGNED', fencing_epoch=?, lease_id=?, lease_owner=?, lease_expires_at=?, attempts=?, current_attempt_id=?, updated_at=? WHERE id=?")
+        .run(epoch, leaseId, workerId, expires, attemptNo, attemptId, now, taskId);
+      this.db.prepare("INSERT INTO ioais_task_attempts(id,task_id,attempt_no,worker_id,lease_id,fencing_epoch,started_at) VALUES (?,?,?,?,?,?,?)")
+        .run(attemptId, taskId, attemptNo, workerId, leaseId, epoch, now);
+      appendEvent(this.db, taskId, "claimed", "scheduler", { workerId, attemptId, epoch }, now);
+      appendAudit(this.db, { actor: "scheduler", role: "scheduler", action: "task.claim", targetRef: taskId, detail: { workerId, epoch }, ts: now });
+      return { taskId, leaseId, fencingEpoch: epoch, workerId, expiresAt: expires, attemptId };
+    }, now));
+  }
+
+  async renewLease(lease, leaseMs = 120000, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("renewLease", idem, { lease }, () => {
+      const t = this._taskRow(lease.taskId); if (!t) throw err("LEASE_LOST", "task not found");
+      this._requireLease(t, lease, now);
+      const expires = now + leaseMs;
+      this.db.prepare("UPDATE ioais_tasks SET lease_expires_at=?, updated_at=? WHERE id=?").run(expires, now, lease.taskId);
+      return { ...lease, expiresAt: expires };
+    }, now));
+  }
+  async heartbeat(lease, leaseMs, idem, now) { return this.renewLease(lease, leaseMs, idem, now); }
+
+  async dispatch(lease, ctx = {}, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("dispatch", idem, { lease, ctx }, () => {
+      const t = this._taskRow(lease.taskId); if (!t) throw err("LEASE_LOST", "task not found");
+      this._requireLease(t, lease, now); assertTransition(t.status, "RUNNING");
+      const session = this._externalDispatch(t, ctx); // may throw PROVIDER_UNAVAILABLE (fail-closed)
+      const sessionId = `ses-${randomUUID()}`;
+      this.db.prepare("INSERT INTO ioais_sessions VALUES (?,?,?,?,?,?,?,'active')")
+        .run(sessionId, t.id, t.current_attempt_id, ctx.providerId ?? null, session.externalSessionRef ?? null, now, null);
+      this.db.prepare("UPDATE ioais_tasks SET status='RUNNING', provider_id=?, model_id=?, independence_domain_id=?, updated_at=? WHERE id=?")
+        .run(ctx.providerId ?? null, ctx.modelId ?? null, ctx.independenceDomainId ?? null, now, t.id);
+      appendEvent(this.db, t.id, "running", "worker", { sessionId, providerId: ctx.providerId ?? null }, now);
+      return { sessionId, taskId: t.id, attemptId: t.current_attempt_id, providerId: ctx.providerId ?? null, createdAt: now };
+    }, now));
+  }
+  _externalDispatch() { return { externalSessionRef: null }; } // mock profile
+  async interrupt(handle, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("interrupt", idem, { handle }, () => {
+      this.db.prepare("UPDATE ioais_sessions SET state='interrupted', ended_at=? WHERE id=?").run(now, handle.sessionId);
+      return { ok: true };
+    }, now));
+  }
+
+  async submitEvidence(ev, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("submitEvidence", idem, { ev }, () => {
+      const attempt = this.db.prepare("SELECT * FROM ioais_task_attempts WHERE id=?").get(ev.attemptId);
+      if (!attempt) throw err("EVIDENCE_REQUIRED", "unknown attempt");
+      if (attempt.lease_id !== ev.leaseId || attempt.fencing_epoch !== ev.fencingEpoch || attempt.worker_id !== ev.workerId)
+        throw err("LEASE_LOST", "evidence lease does not match producing attempt");
+      const t = this._taskRow(ev.taskId);
+      if (!t || t.current_attempt_id !== ev.attemptId) throw err("STALE_EVIDENCE", "evidence from stale attempt");
+      const id = `ev-${randomUUID()}`;
+      this.db.prepare(`INSERT INTO ioais_evidence(id,task_id,attempt_id,worker_id,lease_id,fencing_epoch,producer_role,provider_id,model_id,independence_domain_id,kind,uri,content_hash,provenance_json,statement,created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+        .run(id, ev.taskId, ev.attemptId, ev.workerId, ev.leaseId, ev.fencingEpoch, ev.producerRole, ev.providerId ?? null, ev.modelId ?? null,
+          ev.independenceDomainId ?? null, ev.kind, ev.uri, ev.contentHash || sha256(ev.uri + (ev.statement ?? "")), JSON.stringify(ev.provenanceJson ?? {}), ev.statement ?? null, now);
+      appendEvent(this.db, ev.taskId, "evidence_submitted", ev.producerRole, { evidenceId: id, attemptId: ev.attemptId }, now);
+      return this.db.prepare("SELECT * FROM ioais_evidence WHERE id=?").get(id);
+    }, now));
+  }
+  async getEvidence(id) { return this.db.prepare("SELECT * FROM ioais_evidence WHERE id=?").get(id) ?? null; }
+  async listEvidence(taskId, attemptId) {
+    return attemptId
+      ? this.db.prepare("SELECT * FROM ioais_evidence WHERE task_id=? AND attempt_id=? ORDER BY created_at").all(taskId, attemptId)
+      : this.db.prepare("SELECT * FROM ioais_evidence WHERE task_id=? ORDER BY created_at").all(taskId);
+  }
+
+  async submitResult(lease, result, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("submitResult", idem, { lease, result }, () => {
+      const t = this._taskRow(lease.taskId); if (!t) throw err("LEASE_LOST", "task not found");
+      this._requireLease(t, lease, now); assertTransition(t.status, "AWAITING_VERIFICATION");
+      const evCount = this.db.prepare("SELECT COUNT(*) n FROM ioais_evidence WHERE task_id=? AND attempt_id=?").get(t.id, t.current_attempt_id).n;
+      if (Number(evCount) < 1) throw err("EVIDENCE_REQUIRED", "at least one evidence bound to current attempt required");
+      this.db.prepare("UPDATE ioais_tasks SET status='AWAITING_VERIFICATION', epoch_at_submission=?, result_ref=?, lease_id=NULL, lease_owner=NULL, lease_expires_at=NULL, updated_at=? WHERE id=?")
+        .run(t.fencing_epoch, result.summaryRef ?? null, now, t.id);
+      appendEvent(this.db, t.id, "submitted", "worker", { attemptId: t.current_attempt_id }, now);
+      const verificationId = `ver-${randomUUID()}`;
+      this.db.prepare("INSERT INTO ioais_verifications(id,task_id,attempt_id,status,required_independence,created_at) VALUES (?,?,?,'pending',?,?)")
+        .run(verificationId, t.id, t.current_attempt_id, t.verification_class === "critical" ? "INDEPENDENT" : t.verification_class === "standard" ? "PARTIALLY_INDEPENDENT_OR_BETTER" : "ANY_KNOWN_OR_UNKNOWN_FLAGGED", now);
+      appendEvent(this.db, t.id, "verification_requested", "scheduler", { verificationId }, now);
+      appendAudit(this.db, { actor: "scheduler", role: "scheduler", action: "task.submitted", targetRef: t.id, detail: { verificationId }, ts: now });
+      return { task: this._taskRow(t.id), verificationId };
+    }, now));
+  }
+
+  async recordCheckpoint(lease, cp, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("recordCheckpoint", idem, { lease, cp }, () => {
+      const t = this._taskRow(lease.taskId); if (!t) throw err("LEASE_LOST", "task not found");
+      this._requireLease(t, lease, now);
+      const id = `cp-${randomUUID()}`;
+      const head = this.db.prepare("SELECT hash FROM ioais_task_events ORDER BY seq DESC LIMIT 1").get()?.hash ?? GENESIS;
+      const stateHash = sha256(canonical(cp));
+      this.db.prepare("INSERT INTO ioais_checkpoints(id,scope,task_id,seq_head,state_hash,event_count,created_at) VALUES (?,'task',?,?,?,0,?)")
+        .run(id, t.id, head, stateHash, now);
+      appendEvent(this.db, t.id, "checkpoint", "worker", { checkpointId: id, stepIndex: cp.stepIndex ?? null }, now);
+      return this.db.prepare("SELECT * FROM ioais_checkpoints WHERE id=?").get(id);
+    }, now));
+  }
+
+  async recordAttemptOutcome(lease, outcome, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("recordAttemptOutcome", idem, { lease, outcome }, () => {
+      const t = this._taskRow(lease.taskId); if (!t) throw err("LEASE_LOST", "task not found");
+      this._requireLease(t, lease, now);
+      this.db.prepare("UPDATE ioais_task_attempts SET ended_at=?, outcome=?, error=? WHERE id=?").run(now, outcome.status ?? null, outcome.error ?? null, t.current_attempt_id);
+      return this.db.prepare("SELECT * FROM ioais_task_attempts WHERE id=?").get(t.current_attempt_id);
+    }, now));
+  }
+
+  async failTask(lease, error, retryable, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("failTask", idem, { lease, error, retryable }, () => {
+      const t = this._taskRow(lease.taskId); if (!t) throw err("LEASE_LOST", "task not found");
+      this._requireLease(t, lease, now);
+      const exhausted = t.attempts >= t.max_attempts;
+      const dest = (retryable && !exhausted) ? "RETRYING" : "FAILED";
+      assertTransition(t.status, dest);
+      this.db.prepare("UPDATE ioais_tasks SET status=?, error=?, lease_id=NULL, lease_owner=NULL, lease_expires_at=NULL, updated_at=? WHERE id=?").run(dest, error, now, t.id);
+      this.db.prepare("UPDATE ioais_task_attempts SET ended_at=?, outcome=?, error=? WHERE id=?").run(now, dest, error, t.current_attempt_id);
+      appendEvent(this.db, t.id, dest === "FAILED" ? "failed" : "retry_scheduled", "worker", { error }, now);
+      appendAudit(this.db, { actor: "worker", role: "worker", action: `task.${dest.toLowerCase()}`, targetRef: t.id, detail: { error }, ts: now });
+      return this._taskRow(t.id);
+    }, now));
+  }
+
+  async requestVerification(taskId, actor = { actorId: "scheduler", role: "scheduler" }, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("requestVerification", idem, { taskId }, () => {
+      const t = this._taskRow(taskId); if (!t) throw err("PLAN_INVALID", "task not found");
+      const existing = this.db.prepare("SELECT * FROM ioais_verifications WHERE task_id=? AND status IN ('pending','claimed','verdict_submitted')").get(taskId);
+      if (existing) return existing;
+      const id = `ver-${randomUUID()}`;
+      this.db.prepare("INSERT INTO ioais_verifications(id,task_id,attempt_id,status,required_independence,created_at) VALUES (?,?,?,'pending','INDEPENDENT',?)")
+        .run(id, taskId, t.current_attempt_id, now);
+      return this.db.prepare("SELECT * FROM ioais_verifications WHERE id=?").get(id);
+    }, now));
+  }
+
+  async claimVerification(verificationId, verifierId, leaseMs = 300000, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("claimVerification", idem, { verificationId, verifierId }, () => {
+      const v = this.db.prepare("SELECT * FROM ioais_verifications WHERE id=?").get(verificationId);
+      if (!v || v.status !== "pending") throw err("INVALID_TRANSITION", "verification not claimable");
+      const epoch = v.verification_epoch + 1, leaseId = randomUUID(), expires = now + leaseMs;
+      this.db.prepare("UPDATE ioais_verifications SET status='claimed', verification_epoch=?, verifier_id=?, lease_id=?, lease_expires_at=? WHERE id=?")
+        .run(epoch, verifierId, leaseId, expires, verificationId);
+      appendEvent(this.db, v.task_id, "verification_claimed", "verifier", { verificationId, verifierId, epoch }, now);
+      return { taskId: v.task_id, verificationId, leaseId, fencingEpoch: epoch, workerId: verifierId, verifierId, expiresAt: expires };
+    }, now));
+  }
+
+  async renewVerificationLease(lease, leaseMs = 300000, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("renewVerificationLease", idem, { lease }, () => {
+      const v = this.db.prepare("SELECT * FROM ioais_verifications WHERE id=?").get(lease.verificationId);
+      if (!v || v.lease_id !== lease.leaseId || v.verification_epoch !== lease.fencingEpoch || (v.lease_expires_at && v.lease_expires_at <= now))
+        throw err("LEASE_LOST_VERIFICATION", "stale verification lease");
+      const expires = now + leaseMs;
+      this.db.prepare("UPDATE ioais_verifications SET lease_expires_at=? WHERE id=?").run(expires, lease.verificationId);
+      return { ...lease, expiresAt: expires };
+    }, now));
+  }
+
+  async submitVerdict(lease, verdict, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("submitVerdict", idem, { lease, verdict }, () => {
+      const v = this.db.prepare("SELECT * FROM ioais_verifications WHERE id=?").get(lease.verificationId);
+      if (!v || v.status !== "claimed") throw err("LEASE_LOST_VERIFICATION", "verification not claimed");
+      if (v.lease_id !== lease.leaseId || v.verification_epoch !== lease.fencingEpoch || (v.lease_expires_at && v.lease_expires_at <= now))
+        throw err("LEASE_LOST_VERIFICATION", "stale verification lease");
+      const task = this._taskRow(v.task_id);
+      const producerDomain = task?.independence_domain_id ?? null;
+      const verifierDomain = verdict.verifierDomainId ?? null;
+      let level = "UNKNOWN";
+      if (producerDomain && verifierDomain) level = producerDomain === verifierDomain ? "NON_INDEPENDENT" : "INDEPENDENT";
+      else if (verifierDomain && verdict.sameModelAsProducer) level = "PARTIALLY_INDEPENDENT";
+      const snapshot = { verifierDomainId: verifierDomain, producerDomainId: producerDomain, level, at: now };
+      this.db.prepare(`UPDATE ioais_verifications SET status='verdict_submitted', epoch_at_verdict=?, verifier_role=?, verifier_domain_id=?, decision=?, independence_level=?, domain_snapshot_json=?, criteria_results_json=?, rationale_ref=?, decided_at=? WHERE id=?`)
+        .run(v.verification_epoch, verdict.verifierRole ?? "verifier", verifierDomain, verdict.decision, level, JSON.stringify(snapshot), JSON.stringify(verdict.criteriaResults ?? []), verdict.rationaleRef ?? null, now, v.id);
+      appendEvent(this.db, v.task_id, "verdict_submitted", "verifier", { verificationId: v.id, decision: verdict.decision, level }, now);
+      appendAudit(this.db, { actor: lease.verifierId ?? lease.workerId ?? "verifier", role: "verifier", action: "verification.verdict", targetRef: v.task_id, detail: { decision: verdict.decision, level }, ts: now });
+      return this.db.prepare("SELECT * FROM ioais_verifications WHERE id=?").get(v.id);
+    }, now));
+  }
+
+  async getVerification(id) { return this.db.prepare("SELECT * FROM ioais_verifications WHERE id=?").get(id) ?? null; }
+  async listVerifications(taskId) { return this.db.prepare("SELECT * FROM ioais_verifications WHERE task_id=? ORDER BY created_at").all(taskId); }
+
+  async authorizeCompletion(taskId, verificationId, actor = { actorId: "scheduler", role: "scheduler" }, idem, now = Date.now()) {
+    if (actor.role !== "scheduler" && actor.role !== "owner")
+      throw err("APPROVAL_REQUIRED", "only the control plane (scheduler/owner) may authorize completion");
+    return tx(this.db, () => this._idem("authorizeCompletion", idem, { taskId, verificationId, actor }, () => {
+      const t = this._taskRow(taskId); if (!t) throw err("PLAN_INVALID", "task not found");
+      if (t.status !== "AWAITING_VERIFICATION") throw err("INVALID_TRANSITION", `task is ${t.status}, not AWAITING_VERIFICATION`);
+      if (t.epoch_at_submission !== null && t.epoch_at_submission !== t.fencing_epoch) throw err("LEASE_LOST", "task epoch changed since submission");
+      const v = this.db.prepare("SELECT * FROM ioais_verifications WHERE id=? AND task_id=?").get(verificationId, taskId);
+      if (!v || v.status !== "verdict_submitted" || v.decision !== "pass") throw err("VERIFICATION_REQUIRED", "no passing verdict");
+      if (v.epoch_at_verdict !== v.verification_epoch) throw err("LEASE_LOST_VERIFICATION", "verdict epoch stale");
+      const level = v.independence_level;
+      if (t.verification_class === "critical" && level !== "INDEPENDENT") throw err("INDEPENDENCE_UNKNOWN", `critical task requires INDEPENDENT, got ${level}`);
+      if (t.verification_class === "standard" && !(level === "INDEPENDENT" || level === "PARTIALLY_INDEPENDENT")) throw err("INDEPENDENCE_UNKNOWN", `standard task requires >=PARTIALLY_INDEPENDENT, got ${level}`);
+      const criteria = JSON.parse(t.criteria_json || "[]");
+      const results = JSON.parse(v.criteria_results_json || "[]");
+      for (const c of criteria.filter((c) => c.required !== false)) {
+        const r = results.find((x) => x.criterionId === c.id);
+        if (!r || r.result !== "pass") throw err("CRITERIA_UNMET", `criterion ${c.id} not passed`);
+      }
+      const ev = this.db.prepare("SELECT COUNT(*) n FROM ioais_evidence WHERE task_id=? AND attempt_id=? AND quarantined=0").get(taskId, t.current_attempt_id).n;
+      if (Number(ev) < 1) throw err("EVIDENCE_REQUIRED", "no accepted evidence for current attempt");
+      this.db.prepare("UPDATE ioais_tasks SET status='COMPLETED', updated_at=? WHERE id=? AND status='AWAITING_VERIFICATION'").run(now, taskId);
+      appendEvent(this.db, taskId, "completed", "scheduler", { verificationId, level }, now);
+      appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: "task.completed", targetRef: taskId, detail: { verificationId, level }, ts: now });
+      return this._taskRow(taskId);
+    }, now));
+  }
+
+  async block(taskId, reason, actor = { actorId: "operator", role: "operator" }, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("block", idem, { taskId, reason }, () => {
+      const t = this._taskRow(taskId); if (!t) throw err("PLAN_INVALID", "task not found");
+      assertTransition(t.status, "BLOCKED");
+      this.db.prepare("UPDATE ioais_tasks SET status='BLOCKED', blocked_reason=?, updated_at=? WHERE id=?").run(reason, now, taskId);
+      appendEvent(this.db, taskId, "blocked", actor.role, { reason }, now);
+      return this._taskRow(taskId);
+    }, now));
+  }
+  async unblock(taskId, actor = { actorId: "operator", role: "operator" }, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("unblock", idem, { taskId }, () => {
+      const t = this._taskRow(taskId); if (!t) throw err("PLAN_INVALID", "task not found");
+      const dest = t.status === "ESCALATED" ? "QUEUED" : "QUEUED";
+      assertTransition(t.status, dest);
+      this.db.prepare("UPDATE ioais_tasks SET status='QUEUED', blocked_reason=NULL, fencing_epoch=fencing_epoch+1, lease_id=NULL, lease_owner=NULL, lease_expires_at=NULL, updated_at=? WHERE id=?").run(now, taskId);
+      appendEvent(this.db, taskId, "unblocked", actor.role, {}, now);
+      return this._taskRow(taskId);
+    }, now));
+  }
+  async cancel(taskId, actor = { actorId: "owner", role: "owner" }, reason = "", lease = null, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("cancel", idem, { taskId, reason, lease }, () => {
+      const t = this._taskRow(taskId); if (!t) throw err("PLAN_INVALID", "task not found");
+      if (lease) this._requireLease(t, lease, now);
+      assertTransition(t.status, "CANCELLED");
+      this.db.prepare("UPDATE ioais_tasks SET status='CANCELLED', fencing_epoch=fencing_epoch+1, lease_id=NULL, lease_owner=NULL, lease_expires_at=NULL, error=?, updated_at=? WHERE id=?").run(reason, now, taskId);
+      this.db.prepare("UPDATE ioais_verifications SET status='cancelled' WHERE task_id=? AND status IN ('pending','claimed','verdict_submitted')").run(taskId);
+      appendEvent(this.db, taskId, "cancelled", actor.role, { reason }, now);
+      appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: "task.cancelled", targetRef: taskId, detail: { reason }, ts: now });
+      return this._taskRow(taskId);
+    }, now));
+  }
+
+  async recover(now = Date.now()) {
+    let recovered = 0, failed = 0;
+    tx(this.db, () => {
+      const expired = this.db.prepare("SELECT * FROM ioais_tasks WHERE lease_expires_at IS NOT NULL AND lease_expires_at<=? AND status IN ('ASSIGNED','RUNNING')").all(now);
+      for (const t of expired) {
+        const dest = t.attempts >= t.max_attempts ? "FAILED" : "RETRYING";
+        this.db.prepare("UPDATE ioais_tasks SET status=?, fencing_epoch=fencing_epoch+1, lease_id=NULL, lease_owner=NULL, lease_expires_at=NULL, updated_at=? WHERE id=?").run(dest, now, t.id);
+        appendEvent(this.db, t.id, dest === "FAILED" ? "failed" : "retry_scheduled", "scheduler", { reason: "lease_expired_recovery" }, now);
+        if (dest === "FAILED") failed++; else recovered++;
+      }
+      const vExpired = this.db.prepare("SELECT * FROM ioais_verifications WHERE status='claimed' AND lease_expires_at<=?").all(now);
+      for (const v of vExpired) {
+        this.db.prepare("UPDATE ioais_verifications SET status='pending', verification_epoch=verification_epoch+1, lease_id=NULL, lease_expires_at=NULL, verifier_id=NULL WHERE id=?").run(v.id);
+        recovered++;
+      }
+      if (expired.length || vExpired.length) appendAudit(this.db, { actor: "scheduler", role: "scheduler", action: "recovery.sweep", detail: { recovered, failed }, ts: now });
+    });
+    return { recovered, failed, resyncRequired: false };
+  }
+
+  async getEvents(taskId, fromSeq = 0, limit = 200) {
+    const lim = Math.min(limit, 1000);
+    return taskId
+      ? this.db.prepare("SELECT * FROM ioais_task_events WHERE task_id=? AND seq>? ORDER BY seq LIMIT ?").all(taskId, fromSeq, lim)
+      : this.db.prepare("SELECT * FROM ioais_task_events WHERE seq>? ORDER BY seq LIMIT ?").all(fromSeq, lim);
+  }
+  async *subscribe({ taskId = null, fromSeq = 0 } = {}) {
+    const events = await this.getEvents(taskId, fromSeq, 1000);
+    for (const e of events) yield e;
+  }
+  async probeProviders() {
+    return this.db.prepare("SELECT provider_id,status,latency_ms,checked_at FROM ioais_provider_probes ORDER BY checked_at DESC").all();
+  }
+  async quotaSnapshot(providerId, modelId) {
+    const row = modelId
+      ? this.db.prepare("SELECT * FROM ioais_quota_snapshots WHERE provider_id=? AND model_id=? ORDER BY captured_at DESC LIMIT 1").get(providerId, modelId)
+      : this.db.prepare("SELECT * FROM ioais_quota_snapshots WHERE provider_id=? ORDER BY captured_at DESC LIMIT 1").get(providerId);
+    return row ?? null;
+  }
+}
