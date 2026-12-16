@@ -2,6 +2,11 @@
 // restarts, recovery, and provider replacement. L2/L3-local: injected doubles,
 // no external services, no account creation, no credentials. No claim of 24/7
 // availability is made from simulated results.
+//
+// All provider records pass canonical registry validation.
+// The ledger is MANDATORY — failover requires successful fencing epoch CAS.
+// Health and quota are separate: use setQuotaSample() to assign quota state
+// before testing failover/placement eligibility.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -24,7 +29,7 @@ function makeLedger({ epoch = 0 } = {}) {
 
 function makeRecord(id, over = {}) {
   return {
-    id, service: `svc-${id}`, workloadClasses: ["worker", "server"],
+    id, type: "compute", service: `svc-${id}`, workloadClasses: ["worker", "server"],
     qualification: "CONDITIONALLY QUALIFIED", freeClass: "B",
     account: `acc-${id}`, region: `reg-${id}`, hostId: `host-${id}`,
     networkPath: `net-${id}`, storageSystem: `store-${id}`, controlPlane: `cp-${id}`,
@@ -33,8 +38,16 @@ function makeRecord(id, over = {}) {
   };
 }
 
-function makeProvider({ id, role, healthy = true, quota = "NORMAL", circuit = "CLOSED", recordOver = {} } = {}) {
+function makeProvider({ id, role, healthy = true, quota = "NORMAL", circuit = "CLOSED", recordOver = {}, nodeOver = {} } = {}) {
   const record = makeRecord(id, recordOver);
+  const node = {
+    id, providerId: id, arch: "x64", binaryKind: "linux",
+    cpuFlags: ["sse4_2", "popcnt", "avx", "avx2"],
+    diskGb: 100, persistentDisk: true, daemonAllowed: true, sleepPolicy: "none",
+    freeClass: "B", quotaState: quota === "NORMAL" ? "NORMAL" : quota,
+    account: `acc-${id}`, region: `reg-${id}`, hostId: `host-${id}`,
+    ...nodeOver,
+  };
   return {
     record,
     adapter: {
@@ -42,6 +55,7 @@ function makeProvider({ id, role, healthy = true, quota = "NORMAL", circuit = "C
       health: async () => ({ healthy, circuitState: circuit, quota: { used: 10, limit: 100 } }),
       quota: async () => ({ used: 10, limit: 100 }),
     },
+    node,
     role,
   };
 }
@@ -67,12 +81,15 @@ test("integration: primary outage triggers failover to standby with fencing", as
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby", healthy: true }) });
 
   fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
   fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100); // standby must be assignable for promotion
 
   // Primary goes down.
-  const r = fed.providerEvent("p1", "unavailable");
+  const r = await fed.providerEvent("p1", "unavailable");
   assert.equal(r.promoted, true);
   assert.equal(r.newPrimary, "p2");
+  assert.equal(r.oldPrimary, "p1");
   assert.equal(r.epoch, 11); // fencing epoch incremented
   assert.equal(fed.getWriter(), "p2");
   assert.equal(fed.getProviderState("p2").role, "primary");
@@ -87,9 +104,11 @@ test("integration: quota exhaustion on primary triggers failover", async (t) => 
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby", healthy: true, quota: "NORMAL" }) });
 
   fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
   fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100); // standby must be eligible for failover
 
-  const r = fed.providerEvent("p1", "quota-exhausted");
+  const r = await fed.providerEvent("p1", "quota-exhausted");
   assert.equal(r.promoted, true);
   assert.equal(fed.getWriter(), "p2");
   assert.equal(fed.getProviderState("p1").quota, "EXHAUSTED");
@@ -101,16 +120,42 @@ test("integration: failover fail-closed when standby is also exhausted", async (
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby", quota: "EXHAUSTED" }) });
 
-  const r = fed.providerEvent("p1", "unavailable");
+  fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
+  fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 100, 100); // standby at EXHAUSTED
+
+  const r = await fed.providerEvent("p1", "unavailable");
   assert.equal(r.promoted, false);
   assert.equal(r.reason, "no-eligible-standby");
   assert.equal(fed.getWriter(), "p1"); // writer unchanged when failover fails
 });
 
+test("integration: failover fail-closed when fencing CAS fails", async (t) => {
+  const ledger = {
+    getEpoch: () => ({ epoch: 7, writer_worker_id: null, lease_expires_at: null }),
+    incrementEpoch: () => ({ ok: false, changes: 0, epoch: 7 }),
+  };
+  const fed = createFederation({ ledger });
+  fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary" }) });
+  fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby", healthy: true }) });
+
+  fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
+  fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100); // standby eligible → reaches fencing step
+
+  const r = await fed.providerEvent("p1", "unavailable");
+  assert.equal(r.promoted, false);
+  assert.equal(r.reason, "fencing-epoch-cas-failed");
+  assert.equal(fed.getWriter(), "p1"); // writer unchanged when fencing fails
+});
+
 test("integration: provider restart triggers re-qualification (quota/health reset)", (t) => {
-  const fed = createFederation();
+  const fed = createFederation({ ledger: makeLedger() });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "worker", healthy: true, quota: "NORMAL" }) });
   fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
   let s = fed.getProviderState("p1");
   assert.equal(s.health, true);
   assert.equal(s.quota, "NORMAL");
@@ -121,10 +166,17 @@ test("integration: provider restart triggers re-qualification (quota/health rese
   assert.equal(s.health, false);
   assert.equal(s.quota, "UNAVAILABLE");
   assert.equal(s.lastEvent.event, "restarted");
+
+  // After restart, provider must be re-probed and re-sampled before it can serve work.
+  fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
+  s = fed.getProviderState("p1");
+  assert.equal(s.health, true);
+  assert.equal(s.quota, "NORMAL");
 });
 
 test("integration: provider replacement transfers roles and workloads", (t) => {
-  const fed = createFederation();
+  const fed = createFederation({ ledger: makeLedger() });
   fed.registerProvider({ ...makeProvider({ id: "old", role: "standby" }) });
   fed.registerProvider({ ...makeProvider({ id: "new", role: "worker" }) });
 
@@ -149,9 +201,10 @@ test("integration: workload placement goes to writer primary only", async (t) =>
   assert.equal(r.degraded, true);
   assert.equal(r.selected.length, 0);
 
-  // Register p1 as primary → it becomes the writer → server workload goes to p1.
+  // Register p3 as primary → it becomes the writer → server workload goes to p3.
   fed.registerProvider({ ...makeProvider({ id: "p3", role: "primary" }) });
-  fed.providerEvent("p3", "healthy"); // writer must be healthy to accept work
+  fed.providerEvent("p3", "healthy");
+  fed.setQuotaSample("p3", 10, 100); // writer must be assignable
   r = fed.placeWorkload({ kind: "server", taskId: "s2" });
   assert.equal(r.degraded, false);
   assert.deepEqual(r.selected, ["p3"]);
@@ -159,7 +212,8 @@ test("integration: workload placement goes to writer primary only", async (t) =>
   assert.equal(r.fencingEpoch, 3);
 
   // Failover: p3 goes down, p2 (standby) becomes writer → server workload goes to p2.
-  fed.providerEvent("p2", "healthy"); // standby must be healthy for promotion
+  fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100); // standby must be healthy for promotion
   fed.providerEvent("p3", "unavailable");
   r = fed.placeWorkload({ kind: "server", taskId: "s3" });
   assert.equal(r.degraded, false);
@@ -174,7 +228,10 @@ test("integration: unhealthy writer cannot accept server workloads", async (t) =
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby" }) });
 
+  fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
   fed.providerEvent("p1", "unavailable"); // p2 becomes writer
+  fed.setQuotaSample("p2", 10, 100);
   fed.providerEvent("p2", "unavailable"); // writer now unhealthy
 
   const r = fed.placeWorkload({ kind: "server", taskId: "s3" });
@@ -187,7 +244,9 @@ test("integration: worker workloads distributed across eligible providers", (t) 
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "worker", healthy: true }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "worker", healthy: true }) });
   fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
   fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100);
 
   const r = fed.placeWorkload({ kind: "worker", taskId: "w1" }, ["p1", "p2"]);
   assert.equal(r.degraded, false);
@@ -196,7 +255,7 @@ test("integration: worker workloads distributed across eligible providers", (t) 
 });
 
 test("integration: provider independence checked before backup/recovery pairing", (t) => {
-  const fed = createFederation();
+  const fed = createFederation({ ledger: makeLedger() });
   // Same account/region/host => not independent.
   fed.registerProvider({ ...makeProvider({ id: "p1", recordOver: { account: "acc", region: "reg", hostId: "host", networkPath: "net-a", storageSystem: "store-a", controlPlane: "cp-a", upstreamDependencies: [] } }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", recordOver: { account: "acc", region: "reg", hostId: "host", networkPath: "net-b", storageSystem: "store-b", controlPlane: "cp-b", upstreamDependencies: [] } }) });
@@ -214,7 +273,9 @@ test("integration: snapshot reflects failover transitions", async (t) => {
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby" }) });
   fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
   fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100);
   fed.providerEvent("p1", "unavailable");
 
   const snap = fed.snapshot();
@@ -231,6 +292,7 @@ test("integration: PROVIDER_EVENTS and FEDERATION_ROLES exported", () => {
   assert.ok(PROVIDER_EVENTS.has("healthy"));
   assert.ok(PROVIDER_EVENTS.has("unavailable"));
   assert.ok(PROVIDER_EVENTS.has("quota-exhausted"));
+  assert.ok(PROVIDER_EVENTS.has("quota-sample"));
   assert.ok(PROVIDER_EVENTS.has("restarted"));
   assert.ok(PROVIDER_EVENTS.has("replaced"));
   assert.ok(FEDERATION_ROLES.has("primary"));
