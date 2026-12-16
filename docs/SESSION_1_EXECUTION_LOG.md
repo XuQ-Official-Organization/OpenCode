@@ -139,3 +139,11 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Latest full CI green code head: `63b7f6c614b6dd6be367f4994b937b72beb519ef`; push run `49869806593` and PR run `49869824381` both completed SUCCESS. Complete coordinator suite: **403 tests, 403 passed, 0 failed**. Syntax, strict zero-dependency, secret scan, and D1 migration validation also passed.
 - Updated `IMPLEMENTATION_GAP_MATRIX.md`, `CLOUDFLARE_READINESS.md`, and `GITHUB_CLOUDFLARE_COMPLETION_REPORT.md` to reconcile current architecture/evidence and mark the Worker DB binding optional. Documentation commits now follow the green code head; their own CI status must be checked before treating the exact latest documentation head as green.
 - No live GitHub App key, installation-token exchange, webhook registration, Cloudflare resource creation, real D1 query/migration, Worker binding/secret change, tunnel, DNS, or deployment occurred. GitHub and Cloudflare live integrations remain gated/unverified.
+
+
+### CI supply-chain hardening — 2026-12-17
+
+- Pinned GitHub Actions `actions/checkout` to verified tag-v4 commit `11d5960a326750d5838078e36cf38b85af677262` and `actions/setup-node` to verified tag-v4 commit `49933ea5288caeca8642d1e84afbd3f7d6820020`; API refs were checked against the official action repositories before use. Checkout now uses `persist-credentials: false`; job timeout is bounded and obsolete same-ref runs are cancelled.
+- Full CI on workflow/code commit `4322a902a2dc2e7afcec08b8233708ed8662edd2`: push run `49870419251` and PR run `49870434983` both SUCCESS; **403 tests passed, 0 failed**; syntax, strict zero-dependency gate, secret scan, and D1 migration validation all passed.
+- Wrangler/readiness docs now state that D1 binding is optional future Workers-runtime wiring only; current Node coordinator uses the Cloudflare D1 REST adapter and stores its API token in the compute node's private secret store. No unused DB binding should be attached to the ingress proxy Worker.
+- Updated the implementation matrix and completion report to the 403-test and immutable-action evidence. Latest documentation commits will receive their own CI verification; do not transfer the prior green result to a later head until checked.
