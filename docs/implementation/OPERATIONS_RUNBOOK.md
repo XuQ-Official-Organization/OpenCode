@@ -9,7 +9,7 @@ Commands marked **[GATED]** require the corresponding gate approval first
 ```
 cd packages/remote-coordinator
 node bin/staging-rehearsal.mjs          # full suite + CLI scenario checks (L3-local)
-node bin/staging-rehearsal.mjs --skip-suite   # scenario checks only
+node bin/staging-rehearsal.mjs --skip-sync   # scenario checks only
 npm test                                 # 306 unit/integration tests (canonical count: gap matrix)
 ```
 
@@ -23,25 +23,25 @@ node bin/remote-coordinator.mjs backup /var/lib/oc/ledger.db /var/lib/oc/snap.en
 node bin/remote-coordinator.mjs restore /var/lib/oc/snap.enc.json /var/lib/oc/restored.db --key-env COORD_KEY --manifest manifest.json
 node bin/remote-coordinator.mjs quota --used 90 --limit 100   # -> CRITICAL
 ```
-serve is preflight-gated: it refuses (exit 2) unless the pinned Linux
+`serve` is preflight-gated: it refuses (exit 2) unless the pinned Linux
 binary exists and reports the pinned version. Android binaries always refuse.
 
 ## 2. Backup / disaster recovery drill
-1. Snapshot: backup CLI or createEncryptedBackup (VACUUM INTO, never live-copy).
+1. Snapshot: `backup` CLI or `createEncryptedBackup` (VACUUM INTO, never live-copy).
 2. Copy ciphertext to an independently qualified peer node over the
-   authenticated channel (no R2 — see NO_R2_STORAGE_AND_BACKUP.md); the
+   authenticated channel (no R2 — see `NO_R2_STORAGE_AND_BACKUP.md`); the
    receiving node re-verifies size/hash before accepting the copy. The
-   legacy backupToR2 path is optional/disabled and never required.
-3. Restore drill: supervisor restoreSnapshot (or the peer-copy restore)
+   legacy `backupToR2` path is optional/disabled and never required.
+3. Restore drill: supervisor `restoreSnapshot` (or the peer-copy restore)
    into a fresh directory; open ledger; confirm task state + approval
    flow intact.
-4. Retention: planRetention (newest verified never pruned; the last
+4. Retention: `planRetention` (newest verified never pruned; the last
    remaining backup is never pruned even if unverified/past TTL). A backup
    counts as ready only after a successful restore verification.
-5. Restore safety: restoreSnapshot refuses while the daemon child is
+5. Restore safety: `restoreSnapshot` refuses while the daemon child is
    RUNNING/STARTING or STOPPING-unconfirmed (possible live writer), publishes
    via temp+rename (a failed restore leaves the existing DB byte-identical),
-   and requires explicit force to overwrite. Backup payload creation and
+   and requires explicit `force` to overwrite. Backup payload creation and
    peer-copy restore/CLI restore use the same temp+rename publication.
    Scheduler/lease quota guard: new leases are refused for providers with
    recorded CRITICAL+ quota.
@@ -49,94 +49,94 @@ binary exists and reports the pinned version. Android binaries always refuse.
 ### Ephemeral-host checkpoint (Render Free blueprint)
 
 Free-tier hosts that spin down and wipe local disk (see
-RENDER_FREE_DEPLOYMENT.md): durability comes from peer checkpoints,
+`RENDER_FREE_DEPLOYMENT.md`): durability comes from peer checkpoints,
 not the local filesystem.
 
-- checkpoint-take <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID
+- `checkpoint-take <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID`
   snapshots → encrypts → stores on the peer → read-back verifies.
   Refuses missing/corrupt locals; a failed read-back is never "taken".
-- checkpoint-boot <dbPath> … (runs before serve in render.yaml):
+- `checkpoint-boot <dbPath> …` (runs before `serve` in render.yaml):
   valid local kept; missing/corrupt restored from the last verified
-  checkpoint (corrupt file quarantined <db>.corrupt-<ts>, preserved);
+  checkpoint (corrupt file quarantined `<db>.corrupt-<ts>`, preserved);
   partial/tampered checkpoint or no checkpoint → boot refuses.
-  --allow-bootstrap starts empty and is for first deploy only.
+  `--allow-bootstrap` starts empty and is for first deploy only.
 - Peer receiver (run on the peer node, loopback bind behind
-  tunnel/ingress): peer-node --dir <object-root> --token-env NAME [--port N] [--max-bytes N]
+  tunnel/ingress): `peer-node --dir <object-root> --token-env NAME [--port N] [--max-bytes N]`
   — constant-time Bearer auth, traversal-refusing keys, bounded atomic PUT;
   token never printed. The checkpoint client transport and this receiver
-  share src/adapters/peer-node-server.mjs.
-- Automatic triggers: serve --checkpoint-ledger … --checkpoint-every-ms N
+  share `src/adapters/peer-node-server.mjs`.
+- Automatic triggers: `serve --checkpoint-ledger … --checkpoint-every-ms N`
   checkpoints on interval (serialized, 10 s bound) and on SIGINT/SIGTERM
   shutdown; failures are logged as codes, never blocking exit. Without
   the flag group, take is manual only (RPO = last manual take).
 
-### GitHub webhooks [registration GATED G3]
+### GitHub webhooks **[registration GATED G3]**
 
-createGitHubWebhookProcessor (src/adapters/github-webhook.mjs) +
-createGitHubWebhookHttpHandler: HMAC-SHA256 X-Hub-Signature-256
+`createGitHubWebhookProcessor` (`src/adapters/github-webhook.mjs`) +
+`createGitHubWebhookHttpHandler`: HMAC-SHA256 `X-Hub-Signature-256`
 verified in constant time before JSON parsing, 1 MiB bound, delivery-id
 replay dedup (24 h window, bounded; recorded only after the handler
 succeeds, so GitHub redelivery retries failures). The processor only
-authenticates/classifies {event, deliveryId, payload}. The reference
-onEvent policy is createGitHubEventRouter
-(src/adapters/github-webhook-router.mjs): branch pushes and
+authenticates/classifies `{event, deliveryId, payload}`. The reference
+`onEvent` policy is `createGitHubEventRouter`
+(`src/adapters/github-webhook-router.mjs`): branch pushes and
 same-repository PR-opens (fork PRs/tags/deletes ignored with stable
-reasons) become one CREATED ledger task per delivery
-(idempotency key gh-delivery-<id>), so redelivery after the replay
+reasons) become one `CREATED` ledger task per delivery
+(idempotency key `gh-delivery-<id>`), so redelivery after the replay
 window still cannot duplicate work.
 Registering the hook on the real GitHub App (dashboard/API write) is a
 G3 operator action; nothing is registered today.
 
-## 3. Ingress & tunnel [setup GATED G3]
-- Node side: daemon binds loopback only (opencode serve --hostname 127.0.0.1
-  via supervisor). Public side: authenticated ingress (ingress-server.mjs,
+## 3. Ingress & tunnel **[setup GATED G3]**
+- Node side: daemon binds loopback only (`opencode serve --hostname 127.0.0.1`
+  via supervisor). Public side: authenticated ingress (`ingress-server.mjs`,
   bearer/basic + rate-limit + optional TLS; upstream host must be loopback;
   HTTP request and response bodies stream with backpressure rather than
   buffering whole payloads, WebSocket upgrade bytes are preserved) or
-  Cloudflare Worker (workers/ingress) in front of a tunnel
+  Cloudflare Worker (`workers/ingress`) in front of a tunnel
   origin.
-- Tunnel: generate config with buildCloudflaredConfig (loopback origin
-  enforced); user runs cloudflared tunnel route dns (their account). Tunnel
-  hostname is not authentication — Worker/ingress bearer still required.
-- DNS: generate the single proxied CNAME with buildDnsPlan({hostname,
-  tunnelId}) (content <tunnelId>.cfargotunnel.com); apply only at G3 with
+- Tunnel: generate config with `buildCloudflaredConfig` (loopback origin
+  enforced); user runs `cloudflared tunnel route dns` (their account). Tunnel
+  hostname is **not** authentication — Worker/ingress bearer still required.
+- DNS: generate the single proxied CNAME with `buildDnsPlan({hostname,
+  tunnelId})` (content `<tunnelId>.cfargotunnel.com`); apply only at G3 with
   explicit approval. Rollback = delete that exact record; never touch other
   zone records. Cloudflare Access was read-only probed 2026-12-15 and is
-  not enabled on the target account (403) — enabling it is a dashboard
+  **not enabled** on the target account (403) — enabling it is a dashboard
   action for the account owner; ingress bearer auth does not depend on it.
-- OpenTunnel alternative: see buildOpenTunnelPlan (hosted = vendor
+- OpenTunnel alternative: see `buildOpenTunnelPlan` (hosted = vendor
   dependency; self-hosted needs qualified host + MySQL via env DSN name).
-- Health contract (both ingress surfaces): GET /livez = liveness only
-  (200, never probes upstream); GET /healthz = readiness — probes the
-  upstream daemon and returns 502/503 ready:false when it is unhealthy or
+- Health contract (both ingress surfaces): `GET /livez` = liveness only
+  (200, never probes upstream); `GET /healthz` = readiness — probes the
+  upstream daemon and returns 502/503 `ready:false` when it is unhealthy or
   unreachable. Never advertise readiness while the daemon is down.
 - Rate limiting: generate the deployable edge config with
-  buildRateLimitPlan({environment, namespaceId}) (Workers EDGE_RATE_LIMITER binding +
+  `buildRateLimitPlan({environment, namespaceId})` (Workers `EDGE_RATE_LIMITER` binding +
   zone http_ratelimit ruleset; health/livez exempt, auth paths stricter).
   The Worker's isolate-local limiter is a fallback only — never claim
   distributed enforcement without the binding/ruleset deployed.
 - Repository governance (PREPARED, not activated): before any merge-track
   work, activate least-privilege branch protection via explicit approval —
-  required test check on main and feat/remote-coordinator, required
+  required `test` check on `main` and `feat/remote-coordinator`, required
   review from a non-author, block force-push and branch deletion, and keep
   deployment credentials separate from review permissions. Until activated,
   PR #6 stays draft/unmerged and all branches remain unprotected — do not
   treat draft status as a substitute for protection.
 
-## 4. Cloudflare staging sequence [GATED G3/G4]
-Account: auxqent@gmail.com (user-owned/confirmed). Scoped token only.
+## 4. Cloudflare staging sequence **[GATED G3/G4]**
+Account: `auxqent@gmail.com` (user-owned/confirmed). Scoped token only.
 Generate the gated step sequence (incl. per-step rollback) with
-buildDeploymentPlan({environment: "staging"|"production", accountId,
-workerName, d1Name, hostname, tunnelId}) — it refuses protected
+`buildDeploymentPlan({environment: "staging"|"production", accountId,
+workerName, d1Name, hostname, tunnelId})` — it refuses protected
 resource names, cross-environment names, and any non-target account, and
-performs no live writes itself. No R2 bucket is required or created
-(owner cannot enable R2 without a payment card; r2Bucket is an optional
-disabled-legacy parameter only — see NO_R2_STORAGE_AND_BACKUP.md).
-1. wrangler d1 create oc-ledger-staging; apply migrations/d1/0001_init.sql.
+performs no live writes itself. **No R2 bucket is required or created**
+(owner cannot enable R2 without a payment card; `r2Bucket` is an optional
+disabled-legacy parameter only — see `NO_R2_STORAGE_AND_BACKUP.md`).
+1. `wrangler d1 create oc-ledger-staging`; apply `migrations/d1/0001_init.sql`.
 2. (No R2 step.) Backups: encrypted node-local snapshots + authenticated
-   peer-node ciphertext copies per NO_R2_STORAGE_AND_BACKUP.md.
-3. Deploy Worker with placeholder config filled; wrangler secret put INGRESS_TOKEN.
-   Add the [[ratelimits]] binding from buildRateLimitPlan({environment, namespaceId})
+   peer-node ciphertext copies per `NO_R2_STORAGE_AND_BACKUP.md`.
+3. Deploy Worker with placeholder config filled; `wrangler secret put INGRESS_TOKEN`.
+   Add the `[[ratelimits]]` binding from `buildRateLimitPlan({environment, namespaceId})`
    (confirm namespace uniqueness first) and apply the zone ruleset once a
    zone exists.
 4. Point adapter env (account/db ids + token) at staging; run L3 suites:
@@ -146,34 +146,34 @@ disabled-legacy parameter only — see NO_R2_STORAGE_AND_BACKUP.md).
    migration (ledger is append/audit-oriented); backup copies are
    immutable ciphertext — delete by exact key/path only with approval.
 6. Public endpoint decision (resolve BEFORE step 3; account currently has
-   zero zones and the Worker manifest sets workers_dev = false, so no
+   zero zones and the Worker manifest sets `workers_dev = false`, so no
    reachable public endpoint exists yet):
-   - A (preferred): add a user-owned domain as a Cloudflare zone, route
+   - **A (preferred):** add a user-owned domain as a Cloudflare zone, route
      the Worker via custom domain, generate the tunnel CNAME with
-     buildDnsPlan, and apply the zone rate-limit ruleset from
-     buildRateLimitPlan. Stable hostname; all changes gated at G3.
-   - B (staging-only interim): enable workers_dev on a staging-named
-     Worker (<name>.<account-subdomain>.workers.dev) with tunnel origin
+     `buildDnsPlan`, and apply the zone rate-limit ruleset from
+     `buildRateLimitPlan`. Stable hostname; all changes gated at G3.
+   - **B (staging-only interim):** enable `workers_dev` on a staging-named
+     Worker (`<name>.<account-subdomain>.workers.dev`) with tunnel origin
      still authenticated at ingress. Throwaway, non-stable URL — acceptable
      for L4 probes only, never production pairing.
-   - C (no public endpoint): LAN/tailnet-only access to the local
+   - **C (no public endpoint):** LAN/tailnet-only access to the local
      ingress; no tunnel/DNS/Worker exposure. Simplest trust boundary, but
      Android remote use depends on that private network being up.
    Record the chosen option in the change evidence; switching options is a
    new gated change, not an in-place edit.
 
 ## 5. Incident response
-- Quota CRITICAL/EXHAUSTED: scheduler stops new assignments
-  (FREE_QUOTA_EXHAUSTED); redistribute only checkpointed task work to
+- **Quota CRITICAL/EXHAUSTED**: scheduler stops new assignments
+  (`FREE_QUOTA_EXHAUSTED`); redistribute only checkpointed task work to
   qualified providers; never upgrade/pay. Writer stays put.
-- Suspected split-brain: do NOT promote. FAIL_CLOSED_NO_PROMOTE until
+- **Suspected split-brain**: do NOT promote. `FAIL_CLOSED_NO_PROMOTE` until
   old writer is proven terminated/isolated (guard attestation or host
   termination) + epoch CAS + verified snapshot lineage.
-- Stale writer writes: fenced at ledger (fencing.reject audit) — investigate
+- **Stale writer writes**: fenced at ledger (`fencing.reject` audit) — investigate
   host isolation before any promotion attempt.
-- Backup corruption: restore verification fails closed (GCM tag / sha256);
+- **Backup corruption**: restore verification fails closed (GCM tag / sha256);
   mark snapshot unusable, take a fresh snapshot, never mark restored-verified.
-- Provider outage: registry marks UNAVAILABLE (fail-closed monitoring);
+- **Provider outage**: registry marks UNAVAILABLE (fail-closed monitoring);
   correlated-domain check before claiming independent failover exists.
 
 ## 6. Secrets & approvals
@@ -183,11 +183,11 @@ disabled-legacy parameter only — see NO_R2_STORAGE_AND_BACKUP.md).
   daemon with new env -> verify Android pairing -> revoke old -> scrub logs.
 - Deployment credential model (least privilege; prepare at G3, never widen
   the broad membership token): one scoped API token per environment,
-  account-scoped to 70b7e76c… only, with the minimum product permissions
+  account-scoped to `70b7e76c…` only, with the minimum product permissions
   actually used (Workers Scripts Edit on the named staging/prod Worker, D1
   Edit on the named database — nothing else; no R2 permission is requested
   because R2 is not part of the required path),
-  injected via the secret store / wrangler secret put, never in git or
+  injected via the secret store / `wrangler secret put`, never in git or
   chat. Review/CI permissions stay separate from deploy permissions.
   Zero Trust Access is not enabled on this account (read-only probed
   2026-12-15, HTTP 403); bearer-authenticated ingress operates independently
@@ -195,7 +195,7 @@ disabled-legacy parameter only — see NO_R2_STORAGE_AND_BACKUP.md).
   as defense-in-depth only, never as a substitute for ingress auth.
 - Sensitive ops (push/PR/merge/release/deploy/prod-data/secrets/paid-AI/MCP)
   require ledger-recorded, one-time, scope-bound approval. GitHub token
-  permissions are server-derived by approved operation (resolveTokenPermissions);
+  permissions are server-derived by approved operation (`resolveTokenPermissions`);
   callers may only narrow them and excess requests are denied before the
   approval is consumed. Audit is metadata-only.
   Separation of duties: the requester may never approve their own request
@@ -204,10 +204,10 @@ disabled-legacy parameter only — see NO_R2_STORAGE_AND_BACKUP.md).
   request) remains allowed. Lease renewal after expiry is rejected in both
   ledgers (ownership is lost at expiry; the sweep reschedules). Approval
   decisions commit atomically with their audit rows (SQLite transaction; D1
-  single batch); reconcileDecidedApprovals(now) idempotently heals any
+  single batch); `reconcileDecidedApprovals(now)` idempotently heals any
   crash-window task stuck in PENDING_APPROVAL — run it in the coordinator
-  loop. Promotion evaluator fails closed (FAIL_CLOSED_NO_PROMOTE) unless
-  every layered proof is exactly true.
+  loop. Promotion evaluator fails closed (`FAIL_CLOSED_NO_PROMOTE`) unless
+  every layered proof is exactly `true`.
 
 ## 7. Promoting evidence levels
 L2 (local tests) -> L3 (this runbook §0 + composed stack) -> L4 (real staging
