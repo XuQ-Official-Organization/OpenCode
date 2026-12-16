@@ -491,3 +491,19 @@ test("federation: PROVIDER_EVENTS and FEDERATION_ROLES exported", () => {
   assert.ok(FEDERATION_ROLES.has("recovery"));
   assert.ok(FEDERATION_ROLES.has("worker"));
 });
+
+
+test("federation: degraded health event does not fabricate quota evidence", async () => {
+  const fed = createFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("p-health", { workloadClasses: ["worker"] }) });
+
+  const before = fed.getProviderState("p-health");
+  assert.equal(before.quota, "UNAVAILABLE");
+
+  const result = await fed.providerEvent("p-health", "degraded");
+  assert.equal(result.ok, true);
+  const after = fed.getProviderState("p-health");
+  assert.equal(after.health, true);
+  assert.equal(after.circuit.state, "HALF_OPEN");
+  assert.equal(after.quota, "UNAVAILABLE");
+});
