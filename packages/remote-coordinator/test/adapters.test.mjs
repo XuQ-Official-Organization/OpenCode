@@ -16,7 +16,7 @@ test("D1 adapter: query sends bearer auth + sql/params; returns results/meta.cha
       json: async () => ({ success: true, result: [{ results: [{ id: 1 }], meta: { changes: 1, rows_read: 1 } }] }),
     };
   };
-  const d1 = createD1Adapter({ accountId: "acc1", databaseId: "db1", apiToken: "secret-token", fetchImpl: fakeFetch });
+  const d1 = createD1Adapter({ accountId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", databaseId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", apiToken: "test-token-value-0123456789", fetchImpl: fakeFetch });
   const r = await d1.query("UPDATE t SET x=? WHERE id=?", [5, 1]);
   assert.equal(r.meta.changes, 1);
   assert.equal(calls.length, 1);
@@ -34,7 +34,7 @@ test("D1 adapter: batch posts array payload; API errors normalize to D1AdapterEr
       json: async () => ({ success: false, errors: [{ message: "rate limit exceeded: too many requests" }] }),
     };
   };
-  const d1 = createD1Adapter({ accountId: "a", databaseId: "d", apiToken: "t", fetchImpl: fakeFetch, timeoutMs: 1000 });
+  const d1 = createD1Adapter({ accountId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", databaseId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", apiToken: "test-token-value-0123456789", fetchImpl: fakeFetch, timeoutMs: 1000 });
   await assert.rejects(
     () => d1.batch([{ sql: "INSERT INTO t VALUES (1)" }]),
     (e) => e instanceof D1AdapterError && e.kind === "QUOTA_EXHAUSTED",
@@ -44,16 +44,16 @@ test("D1 adapter: batch posts array payload; API errors normalize to D1AdapterEr
   // idempotent health retries transient failures, then surfaces final error
   let n = 0;
   const flaky = async () => { n++; throw new Error("connect ECONNREFUSED"); };
-  const d1b = createD1Adapter({ accountId: "a", databaseId: "d", apiToken: "t", fetchImpl: flaky, timeoutMs: 1000 });
+  const d1b = createD1Adapter({ accountId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", databaseId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", apiToken: "test-token-value-0123456789", fetchImpl: flaky, timeoutMs: 1000 });
   await assert.rejects(() => d1b.health(), (e) => e instanceof D1AdapterError && e.kind === "NETWORK");
   assert.equal(n, 3); // 1 + 2 retries (idempotent only)
 });
 
 test("D1 adapter: missing credentials refused at construction (no silent default)", () => {
-  assert.throws(() => createD1Adapter({ accountId: "a", databaseId: "d" }), TypeError);
+  assert.throws(() => createD1Adapter({ accountId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", databaseId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb" }), TypeError);
   assert.throws(() => createD1Adapter({ apiToken: "t" }), TypeError);
-  assert.throws(() => createD1Adapter({ accountId: "a", databaseId: "d", apiToken: "t", timeoutMs: 0 }), TypeError);
-  assert.throws(() => createD1Adapter({ accountId: "a", databaseId: "d", apiToken: "t", baseUrl: "http://api.cloudflare.com/client/v4" }), TypeError);
+  assert.throws(() => createD1Adapter({ accountId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", databaseId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", apiToken: "test-token-value-0123456789", timeoutMs: 0 }), TypeError);
+  assert.throws(() => createD1Adapter({ accountId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", databaseId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", apiToken: "test-token-value-0123456789", baseUrl: "http://api.cloudflare.com/client/v4" }), TypeError);
 });
 
 test("R2 SigV4 signer: deterministic signature, canonical format for fixed inputs", () => {
@@ -170,7 +170,7 @@ test("R2 adapter: bounded idempotent retry — network/503 retried, 4xx never, e
 test("adapters: upstream error text and retained causes are secret-redacted before surfacing", async () => {
   // D1: provider-controlled errors[0].message must never carry secrets through.
   const d1 = createD1Adapter({
-    accountId: "a", databaseId: "d", apiToken: "t", timeoutMs: 1000,
+    accountId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", databaseId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", apiToken: "test-token-value-0123456789", timeoutMs: 1000,
     fetchImpl: async () => ({ ok: false, status: 401, json: async () => ({ success: false, errors: [{ message: "upstream rejected Bearer fakeD1SecretValue7 api_key=fakeD1ApiKeyValue7" }] }) }),
   });
   await assert.rejects(
@@ -179,7 +179,7 @@ test("adapters: upstream error text and retained causes are secret-redacted befo
   );
   // D1 network path: thrown message AND retained cause are both redacted.
   const d1net = createD1Adapter({
-    accountId: "a", databaseId: "d", apiToken: "t", timeoutMs: 1000,
+    accountId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", databaseId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", apiToken: "test-token-value-0123456789", timeoutMs: 1000,
     fetchImpl: async () => { throw new Error("dial failed token=fakeD1NetSecret7"); },
   });
   await assert.rejects(
@@ -212,4 +212,15 @@ test("R2 adapter: timeout abort is distinguished from network error (§5.5)", as
   });
   const r2 = createR2Adapter({ accountId: "acc123", bucket: "backups", accessKeyId: "AK", secretAccessKey: "SK", fetchImpl: hanging, timeoutMs: 20, retryBaseDelayMs: 0 });
   await assert.rejects(() => r2.getObject("snap.enc"), (e) => e instanceof R2AdapterError && /timeout after 20ms/.test(e.message));
+});
+
+
+test("D1 adapter: Cloudflare account/database identifiers and token endpoint are pinned", () => {
+  const token = "test-token-value-0123456789";
+  const valid = { accountId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", databaseId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", apiToken: token };
+  assert.throws(() => createD1Adapter({ ...valid, accountId: "attacker.example" }), /accountId/);
+  assert.throws(() => createD1Adapter({ ...valid, databaseId: "../other-db" }), /databaseId/);
+  assert.throws(() => createD1Adapter({ ...valid, apiToken: "short" }), /apiToken/);
+  assert.throws(() => createD1Adapter({ ...valid, baseUrl: "https://attacker.example/client/v4" }), /Cloudflare API endpoint/);
+  assert.throws(() => createD1Adapter({ ...valid, baseUrl: "https://user:pass@api.cloudflare.com/client/v4" }), /Cloudflare API endpoint/);
 });
