@@ -29,7 +29,9 @@ Documentation · Deployment · Post-deployment verification.
 | 03 Strategic Planning | TESTED (Phase 5 core) | TESTED | Criteria compiled from constraints; estimates |
 | 05 AI Workforce (registry) | TESTED (Phase 5 core) | TESTED | Single role→capability source (21 roles); chief verifies:false; only verification agent verifies |
 | 06 Dynamic Orchestrator | TESTED (Phase 5 core) | TESTED | Capability/reliability assignment, dep-gated scheduling, reassignment, synthesis≠verification |
-| 11–12, 14–17, 21 | NOT_STARTED | NOT_STARTED | Per IMPLEMENTATION_ROADMAP.md phases 6–8 (evidence/verification workflows exist at adapter level) |
+| 14 Memory Lifecycle | TESTED (Phase 6) | TESTED | create/inspect/search/correct/supersede/archive/tombstone/expire/purge/verify; provenance+revision chain; ledger-first deletion; honest backups_expired=false |
+| 15 Knowledge Engine | TESTED (Phase 6 core) | TESTED | Chunked ingestion, attributed FTS retrieval, trust grades; model output untrusted-only, promotion needs evidence |
+| 11–12, 16–17, 21 | NOT_STARTED | NOT_STARTED | Per IMPLEMENTATION_ROADMAP.md phases 7–8 (evidence/verification workflows exist at adapter level) |
 | 09/10 External profile (Ph.10) | BLOCKED | BLOCKED | Session 1 G2/G3 + U4 + approval |
 | 17 Tier-B (paid refs) | BLOCKED | BLOCKED | U5 — no authorized budget |
 

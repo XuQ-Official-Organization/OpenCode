@@ -35,7 +35,7 @@ export function restoreWithReplay({ backupPath, ledger, targetPath, generationId
       for (const d of pending) {
         const exists = restored.db.prepare("SELECT id FROM ioais_memory_items WHERE id=?").get(d.memory_id);
         if (exists) {
-          restored.db.prepare("UPDATE ioais_memory_items SET tombstoned_at=?, body='' WHERE id=?").run(now, d.memory_id);
+          restored.db.prepare("UPDATE ioais_memory_items SET tombstoned_at=?, body='', title='(deleted)' WHERE id=?").run(now, d.memory_id);
           restored.db.prepare("INSERT OR IGNORE INTO ioais_memory_revisions(id,memory_id,revision_no,change_kind,actor,summary,payload_hash,prev_hash,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
             .run(`replay-${d.ledger_seq}`, d.memory_id,
               restored.db.prepare("SELECT COALESCE(MAX(revision_no),0)+1 AS n FROM ioais_memory_revisions WHERE memory_id=?").get(d.memory_id).n,
