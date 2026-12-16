@@ -17,7 +17,7 @@ workers_dev = false
 # Must be HTTPS/WSS tunnel hostname (not raw IP) for real deployment.
 ORIGIN_URL = "https://origin.example.invalid"
 # Health endpoint path on the upstream origin (default /api/info)
-ORIGIN_HEALTH_PATH = "/api/info"
+ORIGIN_HEALTH_PATH = "/healthz"
 # Upstream fetch timeout in milliseconds; bounds the fetch until response
 # headers arrive (worker defaults: healthz 5s, proxy 30s), then streaming continues.
 UPSTREAM_TIMEOUT_MS = "15000"
