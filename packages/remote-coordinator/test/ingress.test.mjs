@@ -306,3 +306,34 @@ test("ingress request streaming: first chunk reaches daemon before client finish
     upstream.close();
   }
 });
+
+
+test("ingress: replace caller credential with daemon-only Basic auth upstream", async () => {
+  const seen = [];
+  const upstream = createServer((req, res) => {
+    seen.push(req.headers.authorization ?? null);
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+  });
+  await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));
+  const daemonAuth = `Basic ${Buffer.from("opencode:daemon-secret-value").toString("base64")}`;
+  const ingress = createIngressServer({
+    upstreamPort: upstream.address().port,
+    authToken: "client-ingress-token",
+    upstreamAuthHeader: daemonAuth,
+  });
+  const port = await ingress.listen(0);
+  try {
+    const health = await fetch(`http://127.0.0.1:${port}/healthz`);
+    assert.equal(health.status, 200);
+    const api = await fetch(`http://127.0.0.1:${port}/api/info`, {
+      headers: { authorization: "Bearer client-ingress-token" },
+    });
+    assert.equal(api.status, 200);
+    assert.deepEqual(seen, [daemonAuth, daemonAuth]);
+    assert.ok(!seen.includes("Bearer client-ingress-token"));
+  } finally {
+    await ingress.close();
+    upstream.close();
+  }
+});
