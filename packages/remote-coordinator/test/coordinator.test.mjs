@@ -177,6 +177,8 @@ test("promotion freshness: stale/future/missing proof timestamps fail closed whe
   };
   const opts = { now: NOW, maxProofAgeMs: 60_000 };
   assert.equal(evaluatePromotion(fresh, opts).allowed, true);
+  // Stale lease-expiry evidence must also block promotion.
+  assert.equal(evaluatePromotion({ ...fresh, leaseExpiredOrRevokedAt: NOW - 120_000 }, opts).allowed, false);
   // Stale guard attestation replayed into a later decision: denied.
   assert.equal(evaluatePromotion({ ...fresh, guardProofAt: NOW - 120_000 }, opts).allowed, false);
   // Any single stale relied-upon proof blocks promotion.
@@ -201,6 +203,9 @@ test("promotion: truthy non-boolean proofs and malformed input fail closed (fenc
   assert.equal(fuzzy.action, "FAIL_CLOSED_NO_PROMOTE");
   assert.equal(fuzzy.missing.length, 5);
   // Each missing layer blocks independently.
+  const noLease = evaluatePromotion({ guardProof: true, ingressRevoked: true, epochIncremented: true, snapshotVerified: true });
+  assert.equal(noLease.allowed, false);
+  assert.ok(noLease.missing.some((m) => m.includes("lease")));
   const noEpoch = evaluatePromotion({ leaseExpiredOrRevoked: true, guardProof: true, ingressRevoked: true, snapshotVerified: true });
   assert.equal(noEpoch.allowed, false);
   assert.ok(noEpoch.missing.some((m) => m.includes("epoch")));
