@@ -158,17 +158,18 @@ test("promotion denied without demonstrable inability (D1 token insufficient)", 
 });
 
 test("promotion allowed only with full layered proof", () => {
-  const ok = evaluatePromotion({ guardProof: true, ingressRevoked: true, epochIncremented: true, snapshotVerified: true });
+  const ok = evaluatePromotion({ leaseExpiredOrRevoked: true, guardProof: true, ingressRevoked: true, epochIncremented: true, snapshotVerified: true });
   assert.equal(ok.allowed, true);
-  const host = evaluatePromotion({ hostProof: true, ingressRevoked: true, epochIncremented: true, snapshotVerified: true });
+  const host = evaluatePromotion({ leaseExpiredOrRevoked: true, hostProof: true, ingressRevoked: true, epochIncremented: true, snapshotVerified: true });
   assert.equal(host.allowed, true);
-  const noSnap = evaluatePromotion({ guardProof: true, ingressRevoked: true, epochIncremented: true });
+  const noSnap = evaluatePromotion({ leaseExpiredOrRevoked: true, guardProof: true, ingressRevoked: true, epochIncremented: true });
   assert.equal(noSnap.allowed, false);
 });
 
 test("promotion freshness: stale/future/missing proof timestamps fail closed when freshness requested (§7 B3)", () => {
   const NOW = 1_700_001_000_000;
   const fresh = {
+    leaseExpiredOrRevoked: true, leaseExpiredOrRevokedAt: NOW - 1_500,
     guardProof: true, guardProofAt: NOW - 1_000,
     ingressRevoked: true, ingressRevokedAt: NOW - 500,
     epochIncremented: true, epochIncrementedAt: NOW,
@@ -183,7 +184,7 @@ test("promotion freshness: stale/future/missing proof timestamps fail closed whe
   // Future-dated proofs are not fresh.
   assert.equal(evaluatePromotion({ ...fresh, epochIncrementedAt: NOW + 1 }, opts).allowed, false);
   // Freshness requested but timestamps absent: denied.
-  const noTs = { guardProof: true, ingressRevoked: true, epochIncremented: true, snapshotVerified: true };
+  const noTs = { leaseExpiredOrRevoked: true, guardProof: true, ingressRevoked: true, epochIncremented: true, snapshotVerified: true };
   assert.equal(evaluatePromotion(noTs, opts).allowed, false);
   // Timestamps present but window/options malformed: denied.
   assert.equal(evaluatePromotion(fresh, { now: NOW }).allowed, false);
@@ -195,15 +196,15 @@ test("promotion freshness: stale/future/missing proof timestamps fail closed whe
 
 test("promotion: truthy non-boolean proofs and malformed input fail closed (fencing hardening)", () => {
   // Truthy strings/numbers/objects are assertions, not proofs — must not promote.
-  const fuzzy = evaluatePromotion({ guardProof: "yes", ingressRevoked: 1, epochIncremented: "done", snapshotVerified: {} });
+  const fuzzy = evaluatePromotion({ leaseExpiredOrRevoked: 1, guardProof: "yes", ingressRevoked: 1, epochIncremented: "done", snapshotVerified: {} });
   assert.equal(fuzzy.allowed, false);
   assert.equal(fuzzy.action, "FAIL_CLOSED_NO_PROMOTE");
-  assert.equal(fuzzy.missing.length, 4);
+  assert.equal(fuzzy.missing.length, 5);
   // Each missing layer blocks independently.
-  const noEpoch = evaluatePromotion({ guardProof: true, ingressRevoked: true, snapshotVerified: true });
+  const noEpoch = evaluatePromotion({ leaseExpiredOrRevoked: true, guardProof: true, ingressRevoked: true, snapshotVerified: true });
   assert.equal(noEpoch.allowed, false);
   assert.ok(noEpoch.missing.some((m) => m.includes("epoch")));
-  const noIngress = evaluatePromotion({ guardProof: true, epochIncremented: true, snapshotVerified: true });
+  const noIngress = evaluatePromotion({ leaseExpiredOrRevoked: true, guardProof: true, epochIncremented: true, snapshotVerified: true });
   assert.equal(noIngress.allowed, false);
   assert.ok(noIngress.missing.some((m) => m.includes("ingress")));
   // Malformed/absent input fails closed instead of throwing.
