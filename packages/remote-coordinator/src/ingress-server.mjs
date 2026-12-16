@@ -262,12 +262,12 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
 
   // WebSocket upgrade: auth first, then raw pipe to upstream (no HTTP parsing).
   server.on("upgrade", (req, socket, head) => {
-    if (rateLimited(req.socket.remoteAddress ?? "unknown")) {
+    if (rateLimited(req.headers["x-client-ip"] ?? req.socket.remoteAddress ?? "unknown")) {
       socket.write("HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\n\r\n");
       socket.destroy();
       return;
     }
-    if (!authorized(req)) {
+    if (!authorizedOrigin(req)) {
       socket.write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
       socket.destroy();
       return;
