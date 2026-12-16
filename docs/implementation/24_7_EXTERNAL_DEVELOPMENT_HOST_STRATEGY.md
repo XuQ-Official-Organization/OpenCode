@@ -380,3 +380,85 @@ Session 3 must preserve separate Session 1 and Session 2 workspaces, source-of-t
 All earlier references in this document to “Session 1 and Session 2” as the work supported by the temporary host should now be read as **Session 1 and Session 2 supported by Session 3**. Where the document's Track A describes temporary-host assessment, that is Session 3. Where it describes permanent server implementation, that is Session 1. Where it describes the advanced AI system, that is Session 2.
 
 No approval to create an account, provision a VM, attach a payment method, activate paid resources, deploy production, or modify secrets is implied by this numbering correction.
+
+## 13. Qualification update (2026-12-16) — Oracle A1 disqualified under the no-card rule
+
+Method: read-only verification against official Oracle documentation
+(docs.oracle.com). No account was created, no payment method attached, and
+nothing was provisioned. Corroborates PR #2 research (Passes 15–24).
+
+Findings:
+
+- **Payment card required at signup (disqualifying).** Oracle's official
+  signup procedure ("Sign Up for the Free Oracle Cloud Promotion") requires
+  step 4 "Add payment verification method → Credit Card" (PIN-less debit
+  cards with a major card logo accepted; a temporary verification hold may
+  be placed; Oracle states the card is not charged unless the account is
+  upgraded). The card's *requirement* violates the Session 1 no-card rule
+  even though no charge is expected. **Verdict: Oracle OCI Always Free is
+  NOT qualified under current constraints.** It could only proceed if the
+  user explicitly grants a card-verification exception (verification hold
+  only; no upgrade/paid activation authorized by that exception alone).
+- **Verified free allowances (for the record):** VM.Standard.A1.Flex —
+  first 1,500 OCPU-hours + 9,000 GB-hours/month free (≈2 OCPU / 12 GB),
+  home region only (immutable after signup); 200 GB Always Free block
+  volume in home region (boot volume minimum 47–50 GB); 10 TB/month
+  outbound data; "out of host capacity" errors possible in the home region.
+- **Idle reclamation (material risk even if the card exception were
+  granted):** Oracle may reclaim idle Always Free instances deemed idle
+  over a 7-day window (CPU 95th percentile <20%, network <20%, and memory
+  <20% for A1 shapes). A mostly-idle OpenCode daemon is exactly the
+  profile at risk. Artificial load to defeat reclamation is not an
+  accepted mitigation.
+- **Railway conflict:** §11.6 above records Railway as "approved in
+  principle" on trial credit. The current Session 1 prompt explicitly
+  excludes Railway trial credits and any resource depending on an
+  unapproved payment method. For execution, the stricter rule governs:
+  **Railway trial resources will not be used** unless the user re-confirms
+  that exception knowingly.
+
+Result: **no compliant free persistent-Linux candidate is qualified at
+this time.** Options requiring a user decision: (1) explicit
+card-verification exception for Oracle (hold-only, upgrade still
+unauthorized, reclamation/capacity risks accepted); (2) continue Session 3
+research for other candidates under the same rules; (3) user-provided
+always-on Linux hardware as the G2 node (no card, user-controlled).
+Provisioning remains gated in all cases. Evidence level: L0/L1
+documentation research only.
+
+## 13.1 Addendum (2026-12-16) — signup-first candidate screen
+
+Method: read-only fetch of official pricing/docs pages (no account created,
+nothing provisioned). Screening rule per current Session 1 direction:
+ordinary free sign-up/sign-in suffices; no payment card; free-tier limits
+(sleep, idle, quotas, ephemeral storage) are accepted and engineered
+around, not automatic disqualifiers.
+
+- **Render Free web services — CANDIDATE (signup-only, limits accepted).**
+  Official free-tier docs describe creating Free instances after ordinary
+  sign-up; exceeding included bandwidth/build minutes without a payment
+  method suspends services rather than billing. Limits: 0.1 CPU / 512 MB
+  RAM; spins down after 15 minutes without inbound HTTP/WebSocket traffic
+  (wake takes ~1 minute); ephemeral filesystem — local files including
+  SQLite are lost on restart, spin-down, or redeploy; no persistent disk
+  and no SSH/shell on Free; 750 free instance-hours/month; Free Postgres
+  expires 30 days after creation. Fit: viable only if durable state lives
+  outside the instance (external ledger, e.g. D1) with checkpoint +
+  peer/backup recovery on wake, and the daemon tolerates spin-down.
+- **Northflank Sandbox — DISQUALIFIED.** Official pricing states a valid
+  payment method is required even for the free Sandbox tier.
+- **Koyeb — NOT QUALIFIED (unverified).** Pricing page describes
+  pay-per-use billing after included monthly free credit; no permanent
+  free compute tier and no explicit no-payment-method statement found.
+  Requires signup-flow proof of no card + a hard $0 cap before candidacy.
+- **alwaysdata Free — DISQUALIFIED (capacity, not cost).** Signup-only
+  €0-for-life plan, but 256 MB RAM / ¼ CPU / 1 GB disk is below a viable
+  OpenCode daemon + Node footprint.
+
+Interim direction (still gated — account creation and provisioning need
+explicit authorization): Render Free compute + external durable ledger
+(D1, already in this architecture) + checkpoint/peer backup; accept
+spin-down with ~1-minute wake and recovery from checkpoint. Continuity
+is best-effort within documented free limits; no 24/7 guarantee is
+claimed. Sources: render.com/docs/free, northflank.com/pricing,
+koyeb.com/pricing, alwaysdata.com/en/pricing (fetched 2026-12-16).

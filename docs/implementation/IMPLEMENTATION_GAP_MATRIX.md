@@ -1,11 +1,15 @@
-# Implementation Gap Matrix — Phase 2A (2026-12-15)
+# Implementation Gap Matrix — Phase 2A (verified 2026-12-16)
 
-Baseline verified this pass: repo `XuQ-Official-Organization/OpenCode`, default
-branch `main` @ `cd26849`; PR #5 open/draft ("docs/final-multi-provider-architecture"
-@ `11d43175…`, base `docs/free-zero-cost-24x7-research`, 16 files/1,915 additions);
-PR #2 open/draft @ `c7c0663…`. Termux Bridge (`bridge/`, 21 modules, branch
-`feat/termux-one-time-bridge`) inspected read-only and untouched. No other branches
-or contributors observed. Local worktree: `feat/remote-coordinator` off `origin/main`.
+Baseline verified 2026-12-16 (Phase 0 reconciliation): repo
+`XuQ-Official-Organization/OpenCode`, default branch `main` @ `cd26849…`.
+PR dispositions (all open/draft/unmerged, verified via API): #1 Termux Bridge
+`feat/termux-one-time-bridge` @ `7c65cae5…` (preserve untouched); #2 research
+@ `c7c0663…`; #3 @ `328ff7d6…` + #4 @ `acccad98…` historical/superseded;
+#5 @ `11d43175…` architecture authority; #6 implementation authority
+@ `bace6bb6…` (branch head `a7e5b6d…` incl. session-charter docs; local suite
+181/181, both CI runs success). Session separation charter:
+`docs/PROJECT_SEPARATION_AND_SESSION_CHARTER.md` (Sessions 1/2/3 boundaries).
+Local worktree: `feat/remote-coordinator` aligned with `origin/feat/remote-coordinator`.
 
 Status key: COMPLETE / PARTIAL / NOT IMPLEMENTED / BLOCKED / UNVERIFIED / FAILED.
 "Complete" requires a passing test, never a file's mere existence.
@@ -65,7 +69,7 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 - [ ] Runtime L3+ (WS-01) — L1–L2; blocked on G2 Linux node (Android binary unsuitable, see WS-01)
 - [x] Provider registry (WS-02) — L2
 - [ ] Concrete adapters L3 (WS-03) — D1 at L1–L2 (R2 optional/disabled legacy, not required); real-provider test needs G3 credentials
-- [ ] Compute pool (WS-04) — qualification/drain logic L2; real nodes BLOCKED G2
+- [ ] Compute pool (WS-04) — qualification/drain logic L2; real nodes BLOCKED G2 (Render Free = signup-only candidate with ephemeral-FS/spin-down limits needing external ledger + checkpoint recovery; Northflank disqualified — payment method required; host-strategy §13.1)
 - [x] Scheduler core (WS-05) — L2 (live feeds at G3)
 - [x] Durable ledger (WS-06) — SQLite L3-local + D1Ledger parity L2 (transport double; §3.5 side-by-side trace parity vs SQLite Ledger: identical returns/task rows/audit trails over 10 scenarios, 3 divergences fixed in d1-ledger.mjs — rejected-lease audit epoch, cancel exact cancellable-state list, incrementEpoch FK-equivalent EXISTS guard; 1 documented surface difference: unenrolled-writer epoch increment throws FK on SQLite vs `{ok:false}` on D1, both fail closed with no epoch change/audit); real-D1 L3 at G3
 - [x] Fencing evaluator (WS-07) — L2; node-guard/host-proof at G2
