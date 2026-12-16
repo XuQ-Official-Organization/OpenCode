@@ -30,7 +30,7 @@ Commands:
   peer-node --dir PATH --token-env NAME [--port N] [--max-bytes N]
                                                     Authenticated peer object receiver (loopback; checkpoint server side)
   quota --used N --limit N                         Print quota threshold state as JSON
-  serve --binary <path> --port N --token-env NAME [--ingress-port N] [--sha256 HEX] [--basic-password-env NAME] [--basic-username-env NAME] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--daemon-env-passthrough A,B] [--checkpoint-ledger PATH --checkpoint-key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--checkpoint-every-ms N]]
+  serve --binary <path> --port N --origin-auth-token-env NAME [--ingress-port N] [--sha256 HEX] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--monitor-token-env NAME] [--daemon-env-passthrough A,B] [--checkpoint-ledger PATH --checkpoint-key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--checkpoint-every-ms N]]
                                                     Preflight-gated daemon serve (refuses without pinned binary; waits for real readiness)
   --help                                           Show this help
 Secrets: supplied via environment variables only. Exit: 0 ok, 2 refusal, 3 usage/secret, 1 error.`;
@@ -234,7 +234,7 @@ async function main() {
   if (cmd === "serve") {
     const binary = argValue(args, "--binary");
     const port = Number(argValue(args, "--port") ?? 4096);
-    const tokenEnv = argValue(args, "--token-env");
+    const tokenEnv = argValue(args, "--origin-auth-token-env") ?? argValue(args, "--token-env");
     if (!binary) fail(3, { ok: false, reason: "serve requires --binary <pinned opencode path>" });
     // Private Worker-to-origin token must exist in env (value never printed); clients never receive it.
     const originAuthToken = tokenEnv ? process.env[tokenEnv] : undefined;
