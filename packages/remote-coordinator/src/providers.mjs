@@ -8,14 +8,15 @@
 // are never auto-derived here. No account is created, no credential is stored,
 // and no external call is made by this module.
 //
-// Strict-$0 policy: E/G/H/I free classes are forbidden and never appear in
+// Strict-\$0 policy: E/G/H/I free classes are forbidden and never appear in
 // the assignable catalog subset. Providers requiring a card are excluded.
 
 export const EVIDENCE_LEVELS = new Set(["L0", "L1", "L2", "L3-local", "L3", "L4", "L5", "L6"]);
 
 // Capability flags a provider can declare. A provider "supports" a workload
 // kind only when its adapter declares the matching operations and the node
-// passes compute qualification (binary kind linux, persistent disk,
+// passes compute qualification (binary kind linux, persistent disk, no sleep,
+// daemon allowed, arch/flags compatible).
 export const PROVIDER_CAPABILITIES = new Set([
   "longLivedDaemon",   // can run the pinned OpenCode server daemon persistently
   "persistentDisk",    // local filesystem survives restarts (not ephemeral)
@@ -25,10 +26,6 @@ export const PROVIDER_CAPABILITIES = new Set([
   "webhookIngress",    // can receive authenticated HTTP webhooks
   "tunnelTermination", // can terminate HTTPS/WSS at the edge
 ]);
-
-// Free-service classes A-I (Master Prompt §4). STRICT_FORBIDDEN_CLASSES
-// (E, G, H, I) can never be assigned under the strict zero-paid-service
-// policy. Imported from registry for single source of truth.
 
 /**
  * Catalog entry for one candidate free provider. Fields:
@@ -190,7 +187,7 @@ export const PROVIDER_CATALOG = [
 
 /**
  * Return the subset of catalog entries that are assignable under the strict
- * $0 policy: freeClass must not be in STRICT_FORBIDDEN_CLASSES and the
+ * \$0 policy: freeClass must not be in STRICT_FORBIDDEN_CLASSES and the
  * entry must not require a card or trial credits.
  */
 export function assignableCatalogEntries() {
@@ -252,7 +249,7 @@ export function discoverProviderRecords() {
 }
 
 /**
- * Check whether a free class is assignable under the strict $0 policy.
+ * Check whether a free class is assignable under the strict \$0 policy.
  */
 export function isFreeClassAssignable(freeClass) {
   if (typeof freeClass !== "string") return false;
