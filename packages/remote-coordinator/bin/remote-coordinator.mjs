@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Remote coordinator CLI (WS-01/06/13 operations entrypoint).
+// The daemon password is generated or read once, then written to OpenCode service config.
 // Coordinator secrets come from environment variables (never argv or git); the
 // Exit codes: 0 ok · 2 preflight/config refusal · 3 usage/secret error · 1 runtime error.
 
