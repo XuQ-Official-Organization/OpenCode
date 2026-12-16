@@ -16,3 +16,5 @@ export * from "./reasoning.mjs";
 export * from "./planner.mjs";
 export * from "./orchestrator.mjs";
 export * from "./memory.mjs";
+export * from "./benchmarks.mjs";
+export * from "./cie.mjs";

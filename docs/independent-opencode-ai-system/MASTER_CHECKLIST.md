@@ -18,7 +18,7 @@ Documentation · Deployment · Post-deployment verification.
 | 07 Provider Router | TESTED (Phase 4 core) | TESTED | $0 fail-closed routing, quota ledger, probes |
 | 08 Independence Registry | TESTED (Phase 4 core) | TESTED | Lifecycle+evidence gated; UNKNOWN sticky; seed domains verified w/ evidence |
 | 18 Security/Egress (classifier) | TESTED (Phase 4 core) | TESTED | Secret scan, CONFIDENTIAL floor, dispatch choke-point |
-| 23 Ecosystem Intelligence | IN_PROGRESS | TESTED (registry core) | Lifecycle + license/security gates; discovery ops Ph.8 |
+| 23 Ecosystem Intelligence | TESTED (Phase 8 core) | TESTED | Lifecycle + license/security gates; read-only discovery ingestion (dedupes, DISCOVERED-only); CIE adoption gate (sandbox+security) |
 | 19 Audit core | IN_PROGRESS (Phase 2) | IN_PROGRESS | Hash-chain append/verify |
 | 20 Checkpoint core | IN_PROGRESS (Phase 2) | IN_PROGRESS | Ed25519 sign/verify |
 | 09 Execution Adapter | TESTED (Phase 3 core) | TESTED | Async v1.0.0 + mock/Termux fail-closed; conformance/fencing/recovery suites |
@@ -35,7 +35,10 @@ Documentation · Deployment · Post-deployment verification.
 | 12 Independent Verifier | TESTED (Phase 7) | TESTED | Registry-backed independence (UNKNOWN sticky); self-verification blocked at claim+verdict; only independent-verification-agent verdicts |
 | 13 Approvals (engine) | TESTED (Phase 7) | TESTED | request/decide, no self-approval, expiring single-use completion approvals |
 | 18 Security Veto | TESTED (Phase 7) | TESTED | security-engineer raises, owner lifts; active veto blocks completion |
-| 16–17, 21 | NOT_STARTED | NOT_STARTED | Per IMPLEMENTATION_ROADMAP.md Phase 8 (CIE/benchmarks) |
+| 16 Continuous Intelligence Engine | TESTED (Phase 8 core) | TESTED | classify→gap(evidence required)→baseline→experiment(threshold-gated, failures preserved)→security review→owner-approved adoption; security_policy adoption absolutely vetoed; regression detection batch-vs-batch |
+| 17 Benchmark Engine (Tier A) | TESTED (Phase 8) | TESTED | ≥5 seeded trials, frozen+held-out fixtures (hash-pinned), CIs, A/B/C/D ablations, failures published; evidence: docs/.../evidence/TIER_A_EVIDENCE.md (core 1.0, generalization 1.0 on 18 fixtures — deterministic local engines, NOT model scores) |
+| 17 Tier-B (paid refs) | BLOCKED | BLOCKED | U5 — no authorized budget; no substitutes/invented scores |
+| 21 | NOT_STARTED | NOT_STARTED | Phase 9 UI (next) |
 | 09/10 External profile (Ph.10) | BLOCKED | BLOCKED | Session 1 G2/G3 + U4 + approval |
 | 17 Tier-B (paid refs) | BLOCKED | BLOCKED | U5 — no authorized budget |
 
