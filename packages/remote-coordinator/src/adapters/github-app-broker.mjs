@@ -327,7 +327,10 @@ export function createGitHubAppBroker({
       }
       // Prove local signing works before consuming the one-time approval.
       const { jwt } = createAppJwt({ appId, privateKey, now: nowFn() });
-      const used = await ledger.consumeApproval(approvalId, now);
+      // Re-read the clock at the atomic consume boundary: signing may cross
+      // the approval expiry instant after the initial policy validation.
+      const consumeAt = nowFn();
+      const used = await ledger.consumeApproval(approvalId, consumeAt);
       if (!used?.ok) {
         throw new BrokerError("broker policy denied token mint: approval-already-consumed", { kind: "AUTH" });
       }
