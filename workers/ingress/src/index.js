@@ -121,7 +121,7 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
   if (request.method === "GET" && url.pathname === "/healthz") {
     if (!env.ORIGIN_URL) return json({ status: "degraded", ready: false, reason: "origin_not_configured", service: "opencode-ingress-worker" }, 503);
     const origin = env.ORIGIN_URL.replace(/\/$/, "");
-    const healthPath = env.ORIGIN_HEALTH_PATH ?? "/api/info";
+    const healthPath = env.ORIGIN_HEALTH_PATH ?? "/healthz";
     const timeoutMs = positiveNumber(env.UPSTREAM_TIMEOUT_MS ?? 5_000, 5_000);
     const ctrl = new AbortController();
     let timer;
