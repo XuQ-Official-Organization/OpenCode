@@ -4,7 +4,7 @@
 // without an API token or REST round-trip. No writes happen at construction.
 // Evidence: L2 contract tests only; a real D1 binding still requires G3.
 
-const READ_SQL = /^\\s*(?:SELECT|PRAGMA|EXPLAIN)\\b/i;
+const READ_SQL = /^\s*(?:SELECT|PRAGMA|EXPLAIN)\b/i;
 
 function normalizeResult(result) {
   if (!result || typeof result !== "object") throw new TypeError("D1 binding returned an invalid result");
