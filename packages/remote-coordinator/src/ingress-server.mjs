@@ -29,7 +29,7 @@ function tokenEquals(provided, expected) {
   return timingSafeEqual(a, b);
 }
 
-export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, authToken, basicPassword, basicUsername, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch } = {}) {
+export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, authToken, basicPassword, basicUsername, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch, monitor = null } = {}) {
   // tls: { key, cert } (PEM strings/Buffers from the node's secret store).
   // When provided, the public side terminates TLS here and forwards plain
   // HTTP to the loopback daemon. Without tls the server is plain HTTP and
@@ -125,6 +125,19 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
         res.writeHead(503, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ status: "degraded", service: "ingress", ready: false, reason: "upstream_unreachable" }));
       }
+    }
+    if (req.method === "GET" && url.pathname === "/monitor") {
+      if (!monitor || typeof monitor.snapshot !== "function") {
+        res.writeHead(503, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: "monitor_not_available" }));
+      }
+      if (!authorized(req)) {
+        res.writeHead(401, { "Content-Type": "application/json", "WWW-Authenticate": 'Bearer, Basic realm="opencode"' });
+        return res.end(JSON.stringify({ error: "unauthorized" }));
+      }
+      const snap = monitor.snapshot();
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ status: "ok", service: "ingress-monitor", ...snap }));
     }
     if (rateLimited(req.socket.remoteAddress ?? "unknown")) {
       res.writeHead(429, { "Content-Type": "application/json" });
