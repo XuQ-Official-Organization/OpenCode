@@ -48,6 +48,9 @@ services:
       node bin/remote-coordinator.mjs serve --binary ./.runtime/opencode-bin
       --token-env COORD_INGRESS_TOKEN --ingress-port ${PORT:-8080}
       --daemon-password-env OPENCODE_SERVER_PASSWORD
+      --checkpoint-ledger .state/ledger.db --checkpoint-key-env COORD_CHECKPOINT_KEY_B64
+      --peer-url-env COORD_PEER_URL --peer-token-env COORD_PEER_TOKEN
+      --peer-id ${COORD_PEER_ID:-peer-node-1} --checkpoint-every-ms 300000
     envVars:
       - key: NODE_VERSION
         value: "24"

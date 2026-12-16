@@ -53,11 +53,15 @@ so step 1 refuses by design. One-time remedy: temporarily append
 - **Boot** (`checkpoint-boot`): as above. A partial checkpoint (payload
   without manifest or vice versa) is treated as corruption and refuses
   boot rather than falling through to bootstrap.
-- **Triggers today:** manual CLI invocation by the operator; boot-side
-  restore is automatic. **Tracked gap (not yet wired):** periodic and
-  SIGTERM-triggered `checkpoint-take` from the `serve` shutdown path —
-  until that lands, RPO equals the last manual take. Documented here so
-  the gap is explicit, not hidden.
+- **Triggers:** manual CLI (`checkpoint-take`); automatic in `serve`
+  via `--checkpoint-ledger … --checkpoint-key-env … --peer-url-env …
+  --peer-token-env … --peer-id … --checkpoint-every-ms N` — a serialized,
+  time-bounded (10 s) best-effort checkpoint on interval and on
+  SIGINT/SIGTERM shutdown (after ingress close, before daemon stop;
+  failures logged as codes, never blocking exit; RPO ≤ interval).
+  render.yaml sets a 300 s interval. Without the flag group `serve`
+  checkpoints nothing (manual CLI only). All-or-nothing validation runs
+  before preflight/spawn, so a bad group cannot orphan a daemon.
 - **Peer endpoint contract (G3 server to implement):**
   `PUT|GET|HEAD {origin}/objects/{url-encoded-key}` with an
   `Authorization` header; 404 on GET/HEAD means absent. No peer server
@@ -98,5 +102,4 @@ data = restore point before the change, corrupt locals quarantined).
    demanded) — account-creation authorization.
 2. Peer node endpoint implementing the `/objects` contract + dashboard
    secrets (`COORD_PEER_*`).
-3. Periodic/SIGTERM checkpoint trigger wiring (tracked gap above).
-4. G3 staging approval; Phase 4 Android wake/reconnect verification.
+3. G3 staging approval; Phase 4 Android wake/reconnect verification.

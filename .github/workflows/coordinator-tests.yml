@@ -7,6 +7,7 @@ on:
       - "migrations/**"
       - "docs/**"
       - ".github/**"
+      - "render.yaml"
   push:
     branches: ["feat/remote-coordinator"]
     paths:
@@ -15,6 +16,7 @@ on:
       - "migrations/**"
       - "docs/**"
       - ".github/**"
+      - "render.yaml"
 permissions:
   contents: read
 jobs:

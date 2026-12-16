@@ -5,7 +5,7 @@
 
 import { Ledger } from "../src/ledger.mjs";
 import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "../src/backup.mjs";
-import { runCheckpoint, runBootRecovery } from "../src/checkpoint.mjs";
+import { runCheckpoint, runBootRecovery, runBestEffortCheckpoint } from "../src/checkpoint.mjs";
 import { createPeerNodeStore } from "../src/adapters/backup-peer.mjs";
 import { buildLaunchPlan, preflight, createSupervisor, buildDaemonEnv, daemonBasicAuthHeader, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
 import { quotaState } from "../src/quota.mjs";
@@ -24,7 +24,7 @@ Commands:
   checkpoint-boot <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--allow-bootstrap]
                                                     Boot recovery: keep valid local / restore verified checkpoint / refuse
   quota --used N --limit N                         Print quota threshold state as JSON
-  serve --binary <path> --port N --token-env NAME [--ingress-port N] [--sha256 HEX] [--basic-password-env NAME] [--basic-username-env NAME] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--daemon-env-passthrough A,B]
+  serve --binary <path> --port N --token-env NAME [--ingress-port N] [--sha256 HEX] [--basic-password-env NAME] [--basic-username-env NAME] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--daemon-env-passthrough A,B] [--checkpoint-ledger PATH --checkpoint-key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--checkpoint-every-ms N]]
                                                    Preflight-gated daemon serve (refuses without pinned binary; waits for real readiness)
   --help                                           Show this help
 Secrets: supplied via environment variables only. Exit: 0 ok, 2 refusal, 3 usage/secret, 1 error.`;
@@ -264,6 +264,31 @@ async function main() {
     if (basicUsernameEnv && !basicPasswordEnv) {
       fail(3, { ok: false, reason: "serve requires --basic-password-env together with --basic-username-env" });
     }
+    // Optional ephemeral-host checkpointing (final + periodic): an
+    // all-or-nothing flag group validated BEFORE preflight/spawn like
+    // the rest of the ingress config, so a bad group can never orphan
+    // a running daemon. The peer store builder fails closed (exit 3)
+    // on any missing env var.
+    const checkpointLedger = argValue(args, "--checkpoint-ledger");
+    const checkpointKeyEnv = argValue(args, "--checkpoint-key-env");
+    const checkpointEveryMsRaw = argValue(args, "--checkpoint-every-ms");
+    const hasCheckpointFlags = [checkpointLedger, checkpointKeyEnv, argValue(args, "--peer-url-env"), argValue(args, "--peer-token-env"), argValue(args, "--peer-id")].some((v) => v !== undefined);
+    let checkpoint = null;
+    if (hasCheckpointFlags) {
+      if (!checkpointLedger || !checkpointKeyEnv) {
+        fail(3, { ok: false, reason: "serve checkpointing requires --checkpoint-ledger and --checkpoint-key-env together with --peer-url-env/--peer-token-env/--peer-id" });
+      }
+      let everyMs = null;
+      if (checkpointEveryMsRaw !== undefined) {
+        everyMs = Number(checkpointEveryMsRaw);
+        if (!Number.isInteger(everyMs) || everyMs < 5000) {
+          fail(3, { ok: false, reason: "serve requires --checkpoint-every-ms integer >= 5000" });
+        }
+      }
+      checkpoint = { ledgerPath: checkpointLedger, key: secretKey(checkpointKeyEnv), store: checkpointPeerStore(), everyMs };
+    } else if (checkpointEveryMsRaw !== undefined) {
+      fail(3, { ok: false, reason: "serve requires the checkpoint flag group with --checkpoint-every-ms" });
+    }
     const plan = buildLaunchPlan({ binaryPath: binary, port, expectedSha256: argValue(args, "--sha256") ?? null });
     if (!plan.ok) fail(2, { ok: false, reason: "invalid-plan", errors: plan.errors });
     const pre = preflight(plan);
@@ -315,11 +340,30 @@ async function main() {
       fail(1, { ok: false, reason: "ingress-start-failed", detail: redactSecrets(String(e?.message ?? e)) });
     }
     out({ ok: true, command: "serve", pid: started.pid, port, version: plan.version, ingressPort: boundPort, tls: !!tls });
+    // Best-effort auto-checkpoint (ephemeral hosts): serialized by an
+    // in-flight flag, time-bounded, never throws into the shutdown path.
+    // A failed final checkpoint is reported in the JSON log line but does
+    // not change the exit code — confirmed daemon stop stays critical.
+    let cpInFlight = false;
+    const runCp = async (trigger) => {
+      if (!checkpoint || cpInFlight) return;
+      cpInFlight = true;
+      try {
+        const r = await runBestEffortCheckpoint({
+          ledgerPath: checkpoint.ledgerPath, store: checkpoint.store, key: checkpoint.key,
+          writerWorkerId: `serve-${trigger}`,
+        });
+        out({ ok: r.ok, command: "checkpoint-auto", trigger, sha256: r.sha256 ?? null, reason: r.reason ?? null });
+      } finally { cpInFlight = false; }
+    };
+    const cpTimer = checkpoint?.everyMs ? setInterval(() => { void runCp("interval"); }, checkpoint.everyMs) : null;
     let shuttingDown = false;
     const shutdown = async () => {
       if (shuttingDown) return;
       shuttingDown = true;
+      if (cpTimer) clearInterval(cpTimer);
       try { await ingress.close(); } catch { /* ignore */ }
+      await runCp("shutdown");
       // Never exit while the daemon child may still be alive: await the
       // supervisor's confirmed stop, and report unconfirmed exit as failure.
       const stopped = await sup.stop();

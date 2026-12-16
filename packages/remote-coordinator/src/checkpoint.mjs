@@ -206,3 +206,37 @@ export async function runBootRecovery({ ledgerPath, store, key, allowBootstrap =
   }
   return { action: "restore-checkpoint", sha256: manifest.sha256, quarantinedPath };
 }
+
+/**
+ * Best-effort checkpoint for shutdown/interval triggers: races
+ * runCheckpoint against a timeout and NEVER throws — a shutdown path
+ * must not hang or crash the exit sequence on a dead peer. Returns
+ * { ok: true, sha256, size, readBackVerified } or { ok: false, reason }
+ * where reason is a stable code (never raw error text, which could
+ * embed paths). Callers must serialize invocations: the loser of the
+ * race keeps running in the background, and checkpoint writes are
+ * idempotent overwrites of the same keys.
+ */
+export async function runBestEffortCheckpoint({ ledgerPath, store, key, timeoutMs = 10_000, now, snapshotId, writerWorkerId = "checkpoint-auto", fencingEpoch = 0 } = {}) {
+  const budget = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.floor(timeoutMs) : 10_000;
+  let timer = null;
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout")),
+        budget,
+      );
+      timer.unref?.();
+    });
+    const manifest = await Promise.race([
+      runCheckpoint({ ledgerPath, store, key, now, snapshotId, writerWorkerId, fencingEpoch }),
+      timeout,
+    ]);
+    return { ok: true, sha256: manifest.sha256, size: manifest.size, readBackVerified: manifest.readBackVerified === true };
+  } catch (e) {
+    const code = e && typeof e.code === "string" && e.code ? e.code : "checkpoint-failed";
+    return { ok: false, reason: code };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { Ledger } from "../src/ledger.mjs";
 import {
-  probeLocalLedger, planBootRecovery, runCheckpoint, runBootRecovery,
+  probeLocalLedger, planBootRecovery, runCheckpoint, runBootRecovery, runBestEffortCheckpoint,
   CheckpointError, CHECKPOINT_PAYLOAD_KEY, CHECKPOINT_MANIFEST_KEY,
 } from "../src/checkpoint.mjs";
 import { createPeerNodeStore } from "../src/adapters/backup-peer.mjs";
@@ -211,4 +211,48 @@ test("render.yaml blueprint stays free-plan, checkpoint-first, pinned binary", (
   assert.ok(yaml.includes("44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def"), "build must pin the v2.5.1 sha256");
   assert.ok(!/plan:\s*(starter|standard|pro|professional)/.test(yaml), "blueprint must not drift to a paid plan");
   assert.ok(yaml.includes("sync: false"), "secrets must be dashboard-supplied, never inline values");
+});
+
+test("runBestEffortCheckpoint succeeds and reports manifest identity", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  const r = await runBestEffortCheckpoint({ ledgerPath: path, store, key: KEY, now: T, timeoutMs: 5000 });
+  assert.equal(r.ok, true);
+  assert.equal(r.readBackVerified, true);
+  assert.match(r.sha256, /^[0-9a-f]{64}$/);
+  assert.ok(Number.isInteger(r.size) && r.size > 0);
+});
+
+test("runBestEffortCheckpoint times out instead of hanging on a dead peer", async (t) => {
+  const path = tmpLedger(t);
+  seedLedger(path);
+  const hangingStore = {
+    async putObject() { return new Promise(() => {}); },
+    async getObject() { return new Promise(() => {}); },
+  };
+  const started = Date.now();
+  const r = await runBestEffortCheckpoint({ ledgerPath: path, store: hangingStore, key: KEY, now: T, timeoutMs: 60 });
+  assert.deepEqual(r, { ok: false, reason: "checkpoint-timeout" });
+  assert.ok(Date.now() - started < 5000, "must return promptly at the budget");
+});
+
+test("runBestEffortCheckpoint never throws: refusal codes surface as reasons", async (t) => {
+  const path = tmpLedger(t); // missing ledger
+  const store = new MemoryStore();
+  const r = await runBestEffortCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
+  assert.deepEqual(r, { ok: false, reason: "local-ledger-not-valid" });
+  const bad = await runBestEffortCheckpoint({ ledgerPath: path, store: null, key: KEY, now: T });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.reason, "checkpoint-failed");
+});
+
+test("runBestEffortCheckpoint falls back to default budget on invalid timeoutMs", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  for (const timeoutMs of [Number.NaN, -1, 0, "x"]) {
+    const r = await runBestEffortCheckpoint({ ledgerPath: path, store, key: KEY, now: T, timeoutMs });
+    assert.equal(r.ok, true, `timeoutMs=${String(timeoutMs)}`);
+  }
 });
