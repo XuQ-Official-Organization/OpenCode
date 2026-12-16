@@ -373,7 +373,7 @@ test("ingress: WebSocket upgrade preserves OpenCode paired session token and str
   upstream.on("upgrade", (req, socket) => {
     upstreamSocket = socket;
     resolveSeen({ authorization: req.headers.authorization ?? null, originAuth: req.headers["x-origin-auth"] ?? null });
-    socket.write("HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\n\\r\\n");
+    socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n");
     socket.end();
   });
   await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));
@@ -382,7 +382,7 @@ test("ingress: WebSocket upgrade preserves OpenCode paired session token and str
   try {
     const response = await new Promise((resolve, reject) => {
       const socket = clientSocket = netConnect(port, "127.0.0.1", () => {
-        socket.write("GET /global/event HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\nAuthorization: ${TEST_CLIENT_AUTH}\\r\\nx-origin-auth: ${TEST_ORIGIN_AUTH}\\r\\n\\r\\n");
+        socket.write(`GET /global/event HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nAuthorization: ${TEST_CLIENT_AUTH}\r\nx-origin-auth: ${TEST_ORIGIN_AUTH}\r\n\r\n`);
       });
       let data = "";
       socket.on("data", (chunk) => { data += chunk.toString(); });
