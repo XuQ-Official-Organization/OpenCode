@@ -329,3 +329,20 @@ test("broker pins App JWT and installation tokens to api.github.com", () => {
   assert.throws(() => createGitHubAppBroker({ ...options, apiBase: "http://127.0.0.1:8787" }), /api.github.com/);
   assert.doesNotThrow(() => createGitHubAppBroker({ ...options, apiBase: "https://api.github.com" }));
 });
+
+
+test("broker mint: installation ID must be a positive safe integer before any request or approval consumption", async () => {
+  let calls = 0;
+  const ledger = ledgerWithApproval();
+  const broker = createGitHubAppBroker({
+    appId: "12345", privateKey: privatePem, ledger, nowFn: () => T,
+    fetchImpl: async () => { calls++; return new Response(JSON.stringify({ token: "ghs_test_token_value", expires_at: "2026-12-15T01:00:00Z" }), { status: 201 }); },
+  });
+  for (const installationId of [0, -1, 1.5, Number.NaN, "42/../../app", "42"]) {
+    await assert.rejects(() => broker.mintInstallationToken({ installationId, approvalId: "appr-1", request }), TypeError);
+  }
+  assert.equal(calls, 0);
+  const valid = await broker.mintInstallationToken({ installationId: 42, approvalId: "appr-1", request });
+  assert.equal(valid.installationId, 42);
+  assert.equal(calls, 1);
+});
