@@ -318,3 +318,13 @@ test("OpenTunnel plan: self-hosted requires DSN env name; independence warned; o
   assert.equal(buildOpenTunnelPlan({ mode: "self-hosted", hostname: "oc.example.com", mysqlDsnEnv: "mysql://u:p@db:3306/ot" }).ok, false);
   assert.equal(buildOpenTunnelPlan({ mode: "hosted", hostname: "oc.example.com", mysqlDsnEnv: "not an env name" }).ok, false);
 });
+
+
+test("broker pins App JWT and installation tokens to api.github.com", () => {
+  const ledger = ledgerWithApproval();
+  const options = { appId: "12345", privateKey: privatePem, ledger, fetchImpl: async () => new Response("{}", { status: 200 }) };
+  assert.throws(() => createGitHubAppBroker({ ...options, apiBase: "https://attacker.example" }), /api.github.com/);
+  assert.throws(() => createGitHubAppBroker({ ...options, apiBase: "https://user:pass@api.github.com" }), /api.github.com/);
+  assert.throws(() => createGitHubAppBroker({ ...options, apiBase: "http://api.github.com" }), /api.github.com/);
+  assert.doesNotThrow(() => createGitHubAppBroker({ ...options, apiBase: "https://api.github.com" }));
+});
