@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Remote coordinator CLI (WS-01/06/13 operations entrypoint).
-// Secrets come from environment variables only (never argv, never files in git).
+// Coordinator secrets come from environment variables (never argv or git); the
 // Exit codes: 0 ok · 2 preflight/config refusal · 3 usage/secret error · 1 runtime error.
 
 import { Ledger } from "../src/ledger.mjs";
@@ -266,11 +266,11 @@ async function main() {
         fail(3, { ok: false, reason: "serve requires valid TLS key/cert PEM pair" });
       }
     }
-    // Dedicated daemon server password (value never printed, never inherited
-    // implicitly): named explicitly by the operator, injected only as
-    // OPENCODE_PASSWORD via buildDaemonEnv's dedicated option. Coordinator
-    // ingress/basic secrets are NOT forwarded as substitutes. Validated
-    // with the rest of the ingress config, before preflight/spawn.
+    // Dedicated daemon password: generated if no explicit source is named,
+    // never printed and never placed in the child environment. OpenCode v2.5.1
+    // --service reads it from service.json; ingress receives a separate
+    // daemon-only Basic header. Coordinator ingress/basic secrets are never
+    // substituted for it.
     const daemonPasswordEnv = argValue(args, "--daemon-password-env");
     const daemonPassword = daemonPasswordEnv ? process.env[daemonPasswordEnv] : randomBytes(32).toString("base64url");
     if (daemonPasswordEnv && !daemonPassword) {
@@ -336,8 +336,8 @@ async function main() {
       spawnImpl: spawn,
       env: daemonEnv,
       healthProbe: async (url) => {
-        // Authenticated readiness when a daemon password is configured:
-        // present the daemon's own password (Basic), never ingress tokens.
+        // Always authenticate the daemon readiness probe with its dedicated
+        // Basic credential; never reuse the client-facing ingress token.
         const r = await fetch(url, {
           signal: AbortSignal.timeout(3000),
           headers: { authorization: daemonBasicAuthHeader(daemonPassword) },
