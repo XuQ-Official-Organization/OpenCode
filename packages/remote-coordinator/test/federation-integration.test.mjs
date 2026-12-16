@@ -11,6 +11,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createFederation, FEDERATION_ROLES, PROVIDER_EVENTS } from "../src/federation.mjs";
+
+
+// L2-only proof fixture. Production must supply a real adapter that verifies
+// node/host fencing, snapshot lineage + restore, and ingress revocation.
+async function testPromotionProof({ oldWorkerId, sourceEpoch, newEpoch, at }) {
+  return {
+    leaseExpiredOrRevoked: true, leaseExpiredOrRevokedAt: at,
+    guardProof: true, guardProofAt: at,
+    ingressRevoked: true, ingressRevokedAt: at,
+    epochIncremented: true, epochIncrementedAt: at,
+    snapshotVerified: true, snapshotVerifiedAt: at,
+    snapshotId: `test-snapshot-${sourceEpoch}`,
+    snapshotWriterWorkerId: oldWorkerId,
+    snapshotEpoch: sourceEpoch,
+    snapshotSha256: "a".repeat(64),
+    snapshotEncrypted: true,
+    snapshotReadBackVerified: true,
+    snapshotRestoreVerified: true,
+    candidateGuardClaimedEpoch: newEpoch,
+  };
+}
+function createTestFederation(options) {
+  return createFederation({ ...options, promotionProof: options?.promotionProof ?? testPromotionProof });
+}
 import { evaluatePlacement } from "../src/scheduler.mjs";
 
 const T = 1_700_000_000_000;
@@ -62,7 +86,7 @@ function makeProvider({ id, role, healthy = true, quota = "NORMAL", circuit = "C
 }
 
 test("integration: full lifecycle - register primary + standby + worker + recovery", async (t) => {
-  const fed = createFederation({ ledger: makeLedger({ epoch: 1 }) });
+  const fed = createTestFederation({ ledger: makeLedger({ epoch: 1 }) });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby" }) });
   fed.registerProvider({ ...makeProvider({ id: "p3", role: "worker" }) });
@@ -77,7 +101,7 @@ test("integration: full lifecycle - register primary + standby + worker + recove
 
 test("integration: primary outage triggers failover to standby with fencing", async (t) => {
   const ledger = makeLedger({ epoch: 10 });
-  const fed = createFederation({ ledger });
+  const fed = createTestFederation({ ledger });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary", healthy: true }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby", healthy: true }) });
 
@@ -100,7 +124,7 @@ test("integration: primary outage triggers failover to standby with fencing", as
 
 test("integration: quota exhaustion on primary triggers failover", async (t) => {
   const ledger = makeLedger({ epoch: 5 });
-  const fed = createFederation({ ledger });
+  const fed = createTestFederation({ ledger });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary", healthy: true, quota: "NORMAL" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby", healthy: true, quota: "NORMAL" }) });
 
@@ -117,7 +141,7 @@ test("integration: quota exhaustion on primary triggers failover", async (t) => 
 
 test("integration: failover fail-closed when standby is also exhausted", async (t) => {
   const ledger = makeLedger({ epoch: 1 });
-  const fed = createFederation({ ledger });
+  const fed = createTestFederation({ ledger });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby", quota: "EXHAUSTED" }) });
 
@@ -138,7 +162,7 @@ test("integration: failover fail-closed when fencing CAS fails", async (t) => {
     getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: () => ({ ok: false, changes: 0, epoch: 7 }),
   };
-  const fed = createFederation({ ledger });
+  const fed = createTestFederation({ ledger });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby", healthy: true }) });
 
@@ -154,7 +178,7 @@ test("integration: failover fail-closed when fencing CAS fails", async (t) => {
 });
 
 test("integration: provider restart triggers re-qualification (quota/health reset)", (t) => {
-  const fed = createFederation({ ledger: makeLedger() });
+  const fed = createTestFederation({ ledger: makeLedger() });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "worker", healthy: true, quota: "NORMAL" }) });
   fed.providerEvent("p1", "healthy");
   fed.setQuotaSample("p1", 10, 100);
@@ -178,7 +202,7 @@ test("integration: provider restart triggers re-qualification (quota/health rese
 });
 
 test("integration: provider replacement transfers roles and workloads", (t) => {
-  const fed = createFederation({ ledger: makeLedger() });
+  const fed = createTestFederation({ ledger: makeLedger() });
   fed.registerProvider({ ...makeProvider({ id: "old", role: "standby" }) });
   fed.registerProvider({ ...makeProvider({ id: "new", role: "worker" }) });
 
@@ -194,7 +218,7 @@ test("integration: provider replacement transfers roles and workloads", (t) => {
 
 test("integration: workload placement goes to writer primary only", async (t) => {
   const ledger = makeLedger({ epoch: 3 });
-  const fed = createFederation({ ledger, schedulerPlacement: evaluatePlacement });
+  const fed = createTestFederation({ ledger, schedulerPlacement: evaluatePlacement });
   // Register providers without a primary → no writer → server workload degraded.
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "worker" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby" }) });
@@ -226,7 +250,7 @@ test("integration: workload placement goes to writer primary only", async (t) =>
 
 test("integration: unhealthy writer cannot accept server workloads", async (t) => {
   const ledger = makeLedger({ epoch: 1 });
-  const fed = createFederation({ ledger, schedulerPlacement: evaluatePlacement });
+  const fed = createTestFederation({ ledger, schedulerPlacement: evaluatePlacement });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby" }) });
 
@@ -242,7 +266,7 @@ test("integration: unhealthy writer cannot accept server workloads", async (t) =
 });
 
 test("integration: worker workloads distributed across eligible providers", async (t) => {
-  const fed = createFederation({ ledger: makeLedger({ epoch: 1 }), schedulerPlacement: evaluatePlacement });
+  const fed = createTestFederation({ ledger: makeLedger({ epoch: 1 }), schedulerPlacement: evaluatePlacement });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "worker", healthy: true }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "worker", healthy: true }) });
   fed.providerEvent("p1", "healthy");
@@ -257,7 +281,7 @@ test("integration: worker workloads distributed across eligible providers", asyn
 });
 
 test("integration: provider independence checked before backup/recovery pairing", (t) => {
-  const fed = createFederation({ ledger: makeLedger() });
+  const fed = createTestFederation({ ledger: makeLedger() });
   // Same account/region/host => not independent.
   fed.registerProvider({ ...makeProvider({ id: "p1", recordOver: { account: "acc", region: "reg", hostId: "host", networkPath: "net-a", storageSystem: "store-a", controlPlane: "cp-a", upstreamDependencies: [] } }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", recordOver: { account: "acc", region: "reg", hostId: "host", networkPath: "net-b", storageSystem: "store-b", controlPlane: "cp-b", upstreamDependencies: [] } }) });
@@ -271,7 +295,7 @@ test("integration: provider independence checked before backup/recovery pairing"
 
 test("integration: snapshot reflects failover transitions", async (t) => {
   const ledger = makeLedger({ epoch: 7 });
-  const fed = createFederation({ ledger });
+  const fed = createTestFederation({ ledger });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby" }) });
   fed.providerEvent("p1", "healthy");
