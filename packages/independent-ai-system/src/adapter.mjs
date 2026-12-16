@@ -3,7 +3,8 @@
 import { randomUUID } from "node:crypto";
 import { canonical, sha256 } from "./db.mjs";
 import { appendAudit } from "./audit.mjs";
-import { assertTransition } from "./state-machine.mjs";
+import { assertTransition, TERMINAL } from "./state-machine.mjs";
+import { roleVerifies } from "./workforce.mjs";
 
 export class AdapterError extends Error {
   constructor(code, message) { super(message || code); this.name = "AdapterError"; this.code = code; }
@@ -173,6 +174,7 @@ export class ExecutionAdapter {
   }
 
   async submitEvidence(ev, idem, now = Date.now()) {
+    if (!ev.kind || !ev.uri) throw err("PLAN_INVALID", "evidence kind and uri required");
     return tx(this.db, () => this._idem("submitEvidence", idem, { ev }, () => {
       const attempt = this.db.prepare("SELECT * FROM ioais_task_attempts WHERE id=?").get(ev.attemptId);
       if (!attempt) throw err("EVIDENCE_REQUIRED", "unknown attempt");
@@ -184,7 +186,7 @@ export class ExecutionAdapter {
       this.db.prepare(`INSERT INTO ioais_evidence(id,task_id,attempt_id,worker_id,lease_id,fencing_epoch,producer_role,provider_id,model_id,independence_domain_id,kind,uri,content_hash,provenance_json,statement,created_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
         .run(id, ev.taskId, ev.attemptId, ev.workerId, ev.leaseId, ev.fencingEpoch, ev.producerRole, ev.providerId ?? null, ev.modelId ?? null,
-          ev.independenceDomainId ?? null, ev.kind, ev.uri, ev.contentHash || sha256(ev.uri + (ev.statement ?? "")), JSON.stringify(ev.provenanceJson ?? {}), ev.statement ?? null, now);
+          ev.independenceDomainId ?? null, ev.kind, ev.uri, ev.contentHash || sha256(ev.content !== undefined ? String(ev.content) : ev.uri + (ev.statement ?? "")), JSON.stringify(ev.provenanceJson ?? {}), ev.statement ?? null, now);
       appendEvent(this.db, ev.taskId, "evidence_submitted", ev.producerRole, { evidenceId: id, attemptId: ev.attemptId }, now);
       return this.db.prepare("SELECT * FROM ioais_evidence WHERE id=?").get(id);
     }, now));
@@ -200,7 +202,7 @@ export class ExecutionAdapter {
     return tx(this.db, () => this._idem("submitResult", idem, { lease, result }, () => {
       const t = this._taskRow(lease.taskId); if (!t) throw err("LEASE_LOST", "task not found");
       this._requireLease(t, lease, now); assertTransition(t.status, "AWAITING_VERIFICATION");
-      const evCount = this.db.prepare("SELECT COUNT(*) n FROM ioais_evidence WHERE task_id=? AND attempt_id=?").get(t.id, t.current_attempt_id).n;
+      const evCount = this.db.prepare("SELECT COUNT(*) n FROM ioais_evidence WHERE task_id=? AND attempt_id=? AND quarantined=0").get(t.id, t.current_attempt_id).n;
       if (Number(evCount) < 1) throw err("EVIDENCE_REQUIRED", "at least one evidence bound to current attempt required");
       this.db.prepare("UPDATE ioais_tasks SET status='AWAITING_VERIFICATION', epoch_at_submission=?, result_ref=?, lease_id=NULL, lease_owner=NULL, lease_expires_at=NULL, updated_at=? WHERE id=?")
         .run(t.fencing_epoch, result.summaryRef ?? null, now, t.id);
@@ -268,6 +270,9 @@ export class ExecutionAdapter {
     return tx(this.db, () => this._idem("claimVerification", idem, { verificationId, verifierId }, () => {
       const v = this.db.prepare("SELECT * FROM ioais_verifications WHERE id=?").get(verificationId);
       if (!v || v.status !== "pending") throw err("INVALID_TRANSITION", "verification not claimable");
+      const attempt = this.db.prepare("SELECT worker_id FROM ioais_task_attempts WHERE id=?").get(v.attempt_id);
+      if (attempt && attempt.worker_id === verifierId)
+        throw err("SELF_VERIFICATION_BLOCKED", "the producing worker may not verify its own attempt");
       const epoch = v.verification_epoch + 1, leaseId = randomUUID(), expires = now + leaseMs;
       this.db.prepare("UPDATE ioais_verifications SET status='claimed', verification_epoch=?, verifier_id=?, lease_id=?, lease_expires_at=? WHERE id=?")
         .run(epoch, verifierId, leaseId, expires, verificationId);
@@ -288,20 +293,30 @@ export class ExecutionAdapter {
   }
 
   async submitVerdict(lease, verdict, idem, now = Date.now()) {
+    const { effectiveIndependence } = await import("./registry.mjs");
     return tx(this.db, () => this._idem("submitVerdict", idem, { lease, verdict }, () => {
       const v = this.db.prepare("SELECT * FROM ioais_verifications WHERE id=?").get(lease.verificationId);
       if (!v || v.status !== "claimed") throw err("LEASE_LOST_VERIFICATION", "verification not claimed");
       if (v.lease_id !== lease.leaseId || v.verification_epoch !== lease.fencingEpoch || (v.lease_expires_at && v.lease_expires_at <= now))
         throw err("LEASE_LOST_VERIFICATION", "stale verification lease");
+      const vRole = verdict.verifierRole ?? lease.verifierRole ?? null;
+      let verifies = false;
+      try { verifies = Boolean(vRole) && roleVerifies(vRole); } catch { verifies = false; }
+      if (!verifies) throw err("VERIFICATION_REQUIRED", "only independent-verification-agent may submit verdicts");
+      const attempt = this.db.prepare("SELECT worker_id FROM ioais_task_attempts WHERE id=?").get(v.attempt_id);
+      const verifierId = lease.verifierId ?? lease.workerId ?? v.verifier_id;
+      if (attempt && verifierId === attempt.worker_id)
+        throw err("SELF_VERIFICATION_BLOCKED", "the producing worker may not verify its own attempt");
+      if (!["pass", "fail"].includes(verdict.decision)) throw err("PLAN_INVALID", "decision must be pass|fail");
       const task = this._taskRow(v.task_id);
       const producerDomain = task?.independence_domain_id ?? null;
       const verifierDomain = verdict.verifierDomainId ?? null;
-      let level = "UNKNOWN";
-      if (producerDomain && verifierDomain) level = producerDomain === verifierDomain ? "NON_INDEPENDENT" : "INDEPENDENT";
-      else if (verifierDomain && verdict.sameModelAsProducer) level = "PARTIALLY_INDEPENDENT";
-      const snapshot = { verifierDomainId: verifierDomain, producerDomainId: producerDomain, level, at: now };
+      const level = effectiveIndependence(this.db, producerDomain, verifierDomain);
+      const domStatus = (did) => did ? (this.db.prepare("SELECT status,basis FROM ioais_independence_domains WHERE id=?").get(did)?.status ?? "unregistered") : null;
+      const snapshot = { verifierDomainId: verifierDomain, producerDomainId: producerDomain, level, at: now,
+        producerDomainStatus: domStatus(producerDomain), verifierDomainStatus: domStatus(verifierDomain) };
       this.db.prepare(`UPDATE ioais_verifications SET status='verdict_submitted', epoch_at_verdict=?, verifier_role=?, verifier_domain_id=?, decision=?, independence_level=?, domain_snapshot_json=?, criteria_results_json=?, rationale_ref=?, decided_at=? WHERE id=?`)
-        .run(v.verification_epoch, verdict.verifierRole ?? "verifier", verifierDomain, verdict.decision, level, JSON.stringify(snapshot), JSON.stringify(verdict.criteriaResults ?? []), verdict.rationaleRef ?? null, now, v.id);
+        .run(v.verification_epoch, vRole, verifierDomain, verdict.decision, level, JSON.stringify(snapshot), JSON.stringify(verdict.criteriaResults ?? []), verdict.rationaleRef ?? null, now, v.id);
       appendEvent(this.db, v.task_id, "verdict_submitted", "verifier", { verificationId: v.id, decision: verdict.decision, level }, now);
       appendAudit(this.db, { actor: lease.verifierId ?? lease.workerId ?? "verifier", role: "verifier", action: "verification.verdict", targetRef: v.task_id, detail: { decision: verdict.decision, level }, ts: now });
       return this.db.prepare("SELECT * FROM ioais_verifications WHERE id=?").get(v.id);
@@ -324,17 +339,118 @@ export class ExecutionAdapter {
       const level = v.independence_level;
       if (t.verification_class === "critical" && level !== "INDEPENDENT") throw err("INDEPENDENCE_UNKNOWN", `critical task requires INDEPENDENT, got ${level}`);
       if (t.verification_class === "standard" && !(level === "INDEPENDENT" || level === "PARTIALLY_INDEPENDENT")) throw err("INDEPENDENCE_UNKNOWN", `standard task requires >=PARTIALLY_INDEPENDENT, got ${level}`);
+      const veto = this.db.prepare("SELECT id FROM ioais_security_vetoes WHERE task_id=? AND lifted_at IS NULL LIMIT 1").get(taskId);
+      if (veto) throw err("SECURITY_VETOED", `active security veto ${veto.id} blocks completion`);
+      let approval = null;
+      if (t.requires_approval) {
+        approval = this.db.prepare("SELECT * FROM ioais_approvals WHERE task_id=? AND action='completion' AND decision='approve' AND used_at IS NULL AND expires_at>? ORDER BY requested_at DESC LIMIT 1").get(taskId, now);
+        if (!approval) throw err("APPROVAL_REQUIRED", "task requires a valid, unused completion approval");
+      }
       const criteria = JSON.parse(t.criteria_json || "[]");
       const results = JSON.parse(v.criteria_results_json || "[]");
       for (const c of criteria.filter((c) => c.required !== false)) {
         const r = results.find((x) => x.criterionId === c.id);
         if (!r || r.result !== "pass") throw err("CRITERIA_UNMET", `criterion ${c.id} not passed`);
+        if (!Array.isArray(r.evidenceIds) || r.evidenceIds.length < 1)
+          throw err("EVIDENCE_REQUIRED", `criterion ${c.id} pass cites no evidence`);
+        for (const eid of r.evidenceIds) {
+          const e = this.db.prepare("SELECT task_id,attempt_id,quarantined FROM ioais_evidence WHERE id=?").get(eid);
+          if (!e || e.task_id !== taskId || e.attempt_id !== t.current_attempt_id || e.quarantined)
+            throw err("EVIDENCE_REQUIRED", `criterion ${c.id} cites invalid/quarantined evidence ${eid}`);
+        }
       }
       const ev = this.db.prepare("SELECT COUNT(*) n FROM ioais_evidence WHERE task_id=? AND attempt_id=? AND quarantined=0").get(taskId, t.current_attempt_id).n;
       if (Number(ev) < 1) throw err("EVIDENCE_REQUIRED", "no accepted evidence for current attempt");
+      if (approval) this.db.prepare("UPDATE ioais_approvals SET used_at=? WHERE id=?").run(now, approval.id);
       this.db.prepare("UPDATE ioais_tasks SET status='COMPLETED', updated_at=? WHERE id=? AND status='AWAITING_VERIFICATION'").run(now, taskId);
       appendEvent(this.db, taskId, "completed", "scheduler", { verificationId, level }, now);
       appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: "task.completed", targetRef: taskId, detail: { verificationId, level }, ts: now });
+      return this._taskRow(taskId);
+    }, now));
+  }
+
+  // ---- Approvals (ioais_approvals): no self-approval; completion-bound, expiring, single-use
+  async requestApproval(taskId, req = {}, actor = { actorId: "scheduler", role: "scheduler" }, idem, now = Date.now()) {
+    return tx(this.db, () => this._idem("requestApproval", idem, { taskId, req, actor }, () => {
+      const t = this._taskRow(taskId); if (!t) throw err("PLAN_INVALID", "task not found");
+      const id = `appr-${randomUUID()}`;
+      const expires = now + (req.ttlMs ?? 86400000);
+      this.db.prepare("INSERT INTO ioais_approvals(id,idempotency_key,task_id,action,resource,scope_json,requester,requested_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run(id, idem ?? `appr-req-${id}`, taskId, req.action ?? "completion", req.resource ?? taskId, JSON.stringify(req.scope ?? {}), req.requester ?? actor.actorId, now, expires);
+      appendEvent(this.db, taskId, "approval_requested", actor.role, { approvalId: id, action: req.action ?? "completion" }, now);
+      appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: "approval.requested", targetRef: taskId, detail: { approvalId: id }, ts: now });
+      return this.db.prepare("SELECT * FROM ioais_approvals WHERE id=?").get(id);
+    }, now));
+  }
+  async decideApproval(approvalId, decision, actor = { actorId: "owner", role: "owner" }, idem, now = Date.now()) {
+    if (!["owner", "administrator"].includes(actor.role)) throw err("APPROVAL_REQUIRED", "only owner/administrator may decide approvals");
+    if (!["approve", "deny"].includes(decision)) throw err("PLAN_INVALID", "decision must be approve|deny");
+    return tx(this.db, () => this._idem("decideApproval", idem, { approvalId, decision, actor }, () => {
+      const a = this.db.prepare("SELECT * FROM ioais_approvals WHERE id=?").get(approvalId);
+      if (!a || a.decision !== null) throw err("INVALID_TRANSITION", "approval not pending");
+      if (a.requester === actor.actorId) throw err("SELF_APPROVAL_BLOCKED", "requester may not approve their own request");
+      if (decision === "approve") this.db.prepare("UPDATE ioais_approvals SET decision='approve', approver=? WHERE id=?").run(actor.actorId, approvalId);
+      else this.db.prepare("UPDATE ioais_approvals SET decision='deny', approver=?, denied_at=? WHERE id=?").run(actor.actorId, now, approvalId);
+      appendEvent(this.db, a.task_id, decision === "approve" ? "approval_granted" : "approval_denied", actor.role, { approvalId }, now);
+      appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: `approval.${decision}d`, targetRef: a.task_id, detail: { approvalId }, ts: now });
+      return this.db.prepare("SELECT * FROM ioais_approvals WHERE id=?").get(approvalId);
+    }, now));
+  }
+  async getApproval(id) { return this.db.prepare("SELECT * FROM ioais_approvals WHERE id=?").get(id) ?? null; }
+
+  // ---- Security veto: security-engineer only to raise; owner only to lift. Blocks completion.
+  async recordSecurityVeto(taskId, { reason = "", evidenceRef = null, verificationId = null } = {}, actor = { actorId: "security", role: "security-engineer" }, idem, now = Date.now()) {
+    if (actor.role !== "security-engineer") throw err("RBAC_DENIED", "only security-engineer may record a security veto");
+    return tx(this.db, () => this._idem("recordSecurityVeto", idem, { taskId, reason, evidenceRef, verificationId, actor }, () => {
+      const t = this._taskRow(taskId); if (!t) throw err("PLAN_INVALID", "task not found");
+      if (TERMINAL.has(t.status)) throw err("INVALID_TRANSITION", "cannot veto a terminal task");
+      const id = `veto-${randomUUID()}`;
+      this.db.prepare("INSERT INTO ioais_security_vetoes(id,task_id,verification_id,actor,reason,evidence_ref,created_at) VALUES (?,?,?,?,?,?,?)")
+        .run(id, taskId, verificationId, actor.actorId, reason, evidenceRef, now);
+      appendEvent(this.db, taskId, "security_veto", actor.role, { vetoId: id, reason }, now);
+      appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: "security.veto", targetRef: taskId, detail: { vetoId: id, reason }, ts: now });
+      return this.db.prepare("SELECT * FROM ioais_security_vetoes WHERE id=?").get(id);
+    }, now));
+  }
+  async liftSecurityVeto(vetoId, actor = { actorId: "owner", role: "owner" }, idem, now = Date.now()) {
+    if (actor.role !== "owner") throw err("RBAC_DENIED", "only owner may lift a security veto");
+    return tx(this.db, () => this._idem("liftSecurityVeto", idem, { vetoId, actor }, () => {
+      const v = this.db.prepare("SELECT * FROM ioais_security_vetoes WHERE id=?").get(vetoId);
+      if (!v || v.lifted_at) throw err("INVALID_TRANSITION", "veto not active");
+      this.db.prepare("UPDATE ioais_security_vetoes SET lifted_at=?, lifted_by=? WHERE id=?").run(now, actor.actorId, vetoId);
+      appendEvent(this.db, v.task_id, "security_veto_lifted", actor.role, { vetoId }, now);
+      appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: "security.veto_lifted", targetRef: v.task_id, detail: { vetoId }, ts: now });
+      return this.db.prepare("SELECT * FROM ioais_security_vetoes WHERE id=?").get(vetoId);
+    }, now));
+  }
+  async listSecurityVetoes(taskId) { return this.db.prepare("SELECT * FROM ioais_security_vetoes WHERE task_id=? ORDER BY created_at").all(taskId); }
+
+  async quarantineEvidence(evidenceId, actor = { actorId: "owner", role: "owner" }, idem, now = Date.now()) {
+    if (!["owner", "administrator", "security-engineer", "verifier"].includes(actor.role))
+      throw err("RBAC_DENIED", "role may not quarantine evidence");
+    return tx(this.db, () => this._idem("quarantineEvidence", idem, { evidenceId, actor }, () => {
+      const e = this.db.prepare("SELECT * FROM ioais_evidence WHERE id=?").get(evidenceId);
+      if (!e) throw err("PLAN_INVALID", "evidence not found");
+      if (!e.quarantined) {
+        this.db.prepare("UPDATE ioais_evidence SET quarantined=1 WHERE id=?").run(evidenceId);
+        appendEvent(this.db, e.task_id, "evidence_quarantined", actor.role, { evidenceId }, now);
+        appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: "evidence.quarantined", targetRef: e.task_id, detail: { evidenceId }, ts: now });
+      }
+      return this.db.prepare("SELECT * FROM ioais_evidence WHERE id=?").get(evidenceId);
+    }, now));
+  }
+
+  // Failed verdict -> BLOCKED (legal edge) -> unblock() -> QUEUED for a fresh attempt.
+  async handleFailedVerdict(taskId, verificationId, actor = { actorId: "scheduler", role: "scheduler" }, idem, now = Date.now()) {
+    if (!["scheduler", "owner"].includes(actor.role)) throw err("APPROVAL_REQUIRED", "only scheduler/owner may handle a failed verdict");
+    return tx(this.db, () => this._idem("handleFailedVerdict", idem, { taskId, verificationId, actor }, () => {
+      const t = this._taskRow(taskId); if (!t) throw err("PLAN_INVALID", "task not found");
+      const v = this.db.prepare("SELECT * FROM ioais_verifications WHERE id=? AND task_id=?").get(verificationId, taskId);
+      if (!v || v.status !== "verdict_submitted" || v.decision !== "fail") throw err("VERIFICATION_REQUIRED", "no fail verdict to handle");
+      assertTransition(t.status, "BLOCKED");
+      this.db.prepare("UPDATE ioais_tasks SET status='BLOCKED', blocked_reason=?, updated_at=? WHERE id=?").run(`verdict failed: ${verificationId}`, now, taskId);
+      appendEvent(this.db, taskId, "verdict_failed", actor.role, { verificationId }, now);
+      appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: "verification.failed", targetRef: taskId, detail: { verificationId }, ts: now });
       return this._taskRow(taskId);
     }, now));
   }

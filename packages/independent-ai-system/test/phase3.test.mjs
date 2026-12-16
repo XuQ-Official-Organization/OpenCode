@@ -47,16 +47,18 @@ test("enqueue idempotent replay + payload conflict", async () => {
 
 test("full flow: claim→dispatch→evidence→submit→verdict→atomic completion; worker cannot complete", async () => {
   const { d, store, adapter } = setup();
+  const { seedVerifiedProviders } = await import("../src/registry.mjs");
+  seedVerifiedProviders(store.db); // verified dom-openai / dom-anthropic (Phase 7: registry-backed independence)
   const { task } = await adapter.enqueue(spec(key()));
   const lease = await adapter.claim(task.id, "worker-A", 60000, key());
   await assert.rejects(adapter.claim(task.id, "worker-B", 60000, key()), /illegal transition/);
-  const session = await adapter.dispatch(lease, { providerId: "prov-x", modelId: "m1", independenceDomainId: "domain-A" }, key());
+  const session = await adapter.dispatch(lease, { providerId: "prov-x", modelId: "m1", independenceDomainId: "dom-openai" }, key());
   assert.ok(session.sessionId);
   await assert.rejects(adapter.submitResult(lease, { summaryRef: "out" }, key()), (e) => e.code === "EVIDENCE_REQUIRED");
   const ev = await adapter.submitEvidence({
     taskId: task.id, attemptId: lease.attemptId, workerId: "worker-A", leaseId: lease.leaseId,
     fencingEpoch: lease.fencingEpoch, producerRole: "backend-engineer", providerId: "prov-x",
-    modelId: "m1", independenceDomainId: "domain-A", kind: "test-log", uri: "evidence://t1", statement: "tests pass",
+    modelId: "m1", independenceDomainId: "dom-openai", kind: "test-log", uri: "evidence://t1", statement: "tests pass",
   }, key());
   assert.ok(ev.id);
   const submitted = await adapter.submitResult(lease, { summaryRef: "out" }, key());
@@ -64,7 +66,7 @@ test("full flow: claim→dispatch→evidence→submit→verdict→atomic complet
   assert.equal(completedTask.status, "AWAITING_VERIFICATION");
   const vLease = await adapter.claimVerification(submitted.verificationId, "verifier-Z", 60000, key());
   const verdict = await adapter.submitVerdict(vLease, {
-    verifierRole: "independent-verifier", verifierDomainId: "domain-Z", decision: "pass",
+    verifierRole: "independent-verification-agent", verifierDomainId: "dom-anthropic", decision: "pass",
     criteriaResults: [{ criterionId: "c1", result: "pass", evidenceIds: [ev.id] }],
   }, key());
   assert.equal(verdict.independence_level, "INDEPENDENT");
@@ -118,12 +120,12 @@ test("completion guards: FAIL verdict / missing criteria / UNKNOWN independence 
   await adapter.dispatch(lease, { independenceDomainId: "domain-A" }, key());
   await adapter.submitEvidence({
     taskId: task.id, attemptId: lease.attemptId, workerId: "worker-A", leaseId: lease.leaseId,
-    fencingEpoch: lease.fencingEpoch, producerRole: "r", providerId: "p", independenceDomainId: "domain-A", kind: "k", uri: "u",
+    fencingEpoch: lease.fencingEpoch, producerRole: "backend-engineer", providerId: "p", independenceDomainId: "domain-A", kind: "k", uri: "u",
   }, key());
   const sub = await adapter.submitResult(lease, {}, key());
   const vl = await adapter.claimVerification(sub.verificationId, "verifier-Z", 60000, key());
   await adapter.submitVerdict(vl, {
-    verifierRole: "verifier", verifierDomainId: null, decision: "pass",
+    verifierRole: "independent-verification-agent", verifierDomainId: null, decision: "pass",
     criteriaResults: [{ criterionId: "c1", result: "pass", evidenceIds: [] }],
   }, key());
   await assert.rejects(

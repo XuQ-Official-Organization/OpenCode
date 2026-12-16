@@ -31,7 +31,11 @@ Documentation · Deployment · Post-deployment verification.
 | 06 Dynamic Orchestrator | TESTED (Phase 5 core) | TESTED | Capability/reliability assignment, dep-gated scheduling, reassignment, synthesis≠verification |
 | 14 Memory Lifecycle | TESTED (Phase 6) | TESTED | create/inspect/search/correct/supersede/archive/tombstone/expire/purge/verify; provenance+revision chain; ledger-first deletion; honest backups_expired=false |
 | 15 Knowledge Engine | TESTED (Phase 6 core) | TESTED | Chunked ingestion, attributed FTS retrieval, trust grades; model output untrusted-only, promotion needs evidence |
-| 11–12, 16–17, 21 | NOT_STARTED | NOT_STARTED | Per IMPLEMENTATION_ROADMAP.md phases 7–8 (evidence/verification workflows exist at adapter level) |
+| 11 Evidence Collection | TESTED (Phase 7) | TESTED | Attempt-bound evidence; quarantine (owner/security/verifier); criterion↔evidence binding enforced at completion |
+| 12 Independent Verifier | TESTED (Phase 7) | TESTED | Registry-backed independence (UNKNOWN sticky); self-verification blocked at claim+verdict; only independent-verification-agent verdicts |
+| 13 Approvals (engine) | TESTED (Phase 7) | TESTED | request/decide, no self-approval, expiring single-use completion approvals |
+| 18 Security Veto | TESTED (Phase 7) | TESTED | security-engineer raises, owner lifts; active veto blocks completion |
+| 16–17, 21 | NOT_STARTED | NOT_STARTED | Per IMPLEMENTATION_ROADMAP.md Phase 8 (CIE/benchmarks) |
 | 09/10 External profile (Ph.10) | BLOCKED | BLOCKED | Session 1 G2/G3 + U4 + approval |
 | 17 Tier-B (paid refs) | BLOCKED | BLOCKED | U5 — no authorized budget |
 
