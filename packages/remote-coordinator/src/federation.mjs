@@ -401,7 +401,8 @@ export function createFederation({
       // an explicit recovery-required state.
       const rollbackFailedPromotion = async (reason, details = {}) => {
         try {
-          const rollback = await ledger.incrementEpoch(epochResult.epoch, oldWorker.worker_id, now(), now());
+          const rollbackAt = now();
+          const rollback = await ledger.incrementEpoch(epochResult.epoch, oldWorker.worker_id, rollbackAt, rollbackAt);
           if (!rollback || rollback.ok !== true || rollback.epoch !== epochResult.epoch + 1) {
             throw new Error("rollback epoch CAS failed");
           }
