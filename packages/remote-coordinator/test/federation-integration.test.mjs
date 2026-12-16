@@ -72,7 +72,7 @@ test("integration: full lifecycle - register primary + standby + worker + recove
   assert.deepEqual(fed.getProvidersByRole("standby"), ["p2"]);
   assert.deepEqual(fed.getProvidersByRole("worker"), ["p3"]);
   assert.deepEqual(fed.getProvidersByRole("recovery"), ["p4"]);
-  assert.equal(await fed.snapshot().providerCount, 4);
+  assert.equal((await fed.snapshot()).providerCount, 4);
 });
 
 test("integration: primary outage triggers failover to standby with fencing", async (t) => {
