@@ -342,3 +342,38 @@ test("ingress: replace caller credential with daemon-only Basic auth upstream", 
     await new Promise((resolve) => upstream.close(resolve));
   }
 });
+
+
+test("ingress: WebSocket upgrade replaces client Bearer token with daemon Basic auth", async () => {
+  let resolveSeen;
+  const seenAuth = new Promise((resolve) => { resolveSeen = resolve; });
+  const upstream = createServer();
+  upstream.on("upgrade", (req, socket) => {
+    resolveSeen(req.headers.authorization ?? null);
+    socket.write("HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\n\\r\\n");
+    socket.end();
+  });
+  await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));
+  const daemonAuth = `Basic ${Buffer.from("opencode:daemon-secret-value").toString("base64")}`;
+  const ingress = createTestIngressServer({ upstreamPort: upstream.address().port, authToken: "client-ingress-token", upstreamAuthHeader: daemonAuth });
+  const port = await ingress.listen(0);
+  try {
+    const response = await new Promise((resolve, reject) => {
+      const socket = netConnect(port, "127.0.0.1", () => {
+        socket.write("GET /global/event HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\nAuthorization: Bearer client-ingress-token\\r\\n\\r\\n");
+      });
+      let data = "";
+      socket.on("data", (chunk) => { data += chunk.toString(); });
+      socket.on("end", () => resolve(data));
+      socket.on("error", reject);
+      setTimeout(() => { socket.destroy(); reject(new Error("WebSocket upgrade timed out")); }, 2_000).unref?.();
+    });
+    assert.match(response, /101 Switching Protocols/);
+    assert.equal(await seenAuth, daemonAuth);
+    assert.ok(!(await seenAuth).includes("client-ingress-token"));
+  } finally {
+    await ingress.close();
+    upstream.closeAllConnections?.();
+    await new Promise((resolve) => upstream.close(resolve));
+  }
+});
