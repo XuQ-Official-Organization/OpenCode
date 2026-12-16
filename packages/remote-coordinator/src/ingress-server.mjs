@@ -53,10 +53,11 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
   }
   // Audit 6.5: official clients use pairing/Basic auth; coordinators use Bearer.
   // At least one credential must be configured; both are compared in constant time.
+  if ((!authToken || typeof authToken !== "string") && (!basicPassword || typeof basicPassword !== "string")) {
+    throw new TypeError("authToken and/or basicPassword required (inject via secret store)");
+  }
   if (typeof upstreamAuthHeader !== "string" || !/^Basic [A-Za-z0-9+/]+={0,2}$/.test(upstreamAuthHeader)) {
     throw new TypeError("upstreamAuthHeader is required and must be a precomputed Basic auth header");
-  }
-    throw new TypeError("authToken and/or basicPassword required (inject via secret store)");
   }
   const hits = new Map(); // ip -> [timestamps]
   // Bounded memory (§5.2): no timestamp storage beyond max+1 per ip, and at
