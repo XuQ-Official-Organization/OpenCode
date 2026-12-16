@@ -346,3 +346,22 @@ test("broker mint: installation ID must be a positive safe integer before any re
   assert.equal(valid.installationId, 42);
   assert.equal(calls, 1);
 });
+
+
+test("broker mint: approval expiring during JWT signing is rejected at atomic consume boundary", async () => {
+  const ledger = ledgerWithApproval({ expiresAt: T + 300_000 });
+  let clockCalls = 0;
+  let networkCalls = 0;
+  const broker = createGitHubAppBroker({
+    appId: "12345", privateKey: privatePem, ledger,
+    nowFn: () => (++clockCalls < 3 ? T : T + 300_001),
+    fetchImpl: async () => { networkCalls++; return new Response(JSON.stringify({ token: "ghs_test_token_value" }), { status: 201 }); },
+  });
+  await assert.rejects(
+    () => broker.mintInstallationToken({ installationId: 42, approvalId: "appr-1", request }),
+    (e) => e instanceof BrokerError && /consumed|denied/.test(e.message),
+  );
+  assert.equal(clockCalls, 3);
+  assert.equal(networkCalls, 0, "expired approval must not reach GitHub");
+  assert.equal(ledger.consumeApproval("appr-1", T + 1).ok, true, "rejected expiry race must not consume the approval");
+});
