@@ -183,7 +183,7 @@ export function createGitHubAppBroker({
     const base = new URL(apiBase);
     if (parsed.origin !== base.origin || parsed.protocol !== "https:"
       || parsed.username || parsed.password || parsed.hash
-      || !parsed.pathname.startsWith(expectedPathPrefix)) return null;
+      || parsed.pathname !== expectedPathPrefix) return null;
     return `${parsed.pathname}${parsed.search}`;
   }
 
