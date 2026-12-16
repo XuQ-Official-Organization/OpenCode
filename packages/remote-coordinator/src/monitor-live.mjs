@@ -75,7 +75,7 @@ export function createHealthProber({ fetchImpl = fetch, timeoutMs = 5000, header
   if (!headers || typeof headers !== "object" || Array.isArray(headers)) throw new TypeError("createHealthProber headers must be an object");
   const probeHeaders = {};
   for (const [name, value] of Object.entries(headers)) {
-    if (!/^[A-Za-z0-9-]+$/.test(name) || typeof value !== "string" || /[\\r\\n]/.test(value)) {
+    if (!/^[A-Za-z0-9-]+$/.test(name) || typeof value !== "string" || /[\r\n]/.test(value)) {
       throw new TypeError("createHealthProber headers must contain safe string header names and values");
     }
     probeHeaders[name] = value;
