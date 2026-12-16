@@ -1,9 +1,13 @@
 export { Ledger, SENSITIVE_OPERATIONS } from "./ledger.mjs";
 export { evaluatePlacement, migrationPlan, WORKLOAD_KINDS, monitorToSchedulerProviders } from "./scheduler.mjs";
 export { validateProviderRecord, areIndependent, eligibleProviders, QUALIFICATIONS, FREE_CLASSES, STRICT_FORBIDDEN_CLASSES } from "./registry.mjs";
+export { PROVIDER_CATALOG, assignableCatalogEntries, createProviderRecord, discoverProviderRecords, isFreeClassAssignable, EVIDENCE_LEVELS, PROVIDER_CAPABILITIES } from "./providers.mjs";
 export { evaluatePromotion, PROMOTION_SEQUENCE } from "./fencing.mjs";
+export { createFederation, FEDERATION_ROLES, PROVIDER_EVENTS } from "./federation.mjs";
 export { quotaState, isAssignable, shouldRedistribute, QUOTA_STATES } from "./quota.mjs";
 export { createAdapter, adapterEligibleForScheduling, ADAPTER_OPERATIONS, UnsupportedCapability } from "./adapters.mjs";
+export { createComputeAdapter, defaultHealthProbe, defaultQuotaSample, COMPUTE_OPERATIONS } from "./adapters/free-compute.mjs";
+export { createStorageAdapter, defaultStorageHealthProbe, STORAGE_OPERATIONS } from "./adapters/free-storage.mjs";
 export { sha256Hex, snapshotSqlite, encryptBytes, decryptBytes, createEncryptedBackup, verifyRestore } from "./backup.mjs";
 export { deriveProviderStates, stateForProvider, classifyFailure, quotaTrend, evaluateCircuitBreaker, CIRCUIT_STATES, DEFAULT_PROBE_TTL_MS } from "./monitor.mjs";
 export { createMonitor, createHealthProber, createProbeStore, createQuotaObservable, deriveSystemHealth, classifyProbeResult, MONITOR_STATES, PROBE_RESULT_STATES, DEFAULT_PROBE_INTERVAL_MS, DEFAULT_HEALTH_TTL_MS, DEFAULT_CIRCUIT_FAILURE_THRESHOLD, DEFAULT_CIRCUIT_COOLDOWN_MS } from "./monitor-live.mjs";

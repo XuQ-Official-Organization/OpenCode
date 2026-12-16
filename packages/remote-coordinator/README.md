@@ -2,7 +2,7 @@
 
 Provider-neutral coordination core for the remote OpenCode Server
 architecture (PR #5 design, PR #6 implementation). Zero dependencies;
-Node ≥ 24 (`node:sqlite`, built-in fetch/crypto/http).
+Node `>= 24` (`node:sqlite`, built-in fetch/crypto/http).
 
 ## Modules
 | Module | Purpose |
@@ -11,6 +11,10 @@ Node ≥ 24 (`node:sqlite`, built-in fetch/crypto/http).
 | `src/adapters/d1-ledger.mjs` | Same semantics over Cloudflare D1 (`meta.changes`-checked) |
 | `src/quota.mjs` / `src/registry.mjs` / `src/scheduler.mjs` | $0 quota states, provider registry/independence, capability placement |
 | `src/fencing.mjs` | Layered promotion evaluator (`FAIL_CLOSED_NO_PROMOTE`) |
+| `src/providers.mjs` | Multi-provider catalog (10 card-free providers, L1), discovery, records |
+| `src/federation.mjs` | Multi-provider federation coordinator (roles, failover, placement, single-writer) |
+| `src/adapters/free-compute.mjs` | Free compute adapter contract (`createComputeAdapter`, `defaultHealthProbe`, `defaultQuotaSample`) |
+| `src/adapters/free-storage.mjs` | Free storage adapter contract (`createStorageAdapter`, `defaultStorageHealthProbe`) |
 | `src/supervisor.mjs` | Pinned-runtime launch plan, preflight, lifecycle, snapshot restore |
 | `src/backup.mjs` / `src/adapters/backup-remote.mjs` | VACUUM-INTO snapshots, AES-256-GCM, retention, independent-peer ciphertext contract/read-back/restore verification; optional legacy R2 path |
 | `src/ingress.mjs` / `src/ingress-server.mjs` | Endpoint validation; authenticated (optional TLS) loopback proxy |
