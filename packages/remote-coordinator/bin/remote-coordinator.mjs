@@ -55,6 +55,12 @@ function secretKey(envName) {
   if (!envName) fail(3, { ok: false, reason: "missing --key-env/--token-env" });
   const raw = process.env[envName];
   if (!raw) fail(3, { ok: false, reason: `secret env var ${envName} is not set` });
+  // Canonical base64 only: Buffer.from(.., "base64") silently ignores
+  // invalid characters and missing padding, so unpadded, whitespace-wrapped
+  // or junk-suffixed spellings would all decode to the same 32-byte key.
+  // Exactly one spelling per key keeps backup/restore unambiguous — a
+  // corrupted paste fails here (exit 3) instead of encrypting under a
+  // silently different key.
   const canonical = raw.trim();
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(canonical) || canonical.length % 4 !== 0) {
     fail(3, { ok: false, reason: `secret ${envName} must be canonical base64 (44 chars incl. '=' padding, no whitespace)` });
@@ -109,6 +115,8 @@ async function main() {
     const plain = decryptBytes(JSON.parse(readFileSync(payloadPath, "utf8")), key);
     if (sha256Hex(plain) !== manifest.sha256) fail(1, { ok: false, reason: "sha256 mismatch" });
     if (plain.length !== manifest.size) fail(1, { ok: false, reason: "size mismatch" });
+    // Atomic publish: verification finished in memory; a crash mid-write
+    // leaves the temp sibling, never a partial DB at the target path.
     const tmpPath = `${targetPath}.restore.tmp`;
     try {
       writeFileSync(tmpPath, plain);
@@ -131,6 +139,13 @@ async function main() {
     return;
   }
 
+  // Authenticated peer-node store for checkpoint commands, built from
+  // operator-named env vars (values never printed). Peer HTTP contract:
+  // PUT/GET/HEAD {origin}/objects/{url-encoded-namespaced-key} with an
+  // Authorization header; 404 on GET/HEAD means "absent". The server
+  // side is implemented in adapters/peer-node-server.mjs (`peer-node`
+  // subcommand below); running it on a qualified G3 node is the gated
+  // deployment step — see docs/implementation/RENDER_FREE_DEPLOYMENT.md.
   function checkpointPeerStore() {
     const urlEnv = argValue(args, "--peer-url-env");
     const tokenEnv = argValue(args, "--peer-token-env");
@@ -175,6 +190,9 @@ async function main() {
   }
 
   if (cmd === "peer-node") {
+    // Authenticated peer object receiver (server side of the checkpoint
+    // contract). Loopback-only bind; expose via tunnel/ingress at G3,
+    // never a public bind. Token arrives via an operator-named env var.
     const dir = argValue(args, "--dir");
     const tokenEnv = argValue(args, "--token-env");
     const token = tokenEnv ? process.env[tokenEnv] : undefined;
@@ -216,8 +234,11 @@ async function main() {
     const port = Number(argValue(args, "--port") ?? 4096);
     const tokenEnv = argValue(args, "--token-env");
     if (!binary) fail(3, { ok: false, reason: "serve requires --binary <pinned opencode path>" });
+    // Bearer token must exist in env (value never printed); ingress enforces it.
     const ingressToken = tokenEnv ? process.env[tokenEnv] : undefined;
     if (!ingressToken) fail(3, { ok: false, reason: `serve requires --token-env NAME with ${tokenEnv ?? "<unset>"} set in env` });
+    // Validate/read ALL ingress configuration BEFORE starting the daemon:
+    // a config failure must never orphan a running child process.
     const ingressPort = Number(argValue(args, "--ingress-port") ?? 8080);
     if (!Number.isInteger(ingressPort) || ingressPort < 1 || ingressPort > 65_535) {
       fail(3, { ok: false, reason: `serve requires --ingress-port 1..65535 (got ${argValue(args, "--ingress-port") ?? "8080"})` });
@@ -227,6 +248,10 @@ async function main() {
     if (Boolean(tlsKeyPath) !== Boolean(tlsCertPath)) {
       fail(3, { ok: false, reason: "serve requires --tls-key and --tls-cert together" });
     }
+    // TLS material is validated HERE, before preflight/spawn (the invariant
+    // above): unreadable files or unparseable PEM are config refusals
+    // (exit 3, stable reason, file content never echoed) — not a daemon
+    // that starts successfully and only then fails ingress creation.
     let tls = null;
     if (tlsKeyPath && tlsCertPath) {
       try {
@@ -240,6 +265,11 @@ async function main() {
         fail(3, { ok: false, reason: "serve requires valid TLS key/cert PEM pair" });
       }
     }
+    // Dedicated daemon server password (value never printed, never inherited
+    // implicitly): named explicitly by the operator, injected only as
+    // OPENCODE_PASSWORD via buildDaemonEnv's dedicated option. Coordinator
+    // ingress/basic secrets are NOT forwarded as substitutes. Validated
+    // with the rest of the ingress config, before preflight/spawn.
     const daemonPasswordEnv = argValue(args, "--daemon-password-env");
     const daemonPassword = daemonPasswordEnv ? process.env[daemonPasswordEnv] : undefined;
     if (daemonPasswordEnv && !daemonPassword) {
@@ -256,6 +286,11 @@ async function main() {
     if (basicUsernameEnv && !basicPasswordEnv) {
       fail(3, { ok: false, reason: "serve requires --basic-password-env together with --basic-username-env" });
     }
+    // Optional ephemeral-host checkpointing (final + periodic): an
+    // all-or-nothing flag group validated BEFORE preflight/spawn like
+    // the rest of the ingress config, so a bad group can never orphan
+    // a running daemon. The peer store builder fails closed (exit 3)
+    // on any missing env var.
     const checkpointLedger = argValue(args, "--checkpoint-ledger");
     const checkpointKeyEnv = argValue(args, "--checkpoint-key-env");
     const checkpointEveryMsRaw = argValue(args, "--checkpoint-every-ms");
@@ -280,6 +315,9 @@ async function main() {
     if (!plan.ok) fail(2, { ok: false, reason: "invalid-plan", errors: plan.errors });
     const pre = preflight(plan);
     if (!pre.ok) fail(2, { ok: false, reason: "preflight-failed", detail: pre.reason, expectedVersion: PINNED_OPENCODE_VERSION });
+    // Daemon child gets an explicit minimal env (allow-list + operator-named
+    // non-secret passthrough) — never the coordinator's inherited env, so
+    // ingress tokens/basic-auth passwords above cannot leak into the daemon.
     const daemonPassthrough = (argValue(args, "--daemon-env-passthrough") ?? "")
       .split(",").map((s) => s.trim()).filter(Boolean);
     let daemonEnv;
@@ -293,6 +331,8 @@ async function main() {
       spawnImpl: spawn,
       env: daemonEnv,
       healthProbe: async (url) => {
+        // Authenticated readiness when a daemon password is configured:
+        // present the daemon's own password (Basic), never ingress tokens.
         const r = await fetch(url, {
           signal: AbortSignal.timeout(3000),
           headers: daemonPassword ? { authorization: daemonBasicAuthHeader(daemonPassword) } : {},
@@ -306,11 +346,16 @@ async function main() {
       await sup.stop();
       fail(2, { ok: false, reason: "daemon-not-ready", detail: ready.reason, pid: started.pid });
     }
+    // Authenticated ingress in front of the loopback daemon (composed stack).
     let ingress;
     let boundPort;
     let monitor = null;
     try {
       const { createIngressServer } = await import("../src/ingress-server.mjs");
+      // WS-12: wire a live Monitor that probes the daemon's health endpoint
+      // on a fixed interval, evaluates circuit breakers, and emits transition
+      // alerts. The monitor is unauthenticated-local (probes loopback) but its
+      // snapshot endpoint (/monitor) requires ingress auth.
       const healthProbe = createHealthProber({ fetchImpl: fetch, timeoutMs: 3000 });
       const probeStore = createProbeStore();
       monitor = createMonitor({
@@ -319,9 +364,13 @@ async function main() {
         intervalMs: 60_000,
         ttlMs: 5 * 60 * 1000,
         onAlert: (alert) => {
+          // Alert sink: structured JSON to stderr (never stdout, which is
+          // reserved for CLI JSON/TAP). Alert content is secret-free by
+          // construction (classifyProbeResult strips secrets).
           process.stderr.write(JSON.stringify({ level: "alert", ...alert }) + "\n");
         },
       });
+      // Register the local daemon as the first monitored provider.
       monitor.registerProvider({
         providerId: "daemon-local",
         probeUrl: `http://127.0.0.1:${port}/api/info`,
@@ -333,6 +382,7 @@ async function main() {
         monitor,
       });
       boundPort = await ingress.listen(ingressPort);
+      // Start the periodic monitor loop after ingress is bound.
       void monitor.start();
     } catch (e) {
       await sup.stop();
@@ -340,6 +390,10 @@ async function main() {
       fail(1, { ok: false, reason: "ingress-start-failed", detail: redactSecrets(String(e?.message ?? e)) });
     }
     out({ ok: true, command: "serve", pid: started.pid, port, version: plan.version, ingressPort: boundPort, tls: !!tls });
+    // Best-effort auto-checkpoint (ephemeral hosts): serialized by an
+    // in-flight flag, time-bounded, never throws into the shutdown path.
+    // A failed final checkpoint is reported in the JSON log line but does
+    // not change the exit code — confirmed daemon stop stays critical.
     let cpInFlight = false;
     const runCp = async (trigger) => {
       if (!checkpoint || cpInFlight) return;
@@ -361,6 +415,8 @@ async function main() {
       if (monitor) monitor.stop();
       try { await ingress.close(); } catch { /* ignore */ }
       await runCp("shutdown");
+      // Never exit while the daemon child may still be alive: await the
+      // supervisor's confirmed stop, and report unconfirmed exit as failure.
       const stopped = await sup.stop();
       process.exit(stopped.ok ? 0 : 1);
     };
@@ -370,6 +426,8 @@ async function main() {
     return;
   }
 
+  // Final-boundary redaction: argv- and error-derived strings reach stdout
+  // (operator logs/paste) only after secret-shape redaction.
   fail(3, { ok: false, reason: `unknown command: ${redactSecrets(cmd)}` });
 }
 
