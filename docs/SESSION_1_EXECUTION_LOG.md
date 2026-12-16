@@ -74,3 +74,13 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Read-only audit findings requiring follow-up: (1) `federation.mjs`'s `degraded` event directly assigns quota `WARNING`, contradicting the explicit separation of health and quota; (2) failover passes `Date.now()` rather than the injected clock to the writer lease and marks promotion complete before checkpoint replication has been proven durable; (3) checkpoint replication currently treats adapter `{ok:true}` as success without validating snapshot identity, epoch, integrity/encryption metadata, durable confirmation, or read-back; (4) monitor `tick()` has no in-flight guard, so interval ticks may overlap when probes are slow. These are audit findings, not yet fixes.
 - Current code audit status: federation/registry/ledger/monitor source inspected at branch state before this log update. Provider-record structural validation and strict unknown-failure-domain behavior are present, but complete runtime safety remains unverified.
 - Next action: add focused regression tests and correct the health/quota conflation first; then harden fencing/lease and checkpoint durability contracts, prevent overlapping monitor ticks, and verify actual runtime wiring. Continue GitHub/Cloudflare-side work before owner-only/external-provider steps. No merge, staging write, production write, or deployment performed.
+
+
+### Health/quota separation correction — 2026-12-17
+
+- Fixed `packages/remote-coordinator/src/federation.mjs`: the `degraded` provider event now updates health/circuit only and no longer fabricates quota `WARNING` without an explicit quota sample.
+- Added regression test `federation: degraded health event does not fabricate quota evidence` in `packages/remote-coordinator/test/federation.test.mjs`. It asserts health=true, circuit=HALF_OPEN, and quota remains UNAVAILABLE until independently measured.
+- Source commit: `f6b62798780361cdf0d25170459a4bf6187e7014`. Test commit / current code head: `990417f18f40569807dd71bfa8ec9747cd7784dc`.
+- CI for the new code/test head: run `49860021235` (PR event) was queued at the last observation; matching push run `49860010646` was in progress. **The correction is IMPLEMENTED-BUT-UNVERIFIED until the latest run completes successfully.**
+- Prior checkpoint CI run `49859365213` remains VERIFIED SUCCESS for commit `0bc7ffc1c2216b0207dd594a733c91979949210e`; do not conflate that earlier green run with verification of the new correction.
+- Next: inspect run `49860010646` to completion, then address failover lease/epoch semantics and checkpoint replication evidence. No merge, staging write, production write, or deployment performed.
