@@ -47,7 +47,7 @@
 | WebSocket | Upgrade only after auth; raw TCP pipe to upstream; connect phase timeout-bounded |
 | Rate limiting | `EDGE_RATE_LIMITER` binding when configured (distributed edge enforcement per client IP); isolate-local Map fallback bounded (max 4096 IPs, oldest evicted) — best-effort backstop, never distributed protection |
 | Permissions needed | Cloudflare: Workers write (deploy script), secrets write (`wrangler secret put`), D1 binding write, (optional) ratelimits binding write |
-| Expected result | Worker serves authenticated proxy + health endpoints; `wrangler` deploy succeeds; wrangler.toml consistency guard (`test/worker-config.test.mjs`) passes: every `env.*` read declared, secrets never in [vars], gated bindings commented, protected names absent |
+| Expected result | Worker serves authenticated proxy + health endpoints; `wrangler` deploy succeeds; wrangler.toml consistency guard (`test/worker-config.test.mjs`) passes: every `env.*` read declared, secrets never in `[vars]`, gated bindings commented, protected names absent |
 | Rollback | Redeploy the previous Worker version via `wrangler rollback` / deployments list; unbind DNS record if applied |
 | Security impact | Defense in depth: origin ingress enforces its own auth too. `ALLOWED_HOSTS` optional allow-list. `UPSTREAM_TIMEOUT_MS` bounds header fetch (502 on stall, streaming continues after). `NO_TLS_VERIFY: false` (TLS verified to origin). |
 
