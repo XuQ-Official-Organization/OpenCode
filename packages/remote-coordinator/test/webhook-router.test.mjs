@@ -86,7 +86,7 @@ test("router creates one CREATED task per delivery and dedupes redelivery", asyn
   assert.equal(task.repository_id, 101);
   assert.equal(task.branch, "main");
   assert.equal(task.base_commit, SHA);
-  assert.equal(task.operation, "webhook_push");
+  assert.equal(task.operation, "inspect");
   assert.equal(task.idempotency_key, "gh-delivery-del-1");
 
   const r2 = await route({ event: "push", deliveryId: "del-1", payload: pushPayload() });
@@ -109,6 +109,7 @@ test("router ignored outcomes create nothing", async () => {
 test("router validates construction and deliveryId", async () => {
   assert.throws(() => createGitHubEventRouter({}), /ledger/);
   assert.throws(() => createGitHubEventRouter({ ledger: new Ledger(":memory:"), operation: "" }), /operation/);
+  assert.throws(() => createGitHubEventRouter({ ledger: new Ledger(":memory:"), operation: "unrecognized_write" }), /known least-privilege/);
   const route = createGitHubEventRouter({ ledger: new Ledger(":memory:") });
   await assert.rejects(() => route({ event: "push", payload: pushPayload() }), TypeError);
   await assert.rejects(() => route({ event: "push", deliveryId: "  ", payload: pushPayload() }), TypeError);
@@ -116,10 +117,10 @@ test("router validates construction and deliveryId", async () => {
 
 test("custom taskIdFor + operation honoured; empty taskId refused", async () => {
   const ledger = new Ledger(":memory:");
-  const route = createGitHubEventRouter({ ledger, now: () => T, operation: "pr_triage", taskIdFor: (a, id) => `pr-${a.repoName}-${id}` });
+  const route = createGitHubEventRouter({ ledger, now: () => T, operation: "pr_create", taskIdFor: (a, id) => `pr-${a.repoName}-${id}` });
   const r = await route({ event: "push", deliveryId: "d9", payload: pushPayload() });
   assert.equal(r.taskId, "pr-widgets-d9");
-  assert.equal(ledger.getTask("pr-widgets-d9").operation, "pr_triage");
+  assert.equal(ledger.getTask("pr-widgets-d9").operation, "pr_create");
   const bad = createGitHubEventRouter({ ledger: new Ledger(":memory:"), taskIdFor: () => "" });
   await assert.rejects(() => bad({ event: "push", deliveryId: "dx", payload: pushPayload() }), TypeError);
 });
@@ -155,4 +156,17 @@ test("end-to-end: signed webhook through processor+router lands in ledger; bad s
   assert.equal(forged.status, 401);
   assert.equal(ledger.getTask("gh-e2e-2"), null);
   assert.equal(results.length, 1);
+});
+
+
+test("router defaults to read-only inspect; explicit push tasks require approval", async () => {
+  const readLedger = new Ledger(":memory:");
+  const readRoute = createGitHubEventRouter({ ledger: readLedger, now: () => T });
+  await readRoute({ event: "push", deliveryId: "read-1", payload: pushPayload() });
+  assert.equal(readLedger.validateAndAuthorize("gh-read-1", T).state, "SCHEDULED");
+
+  const writeLedger = new Ledger(":memory:");
+  const writeRoute = createGitHubEventRouter({ ledger: writeLedger, now: () => T, operation: "push" });
+  await writeRoute({ event: "push", deliveryId: "write-1", payload: pushPayload() });
+  assert.equal(writeLedger.validateAndAuthorize("gh-write-1", T).state, "PENDING_APPROVAL");
 });
