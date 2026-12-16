@@ -129,6 +129,15 @@ export class Ledger {
     return this.db.prepare("SELECT epoch, writer_worker_id, lease_expires_at FROM writer_epoch WHERE id=1").get();
   }
 
+  /** Resolve one active enrolled worker for a provider. Ambiguous mappings fail closed. */
+  getWorkerForProvider(providerId) {
+    if (typeof providerId !== "string" || providerId.length === 0) throw new TypeError("providerId required");
+    const rows = this.db.prepare(
+      "SELECT worker_id, provider_id, kind, arch, enrolled_at FROM workers WHERE provider_id=? AND revoked_at IS NULL ORDER BY enrolled_at DESC LIMIT 2",
+    ).all(providerId);
+    return rows.length === 1 ? rows[0] : null;
+  }
+
   /** Idempotent creation: duplicate idempotency_key returns the existing task. */
   createTask(t, now) {
     if (t.repositoryId != null && !(Number.isInteger(t.repositoryId) && t.repositoryId > 0)) {
