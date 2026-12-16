@@ -7,3 +7,6 @@ export * from "./backup.mjs";
 export * from "./state-machine.mjs";
 export * from "./adapter.mjs";
 export * from "./termux-adapter.mjs";
+export * from "./egress.mjs";
+export * from "./registry.mjs";
+export * from "./ecosystem.mjs";

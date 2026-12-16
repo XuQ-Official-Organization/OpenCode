@@ -1,0 +1,14 @@
+ALTER TABLE ioais_providers ADD COLUMN daily_request_limit INTEGER;
+ALTER TABLE ioais_providers ADD COLUMN monthly_request_limit INTEGER;
+ALTER TABLE ioais_providers ADD COLUMN storage_limit TEXT;
+ALTER TABLE ioais_providers ADD COLUMN concurrency_limit INTEGER;
+ALTER TABLE ioais_providers ADD COLUMN rate_limit_ref TEXT;
+ALTER TABLE ioais_providers ADD COLUMN retention_terms_ref TEXT;
+ALTER TABLE ioais_providers ADD COLUMN privacy_terms_ref TEXT;
+ALTER TABLE ioais_providers ADD COLUMN commercial_use_terms_ref TEXT;
+ALTER TABLE ioais_providers ADD COLUMN account_required INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE ioais_providers ADD COLUMN card_required INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ioais_providers ADD COLUMN upgrade_triggers_ref TEXT;
+ALTER TABLE ioais_providers ADD COLUMN overage_risk TEXT;
+ALTER TABLE ioais_providers ADD COLUMN exit_options_ref TEXT;
+ALTER TABLE ioais_providers ADD COLUMN verified_at INTEGER;

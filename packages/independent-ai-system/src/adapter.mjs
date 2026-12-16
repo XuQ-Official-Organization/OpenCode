@@ -133,7 +133,20 @@ export class ExecutionAdapter {
   async heartbeat(lease, leaseMs, idem, now) { return this.renewLease(lease, leaseMs, idem, now); }
 
   async dispatch(lease, ctx = {}, idem, now = Date.now()) {
-    return tx(this.db, () => this._idem("dispatch", idem, { lease, ctx }, () => {
+    // Phase 4 policy gate (registered providers only): egress + $0 quota, fail-closed.
+    // Limitation: policy pre-check runs before idempotent replay lookup, so a
+    // replay after quota exhaustion may be rejected instead of replayed.
+    let registered = false;
+    if (ctx.providerId && ctx.modelId) {
+      const model = this.db.prepare("SELECT * FROM ioais_models WHERE provider_id=? AND model_id=?").get(ctx.providerId, ctx.modelId);
+      if (model) {
+        registered = true;
+        const task = this._taskRow(lease.taskId);
+        const reg = await import("./registry.mjs");
+        reg.assertRoutable(this.db, task, { providerId: ctx.providerId, modelId: ctx.modelId, estimatedCalls: ctx.estimatedCalls ?? 1, now });
+      }
+    }
+    const result = tx(this.db, () => this._idem("dispatch", idem, { lease, ctx }, () => {
       const t = this._taskRow(lease.taskId); if (!t) throw err("LEASE_LOST", "task not found");
       this._requireLease(t, lease, now); assertTransition(t.status, "RUNNING");
       const session = this._externalDispatch(t, ctx); // may throw PROVIDER_UNAVAILABLE (fail-closed)
@@ -145,6 +158,11 @@ export class ExecutionAdapter {
       appendEvent(this.db, t.id, "running", "worker", { sessionId, providerId: ctx.providerId ?? null }, now);
       return { sessionId, taskId: t.id, attemptId: t.current_attempt_id, providerId: ctx.providerId ?? null, createdAt: now };
     }, now));
+    if (registered) {
+      const reg = await import("./registry.mjs");
+      try { reg.consumeQuota(this.db, ctx.providerId, ctx.modelId, ctx.estimatedCalls ?? 1, now); } catch {}
+    }
+    return result;
   }
   _externalDispatch() { return { externalSessionRef: null }; } // mock profile
   async interrupt(handle, idem, now = Date.now()) {

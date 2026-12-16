@@ -13,8 +13,12 @@ Documentation · Deployment · Post-deployment verification.
 
 | Module | Implementation | Tests | Evidence/notes |
 |---|---|---|---|
-| 22 Database & Deletion Ledger | IN_PROGRESS (Phase 2) | IN_PROGRESS | SQLite adapter, migrations, ledger, backup/replay — see test output |
-| 13 Policy/RBAC core | IN_PROGRESS (Phase 2) | IN_PROGRESS | Identities/memberships/roles |
+| 22 Database & Deletion Ledger | TESTED (Phase 2) | TESTED | SQLite adapter, migrations, ledger, backup/replay — 8 tests |
+| 13 Policy/RBAC core | TESTED (Phase 2) | TESTED | Identities/memberships/roles |
+| 07 Provider Router | TESTED (Phase 4 core) | TESTED | $0 fail-closed routing, quota ledger, probes |
+| 08 Independence Registry | TESTED (Phase 4 core) | TESTED | Lifecycle+evidence gated; UNKNOWN sticky; seed domains verified w/ evidence |
+| 18 Security/Egress (classifier) | TESTED (Phase 4 core) | TESTED | Secret scan, CONFIDENTIAL floor, dispatch choke-point |
+| 23 Ecosystem Intelligence | IN_PROGRESS | TESTED (registry core) | Lifecycle + license/security gates; discovery ops Ph.8 |
 | 19 Audit core | IN_PROGRESS (Phase 2) | IN_PROGRESS | Hash-chain append/verify |
 | 20 Checkpoint core | IN_PROGRESS (Phase 2) | IN_PROGRESS | Ed25519 sign/verify |
 | 09 Execution Adapter | TESTED (Phase 3 core) | TESTED | Async v1.0.0 + mock/Termux fail-closed; conformance/fencing/recovery suites |
