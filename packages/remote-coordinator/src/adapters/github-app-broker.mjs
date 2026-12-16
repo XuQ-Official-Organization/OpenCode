@@ -80,6 +80,127 @@ export function createGitHubAppBroker({
     throw new TypeError("broker requires a ledger with getApproval/consumeApproval (server-side approval store)");
   }
 
+  // ---- Discovery reads (App JWT or installation token, read-only) ----
+  // Bounded GET helper shared by the discovery methods below. The mint
+  // path above keeps its own inline implementation (consumption-order
+  // sensitive); discovery is read-only and needs no approval. Credentials
+  // (JWT / installation token) ride only in the Authorization header and
+  // are redacted from every error surface.
+  async function readBoundedText(res, op) {
+    if (res.body && typeof res.body.getReader === "function") {
+      const reader = res.body.getReader();
+      const chunks = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_EXCHANGE_BODY_BYTES) {
+          try { await reader.cancel(); } catch { /* ignore */ }
+          throw new BrokerError(`GitHub ${op} response too large`, { kind: "NETWORK", status: res.status });
+        }
+        chunks.push(Buffer.from(value));
+      }
+      return Buffer.concat(chunks).toString("utf8");
+    }
+    if (typeof res.text === "function") {
+      const text = await res.text().catch(() => null);
+      if (typeof text === "string" && text.length > MAX_EXCHANGE_BODY_BYTES) {
+        throw new BrokerError(`GitHub ${op} response too large`, { kind: "NETWORK", status: res.status });
+      }
+      return text;
+    }
+    return null;
+  }
+
+  async function appGetJson(pathAndQuery, bearer, op) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetchImpl(`${String(apiBase).replace(/\/$/, "")}${pathAndQuery}`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${bearer}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "xuqr-opencode-coordinator",
+        },
+        signal: ctrl.signal,
+      });
+    } catch (e) {
+      clearTimeout(timer);
+      const cleanMsg = redactSecrets(String(e?.message ?? e));
+      throw new BrokerError(`GitHub ${op} network error: ${cleanMsg}`, {
+        kind: e?.name === "AbortError" ? "NETWORK" : classifyFailure(e),
+        cause: Object.assign(new Error(cleanMsg), { name: e?.name ?? "Error" }),
+      });
+    }
+    let data = null;
+    try {
+      const text = await readBoundedText(res, op);
+      if (typeof text === "string") { try { data = JSON.parse(text); } catch { data = null; } }
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res.ok) {
+      const msg = redactSecrets(data?.message ?? `GitHub ${op} failed: HTTP ${res.status}`);
+      throw new BrokerError(msg, { kind: classifyFailure(new Error(msg)), status: res.status });
+    }
+    return { data, headers: res.headers ?? null };
+  }
+
+  function appJwt() {
+    return createAppJwt({ appId, privateKey, now: nowFn() }).jwt;
+  }
+
+  function assertPageArgs(perPage, page, maxPages) {
+    if (!Number.isInteger(perPage) || perPage < 1 || perPage > 100) throw new TypeError("perPage must be an integer 1..100");
+    if (!Number.isInteger(page) || page < 1) throw new TypeError("page must be a positive integer");
+    if (maxPages !== undefined && (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 20)) {
+      throw new TypeError("maxPages must be an integer 1..20");
+    }
+  }
+
+  function nextLinkUrl(headers) {
+    const raw = headers && typeof headers.get === "function" ? headers.get("link") : null;
+    if (!raw) return null;
+    for (const part of String(raw).split(",")) {
+      const m = /<([^>]+)>\s*;\s*rel="next"/.exec(part);
+      if (m) return m[1];
+    }
+    return null;
+  }
+
+  function projectInstallation(raw) {
+    if (!raw || typeof raw !== "object" || !Number.isSafeInteger(raw.id) || raw.id <= 0) {
+      throw new BrokerError("GitHub discovery returned a malformed installation record", { kind: "NETWORK" });
+    }
+    return {
+      id: raw.id,
+      accountLogin: typeof raw.account?.login === "string" ? raw.account.login : null,
+      accountType: typeof raw.account?.type === "string" ? raw.account.type : null,
+      repositorySelection: typeof raw.repository_selection === "string" ? raw.repository_selection : null,
+      suspendedAt: typeof raw.suspended_at === "string" ? raw.suspended_at : null,
+      createdAt: typeof raw.created_at === "string" ? raw.created_at : null,
+      updatedAt: typeof raw.updated_at === "string" ? raw.updated_at : null,
+    };
+  }
+
+  function projectRepository(raw) {
+    if (!raw || typeof raw !== "object" || !Number.isSafeInteger(raw.id) || raw.id <= 0 || typeof raw.full_name !== "string" || raw.full_name.length === 0) {
+      throw new BrokerError("GitHub discovery returned a malformed repository record", { kind: "NETWORK" });
+    }
+    const [ownerPart, namePart] = raw.full_name.split("/");
+    return {
+      id: raw.id,
+      fullName: raw.full_name,
+      ownerLogin: typeof raw.owner?.login === "string" ? raw.owner.login : (ownerPart ?? null),
+      name: namePart ?? null,
+      private: raw.private === true,
+      defaultBranch: typeof raw.default_branch === "string" ? raw.default_branch : null,
+    };
+  }
+
   return {
     id: "github-app-broker",
     providerId: "github",
@@ -198,6 +319,83 @@ export function createGitHubAppBroker({
         repositorySelection: data.repository_selection ?? null,
         installationId,
       };
+    },
+
+    /**
+     * Discovery (read-only, App JWT): list app installations, following
+     * `Link: rel="next"` up to maxPages pages. Returns least-exposure
+     * projections (no raw API payloads).
+     */
+    async listInstallations({ perPage = 30, page = 1, maxPages = 5 } = {}) {
+      assertPageArgs(perPage, page, maxPages);
+      const bearer = appJwt();
+      const seenIds = new Set();
+      const out = [];
+      let params = new URLSearchParams({ per_page: String(perPage), page: String(page) });
+      let path = `/app/installations?${params}`;
+      for (let fetched = 0; fetched < maxPages; fetched++) {
+        const { data, headers } = await appGetJson(path, bearer, "listInstallations");
+        if (!Array.isArray(data)) {
+          throw new BrokerError("GitHub discovery: installations response is not an array", { kind: "NETWORK" });
+        }
+        for (const raw of data) {
+          const projected = projectInstallation(raw);
+          if (!seenIds.has(projected.id)) { seenIds.add(projected.id); out.push(projected); }
+        }
+        const next = nextLinkUrl(headers);
+        if (!next) break;
+        let nextUrl;
+        try { nextUrl = new URL(next); } catch { break; }
+        // Only ever follow same-API-base links (no open redirect via a
+        // hostile Link header): keep path+query, drop any other origin.
+        path = `${nextUrl.pathname}${nextUrl.search}`;
+      }
+      return out;
+    },
+
+    /** Discovery (read-only, App JWT): one installation by id. */
+    async getInstallation({ installationId } = {}) {
+      if (!Number.isSafeInteger(installationId) || installationId <= 0) {
+        throw new TypeError("installationId must be a positive integer");
+      }
+      const { data } = await appGetJson(`/app/installations/${installationId}`, appJwt(), "getInstallation");
+      return projectInstallation(data);
+    },
+
+    /**
+     * Discovery (read-only): repositories visible to an installation.
+     * Uses the caller-held installation token when supplied (never
+     * logged), otherwise the App JWT. Follows bounded pagination.
+     */
+    async listInstallationRepositories({ installationToken, perPage = 30, page = 1, maxPages = 5 } = {}) {
+      assertPageArgs(perPage, page, maxPages);
+      if (installationToken !== undefined && (typeof installationToken !== "string" || installationToken.length === 0)) {
+        throw new TypeError("installationToken must be a non-empty string when supplied (inject via secret store)");
+      }
+      const bearer = installationToken ?? appJwt();
+      const seenIds = new Set();
+      const out = [];
+      let totalCount = null;
+      let repositorySelection = null;
+      let path = `/installation/repositories?${new URLSearchParams({ per_page: String(perPage), page: String(page) })}`;
+      for (let fetched = 0; fetched < maxPages; fetched++) {
+        const { data, headers } = await appGetJson(path, bearer, "listInstallationRepositories");
+        if (!data || typeof data !== "object" || !Array.isArray(data.repositories)) {
+          throw new BrokerError("GitHub discovery: repositories response is malformed", { kind: "NETWORK" });
+        }
+        if (Number.isSafeInteger(data.total_count)) totalCount = data.total_count;
+        if (typeof data.repository_selection === "string") repositorySelection = data.repository_selection;
+        for (const raw of data.repositories) {
+          const projected = projectRepository(raw);
+          if (!seenIds.has(projected.id)) { seenIds.add(projected.id); out.push(projected); }
+        }
+        const next = nextLinkUrl(headers);
+        if (!next) break;
+        let nextUrl;
+        try { nextUrl = new URL(next); } catch { break; }
+        path = `${nextUrl.pathname}${nextUrl.search}`;
+      }
+      return { repositories: out, totalCount, repositorySelection };
     },
   };
 }
