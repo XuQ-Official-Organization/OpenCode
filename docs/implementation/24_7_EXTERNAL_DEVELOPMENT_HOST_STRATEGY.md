@@ -302,3 +302,64 @@ After cutover approval, decommission only the project-specific temporary Oracle 
 - ARM64 runtime compatibility and regional capacity: **unverified**.
 - Provisioning, signup, paid upgrade, and resource creation: **not authorized**.
 - Session 1 and Session 2 scope: **full scope retained; no MVP reduction**.
+
+
+## 11. Railway — temporary Session 1 / Session 2 continuity option (researched 2026-12-16)
+
+### 11.1 Decision
+
+Railway may be used **temporarily and conditionally** as a short-lived external Linux environment to keep Session 1 and Session 2 development moving when the primary temporary-host qualification path is unavailable. Railway is not selected as permanent infrastructure, not a production hosting decision, and not a substitute for the complete Session 1/Session 2 architecture.
+
+The currently connected Railway account was inspected read-only:
+- Account: the user's connected Railway identity.
+- Workspace: personal workspace, with zero projects and zero existing services.
+- Account plan reported by Railway: Trial.
+- Trial credit balance: **US$5.00**; current usage and current bill at inspection: **US$0.00**.
+- Railway reports that the workspace has no paid plan and no invoices; usage counts against its trial/free allowance.
+- The account billing response reports no configured hard usage cap. Therefore the $5 credit must not be interpreted as a guaranteed hard spending ceiling or permission to incur charges.
+
+### 11.2 Permitted temporary use
+
+The preferred Railway route for a strictly no-card/no-upgrade experiment is Railway's documented temporary VM experience (advertised as up to 2 vCPU, 2 GB RAM, and 60 minutes, subject to current availability and terms). Treat this as an **ephemeral work session**, not a persistent host.
+
+Permitted use, only after the user explicitly authorizes starting it:
+- Run a bounded Linux compatibility/build/test or short coding session for Session 1 or Session 2.
+- Work from the existing GitHub feature branch and preserve all source changes through reviewed commits/branches; GitHub remains the source of truth.
+- Export/checkpoint any generated state, logs, and task progress to approved durable storage before the temporary VM expires.
+- Shut down/end the temporary environment when the bounded task is complete.
+
+Do not assume the 60-minute VM preserves its filesystem or processes after expiry. Verify current storage, network ingress, SSH/browser access, and exact lifecycle behavior before relying on it. A temporary VM is useful only if the user can access it through the intended Android-friendly workflow without requiring Termux Local Server.
+
+### 11.3 Hard limits and non-qualification
+
+Railway is **not qualified as the persistent Session 1/Session 2 server** on current evidence:
+- The temporary VM is time-limited and must be treated as disposable.
+- 2 GB RAM may be insufficient for the full OpenCode runtime, coordinator, build/test workload, and concurrent services; measure actual peak memory before claiming compatibility.
+- The Railway Free Plan's ordinary service allowance is materially smaller (up to 1 vCPU and 0.5 GB RAM per service under the currently reviewed terms) and services can sleep or stop when allowance is exhausted. It is not a substitute for a persistent general-purpose development VM.
+- Railway's connected Trial account has $5 credit, but the inspected billing record showed no hard usage cap. Do not create a normal service, volume, database, cloud agent, or deployment under that account on the assumption that the credit guarantees a zero bill.
+- Do not upgrade, add a payment method, activate paid resources, or continue after free allowance/credit is exhausted.
+
+Official references to re-check immediately before any use:
+- Railway Free Plan: https://docs.railway.com/pricing/free-plan
+- Railway temporary VM: https://railway.com/free-vm
+- Railway pricing: https://railway.com/pricing
+
+### 11.4 Authorization and safety gates
+
+No Railway project, service, volume, database, deployment, automation, or cloud-agent task was created or started during this inspection. No source code or account settings were changed by the Railway inspection.
+
+Before starting even a temporary VM, confirm the exact access method, current free eligibility, expiry, data persistence/export behavior, and that the selected route cannot trigger a charge. If Railway requires use of the connected Trial workspace or any resource with billable usage and no enforceable hard cap, do not proceed under the strict-$0 policy; ask the user to explicitly approve a bounded exception first.
+
+Never store long-lived credentials in an ephemeral VM. Use least-privilege, short-lived credentials where possible; do not expose the OpenCode daemon publicly without authenticated secure ingress. Keep external MCP execution disabled unless separately approved.
+
+### 11.5 Exit condition
+
+Railway's temporary role ends when the bounded Session 1/Session 2 work session finishes, the VM expires, or a safer qualified host becomes available—whichever occurs first. Export and verify all required work before expiry. Do not leave Railway resources running, and do not treat a successful short session as proof of persistent availability, disaster recovery, production readiness, or completion of either session.
+
+### 11.6 Updated provider status
+
+- Oracle OCI Always Free A1: remains the previously documented temporary qualification candidate; not provisioned and not runtime-qualified.
+- Railway: **approved in principle as a temporary-only candidate for bounded work**, subject to explicit start authorization and strict no-charge checks; not provisioned.
+- Railway connected account: Trial, $5 credit remaining, $0 usage at inspection, no hard usage cap reported.
+- Permanent provider: not selected.
+- Session 1 and Session 2: full scope retained; no MVP reduction and no feature omissions authorized.
