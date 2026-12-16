@@ -329,9 +329,34 @@ export function createFederation({
       const candidate = standbys[0];
 
       // Fencing: increment the writer epoch to bar the old writer. Mandatory.
-      const cur = ledger.getEpoch();
-      const epochResult = ledger.incrementEpoch(cur.epoch, candidate, now() + 300_000, now());
-      if (!epochResult.ok) {
+      let cur;
+      try { cur = await ledger.getEpoch(); } catch {
+        emit({ type: "failover-failed", reason: "fencing-ledger-unavailable", at: now() });
+        return { promoted: false, reason: "fencing-ledger-unavailable" };
+      }
+      if (!cur || !Number.isSafeInteger(cur.epoch) || cur.epoch < 0) {
+        emit({ type: "failover-failed", reason: "fencing-epoch-unavailable", at: now() });
+        return { promoted: false, reason: "fencing-epoch-unavailable" };
+      }
+      if (typeof ledger.getWorkerForProvider !== "function") {
+        emit({ type: "failover-failed", reason: "ledger-worker-resolution-unavailable", at: now() });
+        return { promoted: false, reason: "ledger-worker-resolution-unavailable" };
+      }
+      let enrolledWorker;
+      try { enrolledWorker = await ledger.getWorkerForProvider(candidate); } catch {
+        emit({ type: "failover-failed", reason: "ledger-worker-resolution-failed", at: now() });
+        return { promoted: false, reason: "ledger-worker-resolution-failed" };
+      }
+      if (!enrolledWorker || typeof enrolledWorker.worker_id !== "string" || enrolledWorker.worker_id.length === 0) {
+        emit({ type: "failover-failed", reason: "candidate-not-enrolled-or-ambiguous", at: now(), candidate });
+        return { promoted: false, reason: "candidate-not-enrolled-or-ambiguous" };
+      }
+      let epochResult;
+      try { epochResult = await ledger.incrementEpoch(cur.epoch, enrolledWorker.worker_id, now() + 300_000, now()); } catch {
+        emit({ type: "failover-failed", reason: "fencing-epoch-cas-error", at: now(), epoch: cur.epoch });
+        return { promoted: false, reason: "fencing-epoch-cas-error", epoch: cur.epoch };
+      }
+      if (!epochResult || epochResult.ok !== true || epochResult.epoch !== cur.epoch + 1) {
         emit({ type: "failover-failed", reason: "fencing-epoch-cas-failed", at: now(), epoch: cur.epoch });
         return { promoted: false, reason: "fencing-epoch-cas-failed", epoch: cur.epoch };
       }
@@ -434,10 +459,17 @@ export function createFederation({
    *  sleepPolicy) are derived from actual node qualification — never assumed.
    *  Providers without qualification data cannot serve daemon/server workloads
    *  (fail-closed). */
-  function placeWorkload(workload, candidateProviderIds = []) {
+  async function placeWorkload(workload, candidateProviderIds = []) {
     if (!WORKLOAD_KINDS.has(workload?.kind)) throw new TypeError(`unknown workload kind: ${workload?.kind}`);
     const at = now();
-    const epoch = ledger.getEpoch().epoch;
+    let epoch;
+    try {
+      const epochRow = await ledger.getEpoch();
+      if (!epochRow || !Number.isSafeInteger(epochRow.epoch) || epochRow.epoch < 0) throw new Error("invalid fencing epoch");
+      epoch = epochRow.epoch;
+    } catch {
+      return { selected: [], rejections: [{ id: null, reasons: ["fencing-epoch-unavailable"] }], degraded: true, fencingEpoch: null };
+    }
 
     // Build provider capability records from federation state + monitor.
     let monitorSnapshot = null;
@@ -561,7 +593,7 @@ export function createFederation({
   }
 
   /** Federation-wide snapshot: roles, writer, provider states, system health. */
-  function snapshot() {
+  async function snapshot() {
     const providerStates = new Map();
     const circuitStates = new Map();
     for (const [id, p] of providers) {
@@ -595,9 +627,16 @@ export function createFederation({
       if (c.state === "HALF_OPEN" && health === "HEALTHY") health = "DEGRADED";
     }
 
+    let fencingEpoch = null;
+    try {
+      const epochRow = await ledger.getEpoch();
+      if (epochRow && Number.isSafeInteger(epochRow.epoch) && epochRow.epoch >= 0) fencingEpoch = epochRow.epoch;
+      else health = "UNAVAILABLE";
+    } catch { health = "UNAVAILABLE"; }
+
     return {
       at: now(),
-      fencingEpoch: ledger.getEpoch().epoch,
+      fencingEpoch,
       writerProviderId,
       failoverInProgress,
       roles: Object.fromEntries([...roles.entries()].map(([r, s]) => [r, [...s]])),
