@@ -31,7 +31,7 @@ signature-verified). Test cmd: `npm test` in `packages/independent-ai-system`.
 | 20 | Recovery & Checkpoints | UI checkpoint | VERIFIED-LOCAL | checkpoints (0007 TEXT seq_head) | backup/restore + ledger replay | Ed25519, CHECKPOINT_CORRUPT | phases2/0 | kill-recovery tests | real-backup drill UNVERIFIED | checkpoint suite |
 | 21 | Android/Desktop | PARTIAL (responsive web console, ui/index.html) | VERIFIED-LOCAL (server.mjs loopback) | — | token cookie/header | loopback-only enforced in listenLoopback | phase9 HTTP journey | supervisor | **not a native Android app**; offline = browser-local | HTTP journey suite |
 | 22 | Database & Deletion Ledger | — | VERIFIED-LOCAL (db.mjs) | ioais_* 0001–0007 checksummed, FK | independent ledger DB file | ledger-first tombstone, replay on restore | phases2/6 | restrict-read-only w/o ledger | D1 profile documented-only (deferred) | migration/integrity suites |
-| 23 | Ecosystem Intelligence | UI discover | VERIFIED-LOCAL core (ecosystem.mjs) | technology_registry (0003) | read-only ingestion boundary | license/copyleft gates, never auto-execute | phase8 | — | continuous live fetcher PARTIAL (external boundary) | lifecycle suite |
+| 23 | Ecosystem Intelligence | UI discover | VERIFIED-LOCAL core (ecosystem.mjs) | technology_registry (0003) | discovery fetcher (scripts/ecosystem-discover.mjs) + read-only ingestion | license/copyleft gates, never auto-execute | phase8/ecosystem | — | continuous live fetcher implemented (GitHub search API); full 15-point evaluation needs operator review | lifecycle + discovery suite |
 
 ## Gates summary
 - Phase 10 live (Session 1): BLOCKED — G2/G3/U4/approval (`audit/SESSION1_GATES.md`).

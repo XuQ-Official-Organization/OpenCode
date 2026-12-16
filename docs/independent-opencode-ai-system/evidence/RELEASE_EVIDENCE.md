@@ -1,8 +1,8 @@
 # Release Evidence Pack (Phase 11)
 
-Generated: 2026-12-16T08:29:21.159Z · packHash: `807a399c2f222ca16ea56cd184aaf1fbae388bd7d713e992862ce29634ee7034` · signingKeyId: 8c3406f44b5df694 · signed: yes
+Generated: 2026-12-16T09:30:31.729Z · packHash: `699aabefae11e597293cd172d74246c9cb24cdc96c160c01791c525b6e7c0718` · signingKeyId: 8c3406f44b5df694 · signed: yes
 Integrity ok: true · audit chain ok: true (5 entries) · ledger: ok=true
-Tests: 82/82 pass, 0 fail
+Tests: 85/85 pass, 0 fail
 Tier-A: suite=tierA-core runs=5 mean=1.0000 generalization=1.0000 failures=none
 
 ## Counts

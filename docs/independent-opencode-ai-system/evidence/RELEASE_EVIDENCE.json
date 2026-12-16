@@ -1,7 +1,7 @@
 {
   "kind": "IOAIS_EVIDENCE_PACK",
   "version": 1,
-  "generatedAt": "2026-12-16T08:29:21.159Z",
+  "generatedAt": "2026-12-16T09:30:31.729Z",
   "integrity": {
     "ok": true,
     "integrity": "ok",
@@ -10,9 +10,9 @@
   "auditChain": {
     "ok": true,
     "count": 5,
-    "head": "af82293feed189d8a4dcf75f0669c704d26d6ae56d811222ec8c38cdd563ac38"
+    "head": "e9b0d9ef11869077ee66c4ab030bf9e20b96b76dd084bb02a1d85c5bb400f976"
   },
-  "auditHead": "af82293feed189d8a4dcf75f0669c704d26d6ae56d811222ec8c38cdd563ac38",
+  "auditHead": "e9b0d9ef11869077ee66c4ab030bf9e20b96b76dd084bb02a1d85c5bb400f976",
   "ledger": {
     "ok": true,
     "count": 0
@@ -55,8 +55,8 @@
     }
   ],
   "checkpointPayload": {
-    "seqHead": "af82293feed189d8a4dcf75f0669c704d26d6ae56d811222ec8c38cdd563ac38",
-    "stateHash": "91da6e1fb79644ea221ed0fe86acf8e82317b0a454b51bc723fcff895d3ce1a6",
+    "seqHead": "e9b0d9ef11869077ee66c4ab030bf9e20b96b76dd084bb02a1d85c5bb400f976",
+    "stateHash": "c279706d17fcd1c12b252b28ccdeaaf7fcccd7c31d63e44c650bc9d2e71fcf8f",
     "eventCount": 5
   },
   "counts": {
@@ -71,8 +71,8 @@
   },
   "testSummary": {
     "provided": true,
-    "tests": 82,
-    "pass": 82,
+    "tests": 85,
+    "pass": 85,
     "fail": 0,
     "exitCode": 0,
     "note": "from `node --test test/` executed by this script"
@@ -122,8 +122,8 @@
     }
   ],
   "honesty": "This pack evidences local Tier-A/deterministic behavior only. It does not evidence model superiority, Tier-B results, production deployment, or external-profile readiness.",
-  "packHash": "807a399c2f222ca16ea56cd184aaf1fbae388bd7d713e992862ce29634ee7034",
+  "packHash": "699aabefae11e597293cd172d74246c9cb24cdc96c160c01791c525b6e7c0718",
   "signingKeyId": "8c3406f44b5df694",
-  "signature": "mIfzjbDuK/eUlkuBTjOde0aCO40p/GYSH74G16qO4p2XwMYwWeoRJ4oVHjga1+c8Pfy1Qe3a/rJnaGCbm2xKDQ==",
+  "signature": "JI65VnKLDRFo2y2oIP906bjYu98ONhu9MmHUkrsUbOHEIHRN2P8eCmfP0yRhtBuC47E5xK4kxsuIPsGtnRgJAQ==",
   "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAYzyUoDgYiCrhVxdwODFqqE9Xd9ove2ES/I6sOADHFb4=\n-----END PUBLIC KEY-----\n"
 }
