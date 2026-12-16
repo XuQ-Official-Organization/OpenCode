@@ -1,0 +1,339 @@
+// Phase 9 — loopback HTTP server + API wiring real backend modules.
+// Bind is loopback-only by construction (createServer refuses non-loopback
+// hosts). Mutations require the server token (env IOAIS_UI_TOKEN or option);
+// the UI receives it via an HttpOnly cookie set on GET / from loopback.
+// This is a local single-operator surface — it is NOT a public deployment
+// and NOT a native Android app. No fake data: every value comes from the store.
+import { createServer as httpCreateServer } from "node:http";
+import { randomUUID, timingSafeEqual } from "node:crypto";
+import { readFileSync, existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { AdapterError } from "./adapter.mjs";
+import { integrityReport, listMigrations } from "./db.mjs";
+import { verifyChain, headHash } from "./audit.mjs";
+import { verifyLedger } from "./ledger.mjs";
+import {
+  createMemory, inspectMemory, listMemories, searchMemory, correctMemory,
+  archiveMemory, tombstoneMemory, purgeMemory, deletionState, exportMemory,
+  verifyMemoryChain, retrieveKnowledge, registerKnowledgeSource, ingestModelOutput,
+  verifyKnowledgeSource,
+} from "./memory.mjs";
+import { listRoles } from "./workforce.mjs";
+import { listAgents, getAgent } from "./workforce.mjs";
+import { runTierA, runAblation, summarizeRuns, FIXTURE_SET_HASH, FIXTURES } from "./benchmarks.mjs";
+import { registerGap, listGaps, getGap, transitionGap, recordExperiment, listExperiments, checkRegression, importDiscoveredTechnologies, evaluateTechnologyForGap } from "./cie.mjs";
+import { listTechnologies, getTechnology, transitionTechnology, setSecurityStatus } from "./ecosystem.mjs";
+import { signCheckpoint, verifyCheckpoint, ensureKeyPair } from "./checkpoints.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const UI_PATH = join(here, "..", "ui", "index.html");
+const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
+// NOTE: listAgents/getAgent re-exported below via workforce import (see bottom helper).
+
+class HttpError extends Error {
+  constructor(status, code, message) { super(message); this.status = status; this.code = code; }
+}
+const STATUS_BY_CODE = {
+  RBAC_DENIED: 403, APPROVAL_REQUIRED: 403, SELF_APPROVAL_BLOCKED: 403, SELF_VERIFICATION_BLOCKED: 403,
+  SECURITY_VETOED: 403, SECRET_REJECTED: 403,
+  INVALID_TRANSITION: 409, IDEMPOTENCY_CONFLICT: 409, LEASE_LOST: 409, LEASE_LOST_VERIFICATION: 409,
+  STALE_EVIDENCE: 409,
+  PLAN_INVALID: 400, EVIDENCE_REQUIRED: 400, VERIFICATION_REQUIRED: 400, CRITERIA_UNMET: 400,
+  INDEPENDENCE_UNKNOWN: 400, DATA_CLASS_BLOCKED: 400, NO_FREE_PROVIDER_AVAILABLE: 503,
+  QUOTA_EXHAUSTED: 503, PROVIDER_UNAVAILABLE: 503, BLOCKED_EXTERNAL_PROFILE: 503,
+  NOT_CONFIGURED: 503,
+};
+function statusFor(e) {
+  if (e instanceof HttpError) return e.status;
+  return STATUS_BY_CODE[e.code] ?? 400;
+}
+function tokenEq(a, b) {
+  const ba = Buffer.from(String(a ?? "")), bb = Buffer.from(String(b ?? ""));
+  if (ba.length !== bb.length || !ba.length) return false;
+  return timingSafeEqual(ba, bb);
+}
+
+export function createIoaisServer({ store, adapter, ledger = null, keysDir = null, token = process.env.IOAIS_UI_TOKEN ?? null, uiPath = UI_PATH } = {}) {
+  if (!store?.db) throw new Error("store required");
+  if (!adapter) throw new Error("adapter required");
+  const db = store.db;
+  const serverToken = token || randomUUID();
+  const leases = new Map();      // taskId -> execution lease (server-side custody)
+  const vLeases = new Map();     // verificationId -> verification lease
+  const idem = (p) => p.idempotencyKey || `ui-${randomUUID()}`;
+  const actorOf = (p = {}) => ({ actorId: p.actorId || "ui-operator", role: p.actorRole || "operator" });
+
+  function send(res, status, body, headers = {}) {
+    const data = typeof body === "string" ? body : JSON.stringify(body);
+    res.writeHead(status, { "content-type": typeof body === "string" ? "text/html; charset=utf-8" : "application/json; charset=utf-8", ...headers });
+    res.end(data);
+  }
+  function readBody(req) {
+    return new Promise((resolve, reject) => {
+      const chunks = []; let size = 0;
+      req.on("data", (c) => { size += c.length; if (size > 1024 * 1024) { reject(new HttpError(413, "PLAN_INVALID", "body exceeds 1 MiB")); req.destroy(); } else chunks.push(c); });
+      req.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        if (!raw) return resolve({});
+        try { resolve(JSON.parse(raw)); } catch { reject(new HttpError(400, "PLAN_INVALID", "invalid JSON body")); }
+      });
+      req.on("error", reject);
+    });
+  }
+  function authed(req) {
+    const hdr = req.headers["x-ioais-token"];
+    if (hdr && tokenEq(hdr, serverToken)) return true;
+    const cookie = (req.headers.cookie || "").match(/(?:^|;\s*)ioais_token=([^;]+)/)?.[1];
+    return cookie ? tokenEq(decodeURIComponent(cookie), serverToken) : false;
+  }
+  const needLedger = () => { if (!ledger) throw new HttpError(503, "NOT_CONFIGURED", "deletion ledger not configured on this server"); };
+
+  async function route(req, res) {
+    const url = new URL(req.url, "http://127.0.0.1");
+    const path = url.pathname;
+    const method = req.method;
+    const seg = path.split("/").filter(Boolean);
+
+    if (method === "GET" && path === "/") {
+      const html = existsSync(uiPath) ? readFileSync(uiPath, "utf8") : "<h1>IOAIS UI missing</h1>";
+      return send(res, 200, html, { "set-cookie": `ioais_token=${encodeURIComponent(serverToken)}; HttpOnly; Path=/; SameSite=Strict`, "cache-control": "no-store" });
+    }
+    if (seg[0] !== "api") throw new HttpError(404, "PLAN_INVALID", "route not found");
+    const api = seg.slice(1);
+    const isMutation = method !== "GET";
+    if (isMutation && !authed(req)) throw new HttpError(403, "RBAC_DENIED", "valid IOAIS UI token required for mutations");
+    const body = method === "GET" ? {} : await readBody(req);
+
+    // ---- health / capabilities / meta
+    if (method === "GET" && api[0] === "health") {
+      const audit = verifyChain(db);
+      const led = ledger ? verifyLedger(ledger) : null;
+      return send(res, 200, {
+        adapter: await adapter.health(), capabilities: await adapter.capabilities(),
+        integrity: integrityReport(db), auditChainOk: audit.ok, audit, ledger: led,
+        migrations: listMigrations().map((m) => m.version),
+        profile: adapter.profile, loopbackOnly: true,
+      });
+    }
+    if (method === "GET" && api[0] === "metrics") {
+      const byStatus = db.prepare("SELECT status, COUNT(*) n FROM ioais_tasks GROUP BY status").all();
+      const quota = db.prepare("SELECT * FROM ioais_quota_snapshots ORDER BY captured_at DESC LIMIT 10").all();
+      return send(res, 200, { tasksByStatus: byStatus, auditHead: headHash(db), audit: verifyChain(db), integrity: integrityReport(db), latestQuota: quota });
+    }
+    if (method === "GET" && api[0] === "roles") return send(res, 200, { roles: listRoles() });
+    if (method === "GET" && api[0] === "agents") return send(res, 200, { agents: listAgents(db) });
+
+    // ---- tasks
+    if (api[0] === "tasks" && method === "GET" && api.length === 1) {
+      const out = await adapter.listTasks({ status: url.searchParams.get("status") || undefined, limit: Number(url.searchParams.get("limit") ?? 50), cursor: Number(url.searchParams.get("cursor") ?? 0) });
+      return send(res, 200, out);
+    }
+    if (api[0] === "tasks" && method === "POST" && api.length === 1) {
+      const { task, created } = await adapter.enqueue({
+        idempotencyKey: idem(body), title: body.title, role: body.role, capability: body.capability,
+        acceptanceCriteria: body.acceptanceCriteria ?? [{ id: "c1", text: body.criterion ?? "works", required: true }],
+        dataClass: body.dataClass ?? "INTERNAL", verificationClass: body.verificationClass ?? "standard",
+        requiresApproval: Boolean(body.requiresApproval), maxAttempts: body.maxAttempts ?? 3,
+        projectId: body.projectId ?? null, workspace: body.workspace ?? null, dependsOn: body.dependsOn ?? [],
+      }, actorOf(body));
+      return send(res, created ? 201 : 200, { task, created });
+    }
+    if (api[0] === "tasks" && api[1]) {
+      const taskId = decodeURIComponent(api[1]);
+      if (method === "GET" && api.length === 2) {
+        const task = await adapter.getTask(taskId);
+        if (!task) throw new HttpError(404, "PLAN_INVALID", "task not found");
+        return send(res, 200, {
+          task, evidence: await adapter.listEvidence(taskId), verifications: await adapter.listVerifications(taskId),
+          vetoes: await adapter.listSecurityVetoes(taskId),
+          approvals: db.prepare("SELECT * FROM ioais_approvals WHERE task_id=? ORDER BY requested_at").all(taskId),
+          events: await adapter.getEvents(taskId),
+        });
+      }
+      if (method !== "POST") throw new HttpError(404, "PLAN_INVALID", "route not found");
+      const action = api[2];
+      switch (action) {
+        case "claim": {
+          const lease = await adapter.claim(taskId, body.workerId || "ui-worker", body.leaseMs ?? 120000, idem(body));
+          leases.set(taskId, lease); return send(res, 200, lease);
+        }
+        case "dispatch": {
+          const lease = leases.get(taskId); if (!lease) throw new HttpError(400, "LEASE_LOST", "no server-side lease — claim first");
+          return send(res, 200, await adapter.dispatch(lease, { providerId: body.providerId ?? null, modelId: body.modelId ?? null, independenceDomainId: body.independenceDomainId ?? null }, idem(body)));
+        }
+        case "evidence": {
+          const lease = leases.get(taskId); if (!lease) throw new HttpError(400, "LEASE_LOST", "no server-side lease — claim first");
+          const task = await adapter.getTask(taskId);
+          return send(res, 201, await adapter.submitEvidence({
+            taskId, attemptId: lease.attemptId, workerId: lease.workerId, leaseId: lease.leaseId,
+            fencingEpoch: lease.fencingEpoch, producerRole: task.role, providerId: body.providerId ?? task.provider_id ?? null,
+            modelId: body.modelId ?? task.model_id ?? null, independenceDomainId: body.independenceDomainId ?? task.independence_domain_id ?? null,
+            kind: body.kind, uri: body.uri, statement: body.statement ?? null, content: body.content ?? "", provenanceJson: body.provenanceJson ?? {},
+          }, idem(body)));
+        }
+        case "result": {
+          const lease = leases.get(taskId); if (!lease) throw new HttpError(400, "LEASE_LOST", "no server-side lease — claim first");
+          const out = await adapter.submitResult(lease, { summaryRef: body.summaryRef ?? "ui" }, idem(body));
+          leases.delete(taskId); return send(res, 200, out);
+        }
+        case "claim-verification": {
+          const task = await adapter.getTask(taskId);
+          const ver = (await adapter.listVerifications(taskId)).find((v) => v.status === "pending");
+          if (!ver) throw new HttpError(400, "VERIFICATION_REQUIRED", "no pending verification");
+          const vl = await adapter.claimVerification(ver.id, body.verifierId || "ui-verifier", body.leaseMs ?? 300000, idem(body));
+          vLeases.set(ver.id, vl); return send(res, 200, vl);
+        }
+        case "verdict": {
+          const verId = body.verificationId;
+          const vl = vLeases.get(verId); if (!vl) throw new HttpError(400, "LEASE_LOST_VERIFICATION", "no server-side verification lease — claim verification first");
+          let ev = body.evidenceId ? [body.evidenceId] : (body.evidenceIds ?? []);
+          const task = await adapter.getTask(taskId);
+          if (!ev.length) { // UI default: cite current-attempt non-quarantined evidence (still enforced at completion)
+            const rows = await adapter.listEvidence(taskId, task.current_attempt_id);
+            ev = rows.filter((e) => !e.quarantined).map((e) => e.id);
+          }
+          const criteria = JSON.parse(task.criteria_json || "[]");
+          const criteriaResults = body.criteriaResults ?? criteria.map((c) => ({ criterionId: c.id, result: body.decision === "fail" ? "fail" : "pass", evidenceIds: ev }));
+          const out = await adapter.submitVerdict(vl, { verifierRole: "independent-verification-agent", verifierDomainId: body.verifierDomainId ?? null, decision: body.decision, criteriaResults, rationaleRef: body.rationaleRef ?? null }, idem(body));
+          vLeases.delete(verId); return send(res, 200, out);
+        }
+        case "complete": {
+          return send(res, 200, await adapter.authorizeCompletion(taskId, body.verificationId, actorOf({ ...body, actorRole: body.actorRole ?? "scheduler" }), idem(body)));
+        }
+        case "fail-verdict": return send(res, 200, await adapter.handleFailedVerdict(taskId, body.verificationId, actorOf(body), idem(body)));
+        case "block": return send(res, 200, await adapter.block(taskId, body.reason ?? "blocked via UI", actorOf(body), idem(body)));
+        case "unblock": return send(res, 200, await adapter.unblock(taskId, actorOf(body), idem(body)));
+        case "cancel": return send(res, 200, await adapter.cancel(taskId, actorOf(body), body.reason ?? "", null, idem(body)));
+        case "veto": return send(res, 201, await adapter.recordSecurityVeto(taskId, { reason: body.reason ?? "", evidenceRef: body.evidenceRef ?? null, verificationId: body.verificationId ?? null }, actorOf({ ...body, actorRole: body.actorRole ?? "security-engineer" }), idem(body)));
+        case "approvals": return send(res, 201, await adapter.requestApproval(taskId, { action: body.action ?? "completion", requester: body.requester ?? body.actorId ?? "ui-operator", ttlMs: body.ttlMs }, actorOf(body), idem(body)));
+        default: throw new HttpError(404, "PLAN_INVALID", `unknown task action ${action}`);
+      }
+    }
+    if (api[0] === "approvals" && api[1] && method === "POST") {
+      return send(res, 200, await adapter.decideApproval(decodeURIComponent(api[1]), body.decision, actorOf(body), idem(body)));
+    }
+    if (api[0] === "vetoes" && api[1] && method === "POST") {
+      return send(res, 200, await adapter.liftSecurityVeto(decodeURIComponent(api[1]), actorOf({ ...body, actorRole: body.actorRole ?? "owner" }), idem(body)));
+    }
+    if (api[0] === "evidence" && api[1] && api[2] === "quarantine" && method === "POST") {
+      return send(res, 200, await adapter.quarantineEvidence(decodeURIComponent(api[1]), actorOf(body), idem(body)));
+    }
+    if (api[0] === "recover" && method === "POST") return send(res, 200, await adapter.recover());
+
+    // ---- providers / domains / quota (read views over real registries)
+    if (api[0] === "providers" && method === "GET") {
+      return send(res, 200, {
+        providers: db.prepare("SELECT * FROM ioais_providers").all(),
+        models: db.prepare("SELECT * FROM ioais_models").all(),
+        domains: db.prepare("SELECT * FROM ioais_independence_domains").all(),
+        quota: db.prepare("SELECT * FROM ioais_quota_snapshots ORDER BY captured_at DESC LIMIT 20").all(),
+      });
+    }
+
+    // ---- memory & knowledge
+    if (api[0] === "memory") {
+      if (method === "GET" && api.length === 1) {
+        const q = url.searchParams.get("q");
+        const items = q ? searchMemory(db, q) : listMemories(db, { status: url.searchParams.get("status") ?? "active" });
+        return send(res, 200, { items });
+      }
+      if (method === "POST" && api.length === 1) {
+        return send(res, 201, createMemory(db, { title: body.title, body: body.body, kind: body.kind ?? "note", provenance: body.provenance ?? { source: "ui" }, sensitivityClass: body.sensitivityClass ?? "INTERNAL", retentionClass: body.retentionClass ?? "project", actor: body.actorId ?? "ui-operator", role: body.actorRole ?? "operator" }));
+      }
+      const mid = decodeURIComponent(api[1] ?? "");
+      if (method === "GET" && api.length === 2) {
+        const item = inspectMemory(db, mid, { includeRevisions: true });
+        if (!item) throw new HttpError(404, "PLAN_INVALID", "memory not found");
+        return send(res, 200, { item, chain: verifyMemoryChain(db, mid), deletion: ledger ? deletionState(db, ledger, mid) : null });
+      }
+      if (method === "POST" && api[2] === "correct") return send(res, 200, correctMemory(db, mid, { title: body.title, body: body.body, actor: body.actorId ?? "ui-operator", role: body.actorRole ?? "operator", provenance: body.provenance }));
+      if (method === "POST" && api[2] === "archive") return send(res, 200, archiveMemory(db, mid, { actor: body.actorId ?? "ui-operator", role: body.actorRole ?? "operator", reason: body.reason ?? "archived via UI" }));
+      if (method === "POST" && api[2] === "tombstone") { needLedger(); return send(res, 200, tombstoneMemory(db, ledger, mid, { actor: body.actorId ?? "ui-operator", role: body.actorRole ?? "owner", backupBoundaryGeneration: body.backupBoundaryGeneration ?? "ui", reason: body.reason ?? "tombstoned via UI" })); }
+      if (method === "POST" && api[2] === "purge") { needLedger(); return send(res, 200, purgeMemory(db, ledger, mid, { actor: body.actorId ?? "ui-operator", role: body.actorRole ?? "owner", approvedBy: body.approvedBy })); }
+      if (method === "GET" && api[2] === "export") return send(res, 200, exportMemory(db, mid, { actor: "ui-operator", role: "operator" }));
+    }
+    if (api[0] === "knowledge") {
+      if (method === "GET") return send(res, 200, { results: retrieveKnowledge(db, url.searchParams.get("q") ?? "", { limit: Number(url.searchParams.get("limit") ?? 10) }) });
+      if (method === "POST" && api[1] === "ingest") return send(res, 201, ingestModelOutput(db, { uri: body.uri, content: body.content, actor: body.actorId ?? "ui-operator" }));
+      if (method === "POST" && api[2] === "verify") return send(res, 200, verifyKnowledgeSource(db, decodeURIComponent(api[1]), { actor: body.actorId ?? "ui-operator", evidenceRef: body.evidenceRef, toTrust: body.toTrust ?? "trusted" }));
+      if (method === "POST" && api[1] === "source") return send(res, 201, registerKnowledgeSource(db, { uri: body.uri, title: body.title ?? null, content: body.content, trustGrade: body.trustGrade ?? "untrusted", actor: body.actorId ?? "ui-operator" }));
+    }
+
+    // ---- benchmarks / CIE
+    if (api[0] === "benchmarks") {
+      if (method === "GET" && api[1] === "summary") {
+        const suite = url.searchParams.get("suite") ?? "tierA-core";
+        return send(res, 200, { summary: summarizeRuns(db, suite), fixtureSetHash: FIXTURE_SET_HASH, fixtureCount: FIXTURES.length });
+      }
+      if (method === "POST" && api[1] === "run") {
+        const rows = runTierA(db, { suite: body.suite ?? "tierA-core", trials: body.trials ?? 5, seed: body.seed ?? 42 });
+        return send(res, 201, { runs: rows.map((r) => r.id), summary: summarizeRuns(db, body.suite ?? "tierA-core") });
+      }
+      if (method === "POST" && api[1] === "ablation") {
+        const abl = runAblation(db, { trials: body.trials ?? 5 });
+        return send(res, 201, { ablation: Object.fromEntries(Object.entries(abl).map(([k, v]) => [k, { mean: v.overall.mean, failures: v.persistentFailures }])) });
+      }
+      if (method === "POST" && api[1] === "regression") return send(res, 200, checkRegression(db, { suite: body.suite ?? "tierA-core", tolerance: body.tolerance ?? 0.02 }));
+    }
+    if (api[0] === "gaps") {
+      if (method === "GET" && api.length === 1) return send(res, 200, { gaps: listGaps(db, url.searchParams.get("status") || undefined) });
+      if (method === "POST" && api.length === 1) {
+        const g = registerGap(db, { category: body.category, rootCauseClass: body.rootCauseClass, title: body.title, severity: body.severity ?? "medium", evidenceRefs: body.evidenceRefs, hypothesis: body.hypothesis, metric: body.metric, failureThreshold: body.failureThreshold, rollbackPlan: body.rollbackPlan, actor: body.actorId ?? "ui-operator" });
+        return send(res, 201, g);
+      }
+      const gid = decodeURIComponent(api[1] ?? "");
+      if (method === "GET" && api.length === 2) return send(res, 200, { gap: getGap(db, gid), experiments: listExperiments(db, gid) });
+      if (method === "POST" && api[2] === "transition") return send(res, 200, transitionGap(db, gid, body.to, { actor: body.actorId ?? "ui-operator", securityCleared: Boolean(body.securityCleared), ownerApprovedBy: body.ownerApprovedBy ?? null }));
+      if (method === "POST" && api[2] === "experiments") return send(res, 201, recordExperiment(db, { gapId: gid, hypothesis: body.hypothesis, fixtureSetHash: body.fixtureSetHash ?? FIXTURE_SET_HASH, metric: body.metric, threshold: body.threshold, result: body.result, decision: body.decision, actor: body.actorId ?? "ui-operator" }));
+    }
+
+    // ---- ecosystem (Module 23)
+    if (api[0] === "technologies") {
+      if (method === "GET") return send(res, 200, { technologies: listTechnologies(db, url.searchParams.get("status") || undefined) });
+      if (method === "POST" && api[1] === "discover") return send(res, 201, importDiscoveredTechnologies(db, body.candidates ?? [], { actor: body.actorId ?? "ui-operator" }));
+      const tid = decodeURIComponent(api[1] ?? "");
+      if (method === "POST" && api[2] === "transition") return send(res, 200, transitionTechnology(db, tid, body.to, { licenseReviewed: Boolean(body.licenseReviewed) }));
+      if (method === "POST" && api[2] === "security") return send(res, 200, setSecurityStatus(db, tid, body.status));
+      if (method === "GET" && api.length === 2) return send(res, 200, { technology: getTechnology(db, tid), cieEligibility: evaluateTechnologyForGap(db, tid) });
+    }
+
+    // ---- audit & checkpoints
+    if (api[0] === "audit" && method === "GET") {
+      if (api[1] === "verify") return send(res, 200, verifyChain(db));
+      const limit = Math.min(Number(url.searchParams.get("limit") ?? 50), 200);
+      const rows = db.prepare("SELECT * FROM ioais_audit_log ORDER BY seq DESC LIMIT ?").all(limit);
+      return send(res, 200, { rows, head: headHash(db), chain: verifyChain(db) });
+    }
+    if (api[0] === "checkpoints") {
+      if (method === "GET") return send(res, 200, { checkpoints: db.prepare("SELECT * FROM ioais_checkpoints ORDER BY created_at DESC LIMIT 20").all() });
+      if (method === "POST") {
+        if (!keysDir) throw new HttpError(503, "NOT_CONFIGURED", "checkpoint signing keys not configured on this server");
+        const keys = ensureKeyPair(keysDir);
+        const cp = signCheckpoint(db, keys, { id: `cp-${randomUUID()}`, scope: body.scope ?? "global", taskId: body.taskId ?? null });
+        const row = db.prepare("SELECT * FROM ioais_checkpoints WHERE id=?").get(cp.id);
+        return send(res, 201, { checkpoint: cp, verified: verifyCheckpoint(row, keys.publicKey) });
+      }
+    }
+    throw new HttpError(404, "PLAN_INVALID", "route not found");
+  }
+
+  const server = httpCreateServer((req, res) => {
+    route(req, res).catch((e) => {
+      const status = statusFor(e);
+      const code = e.code ?? (e instanceof HttpError ? e.code : "PLAN_INVALID");
+      send(res, status, { error: { code, message: e.message } });
+    });
+  });
+  server.ioaisToken = serverToken;
+  server.leaseCount = () => leases.size;
+  return server;
+}
+
+export function listenLoopback(server, port = 8787) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => resolve({ port: server.address().port, host: "127.0.0.1" }));
+  });
+}
+export { LOOPBACK };

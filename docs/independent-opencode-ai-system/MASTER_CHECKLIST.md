@@ -38,8 +38,10 @@ Documentation · Deployment · Post-deployment verification.
 | 16 Continuous Intelligence Engine | TESTED (Phase 8 core) | TESTED | classify→gap(evidence required)→baseline→experiment(threshold-gated, failures preserved)→security review→owner-approved adoption; security_policy adoption absolutely vetoed; regression detection batch-vs-batch |
 | 17 Benchmark Engine (Tier A) | TESTED (Phase 8) | TESTED | ≥5 seeded trials, frozen+held-out fixtures (hash-pinned), CIs, A/B/C/D ablations, failures published; evidence: docs/.../evidence/TIER_A_EVIDENCE.md (core 1.0, generalization 1.0 on 18 fixtures — deterministic local engines, NOT model scores) |
 | 17 Tier-B (paid refs) | BLOCKED | BLOCKED | U5 — no authorized budget; no substitutes/invented scores |
-| 21 | NOT_STARTED | NOT_STARTED | Phase 9 UI (next) |
-| 09/10 External profile (Ph.10) | BLOCKED | BLOCKED | Session 1 G2/G3 + U4 + approval |
+| 21 Android/Desktop Experience (local web console) | TESTED (Phase 9) | TESTED | Loopback Node server + single-page UI (ui/index.html), all buttons wired to real API, token-gated mutations, honest labels (not a native Android app); HTTP journey test incl. veto-over-API |
+| 09/10 External profile (Ph.10) | BLOCKED | BLOCKED | ExternalAdapter fail-closed: refuses dispatch without Session1 G2/G3 + U4 + owner approval; even attested, live wire intentionally absent. No Session 1 code touched |
+| 11 Release readiness (Ph.11) | TESTED | TESTED | Signed evidence pack (scripts/evidence-pack.mjs): integrity+audit/ledger verify, executed test summary (63/63 at generation), Tier-A summary, BLOCKED items explicit; tamper-evident signature; evidence/RELEASE_EVIDENCE.{md,json} |
+| 12 Production + CI loop | IN_PROGRESS (CI only) | TESTED (CI workflow) / BLOCKED (deploy) | .github/workflows/ioais-core-tests.yml runs tests+Tier-A on PR/push; production deployment BLOCKED pending separate Owner approval — nothing deployed |
 | 17 Tier-B (paid refs) | BLOCKED | BLOCKED | U5 — no authorized budget |
 
 ## Phase gates
