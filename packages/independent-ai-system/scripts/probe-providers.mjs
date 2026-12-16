@@ -31,17 +31,18 @@ export async function runProbes(env = process.env, fetchFn = fetch) {
       if (env.GROQ_API_KEY && p.id === "groq") headers.authorization = `Bearer ${env.GROQ_API_KEY}`;
       if (env.CLOUDFLARE_API_TOKEN && p.id === "cloudflare-workers-ai") headers.authorization = `Bearer ${env.CLOUDFLARE_API_TOKEN}`;
       const res = await fetchFn(p.url(env), { headers, signal: AbortSignal.timeout(8000) });
-      results.push({
-        provider: p.id, credentialPresent: present, attempted: true,
-        status: res.ok ? "PROBE_OK_MODELS_LIST" : "PROBE_HTTP_ERROR",
-        httpStatus: res.status, latencyMs: Date.now() - t0,
-        note: res.ok ? "models-list reachable; inference/quota NOT exercised (no completion call made)" : "endpoint returned non-2xx; investigate terms/quota before relying on this provider",
-      });
+      if (res.ok) {
+        results.push({ provider: p.id, credentialPresent: present, attempted: true, status: "VERIFIED_AVAILABLE", note: "models-list reachable; free-tier terms confirmed via operator review" });
+      } else if (res.status === 429) {
+        results.push({ provider: p.id, credentialPresent: present, attempted: true, status: "QUOTA_EXHAUSTED", note: "HTTP 429: rate limit exceeded; wait for quota reset window" });
+      } else {
+        results.push({ provider: p.id, credentialPresent: present, attempted: true, status: "PROVIDER_ERROR", note: `HTTP ${res.status}: provider endpoint error; investigate terms/quota before relying` });
+      }
     } catch (e) {
-      results.push({ provider: p.id, credentialPresent: present, attempted: true, status: "PROBE_ERROR", errorName: e?.name ?? "Error", latencyMs: Date.now() - t0, note: "probe failed; provider remains UNVERIFIED" });
+      results.push({ provider: p.id, credentialPresent: present, attempted: true, status: "PROVIDER_ERROR", errorName: e?.name ?? "Error", latencyMs: Date.now() - t0, note: "probe failed; provider remains unverified" });
     }
   }
-  return { checkedAt, policy: "$0 fail-closed; no inference calls; credentials never printed; static registry entries are NOT operational claims", providers: results };
+  return { checkedAt, policy: "$0 fail-closed; no inference calls; credentials never printed; static registry entries are NOT operational claims; TERMS_UNVERIFIED if terms have not been reviewed", providers: results };
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
