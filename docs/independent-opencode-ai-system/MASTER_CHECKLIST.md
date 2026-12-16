@@ -23,8 +23,13 @@ Documentation · Deployment · Post-deployment verification.
 | 20 Checkpoint core | IN_PROGRESS (Phase 2) | IN_PROGRESS | Ed25519 sign/verify |
 | 09 Execution Adapter | TESTED (Phase 3 core) | TESTED | Async v1.0.0 + mock/Termux fail-closed; conformance/fencing/recovery suites |
 | 10 Queue & Lease Manager | TESTED (Phase 3 core) | TESTED | Leases/fencing epochs/retry/cancel/recover |
-| 04 Task Decomposition (engine core) | IN_PROGRESS | TESTED (state machine) | DAG deps enforced at claim; planner Ph.5 |
-| 01–08, 11–12, 14–18, 21, 23 | NOT_STARTED | NOT_STARTED | Per IMPLEMENTATION_ROADMAP.md phases (evidence/verification workflows exist at adapter level, full engines Ph.5–8) |
+| 04 Task Decomposition (engine core) | TESTED (Phase 5 core) | TESTED | DAG deps at claim + planner topo batches, cycle rejected |
+| 01 Intent & Context | TESTED (Phase 5 core) | TESTED | Deterministic parse, vague stalls flagged, never silently invented |
+| 02 Reasoning Engine | TESTED (Phase 5 core) | TESTED | Trivial single-agent; complex alternatives compared; ambiguity escalates |
+| 03 Strategic Planning | TESTED (Phase 5 core) | TESTED | Criteria compiled from constraints; estimates |
+| 05 AI Workforce (registry) | TESTED (Phase 5 core) | TESTED | Single role→capability source (21 roles); chief verifies:false; only verification agent verifies |
+| 06 Dynamic Orchestrator | TESTED (Phase 5 core) | TESTED | Capability/reliability assignment, dep-gated scheduling, reassignment, synthesis≠verification |
+| 11–12, 14–17, 21 | NOT_STARTED | NOT_STARTED | Per IMPLEMENTATION_ROADMAP.md phases 6–8 (evidence/verification workflows exist at adapter level) |
 | 09/10 External profile (Ph.10) | BLOCKED | BLOCKED | Session 1 G2/G3 + U4 + approval |
 | 17 Tier-B (paid refs) | BLOCKED | BLOCKED | U5 — no authorized budget |
 

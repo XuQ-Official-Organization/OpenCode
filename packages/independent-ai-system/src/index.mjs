@@ -10,3 +10,8 @@ export * from "./termux-adapter.mjs";
 export * from "./egress.mjs";
 export * from "./registry.mjs";
 export * from "./ecosystem.mjs";
+export * from "./workforce.mjs";
+export * from "./intent.mjs";
+export * from "./reasoning.mjs";
+export * from "./planner.mjs";
+export * from "./orchestrator.mjs";
