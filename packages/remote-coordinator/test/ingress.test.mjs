@@ -338,6 +338,7 @@ test("ingress: replace caller credential with daemon-only Basic auth upstream", 
     assert.ok(!seen.includes("Bearer client-ingress-token"));
   } finally {
     await ingress.close();
-    upstream.close();
+    upstream.closeAllConnections?.();
+    await new Promise((resolve) => upstream.close(resolve));
   }
 });
