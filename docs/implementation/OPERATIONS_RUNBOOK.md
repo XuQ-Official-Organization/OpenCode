@@ -9,7 +9,7 @@ Commands marked **[GATED]** require the corresponding gate approval first
 cd packages/remote-coordinator
 node bin/staging-rehearsal.mjs          # full suite + CLI scenario checks (L3-local)
 node bin/staging-rehearsal.mjs --skip-suite   # scenario checks only
-npm test                                 # 171 unit/integration tests (canonical count: gap matrix)
+npm test                                 # 181 unit/integration tests (canonical count: gap matrix)
 ```
 
 ## 1. Ledger CLI (node-local or staging)

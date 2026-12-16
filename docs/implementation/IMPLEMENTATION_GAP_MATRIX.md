@@ -40,7 +40,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **171 tests, 171 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
+`npm test` in `packages/remote-coordinator/`: **181 tests, 181 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -67,7 +67,7 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 - [ ] Concrete adapters L3 (WS-03) — D1 at L1–L2 (R2 optional/disabled legacy, not required); real-provider test needs G3 credentials
 - [ ] Compute pool (WS-04) — qualification/drain logic L2; real nodes BLOCKED G2
 - [x] Scheduler core (WS-05) — L2 (live feeds at G3)
-- [x] Durable ledger (WS-06) — SQLite L3-local + D1Ledger parity L2 (transport double); real-D1 L3 at G3
+- [x] Durable ledger (WS-06) — SQLite L3-local + D1Ledger parity L2 (transport double; §3.5 side-by-side trace parity vs SQLite Ledger: identical returns/task rows/audit trails over 10 scenarios, 3 divergences fixed in d1-ledger.mjs — rejected-lease audit epoch, cancel exact cancellable-state list, incrementEpoch FK-equivalent EXISTS guard; 1 documented surface difference: unenrolled-writer epoch increment throws FK on SQLite vs `{ok:false}` on D1, both fail closed with no epoch change/audit); real-D1 L3 at G3
 - [x] Fencing evaluator (WS-07) — L2; node-guard/host-proof at G2
 - [ ] Storage/DB integration L3 (WS-08) — local backup L3-local; peer-node copies + D1 at G2/G3 (no R2 required)
 - [x] Ingress component (WS-09) — L3 local; tunnel/TLS/domain at G3
@@ -108,8 +108,8 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 21 | Quota enforcement | PARTIAL (planner fail-closed on unknown quota state in all 5 states; ledger dispatch backstop refuses lease acquisition at recorded CRITICAL+ in both ledgers, rejections audited) L2 | live quota |
 | 22 | Security | PARTIAL (auth/redaction/bounds/replay/separation-of-duties guards; audit_log append-only triggers in both ledgers; review pending) | indep. review+staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (PR #6 head green; local 171 pass; workflow triggers cover packages/remote-coordinator/**, workers/ingress/**, migrations/**, docs/**, .github/** + syntax-check step for Worker and all coordinator sources + zero-dependency gate (strict-$0 supply chain) + dependency-free secret-scan step over tracked files with values never printed) | keep green per head |
-| 25 | Local integration tests | VERIFIED (171 pass, composed stack/ingress/backup) | — |
+| 24 | CI | VERIFIED (PR #6 head green; local 181 pass; workflow triggers cover packages/remote-coordinator/**, workers/ingress/**, migrations/**, docs/**, .github/** + syntax-check step for Worker and all coordinator sources + zero-dependency gate (strict-$0 supply chain) + dependency-free secret-scan step over tracked files with values never printed) | keep green per head |
+| 25 | Local integration tests | VERIFIED (181 pass, composed stack/ingress/backup) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |
 | 28 | Deployment | PARTIAL (pure `buildDeploymentPlan` generator: ordered gated steps with exact per-environment approval phrase + per-step rollback, protected-resource and cross-environment names refused, target-account pinned; live deployment NOT IMPLEMENTED) L2(code) | explicit approval |

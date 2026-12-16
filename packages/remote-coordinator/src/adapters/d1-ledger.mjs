@@ -282,12 +282,15 @@ export class D1Ledger {
         params: [workerId, leaseId, now + ttlMs, now, now, taskId, workerId, workerId],
       },
       {
+        // fencing_epoch is NULL on rejection — exact parity with ledger.mjs,
+        // which audits lease.acquire_rejected without an epoch (§3.5).
         sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
               SELECT ?, ?,
                 CASE WHEN changes()=1 AND EXISTS (SELECT 1 FROM tasks WHERE task_id=? AND lease_id=? AND worker_id=? AND state='LEASED')
                      THEN 'lease.acquire' ELSE 'lease.acquire_rejected' END,
-                ?, ?, (SELECT epoch FROM writer_epoch WHERE id=1), NULL`,
-        params: [now, workerId, taskId, leaseId, workerId, taskId, workerId],
+                ?, ?, CASE WHEN changes()=1 AND EXISTS (SELECT 1 FROM tasks WHERE task_id=? AND lease_id=? AND worker_id=? AND state='LEASED')
+                            THEN (SELECT epoch FROM writer_epoch WHERE id=1) END, NULL`,
+        params: [now, workerId, taskId, leaseId, workerId, taskId, workerId, taskId, leaseId, workerId],
       },
     ]);
     const changes = results?.[0]?.meta?.changes ?? 0;
@@ -367,13 +370,17 @@ export class D1Ledger {
       [now]);
   }
 
-  /** Cancel from any non-terminal state (parity with SQLite Ledger.cancel). */
+  /**
+   * Cancel from the SQLite ledger's exact cancellable-state list (parity,
+   * §3.5): a NOT-IN-terminal guard would wrongly cancel FAILED tasks,
+   * which ledger.mjs #transition refuses without attempting the UPDATE.
+   */
   async cancel(taskId, now) {
     const row = await this.getTask(taskId);
     if (!row) return { ok: false, changes: 0, state: null };
     const results = await this.d1.batch([
       {
-        sql: "UPDATE tasks SET state='CANCELLED', updated_at=? WHERE task_id=? AND state NOT IN ('SUCCEEDED','CANCELLED','DEAD_LETTER','FREE_QUOTA_EXHAUSTED')",
+        sql: "UPDATE tasks SET state='CANCELLED', updated_at=? WHERE task_id=? AND state IN ('CREATED','VALIDATED','AUTHORIZED','PENDING_APPROVAL','APPROVED','SCHEDULED','LEASED','RUNNING','CHECKPOINTED')",
         params: [now, taskId],
       },
       {
@@ -388,10 +395,15 @@ export class D1Ledger {
   }
 
   async incrementEpoch(expectedEpoch, writerWorkerId, leaseExpiresAt, now) {
+    // EXISTS guard mirrors the SQLite FK (writer_epoch.writer_worker_id
+    // REFERENCES workers; Ledger enables PRAGMA foreign_keys) without
+    // relying on D1 FK enforcement, which is unverified until G3 (§3.5).
+    // Surface difference vs SQLite: unenrolled writer fails closed as
+    // { ok:false } here instead of throwing an FK violation there.
     const results = await this.d1.batch([
       {
-        sql: "UPDATE writer_epoch SET epoch=epoch+1, writer_worker_id=?, lease_expires_at=?, updated_at=? WHERE id=1 AND epoch=?",
-        params: [writerWorkerId, leaseExpiresAt, now, expectedEpoch],
+        sql: "UPDATE writer_epoch SET epoch=epoch+1, writer_worker_id=?, lease_expires_at=?, updated_at=? WHERE id=1 AND epoch=? AND EXISTS (SELECT 1 FROM workers WHERE worker_id=?)",
+        params: [writerWorkerId, leaseExpiresAt, now, expectedEpoch, writerWorkerId],
       },
       {
         sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
