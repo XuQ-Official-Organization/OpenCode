@@ -578,3 +578,42 @@ test("federation: promotion resolves provider ID to enrolled worker ID before D1
   assert.equal(result.newPrimary, "provider-standby");
   assert.equal(writerWorkerId, "worker-standby");
 });
+
+
+test("federation: failover refuses without real promotion proof provider before epoch CAS", async () => {
+  const ledger = makeLedger({ epoch: 9 });
+  const fed = createFederation({ ledger });
+  fed.registerProvider({ record: makeRecord("proof-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("proof-primary") });
+  fed.registerProvider({ record: makeRecord("proof-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("proof-standby") });
+  await fed.providerEvent("proof-standby", "healthy");
+  fed.setQuotaSample("proof-standby", 10, 100);
+  const before = ledger.getEpoch().epoch;
+  const result = await fed.providerEvent("proof-primary", "unavailable");
+  assert.equal(result.promoted, false);
+  assert.equal(result.reason, "promotion-proof-provider-unavailable");
+  assert.equal(ledger.getEpoch().epoch, before, "no epoch CAS without the proof integration");
+  assert.equal(fed.getWriter(), "proof-primary", "ownership must not mutate on a denied promotion");
+});
+
+test("federation: invalid restore lineage proof never announces the standby as writer", async () => {
+  const ledger = makeLedger({ epoch: 3 });
+  const fed = createFederation({ ledger, promotionProof: async ({ oldWorkerId, sourceEpoch, newEpoch, at }) => ({
+    leaseExpiredOrRevoked: true, leaseExpiredOrRevokedAt: at,
+    guardProof: true, guardProofAt: at,
+    ingressRevoked: true, ingressRevokedAt: at,
+    epochIncremented: true, epochIncrementedAt: at,
+    snapshotVerified: true, snapshotVerifiedAt: at,
+    snapshotId: "wrong-lineage", snapshotWriterWorkerId: oldWorkerId,
+    snapshotEpoch: sourceEpoch - 1, snapshotSha256: "b".repeat(64),
+    snapshotEncrypted: true, snapshotReadBackVerified: true,
+    snapshotRestoreVerified: true, candidateGuardClaimedEpoch: newEpoch,
+  }) });
+  fed.registerProvider({ record: makeRecord("lineage-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("lineage-primary") });
+  fed.registerProvider({ record: makeRecord("lineage-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("lineage-standby") });
+  await fed.providerEvent("lineage-standby", "healthy");
+  fed.setQuotaSample("lineage-standby", 10, 100);
+  const result = await fed.providerEvent("lineage-primary", "unavailable");
+  assert.equal(result.promoted, false);
+  assert.equal(result.reason, "snapshot-lineage-or-restore-proof-invalid");
+  assert.equal(fed.getWriter(), "lineage-primary");
+});
