@@ -323,7 +323,17 @@ export function createMonitor({
    * detect transitions, emit alerts. Never throws; failures surface as
    * provider/circuit UNAVAILABLE/OPEN.
    */
-  async function tick() {
+  // A slow probe must not allow interval-triggered ticks to overlap.
+  // Concurrent callers share the same in-flight observation cycle.
+  let tickInFlight = null;
+  function tick() {
+    if (tickInFlight) return tickInFlight;
+    const run = runTick();
+    tickInFlight = run.finally(() => { tickInFlight = null; });
+    return tickInFlight;
+  }
+
+  async function runTick() {
     const at = now();
     const snapshots = [];
     for (const id of providers.keys()) {
