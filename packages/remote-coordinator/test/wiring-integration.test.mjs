@@ -51,6 +51,8 @@ function makeNode(id, over = {}) {
 
 test("wiring: monitor alert -> federation providerEvent triggers fenced failover", async () => {
   const ledger = new Ledger(":memory:");
+  ledger.enrollWorker({ workerId: "p1", providerId: "p1", kind: "primary", arch: "x64", now: T });
+  ledger.enrollWorker({ workerId: "p2", providerId: "p2", kind: "standby", arch: "x64", now: T });
   const fed = createFederation({ ledger });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
@@ -123,13 +125,13 @@ test("wiring: federation placeWorkload uses scheduler over eligible providers (s
   fed.setQuotaSample("p2", 10, 100);
 
   // Server workload -> writer primary (p1) only.
-  const srv = fed.placeWorkload({ kind: "server", taskId: "s1" });
+  const srv = await fed.placeWorkload({ kind: "server", taskId: "s1" });
   assert.equal(srv.degraded, false);
   assert.deepEqual(srv.selected, ["p1"]);
   assert.equal(srv.writer, "p1");
 
   // Worker workload -> scheduler over eligible providers (p2, since p1 is primary-role not worker).
-  const wk = fed.placeWorkload({ kind: "worker", taskId: "w1" }, ["p1", "p2"]);
+  const wk = await fed.placeWorkload({ kind: "worker", taskId: "w1" }, ["p1", "p2"]);
   assert.equal(wk.degraded, false);
   assert.ok(wk.selected.length >= 1);
   assert.ok(["p1", "p2"].includes(wk.selected[0]));
@@ -155,8 +157,8 @@ test("wiring: writer unhealthy -> server workload degraded (fail closed, no sile
   assert.equal(fed.getWriter(), "p2");
 
   // Now make the writer unhealthy -> server workloads degraded (not silently sent to p1).
-  fed.providerEvent("p2", "unavailable");
-  const srv = fed.placeWorkload({ kind: "server", taskId: "s2" });
+  await fed.providerEvent("p2", "unavailable");
+  const srv = await fed.placeWorkload({ kind: "server", taskId: "s2" });
   assert.equal(srv.degraded, true);
   assert.equal(srv.selected.length, 0);
   ledger.close();
@@ -222,7 +224,7 @@ test("wiring: full composed stack - monitor alert causes failover, workload rero
   fed.providerEvent("p2", "healthy"); fed.setQuotaSample("p2", 10, 100);
 
   // p1 serves server workloads as writer.
-  let srv = fed.placeWorkload({ kind: "server", taskId: "s1" });
+  let srv = await fed.placeWorkload({ kind: "server", taskId: "s1" });
   assert.equal(srv.degraded, false);
   assert.deepEqual(srv.selected, ["p1"]);
   assert.equal(fed.getWriter(), "p1");
@@ -234,7 +236,7 @@ test("wiring: full composed stack - monitor alert causes failover, workload rero
   assert.ok(fed.getProvidersByRole("worker").includes("p1"));
 
   // Server workloads now route to p2 (the new writer), never to p1.
-  srv = fed.placeWorkload({ kind: "server", taskId: "s2" });
+  srv = await fed.placeWorkload({ kind: "server", taskId: "s2" });
   assert.equal(srv.degraded, false);
   assert.deepEqual(srv.selected, ["p2"]);
   assert.equal(srv.writer, "p2");
