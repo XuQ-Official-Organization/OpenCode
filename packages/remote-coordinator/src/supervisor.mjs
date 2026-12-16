@@ -197,8 +197,8 @@ export function buildDaemonEnv(sourceEnv = process.env, passthrough = [], { daem
 /**
  * Authorization header for authenticated daemon readiness probes. The
  * OpenCode server authenticates with HTTP Basic (user `opencode`, password
- * from OPENCODE_PASSWORD); the probe presents the same dedicated password
- * the daemon was injected with — never a coordinator ingress token.
+ * from the private v2 service config); the probe presents that dedicated
+ * password — never a coordinator ingress token.
  * Real-daemon acceptance of this header is verified at G2 (Phase B L3);
  * until then probes against password-protected daemons fail closed
  * (not-ready) rather than advertising readiness unauthenticated.
