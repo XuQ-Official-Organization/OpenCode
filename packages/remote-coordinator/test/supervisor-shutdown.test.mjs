@@ -152,9 +152,11 @@ test("buildDaemonEnv: allow-list only (coordinator secrets excluded), validated 
 });
 
 test("buildDaemonEnv daemonPassword: validate but never pass OPENCODE_PASSWORD to child; service config owns password", () => {
+  const daemonPasswordOne = "daemon-password-one-0123456789-ABCDEF";
+  const daemonPasswordTwo = "daemon-password-two-0123456789-ABCDEF";
   assert.equal(DAEMON_PASSWORD_ENV_NAME, "OPENCODE_PASSWORD");
   const source = { PATH: "/usr/bin:/bin", INGRESS_TOKEN: "coord-secret", OPENCODE_PASSWORD: "source-must-not-be-read" };
-  const env1 = buildDaemonEnv(source, [], { daemonPassword: "daemon-pw-one" });
+  const env1 = buildDaemonEnv(source, [], { daemonPassword: daemonPasswordOne });
   assert.equal(env1.OPENCODE_PASSWORD, undefined);
   assert.equal(env1.INGRESS_TOKEN, undefined); // coordinator secrets never substituted/forwarded
   assert.equal(buildDaemonEnv(source).OPENCODE_PASSWORD, undefined); // never read implicitly from source env
@@ -163,14 +165,14 @@ test("buildDaemonEnv daemonPassword: validate but never pass OPENCODE_PASSWORD t
   assert.throws(() => buildDaemonEnv(source, [], { daemonPassword: 42 }), /daemonPassword/);
   assert.throws(() => buildDaemonEnv(source, [], { daemonPassword: "a\0b" }), /NUL/);
   // Neither current nor prior daemon password appears in the child environment.
-  const env2 = buildDaemonEnv(source, [], { daemonPassword: "daemon-pw-two" });
+  const env2 = buildDaemonEnv(source, [], { daemonPassword: daemonPasswordTwo });
   assert.equal(env2.OPENCODE_PASSWORD, undefined);
-  assert.ok(!JSON.stringify(env2).includes("daemon-pw-one"));
-  assert.ok(!JSON.stringify(env2).includes("daemon-pw-two"));
+  assert.ok(!JSON.stringify(env2).includes(daemonPasswordOne));
+  assert.ok(!JSON.stringify(env2).includes(daemonPasswordTwo));
   // Readiness-probe header: Basic with the daemon's own password.
-  const h = daemonBasicAuthHeader("daemon-pw-one");
+  const h = daemonBasicAuthHeader(daemonPasswordOne);
   assert.ok(h.startsWith("Basic "));
-  assert.equal(Buffer.from(h.slice(6), "base64").toString("utf8"), "opencode:daemon-pw-one");
+  assert.equal(Buffer.from(h.slice(6), "base64").toString("utf8"), `opencode:${daemonPasswordOne}`);
   assert.throws(() => daemonBasicAuthHeader(""), /password/);
   assert.throws(() => daemonBasicAuthHeader("x", "bad:user"), /username/);
   assert.equal(daemonBasicAuthHeaderFromIndex, daemonBasicAuthHeader);
