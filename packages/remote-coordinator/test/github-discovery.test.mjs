@@ -183,3 +183,28 @@ test("oversize discovery response refused (bounded read)", async () => {
   const broker = brokerWith(async () => jsonRes({ pad: "x".repeat(2_000_000) }));
   await assert.rejects(() => broker.listInstallations(), /too large/);
 });
+
+
+test("pagination refuses hostile origin and unexpected same-origin paths", async () => {
+  let installCalls = 0;
+  const hostileInstall = brokerWith(async () => {
+    installCalls++;
+    return jsonRes([installationRaw(1)], {
+      headers: { link: '<https://attacker.example/steal?token=1>; rel="next"' },
+    });
+  });
+  const installs = await hostileInstall.listInstallations();
+  assert.equal(installs.length, 1);
+  assert.equal(installCalls, 1, "external Link origin must never be followed");
+
+  let repoCalls = 0;
+  const hostileRepo = brokerWith(async () => {
+    repoCalls++;
+    return jsonRes({ total_count: 0, repositories: [] }, {
+      headers: { link: '<https://api.github.com/app/installations/42/access_tokens>; rel="next"' },
+    });
+  });
+  const repos = await hostileRepo.listInstallationRepositories({ installationToken: INST_TOKEN });
+  assert.deepEqual(repos.repositories, []);
+  assert.equal(repoCalls, 1, "unexpected same-origin path must never be followed");
+});
