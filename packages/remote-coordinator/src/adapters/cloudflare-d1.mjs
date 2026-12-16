@@ -31,7 +31,7 @@ export function createD1Adapter({ accountId, databaseId, apiToken, fetchImpl = f
     && parsedBaseUrl.pathname.replace(/\/$/, "") === "/client/v4";
   if (!cloudflareApiBase || parsedBaseUrl.username || parsedBaseUrl.password
     || parsedBaseUrl.search || parsedBaseUrl.hash) {
-    throw new TypeError("D1 adapter baseUrl must be the Cloudflare API endpoint or a loopback test endpoint");
+    throw new TypeError("D1 adapter baseUrl must be the canonical Cloudflare API endpoint");
   }
   const url = `${String(baseUrl).replace(/\/$/, "")}/accounts/${accountId}/d1/database/${databaseId}/query`;
 
