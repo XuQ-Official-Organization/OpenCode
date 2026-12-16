@@ -258,3 +258,20 @@ test("worker: readiness probe aborts a stalled upstream and returns degraded", a
   assert.equal((await res.json()).ready, false);
   assert.equal(observedSignal.aborted, true);
 });
+
+
+test("worker: default readiness probe checks Node ingress /healthz, not daemon /api/info", async () => {
+  let seenUrl = null;
+  const probeFetch = async (url) => {
+    seenUrl = String(url);
+    return new Response(JSON.stringify({ ready: true }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const res = await handleRequest(
+    new Request("https://ing.example/healthz"),
+    { ORIGIN_URL: "https://origin.internal" },
+    probeFetch,
+  );
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).ready, true);
+  assert.equal(seenUrl, "https://origin.internal/healthz");
+});
