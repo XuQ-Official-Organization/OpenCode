@@ -296,3 +296,58 @@ The following actions remain approval-gated and are not authorized by this resea
 - **2026-12-16:** Project owner supplied the full “Top 50 Best External Services para sa Customized 24/7 OpenCode App Server (2026 Guide)” research text in chat and designated it as the fixed research baseline. This document captures the supplied rankings, service tables, exclusions, playbooks, and 46 references, with an additional implementation interpretation and verification guardrails.
 - **Pending:** Independent source-by-source verification of plan limits, signup/card requirements, availability, compatibility, and legal/acceptable-use constraints.
 - **Pending:** Provider qualification tests and evidence-level updates. No provider becomes production-approved solely by appearing in this report.
+
+## 11.9 Session 1 availability target: multi-provider, zero-mandatory-cost
+
+**Decision (2026-12-16):** Continue Session 1 with a remotely hosted, multi-provider architecture. Do not make the Android phone or a Termux/local server the permanent production host merely because free cloud compute is difficult to qualify. Local hosting remains an optional development or emergency fallback, not the required architecture.
+
+### Availability objective
+
+The target is **best-effort 24/7 remote availability**, not a contractual or guaranteed 100% uptime promise. Free-tier providers may sleep, impose quotas, interrupt workloads, change plan terms, or become unavailable. Federation, standby capacity, quota-aware scheduling, durable checkpoints, and tested recovery can reduce downtime, but cannot eliminate it when all eligible free compute is unavailable.
+
+Keep these two claims distinct:
+- **24/7-capable / best-effort:** the service is designed to be reachable at any time and to recover or fail over when qualified capacity is available.
+- **Guaranteed 24/7:** uninterrupted service with assured compute and support. This must not be claimed for a zero-cost free-tier design without a provider-backed SLA and sufficient independently available capacity.
+
+### Initial capacity planning target (not a qualification result)
+
+Aim initially for:
+- **1 active primary compute provider**;
+- **2–3 qualified independent standby compute providers**;
+- **2–4 additional qualified recovery/burst compute providers**;
+- **2–3 suitable storage/backup destinations**;
+- **2 independent network/ingress options**, where technically and financially eligible.
+
+This is a planning range, not a requirement to integrate a fixed number of providers. It does not mean every provider runs the OpenCode daemon simultaneously. Only providers that pass workload-specific qualification may be assigned compute roles. If fewer than these targets qualify under the no-card/no-billing/zero-mandatory-cost constraints, report the actual number and the resulting availability risk; do not lower qualification standards to reach a numerical target.
+
+### Why not 100+ providers?
+
+Provider count alone does not create high availability. Many services are not compute hosts, do not support persistent daemons, share upstream infrastructure, or have incompatible sleep and quota policies. One hundred unqualified or correlated providers can provide less resilience than a small set of genuinely independent, tested providers.
+
+Prioritize:
+1. verified ability to run the required persistent OpenCode workload;
+2. genuinely independent account, region, host, network, storage, and control-plane failure domains;
+3. safe durable state replication and read-back verification;
+4. fencing and single-writer correctness;
+5. available quota and predictable recovery behavior;
+6. sustainable free registration without mandatory card, billing, or paid upgrade.
+
+### Role separation
+
+- Compute providers run the OpenCode server only when persistent-process, runtime, networking, and quota evidence supports it.
+- Storage providers hold only data types they are verified to support; a database, object store, and persistent block volume are not interchangeable.
+- Edge/serverless services provide gateway, authentication, routing, or bounded request processing only where their execution limits permit.
+- Tunnels provide connectivity, not compute.
+- CI runners and ephemeral sandboxes are bounded development/recovery tools unless persistent production hosting is explicitly verified.
+
+### Operating rules
+
+- Do not automatically fail over a persistent server workload to an ephemeral sandbox or serverless function.
+- Do not promote a standby until checkpoint consistency, durable replication, lease validity, and fencing checks pass.
+- Do not equate provider health with remaining quota.
+- Unknown quota or failure-domain independence remains UNKNOWN, never unlimited or independent by assumption.
+- When no qualified free compute is available, report service degradation/outage honestly; do not silently depend on the user's phone.
+- Re-verify free-tier terms and provider capabilities before onboarding and periodically thereafter.
+
+**Conclusion:** Session 1 should pursue a small, evidence-qualified federation (initial planning target: roughly 5–7 compute candidates that actually qualify), rather than 100+ nominal integrations. The goal is maximum achievable availability at zero mandatory cost, with explicit acknowledgment that uninterrupted 24/7 uptime cannot be guaranteed by free-tier services alone.
+
