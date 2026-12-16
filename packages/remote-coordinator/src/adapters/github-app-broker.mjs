@@ -175,6 +175,18 @@ export function createGitHubAppBroker({
     return null;
   }
 
+  function nextApiPath(headers, expectedPathPrefix) {
+    const next = nextLinkUrl(headers);
+    if (!next) return null;
+    let parsed;
+    try { parsed = new URL(next, apiBase); } catch { return null; }
+    const base = new URL(apiBase);
+    if (parsed.origin !== base.origin || parsed.protocol !== "https:"
+      || parsed.username || parsed.password || parsed.hash
+      || !parsed.pathname.startsWith(expectedPathPrefix)) return null;
+    return `${parsed.pathname}${parsed.search}`;
+  }
+
   function projectInstallation(raw) {
     if (!raw || typeof raw !== "object" || !Number.isSafeInteger(raw.id) || raw.id <= 0) {
       throw new BrokerError("GitHub discovery returned a malformed installation record", { kind: "NETWORK" });
@@ -417,13 +429,9 @@ export function createGitHubAppBroker({
           const projected = projectInstallation(raw);
           if (!seenIds.has(projected.id)) { seenIds.add(projected.id); out.push(projected); }
         }
-        const next = nextLinkUrl(headers);
-        if (!next) break;
-        let nextUrl;
-        try { nextUrl = new URL(next); } catch { break; }
-        // Only ever follow same-API-base links (no open redirect via a
-        // hostile Link header): keep path+query, drop any other origin.
-        path = `${nextUrl.pathname}${nextUrl.search}`;
+        const nextPath = nextApiPath(headers, "/app/installations");
+        if (!nextPath) break;
+        path = nextPath;
       }
       return out;
     },
@@ -464,11 +472,9 @@ export function createGitHubAppBroker({
           const projected = projectRepository(raw);
           if (!seenIds.has(projected.id)) { seenIds.add(projected.id); out.push(projected); }
         }
-        const next = nextLinkUrl(headers);
-        if (!next) break;
-        let nextUrl;
-        try { nextUrl = new URL(next); } catch { break; }
-        path = `${nextUrl.pathname}${nextUrl.search}`;
+        const nextPath = nextApiPath(headers, "/installation/repositories");
+        if (!nextPath) break;
+        path = nextPath;
       }
       return { repositories: out, totalCount, repositorySelection };
     },
