@@ -19,6 +19,7 @@ function makeLedger({ epoch = 0 } = {}) {
   let currentEpoch = epoch;
   return {
     getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: null, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: (expected, writerId, leaseExpiresAt, now) => {
       if (expected !== currentEpoch) return { ok: false, changes: 0, epoch: currentEpoch };
       currentEpoch = expected + 1;
@@ -60,7 +61,7 @@ function makeProvider({ id, role, healthy = true, quota = "NORMAL", circuit = "C
   };
 }
 
-test("integration: full lifecycle - register primary + standby + worker + recovery", (t) => {
+test("integration: full lifecycle - register primary + standby + worker + recovery", async (t) => {
   const fed = createFederation({ ledger: makeLedger({ epoch: 1 }) });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "primary" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby" }) });
@@ -71,7 +72,7 @@ test("integration: full lifecycle - register primary + standby + worker + recove
   assert.deepEqual(fed.getProvidersByRole("standby"), ["p2"]);
   assert.deepEqual(fed.getProvidersByRole("worker"), ["p3"]);
   assert.deepEqual(fed.getProvidersByRole("recovery"), ["p4"]);
-  assert.equal(fed.snapshot().providerCount, 4);
+  assert.equal(await fed.snapshot().providerCount, 4);
 });
 
 test("integration: primary outage triggers failover to standby with fencing", async (t) => {
@@ -86,7 +87,7 @@ test("integration: primary outage triggers failover to standby with fencing", as
   fed.setQuotaSample("p2", 10, 100); // standby must be assignable for promotion
 
   // Primary goes down.
-  const r = await fed.providerEvent("p1", "unavailable");
+  const r = await await fed.providerEvent("p1", "unavailable");
   assert.equal(r.promoted, true);
   assert.equal(r.newPrimary, "p2");
   assert.equal(r.oldPrimary, "p1");
@@ -125,7 +126,7 @@ test("integration: failover fail-closed when standby is also exhausted", async (
   fed.providerEvent("p2", "healthy");
   fed.setQuotaSample("p2", 100, 100); // standby at EXHAUSTED
 
-  const r = await fed.providerEvent("p1", "unavailable");
+  const r = await await fed.providerEvent("p1", "unavailable");
   assert.equal(r.promoted, false);
   assert.equal(r.reason, "no-eligible-standby");
   assert.equal(fed.getWriter(), "p1"); // writer unchanged when failover fails
@@ -134,6 +135,7 @@ test("integration: failover fail-closed when standby is also exhausted", async (
 test("integration: failover fail-closed when fencing CAS fails", async (t) => {
   const ledger = {
     getEpoch: () => ({ epoch: 7, writer_worker_id: null, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: () => ({ ok: false, changes: 0, epoch: 7 }),
   };
   const fed = createFederation({ ledger });
@@ -145,7 +147,7 @@ test("integration: failover fail-closed when fencing CAS fails", async (t) => {
   fed.providerEvent("p2", "healthy");
   fed.setQuotaSample("p2", 10, 100); // standby eligible → reaches fencing step
 
-  const r = await fed.providerEvent("p1", "unavailable");
+  const r = await await fed.providerEvent("p1", "unavailable");
   assert.equal(r.promoted, false);
   assert.equal(r.reason, "fencing-epoch-cas-failed");
   assert.equal(fed.getWriter(), "p1"); // writer unchanged when fencing fails
@@ -197,7 +199,7 @@ test("integration: workload placement goes to writer primary only", async (t) =>
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "worker" }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "standby" }) });
 
-  let r = fed.placeWorkload({ kind: "server", taskId: "s1" });
+  let r = await fed.placeWorkload({ kind: "server", taskId: "s1" });
   assert.equal(r.degraded, true);
   assert.equal(r.selected.length, 0);
 
@@ -205,7 +207,7 @@ test("integration: workload placement goes to writer primary only", async (t) =>
   fed.registerProvider({ ...makeProvider({ id: "p3", role: "primary" }) });
   fed.providerEvent("p3", "healthy");
   fed.setQuotaSample("p3", 10, 100); // writer must be assignable
-  r = fed.placeWorkload({ kind: "server", taskId: "s2" });
+  r = await fed.placeWorkload({ kind: "server", taskId: "s2" });
   assert.equal(r.degraded, false);
   assert.deepEqual(r.selected, ["p3"]);
   assert.equal(r.writer, "p3");
@@ -214,8 +216,8 @@ test("integration: workload placement goes to writer primary only", async (t) =>
   // Failover: p3 goes down, p2 (standby) becomes writer → server workload goes to p2.
   fed.providerEvent("p2", "healthy");
   fed.setQuotaSample("p2", 10, 100); // standby must be healthy for promotion
-  fed.providerEvent("p3", "unavailable");
-  r = fed.placeWorkload({ kind: "server", taskId: "s3" });
+  await fed.providerEvent("p3", "unavailable");
+  r = await fed.placeWorkload({ kind: "server", taskId: "s3" });
   assert.equal(r.degraded, false);
   assert.deepEqual(r.selected, ["p2"]);
   assert.equal(r.writer, "p2");
@@ -230,16 +232,16 @@ test("integration: unhealthy writer cannot accept server workloads", async (t) =
 
   fed.providerEvent("p1", "healthy");
   fed.setQuotaSample("p1", 10, 100);
-  fed.providerEvent("p1", "unavailable"); // p2 becomes writer
+  await fed.providerEvent("p1", "unavailable"); // p2 becomes writer
   fed.setQuotaSample("p2", 10, 100);
-  fed.providerEvent("p2", "unavailable"); // writer now unhealthy
+  await fed.providerEvent("p2", "unavailable"); // writer now unhealthy
 
-  const r = fed.placeWorkload({ kind: "server", taskId: "s3" });
+  const r = await fed.placeWorkload({ kind: "server", taskId: "s3" });
   assert.equal(r.degraded, true);
   assert.equal(r.selected.length, 0);
 });
 
-test("integration: worker workloads distributed across eligible providers", (t) => {
+test("integration: worker workloads distributed across eligible providers", async (t) => {
   const fed = createFederation({ ledger: makeLedger({ epoch: 1 }), schedulerPlacement: evaluatePlacement });
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "worker", healthy: true }) });
   fed.registerProvider({ ...makeProvider({ id: "p2", role: "worker", healthy: true }) });
@@ -248,7 +250,7 @@ test("integration: worker workloads distributed across eligible providers", (t) 
   fed.providerEvent("p2", "healthy");
   fed.setQuotaSample("p2", 10, 100);
 
-  const r = fed.placeWorkload({ kind: "worker", taskId: "w1" }, ["p1", "p2"]);
+  const r = await fed.placeWorkload({ kind: "worker", taskId: "w1" }, ["p1", "p2"]);
   assert.equal(r.degraded, false);
   assert.ok(r.selected.length >= 1);
   assert.ok(["p1", "p2"].includes(r.selected[0]));
@@ -276,9 +278,9 @@ test("integration: snapshot reflects failover transitions", async (t) => {
   fed.setQuotaSample("p1", 10, 100);
   fed.providerEvent("p2", "healthy");
   fed.setQuotaSample("p2", 10, 100);
-  fed.providerEvent("p1", "unavailable");
+  await fed.providerEvent("p1", "unavailable");
 
-  const snap = fed.snapshot();
+  const snap = await fed.snapshot();
   assert.equal(snap.fencingEpoch, 8);
   assert.equal(snap.writerProviderId, "p2");
   // Writer (p2) is healthy but the only standby was promoted → no standby
