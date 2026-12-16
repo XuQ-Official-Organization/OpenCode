@@ -1,0 +1,41 @@
+# Implementation Matrix (authoritative, 2026-12-16, commit 6c4c1e5 + CI 49748817524 success)
+
+Statuses: VERIFIED-LOCAL = implemented + executed tests pass locally and in
+remote CI on this branch. PARTIAL = core works, named gap remains.
+BLOCKED = gated on Owner/external (see `audit/SESSION1_GATES.md`,
+`OWNER_DECISION_REGISTER.md`). Workstream for all rows: Session 2 unless noted.
+Evidence pack: `evidence/RELEASE_EVIDENCE.{md,json}` (82/82, independently
+signature-verified). Test cmd: `npm test` in `packages/independent-ai-system`.
+
+| # | Module | FE | BE | DB | Integ. | Security | Tests | Ops | Remaining gap / deps | Acceptance |
+|---|--------|----|----|----|--------|----------|-------|-----|----------------------|------------|
+| 1 | Intent & Context | — | VERIFIED-LOCAL (intent.mjs) | core | — | ambiguity never invented | phase5 | — | model-based intent needs provider (O4) | deterministic parse suite |
+| 2 | Reasoning | — | PARTIAL (reasoning.mjs pipeline) | core | — | no hidden-CoT exposure | phase5 core | — | live-model reasoning (O4) | pipeline suite |
+| 3 | Planning | — | VERIFIED-LOCAL core (planner.mjs) | core | quota ledger exists | — | phase5 | — | planner not yet quota-aware end-to-end (O4) | DAG/criteria suite |
+| 4 | Decomposition | — | VERIFIED-LOCAL | ioais_tasks/ deps | claim-time topo | cycle rejected | phases3/5 | — | priority ordering PARTIAL (claim order = insertion) | cycle + batch suites |
+| 5 | Workforce Registry | UI list | VERIFIED-LOCAL (workforce.mjs, 21 roles) | ioais_workforce (0004) | orchestrator | chief verifies:false | phase5 | — | — | registry suite |
+| 6 | Orchestrator | UI status | VERIFIED-LOCAL core (orchestrator.mjs) | core | mock profile | synthesis≠verification | phase5 | reassignment | live multi-agent execution (O4) | assignment suite |
+| 7 | Provider Router | UI providers/quota | VERIFIED-LOCAL core (registry.mjs) | ioais_providers/models/quota (0003) | probe workflow (scripts/probe-providers.mjs) | $0 fail-closed, no paid fallback | phases4/ops | quota snapshots | live probes UNVERIFIED — no keys (O4) | quota-exhaustion suite |
+| 8 | Independence Registry | UI domains | VERIFIED-LOCAL core | ioais_independence_* | domains for openai/anthropic seeded | UNKNOWN sticky | phases4/7 | — | other catalog assignments UNVERIFIED | sticky-UNKNOWN suite |
+| 9 | Execution Adapter | — | VERIFIED-LOCAL v1.0.0 (adapter.mjs) | ioais_tasks/events/idem (0001/0002) | Mock + Termux fail-closed; external BLOCKED | fencing/lease/idem/EVENT_GAP/ADAPTER_UNSUPPORTED | phases3/0 | degraded mode real | Session 1 wire = G2/G3/U4/approval | conformance suite |
+| 10 | Queue & Leases | UI tasks | VERIFIED-LOCAL | leases/epochs | verifier separate domain | fencing epochs | phase3 | recover/replay | priority PARTIAL; dead-letter = FAILED+cap | lease/fencing suite |
+| 11 | Evidence | UI evidence | VERIFIED-LOCAL | ioais_evidence | attempt-bound | quarantine API | phase7 | — | — | binding suite |
+| 12 | Independent Verifier | UI verdict | VERIFIED-LOCAL | ioais_verifications | separate lease domain | self-verify blocked, registry independence | phase7 | — | — | false-completion suite |
+| 13 | Policy & Approvals | UI approvals | VERIFIED-LOCAL | ioais_approvals | principal-derived requester (S3) | no self-approval, expiring single-use, APPROVAL_DENIED | phases7/s3 | — | two-person = requester≠approver only | approval suite |
+| 14 | Persistent Memory | UI memory | VERIFIED-LOCAL | ioais_memory* (0005) | ledger-first deletion (ledger.mjs) | provenance/revision chain, classification | phase6 | retention expiry | O1 windows unratified | lifecycle suite |
+| 15 | Knowledge | UI knowledge | VERIFIED-LOCAL core | chunks+FTS (0005) | trust grades | secrets refused at ingest | phase6 | — | conflict surfacing PARTIAL (replace-on-hash) | retrieval suite |
+| 16 | CIE | UI gaps | VERIFIED-LOCAL core (cie.mjs) | experiments | Module 23 gate | security_policy adoption vetoed | phase8 | regression batches | — | lifecycle suite |
+| 17 | Benchmarks | UI run | Tier-A VERIFIED-LOCAL (benchmarks.mjs); Tier-B BLOCKED | runs/fixtures hash-pinned | $0 local | failures published, held-out set | phase8 | CI runs Tier-A | Tier-B needs budget (U5) | Tier-A report + CIs |
+| 18 | Security & Egress | — | VERIFIED-LOCAL core (egress.mjs, server.mjs) | vetoes (0006) | token principals (S3) | U6 fail-closed, SECRET never egressed, CSRF Origin, rate limit | phases4/6/7/s3/0 | degraded mode | non-loopback BLOCKED (TLS/IdP); gateway = in-process gate | egress/veto/S3 suites |
+| 19 | Audit & Observability | UI health/audit | VERIFIED-LOCAL core | hash-chain audit | /api/health /api/metrics /api/me | tamper-evident chain verified | phases2/9 | supervisor health poll | external alerting PARTIAL (local profile) | chain-verify suite |
+| 20 | Recovery & Checkpoints | UI checkpoint | VERIFIED-LOCAL | checkpoints (0007 TEXT seq_head) | backup/restore + ledger replay | Ed25519, CHECKPOINT_CORRUPT | phases2/0 | kill-recovery tests | real-backup drill UNVERIFIED | checkpoint suite |
+| 21 | Android/Desktop | PARTIAL (responsive web console, ui/index.html) | VERIFIED-LOCAL (server.mjs loopback) | — | token cookie/header | loopback-only enforced in listenLoopback | phase9 HTTP journey | supervisor | **not a native Android app**; offline = browser-local | HTTP journey suite |
+| 22 | Database & Deletion Ledger | — | VERIFIED-LOCAL (db.mjs) | ioais_* 0001–0007 checksummed, FK | independent ledger DB file | ledger-first tombstone, replay on restore | phases2/6 | restrict-read-only w/o ledger | D1 profile documented-only (deferred) | migration/integrity suites |
+| 23 | Ecosystem Intelligence | UI discover | VERIFIED-LOCAL core (ecosystem.mjs) | technology_registry (0003) | read-only ingestion boundary | license/copyleft gates, never auto-execute | phase8 | — | continuous live fetcher PARTIAL (external boundary) | lifecycle suite |
+
+## Gates summary
+- Phase 10 live (Session 1): BLOCKED — G2/G3/U4/approval (`audit/SESSION1_GATES.md`).
+- Tier-B: BLOCKED — U5 paid budget not authorized.
+- Production/non-loopback: BLOCKED — needs TLS/IdP hardening + separate explicit approval.
+- Branch: pushed, CI green (565d813 run 49747629634; 6c4c1e5 run 49748817524).
+  No PR opened; no merge; no deployment.
