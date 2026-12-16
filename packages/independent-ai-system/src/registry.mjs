@@ -30,7 +30,7 @@ export function getModel(db, providerId, modelId) {
 // ---- Independence domains: lifecycle proposed → researched → verified | disputed → deprecated
 const DOMAIN_EDGES = new Set(["proposed->researched", "researched->verified", "researched->disputed", "verified->disputed", "disputed->researched", "verified->deprecated", "disputed->deprecated"]);
 export function createDomain(db, { id, label, basis = "model" }, now = Date.now()) {
-  db.prepare("INSERT INTO ioais_independence_domains VALUES (?,?,?,?,?,NULL,?)").run(id, label, basis, "proposed", "low", now);
+  db.prepare("INSERT INTO ioais_independence_domains(id,label,basis,status,confidence,detail_ref,updated_at,provider_id,upstream_vendor,infra_region,parent_org) VALUES (?,?,?,?,?,NULL,?,NULL,NULL,NULL,NULL)").run(id, label, basis, "proposed", "low", now);
   return getDomain(db, id);
 }
 export function getDomain(db, id) { return db.prepare("SELECT * FROM ioais_independence_domains WHERE id=?").get(id) ?? null; }

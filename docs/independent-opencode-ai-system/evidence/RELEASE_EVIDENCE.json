@@ -1,7 +1,7 @@
 {
   "kind": "IOAIS_EVIDENCE_PACK",
   "version": 1,
-  "generatedAt": "2026-12-16T10:14:31.602Z",
+  "generatedAt": "2026-12-16T11:55:33.713Z",
   "integrity": {
     "ok": true,
     "integrity": "ok",
@@ -10,9 +10,9 @@
   "auditChain": {
     "ok": true,
     "count": 5,
-    "head": "a0c32d7aa4e76f0de452863b73e8528c9372e63e5af385930ac17e4492e2c073"
+    "head": "206a522cbba9ede86068969be54cfd3afec5d92e0a9f91c5d91010d410973e1a"
   },
-  "auditHead": "a0c32d7aa4e76f0de452863b73e8528c9372e63e5af385930ac17e4492e2c073",
+  "auditHead": "206a522cbba9ede86068969be54cfd3afec5d92e0a9f91c5d91010d410973e1a",
   "ledger": {
     "ok": true,
     "count": 0
@@ -52,11 +52,21 @@
       "version": 7,
       "file": "0007_checkpoint_seqhead_text.sql",
       "checksum": "b65e6fb53e750acf593527ed5c0cfe11f15cb892444739594d4823271e905632"
+    },
+    {
+      "version": 8,
+      "file": "0008_independence_evidence.sql",
+      "checksum": "e5111541a9b084b6919183f23730f80a7a8a840301bdca145574389408154c6e"
+    },
+    {
+      "version": 9,
+      "file": "0009_independence_detection_columns.sql",
+      "checksum": "7562d1b04a704e69af899ff6871f2ef6401a2b0810ec748e6a7d3eb954a6100c"
     }
   ],
   "checkpointPayload": {
-    "seqHead": "a0c32d7aa4e76f0de452863b73e8528c9372e63e5af385930ac17e4492e2c073",
-    "stateHash": "2659578698c5d62108a86851c52205c8b1744b87f71f042222e3433db210dbe6",
+    "seqHead": "206a522cbba9ede86068969be54cfd3afec5d92e0a9f91c5d91010d410973e1a",
+    "stateHash": "70f11bf9edd949b09ecf27abb3749633dd328e484ad918eb99a66e536f6df2dc",
     "eventCount": 5
   },
   "counts": {
@@ -71,8 +81,8 @@
   },
   "testSummary": {
     "provided": true,
-    "tests": 92,
-    "pass": 92,
+    "tests": 97,
+    "pass": 97,
     "fail": 0,
     "exitCode": 0,
     "note": "from `node --test test/` executed by this script"
@@ -122,8 +132,8 @@
     }
   ],
   "honesty": "This pack evidences local Tier-A/deterministic behavior only. It does not evidence model superiority, Tier-B results, production deployment, or external-profile readiness.",
-  "packHash": "195f672207384ab4a8aee46227222da6c2e728d939fbcfdfb4374591b2533282",
+  "packHash": "50a14ac9ce0b74410e4ccda3aa3dfc9def0a360d79b889a539741ff31fd03264",
   "signingKeyId": "8c3406f44b5df694",
-  "signature": "l2it6f9TSXx0AU+xhHXkf3fsTiXJgq285LvRlLYyGB6n6r5WjS60pM5nbwdbgXlDXF6XDgMhtUbyY/XwZqOLAQ==",
+  "signature": "VDTs5s1O2cI51ht9Wsra2WRk859a+skARhmKANNhdI+ix54ibv/xfletT97T8YrHq5MZeZe2MEieOaDkY1BLBA==",
   "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAYzyUoDgYiCrhVxdwODFqqE9Xd9ove2ES/I6sOADHFb4=\n-----END PUBLIC KEY-----\n"
 }
