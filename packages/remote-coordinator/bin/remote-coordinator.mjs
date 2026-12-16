@@ -7,6 +7,7 @@ import { Ledger } from "../src/ledger.mjs";
 import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "../src/backup.mjs";
 import { runCheckpoint, runBootRecovery, runBestEffortCheckpoint } from "../src/checkpoint.mjs";
 import { createPeerNodeStore } from "../src/adapters/backup-peer.mjs";
+import { createPeerNodeServer, createHttpPeerTransport } from "../src/adapters/peer-node-server.mjs";
 import { buildLaunchPlan, preflight, createSupervisor, buildDaemonEnv, daemonBasicAuthHeader, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
 import { quotaState } from "../src/quota.mjs";
 import { redactSecrets } from "../src/redact.mjs";
@@ -23,6 +24,8 @@ Commands:
                                                     Encrypted checkpoint to peer node (read-back verified)
   checkpoint-boot <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--allow-bootstrap]
                                                     Boot recovery: keep valid local / restore verified checkpoint / refuse
+  peer-node --dir PATH --token-env NAME [--port N] [--max-bytes N]
+                                                    Authenticated peer object receiver (loopback; checkpoint server side)
   quota --used N --limit N                         Print quota threshold state as JSON
   serve --binary <path> --port N --token-env NAME [--ingress-port N] [--sha256 HEX] [--basic-password-env NAME] [--basic-username-env NAME] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--daemon-env-passthrough A,B] [--checkpoint-ledger PATH --checkpoint-key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--checkpoint-every-ms N]]
                                                    Preflight-gated daemon serve (refuses without pinned binary; waits for real readiness)
@@ -138,9 +141,10 @@ async function main() {
   // Authenticated peer-node store for checkpoint commands, built from
   // operator-named env vars (values never printed). Peer HTTP contract:
   // PUT/GET/HEAD {origin}/objects/{url-encoded-namespaced-key} with an
-  // Authorization header; 404 on GET/HEAD means "absent". The peer
-  // endpoint itself is a G3 deliverable — see
-  // docs/implementation/RENDER_FREE_DEPLOYMENT.md.
+  // Authorization header; 404 on GET/HEAD means "absent". The server
+  // side is implemented in adapters/peer-node-server.mjs (`peer-node`
+  // subcommand below); running it on a qualified G3 node is the gated
+  // deployment step — see docs/implementation/RENDER_FREE_DEPLOYMENT.md.
   function checkpointPeerStore() {
     const urlEnv = argValue(args, "--peer-url-env");
     const tokenEnv = argValue(args, "--peer-token-env");
@@ -150,36 +154,13 @@ async function main() {
     if (!base || !token || !peerId) {
       fail(3, { ok: false, reason: "checkpoint commands require --peer-url-env/--peer-token-env with env vars set, plus --peer-id" });
     }
-    let baseUrl;
-    try { baseUrl = new URL(base); } catch { fail(3, { ok: false, reason: "--peer-url-env value is not a valid URL" }); }
-    if (baseUrl.protocol !== "https:" && baseUrl.protocol !== "http:") {
-      fail(3, { ok: false, reason: "peer URL must be http(s)" });
-    }
-    const objectUrl = (key) => new URL(`/objects/${encodeURIComponent(key)}`, baseUrl);
-    const failStatus = (op, status) => { const e = new Error(`peer ${op} failed`); e.status = status; throw e; };
-    const authorization = `Bearer ${token}`;
+    let transport;
+    try { transport = createHttpPeerTransport({ baseUrl: base }); }
+    catch { fail(3, { ok: false, reason: "--peer-url-env value must be a valid http(s) URL" }); }
     return createPeerNodeStore({
       peerId,
-      authHeader: authorization,
-      transport: {
-        async put(key, bytes, { authorization: auth } = {}) {
-          const r = await fetch(objectUrl(key), { method: "PUT", headers: { authorization: auth, "content-type": "application/octet-stream" }, body: bytes });
-          if (!r.ok) failStatus("put", r.status);
-        },
-        async get(key, { authorization: auth } = {}) {
-          const r = await fetch(objectUrl(key), { headers: { authorization: auth } });
-          if (r.status === 404) return null;
-          if (!r.ok) failStatus("get", r.status);
-          return Buffer.from(await r.arrayBuffer());
-        },
-        async head(key, { authorization: auth } = {}) {
-          const r = await fetch(objectUrl(key), { method: "HEAD", headers: { authorization: auth } });
-          if (r.status === 404) return null;
-          if (!r.ok) failStatus("head", r.status);
-          const n = Number(r.headers.get("content-length"));
-          return Number.isFinite(n) ? { size: n } : null;
-        },
-      },
+      authHeader: `Bearer ${token}`,
+      transport,
     });
   }
 
@@ -204,6 +185,46 @@ async function main() {
       });
       out({ ok: true, command: cmd, action: r.action, sha256: r.sha256 ?? null, quarantined: !!r.quarantinedPath });
     }
+    return;
+  }
+
+  if (cmd === "peer-node") {
+    // Authenticated peer object receiver (server side of the checkpoint
+    // contract). Loopback-only bind; expose via tunnel/ingress at G3,
+    // never a public bind. Token arrives via an operator-named env var.
+    const dir = argValue(args, "--dir");
+    const tokenEnv = argValue(args, "--token-env");
+    const token = tokenEnv ? process.env[tokenEnv] : undefined;
+    if (!dir) fail(3, { ok: false, reason: "peer-node requires --dir <object-root>" });
+    if (!token) fail(3, { ok: false, reason: `peer-node requires --token-env NAME with ${tokenEnv ?? "<unset>"} set in env` });
+    const portRaw = argValue(args, "--port");
+    const port = portRaw === undefined ? 0 : Number(portRaw);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) {
+      fail(3, { ok: false, reason: "peer-node requires --port integer 0..65535 (0 = ephemeral)" });
+    }
+    const maxRaw = argValue(args, "--max-bytes");
+    const maxBytes = maxRaw === undefined ? undefined : Number(maxRaw);
+    if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes <= 0)) {
+      fail(3, { ok: false, reason: "peer-node requires --max-bytes positive integer" });
+    }
+    let peer;
+    try {
+      peer = createPeerNodeServer({ directory: dir, token, ...(maxBytes !== undefined ? { maxBytes } : {}) });
+    } catch (e) {
+      fail(3, { ok: false, reason: redactSecrets(String(e?.message ?? e)) });
+    }
+    const bound = await peer.listen({ port });
+    out({ ok: true, command: "peer-node", host: bound.host, port: bound.port, directory: dir });
+    let stopping = false;
+    const stop = async () => {
+      if (stopping) return;
+      stopping = true;
+      await peer.close();
+      process.exit(0);
+    };
+    process.on("SIGINT", stop);
+    process.on("SIGTERM", stop);
+    setInterval(() => {}, 1 << 30);
     return;
   }
 

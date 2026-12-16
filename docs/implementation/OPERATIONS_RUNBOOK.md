@@ -9,7 +9,7 @@ Commands marked **[GATED]** require the corresponding gate approval first
 cd packages/remote-coordinator
 node bin/staging-rehearsal.mjs          # full suite + CLI scenario checks (L3-local)
 node bin/staging-rehearsal.mjs --skip-suite   # scenario checks only
-npm test                                 # 196 unit/integration tests (canonical count: gap matrix)
+npm test                                 # 209 unit/integration tests (canonical count: gap matrix)
 ```
 
 ## 1. Ledger CLI (node-local or staging)
@@ -58,6 +58,11 @@ not the local filesystem.
   checkpoint (corrupt file quarantined `<db>.corrupt-<ts>`, preserved);
   partial/tampered checkpoint or no checkpoint → boot refuses.
   `--allow-bootstrap` starts empty and is for first deploy only.
+- Peer receiver (run on the peer node, loopback bind behind
+  tunnel/ingress): `peer-node --dir <object-root> --token-env NAME [--port N] [--max-bytes N]`
+  — constant-time Bearer auth, traversal-refusing keys, bounded atomic PUT;
+  token never printed. The checkpoint client transport and this receiver
+  share `src/adapters/peer-node-server.mjs`.
 - Automatic triggers: `serve --checkpoint-ledger … --checkpoint-every-ms N`
   checkpoints on interval (serialized, 10 s bound) and on SIGINT/SIGTERM
   shutdown; failures are logged as codes, never blocking exit. Without

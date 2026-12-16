@@ -20,6 +20,7 @@ export { evaluateNodeQualification, canServeRole, planNodeDrain, NODE_ROLES } fr
 export { createLedgerBackedDaemonHandler } from "./daemon-stub.mjs";
 export { backupToR2, restoreFromR2, backupToPeer, restoreFromPeer } from "./adapters/backup-remote.mjs";
 export { createPeerNodeStore, PeerBackupError } from "./adapters/backup-peer.mjs";
+export { createPeerNodeServer, createHttpPeerTransport, DEFAULT_PEER_MAX_BYTES } from "./adapters/peer-node-server.mjs";
 export { createGitHubAppBroker, createAppJwt, verifyAppJwt, BrokerError } from "./adapters/github-app-broker.mjs";
 export { buildCloudflaredConfig, buildOpenTunnelPlan, buildDnsPlan, buildRateLimitPlan, INGRESS_PORT, DAEMON_PORT, DEFAULT_TUNNEL_ORIGIN } from "./tunnel-config.mjs";
 export { buildDeploymentPlan, TARGET_ACCOUNT_ID, PROTECTED_RESOURCE_NAMES, ENVIRONMENT_APPROVALS } from "./deploy-plan.mjs";

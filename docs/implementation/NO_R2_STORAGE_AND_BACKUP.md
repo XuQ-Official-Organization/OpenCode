@@ -72,10 +72,12 @@ The system must keep functioning with **no** external object-storage service:
 
 - Local: backup/restore/retention/DR-drill tests pass (L2, L3-local for the
   composed local drill).
-- Peer adapter: L2 contract + in-memory transport tests only. No concrete
-  network receiver, mTLS/HTTPS transport implementation, real independent
-  peer, or G2 node has been qualified; therefore no real remote transfer or
-  disaster-recovery claim is made.
+- Peer adapter: L2 contract + in-memory transport tests, plus the concrete
+  HTTP receiver (`src/adapters/peer-node-server.mjs`: `createPeerNodeServer`
+  + `createHttpPeerTransport`, CLI `peer-node`) verified over real loopback
+  HTTP incl. checkpoint spin-down roundtrip (L3-local transport). No real
+  independent peer, mTLS termination, or G2 node has been qualified;
+  therefore no deployed remote transfer or disaster-recovery claim is made.
 - NOT claimed: real R2 (disabled legacy path only).
 
 ## Related code
@@ -84,5 +86,6 @@ The system must keep functioning with **no** external object-storage service:
   (`backupToPeer`/`restoreFromPeer` contract plus optional legacy R2 path),
   `src/adapters/backup-peer.mjs` (`createPeerNodeStore` factory: authenticated
   peer objects over an injected transport, fail-closed `authHeader`),
+  `src/adapters/peer-node-server.mjs` (HTTP receiver + transport factory),
   `src/deploy-plan.mjs` (no required R2 step),
   `workers/ingress/wrangler.toml` (no default R2 binding).

@@ -62,11 +62,15 @@ so step 1 refuses by design. One-time remedy: temporarily append
   render.yaml sets a 300 s interval. Without the flag group `serve`
   checkpoints nothing (manual CLI only). All-or-nothing validation runs
   before preflight/spawn, so a bad group cannot orphan a daemon.
-- **Peer endpoint contract (G3 server to implement):**
-  `PUT|GET|HEAD {origin}/objects/{url-encoded-key}` with an
-  `Authorization` header; 404 on GET/HEAD means absent. No peer server
-  exists yet — today this contract is exercised only against test
-  doubles (LEVEL 2).
+- **Peer endpoint contract:** `PUT|GET|HEAD {origin}/objects/{url-encoded-key}`
+  with an `Authorization` header; 404 on GET/HEAD means absent. Both ends
+  are now implemented: client transport `createHttpPeerTransport`
+  (`src/adapters/peer-node-server.mjs`, also used by the CLI) and the
+  receiver `createPeerNodeServer` / CLI `peer-node --dir … --token-env …`
+  (loopback-only bind, constant-time auth, key-traversal refusal, bounded
+  atomic PUT). Verified over real loopback HTTP incl. a full
+  checkpoint→spin-down-loss→boot-restore roundtrip (L3-local transport);
+  running it on a qualified G3 node behind a tunnel is still gated.
 
 ## render.yaml walkthrough
 
@@ -100,6 +104,7 @@ data = restore point before the change, corrupt locals quarantined).
 
 1. User creates the Render account (ordinary sign-up; confirm no card is
    demanded) — account-creation authorization.
-2. Peer node endpoint implementing the `/objects` contract + dashboard
-   secrets (`COORD_PEER_*`).
+2. Peer node RUNNING the implemented `/objects` receiver on a qualified
+   host (loopback bind behind tunnel/ingress) + dashboard secrets
+   (`COORD_PEER_*`).
 3. G3 staging approval; Phase 4 Android wake/reconnect verification.
