@@ -326,6 +326,7 @@ export function createMonitor({
   // A slow probe must not allow interval-triggered ticks to overlap.
   // Concurrent callers share the same in-flight observation cycle.
   let tickInFlight = null;
+  let lastHealth = null;
   function tick() {
     if (tickInFlight) return tickInFlight;
     const run = runTick();
@@ -359,8 +360,8 @@ export function createMonitor({
       prev.lastCircuit = s.circuit;
     }
     const health = deriveSystemHealth({ providers: providerStates, circuits: circuitStates });
-    const prevHealth = this._lastHealth;
-    this._lastHealth = health;
+    const prevHealth = lastHealth;
+    lastHealth = health;
     if (prevHealth && prevHealth.state !== health.state) {
       emit({ type: "system-health-transition", from: prevHealth.state, to: health.state, at, reasons: health.reasons });
     }
