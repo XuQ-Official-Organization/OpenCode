@@ -21,6 +21,7 @@ function makeLedger({ epoch = 0 } = {}) {
   let currentEpoch = epoch;
   return {
     getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: null, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: (expected, writerId, leaseExpiresAt, now) => {
       if (expected !== currentEpoch) return { ok: false, changes: 0, epoch: currentEpoch };
       currentEpoch = expected + 1;
@@ -33,6 +34,7 @@ function makeFailingLedger({ epoch = 0 } = {}) {
   let currentEpoch = epoch;
   return {
     getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: null, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: () => ({ ok: false, changes: 0, epoch: currentEpoch }),
   };
 }
@@ -308,21 +310,21 @@ test("federation: replacement of unknown provider throws", (t) => {
 
 // ---------- placement ----------
 
-test("federation: placeWorkload sends server workload to writer primary only", (t) => {
+test("federation: placeWorkload sends server workload to writer primary only", async (t) => {
   const fed = createFederation({ ledger: makeLedger({ epoch: 2 }) });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["worker"] }), role: "standby", node: makeNode("p2") });
   fed.providerEvent("p1", "healthy");
   fed.setQuotaSample("p1", 10, 100); // writer must be assignable
 
-  let r = fed.placeWorkload({ kind: "server", taskId: "t1" });
+  let r = await fed.placeWorkload({ kind: "server", taskId: "t1" });
   assert.equal(r.degraded, false);
   assert.deepEqual(r.selected, ["p1"]);
   assert.equal(r.writer, "p1");
   assert.equal(r.fencingEpoch, 2);
 });
 
-test("federation: placeWorkload writer not assignable → degraded", (t) => {
+test("federation: placeWorkload writer not assignable → degraded", async (t) => {
   const ledger = makeLedger({ epoch: 1 });
   const fed = createFederation({ ledger });
   fed.registerProvider({
@@ -339,12 +341,12 @@ test("federation: placeWorkload writer not assignable → degraded", (t) => {
   fed.providerEvent("p1", "unavailable");
   // Now make the writer (p2) unhealthy.
   fed.providerEvent("p2", "unavailable");
-  const r = fed.placeWorkload({ kind: "server", taskId: "t3" });
+  const r = await fed.placeWorkload({ kind: "server", taskId: "t3" });
   assert.equal(r.degraded, true);
   assert.equal(r.selected.length, 0);
 });
 
-test("federation: placeWorkload non-server uses scheduler over eligible providers", (t) => {
+test("federation: placeWorkload non-server uses scheduler over eligible providers", async (t) => {
   const ledger = makeLedger({ epoch: 1 });
   const fed = createFederation({ ledger, schedulerPlacement: evaluatePlacement });
   fed.registerProvider({
@@ -362,31 +364,31 @@ test("federation: placeWorkload non-server uses scheduler over eligible provider
   fed.providerEvent("p2", "healthy");
   fed.setQuotaSample("p2", 10, 100);
 
-  const r = fed.placeWorkload({ kind: "worker", taskId: "t4" }, ["p1", "p2"]);
+  const r = await fed.placeWorkload({ kind: "worker", taskId: "t4" }, ["p1", "p2"]);
   assert.equal(r.degraded, false);
   assert.ok(r.selected.length >= 1);
   assert.ok(["p1", "p2"].includes(r.selected[0]));
 });
 
-test("federation: placeWorkload unknown kind throws", (t) => {
+test("federation: placeWorkload unknown kind throws", async (t) => {
   const fed = createFederation({ ledger: makeLedger() });
-  assert.throws(() => fed.placeWorkload({ kind: "not-a-kind" }), TypeError);
+  assert.throws(() => await fed.placeWorkload({ kind: "not-a-kind" }), TypeError);
 });
 
-test("federation: placeWorkload unqualified provider cannot serve server workload", (t) => {
+test("federation: placeWorkload unqualified provider cannot serve server workload", async (t) => {
   const fed = createFederation({ ledger: makeLedger({ epoch: 1 }) });
   // Register p1 as primary WITHOUT node qualification → fail-closed, cannot serve server.
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary" });
   fed.providerEvent("p1", "healthy");
   fed.setQuotaSample("p1", 10, 100);
-  const r = fed.placeWorkload({ kind: "server", taskId: "t5" });
+  const r = await fed.placeWorkload({ kind: "server", taskId: "t5" });
   assert.equal(r.degraded, true);
   assert.equal(r.selected.length, 0);
 });
 
 // ---------- workload tracking ----------
 
-test("federation: releaseWorkload and releaseProviderWorkloads", (t) => {
+test("federation: releaseWorkload and releaseProviderWorkloads", async (t) => {
   const fed = createFederation({ ledger: makeLedger() });
   fed.registerProvider({
     record: makeRecord("p1", { workloadClasses: ["worker"] }),
@@ -395,14 +397,14 @@ test("federation: releaseWorkload and releaseProviderWorkloads", (t) => {
   });
   fed.providerEvent("p1", "healthy");
   fed.setQuotaSample("p1", 10, 100);
-  fed.placeWorkload({ kind: "worker", taskId: "w1" }, ["p1"]);
+  await fed.placeWorkload({ kind: "worker", taskId: "w1" }, ["p1"]);
   assert.equal(fed.getProviderState("p1").workloads, 1);
 
   fed.releaseWorkload("p1", "w1");
   assert.equal(fed.getProviderState("p1").workloads, 0);
 
-  fed.placeWorkload({ kind: "worker", taskId: "w2" }, ["p1"]);
-  fed.placeWorkload({ kind: "worker", taskId: "w3" }, ["p1"]);
+  await fed.placeWorkload({ kind: "worker", taskId: "w2" }, ["p1"]);
+  await fed.placeWorkload({ kind: "worker", taskId: "w3" }, ["p1"]);
   assert.equal(fed.getProviderState("p1").workloads, 2);
   const rel = fed.releaseProviderWorkloads("p1");
   assert.equal(rel.released, 2);
@@ -411,7 +413,7 @@ test("federation: releaseWorkload and releaseProviderWorkloads", (t) => {
 
 // ---------- snapshot ----------
 
-test("federation: snapshot reflects roles, writer, provider states", (t) => {
+test("federation: snapshot reflects roles, writer, provider states", async (t) => {
   const ledger = makeLedger({ epoch: 42 });
   const fed = createFederation({ ledger });
   fed.registerProvider({
@@ -425,7 +427,7 @@ test("federation: snapshot reflects roles, writer, provider states", (t) => {
   fed.providerEvent("p2", "healthy");
   fed.setQuotaSample("p2", 10, 100);
 
-  const snap = fed.snapshot();
+  const snap = await fed.snapshot();
   assert.equal(snap.fencingEpoch, 42);
   assert.equal(snap.writerProviderId, "p1"); // primary registered → writer elected
   assert.deepEqual(snap.roles.primary, ["p1"]);
@@ -438,9 +440,9 @@ test("federation: snapshot reflects roles, writer, provider states", (t) => {
   assert.ok(Array.isArray(snap.transitions));
 });
 
-test("federation: empty federation snapshot is UNAVAILABLE", (t) => {
+test("federation: empty federation snapshot is UNAVAILABLE", async (t) => {
   const fed = createFederation({ ledger: makeLedger() });
-  const snap = fed.snapshot();
+  const snap = await fed.snapshot();
   assert.equal(snap.health, "UNAVAILABLE");
   assert.equal(snap.providerCount, 0);
   assert.equal(snap.writerProviderId, null);
