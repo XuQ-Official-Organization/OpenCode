@@ -82,18 +82,30 @@ export function createHealthProber({ fetchImpl = fetch, timeoutMs = 5000 } = {})
       // Courtesy abort for fetch implementations that honor AbortSignal.
       const guard = setTimeout(() => ctrl.abort(), Math.floor(t));
       guard.unref?.();
-      // Hard timeout via Promise.race so fetch implementations that ignore
-      // AbortSignal still cannot hang the probe indefinitely. Wrapping fetchImpl
-      // in an async IIFE turns synchronous throws into rejections (never throws).
-      const hardTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error("probe-timeout")), Math.floor(t)));
+      // Hard timeout timer reference so we can clear it on both success and
+      // failure paths (fetch impls that ignore AbortSignal still hang without it).
+      let hardTimeoutTimerRef = null;
+      const hardTimeout = new Promise((_, reject) => {
+        hardTimeoutTimerRef = setTimeout(() => reject(new Error("probe-timeout")), Math.floor(t));
+      });
+      // Always clear both timers regardless of success/failure so no timer
+      // leaks and no long-running timer keeps the process alive after the probe
+      // result is already determined.
+      const cleanup = () => {
+        clearTimeout(guard);
+        if (hardTimeoutTimerRef) clearTimeout(hardTimeoutTimerRef);
+      };
       return Promise.race([
         (async () => {
           const res = await fetchImpl(url, { signal: ctrl.signal });
           return { ok: res.ok, status: res.status, latencyMs: Date.now() - start, error: null };
         })(),
         hardTimeout.then(() => { throw new Error("probe-timeout"); }),
-      ]).catch((e) => {
-        clearTimeout(guard);
+      ]).then((result) => {
+        cleanup();
+        return result;
+      }).catch((e) => {
+        cleanup();
         return classifyProbeResult({ ok: false, status: null, latencyMs: Date.now() - start, error: String(e?.message ?? e) });
       });
     },
