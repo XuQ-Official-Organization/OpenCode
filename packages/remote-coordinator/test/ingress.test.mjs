@@ -4,6 +4,9 @@ import { createServer } from "node:http";
 import { connect as netConnect } from "node:net";
 import { createIngressServer } from "../src/ingress-server.mjs";
 
+const TEST_DAEMON_AUTH = `Basic ${Buffer.from("opencode:test-daemon-password").toString("base64")}`;
+const createTestIngressServer = (options) => createIngressServer({ upstreamAuthHeader: TEST_DAEMON_AUTH, ...options });
+
 // LEVEL 3 (local): real HTTP roundtrip ingress <-> stub upstream on loopback.
 // The upstream here is a labeled test double standing in for the loopback
 // OpenCode daemon (real daemon requires a G2 Linux node; the Android-arm64
@@ -32,7 +35,7 @@ async function startStubUpstream() {
 
 test("ingress: /healthz open, API requires bearer auth, authorized request proxies to loopback daemon", async () => {
   const up = await startStubUpstream();
-  const ing = createIngressServer({ upstreamPort: up.port, authToken: "test-token-123", rateLimit: { max: 5, windowMs: 60_000 } });
+  const ing = createTestIngressServer({ upstreamPort: up.port, authToken: "test-token-123", rateLimit: { max: 5, windowMs: 60_000 } });
   const port = await ing.listen(0);
   try {
     const health = await fetch(`http://127.0.0.1:${port}/healthz`);
@@ -84,7 +87,7 @@ test("ingress: streamed upstream response reaches client before upstream complet
     new Promise((resolve) => { release = resolve; }).then(() => res.end("data: second\n\n"));
   });
   await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
-  const ing = createIngressServer({ upstreamPort: upstream.address().port, authToken: "test-token-123" });
+  const ing = createTestIngressServer({ upstreamPort: upstream.address().port, authToken: "test-token-123" });
   const port = await ing.listen(0);
   let reader;
   try {
@@ -122,7 +125,7 @@ test("ingress: client disconnect mid-stream cancels the upstream response (no or
     res.on("close", () => signalUpstreamClose());
   });
   await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
-  const ing = createIngressServer({ upstreamPort: upstream.address().port, authToken: "test-token-123" });
+  const ing = createTestIngressServer({ upstreamPort: upstream.address().port, authToken: "test-token-123" });
   const port = await ing.listen(0);
   const client = new AbortController();
   try {
@@ -153,7 +156,7 @@ test("ingress: client disconnect mid-stream cancels the upstream response (no or
 
 test("ingress: websocket upgrade without auth is rejected with 401 at socket level", async () => {
   const up = await startStubUpstream();
-  const ing = createIngressServer({ upstreamPort: up.port, authToken: "test-token-123" });
+  const ing = createTestIngressServer({ upstreamPort: up.port, authToken: "test-token-123" });
   const port = await ing.listen(0);
   try {
     const resp = await new Promise((resolve) => {
@@ -176,19 +179,20 @@ test("ingress: websocket upgrade without auth is rejected with 401 at socket lev
 });
 
 test("ingress: construction requires upstream port and token (fail closed)", () => {
-  assert.throws(() => createIngressServer({ authToken: "x" }), TypeError);
+  assert.throws(() => createIngressServer({ authToken: "x" }), /upstreamAuthHeader/);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", upstreamAuthHeader: "Bearer bad" }), /upstreamAuthHeader/);
   assert.throws(() => createIngressServer({ upstreamPort: 4096 }), TypeError);
   assert.throws(() => createIngressServer({ upstreamPort: 70_000, authToken: "x" }), TypeError);
   assert.throws(() => createIngressServer({ upstreamPort: 4096, upstreamHost: "203.0.113.1", authToken: "x" }), TypeError);
-  assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", maxBodyBytes: 0 }), TypeError);
-  assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", rateLimit: { max: Number.NaN, windowMs: 1000 } }), TypeError);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", upstreamAuthHeader: TEST_DAEMON_AUTH, maxBodyBytes: 0 }), TypeError);
+  assert.throws(() => createIngressServer({ upstreamPort: 4096, authToken: "x", upstreamAuthHeader: TEST_DAEMON_AUTH, rateLimit: { max: Number.NaN, windowMs: 1000 } }), TypeError);
 });
 
 test("ingress proxy: hung upstream headers bounded by upstreamTimeoutMs, client gets 502 (§7 B6)", async () => {
   const hanging = createServer(() => { /* never respond */ });
   await new Promise((r) => hanging.listen(0, "127.0.0.1", r));
   const upPort = hanging.address().port;
-  const ing = createIngressServer({ upstreamPort: upPort, authToken: "tok", upstreamTimeoutMs: 300 });
+  const ing = createTestIngressServer({ upstreamPort: upPort, authToken: "tok", upstreamTimeoutMs: 300 });
   const port = await ing.listen(0);
   try {
     const started = Date.now();
@@ -208,7 +212,7 @@ test("ingress health contract: /livez liveness without upstream; /healthz readin
   await new Promise((r) => probe.listen(0, "127.0.0.1", r));
   const deadPort = probe.address().port;
   await new Promise((r) => probe.close(r));
-  const ing = createIngressServer({ upstreamPort: deadPort, authToken: "t", healthTimeoutMs: 1_000 });
+  const ing = createTestIngressServer({ upstreamPort: deadPort, authToken: "t", healthTimeoutMs: 1_000 });
   const port = await ing.listen(0);
   try {
     const live = await fetch(`http://127.0.0.1:${port}/livez`);
@@ -227,7 +231,7 @@ test("ingress health contract: /livez liveness without upstream; /healthz readin
 
 test("ingress cancellation: client disconnect mid-upload does not crash ingress (§7 B6)", async () => {
   const up = await startStubUpstream();
-  const ing = createIngressServer({ upstreamPort: up.port, authToken: "tok" });
+  const ing = createTestIngressServer({ upstreamPort: up.port, authToken: "tok" });
   const port = await ing.listen(0);
   try {
     const socket = netConnect(port, "127.0.0.1");
@@ -267,7 +271,7 @@ test("ingress request streaming: first chunk reaches daemon before client finish
     });
   });
   await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
-  const ing = createIngressServer({ upstreamPort: upstream.address().port, authToken: "tok", maxBodyBytes: 64 });
+  const ing = createTestIngressServer({ upstreamPort: upstream.address().port, authToken: "tok", maxBodyBytes: 64 });
   const port = await ing.listen(0);
   let controller;
   try {
