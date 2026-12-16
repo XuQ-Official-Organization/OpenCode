@@ -74,4 +74,5 @@ export async function defaultQuotaSample(impl) {
     return "UNAVAILABLE";
   }
 }
+
 // COMPUTE_OPERATIONS is already exported as const above.
