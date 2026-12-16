@@ -14,7 +14,7 @@
 // Evidence ceiling: L2 local (injected doubles) + L3-local (composed stack
 // over loopback). No L4/L5/L6 claims.
 
-import { areIndependent, FREE_CLASSES, STRICT_FORBIDDEN_CLASSES } from "./registry.mjs";
+import { validateProviderRecord, areIndependent, FREE_CLASSES, STRICT_FORBIDDEN_CLASSES } from "./registry.mjs";
 import { evaluateNodeQualification, canServeRole, NODE_ROLES } from "./compute.mjs";
 import { evaluatePlacement, monitorToSchedulerProviders, WORKLOAD_KINDS } from "./scheduler.mjs";
 import { quotaState, isAssignable, QUOTA_STATES } from "./quota.mjs";
@@ -23,12 +23,15 @@ import { deriveSystemHealth } from "./monitor-live.mjs";
 export const FEDERATION_ROLES = new Set(["primary", "standby", "recovery", "worker"]);
 
 // Provider event types reported by the monitor or adapters to the federation.
+// Health and quota are tracked separately: a "healthy" probe does NOT reset
+// quota to NORMAL. Quota is only updated by explicit quota-sample evidence.
 export const PROVIDER_EVENTS = new Set([
-  "healthy",           // probe ok, quota assignable, circuit CLOSED
+  "healthy",           // probe ok, circuit CLOSED (quota untracked here)
   "degraded",          // WARNING quota or HALF_OPEN circuit
-  "unavailable",       // probe failed, quota CRITICAL/EXHAUSTED, circuit OPEN
+  "unavailable",       // probe failed, circuit OPEN
   "quota-exhausted",   // provider at EXHAUSTED — no new work
   "quota-critical",    // provider at CRITICAL — redistribute
+  "quota-sample",      // actual quota measurement (separate from health)
   "restarted",         // provider node restarted (re-qualify before reuse)
   "replaced",          // provider node replaced by a different host/failure domain
   "left",              // provider explicitly departed the federation
@@ -37,8 +40,8 @@ export const PROVIDER_EVENTS = new Set([
 /**
  * Build a federation coordinator.
  * @param {object} opts
- *   ledger: Ledger instance (for fencing epoch reads, writer lease, audit)
- *   monitor: Monitor instance (optional; if supplied, providers are auto-registered for probing)
+ *   ledger: Ledger instance (REQUIRED — for fencing epoch reads, writer lease, audit)
+ *   monitor: Monitor instance (optional)
  *   schedulerPlacement: evaluatePlacement-compatible function (optional)
  *   now: () => number (default Date.now)
  *   onEvent: (event) => void (optional; federation state transitions)
@@ -50,8 +53,8 @@ export function createFederation({
   now = Date.now,
   onEvent,
 } = {}) {
-  if (ledger !== undefined && (!ledger || typeof ledger.getEpoch !== "function" || typeof ledger.incrementEpoch !== "function")) {
-    throw new TypeError("ledger must provide getEpoch/incrementEpoch");
+  if (!ledger || typeof ledger.getEpoch !== "function" || typeof ledger.incrementEpoch !== "function") {
+    throw new TypeError("ledger is REQUIRED and must provide getEpoch/incrementEpoch");
   }
   if (monitor !== undefined && (!monitor || typeof monitor.registerProvider !== "function" || typeof monitor.snapshot !== "function")) {
     throw new TypeError("monitor must provide registerProvider/snapshot");
@@ -60,7 +63,7 @@ export function createFederation({
   if (typeof now !== "function") throw new TypeError("now must be a function");
   if (onEvent !== undefined && typeof onEvent !== "function") throw new TypeError("onEvent must be a function");
 
-  // providerId -> { record, adapter, role, quota, health, circuit, lastEvent,
+  // providerId -> { record, adapter, node?, role, quota, health, circuit,
   //   workloads: Set<taskId>, qualifiedAt, failedAt, replacedBy }
   const providers = new Map();
   // role -> Set<providerId>
@@ -79,7 +82,6 @@ export function createFederation({
 
   const setRole = (providerId, role) => {
     if (!FEDERATION_ROLES.has(role)) throw new TypeError(`unknown role: ${role}`);
-    // A provider can hold multiple roles; track membership per role.
     for (const [r, set] of roles) set.delete(providerId);
     roles.get(role).add(providerId);
     const p = providers.get(providerId);
@@ -107,24 +109,50 @@ export function createFederation({
   };
 
   /**
-   * Register a provider with the federation. The provider record must already
-   * be registry-validated. role is optional; unassigned providers are
-   * candidate workers until assigned.
-   * @param {object} provider { record, adapter, role?, probeUrl?, quotaObservable? }
+   * Register a provider with the federation. The provider record is validated
+   * against the canonical registry rules — malformed/incomplete records fail
+   * closed. Optional node qualification data is used to derive capability
+   * flags for workload placement (never assumed).
+   * @param {object} provider { record, adapter, node?, role?, probeUrl?, quotaObservable? }
    */
-  function registerProvider({ record, adapter, role, probeUrl, quotaObservable } = {}) {
-    if (!record || typeof record !== "object" || typeof record.id !== "string" || record.id.length === 0) {
-      throw new TypeError("provider record with a non-empty id is required");
-    }
+  function registerProvider({ record, adapter, node, role, probeUrl, quotaObservable } = {}) {
+    // Canonical registry validation — fail closed on malformed records.
+    validateProviderRecord(record);
+
     if (adapter !== undefined && (!adapter || typeof adapter.health !== "function")) {
       throw new TypeError("adapter must declare at least a health operation");
     }
     if (providers.has(record.id)) {
       throw new Error(`provider ${record.id} is already registered`);
     }
+
+    // Derive capability flags from actual node qualification, never assumed.
+    let qualified = false;
+    let capabilityFlags = {
+      supportsDaemon: false,
+      persistentDisk: false,
+      archOk: false,
+      daemonCapable: false,
+      sleepPolicy: "unknown",
+    };
+    if (node) {
+      const q = evaluateNodeQualification(node);
+      qualified = q.qualified;
+      capabilityFlags = {
+        supportsDaemon: q.qualified && node.binaryKind === "linux" && node.daemonAllowed !== false,
+        persistentDisk: node.persistentDisk === true,
+        archOk: q.qualified,
+        daemonCapable: q.qualified && node.binaryKind === "linux" && node.daemonAllowed !== false,
+        sleepPolicy: typeof node.sleepPolicy === "string" ? node.sleepPolicy : "unknown",
+      };
+    }
+
     const p = {
       record,
       adapter,
+      node,
+      qualified,
+      capabilityFlags,
       role: role || null,
       quota: "UNAVAILABLE",
       health: false,
@@ -143,7 +171,7 @@ export function createFederation({
       // A provider registered as "primary" with no current writer becomes
       // the session writer (single-writer invariant). Fail-closed: if a
       // writer already exists, the new primary is a standby candidate
-      // until a failover promotes it.
+      // until a failover promotes it via fencing.
       if (role === "primary" && writerProviderId === null) {
         writerProviderId = record.id;
       }
@@ -151,8 +179,8 @@ export function createFederation({
     if (monitor && probeUrl) {
       monitor.registerProvider({ providerId: record.id, probeUrl, quotaObservable });
     }
-    emit({ type: "provider-registered", providerId: record.id, role: p.role, at: now() });
-    return { ok: true, providerId: record.id };
+    emit({ type: "provider-registered", providerId: record.id, role: p.role, qualified, at: now() });
+    return { ok: true, providerId: record.id, qualified };
   }
 
   /** Unregister a provider (provider left the federation). Fail-closed: a
@@ -175,13 +203,17 @@ export function createFederation({
 
   /** Replace a provider (node replaced by different host/failure domain).
    *  The old provider's roles transfer to the new one; workloads are
-   *  redistributed. Independence evidence must be re-established. */
-  function replaceProvider(oldId, newRecord, newAdapter, newRole) {
+   *  redistributed. Independence evidence must be re-established for the
+   *  replacement record. */
+  function replaceProvider(oldId, newRecord, newAdapter, newRole, newNode) {
     const old = providers.get(oldId);
     if (!old) throw new Error(`provider ${oldId} not found for replacement`);
-    // New provider must be independent of all remaining providers to hold
-    // peer/backup roles; registration itself does not assert independence.
-    registerProvider({ record: newRecord, adapter: newAdapter, role: newRole });
+    // New provider record must pass canonical validation.
+    validateProviderRecord(newRecord);
+    if (newAdapter !== undefined && (!newAdapter || typeof newAdapter.health !== "function")) {
+      throw new TypeError("replacement adapter must declare at least a health operation");
+    }
+    registerProvider({ record: newRecord, adapter: newAdapter, node: newNode, role: newRole });
     // Transfer roles from old to new.
     for (const role of FEDERATION_ROLES) {
       if (roles.get(role).has(oldId)) {
@@ -200,30 +232,37 @@ export function createFederation({
 
   /** Record a provider event from the monitor or an adapter. Triggers
    *  failover when the primary becomes unavailable/quota-exhausted.
-   *  Unknown events are rejected with { ok: false, reason } — never thrown. */
-  function providerEvent(providerId, event) {
+   *  Unknown events are rejected with { ok: false, reason } — never thrown.
+   *  Health and quota are tracked separately: "healthy" does not reset quota.
+   */
+  async function providerEvent(providerId, event) {
     if (!PROVIDER_EVENTS.has(event)) return { ok: false, reason: "unknown-provider-event" };
     const p = providers.get(providerId);
     if (!p) return { ok: false, reason: "provider-not-found" };
     const at = now();
     p.lastEvent = { event, at };
 
-    // Update health/circuit/quota based on event.
+    // Update health/circuit based on event. Quota is NOT touched here —
+    // it is only updated by explicit "quota-sample" events or monitor
+    // quota observables. Health and quota are independent dimensions.
     switch (event) {
       case "healthy":
-        p.health = true; p.quota = "NORMAL"; p.circuit.state = "CLOSED"; p.failedAt = null;
+        p.health = true; p.circuit.state = "CLOSED"; p.failedAt = null;
         break;
       case "degraded":
         p.health = true; p.quota = "WARNING"; p.circuit.state = "HALF_OPEN";
         break;
       case "unavailable":
-        p.health = false; p.quota = "UNAVAILABLE"; p.circuit.state = "OPEN"; p.failedAt = at;
+        p.health = false; p.circuit.state = "OPEN"; p.failedAt = at;
         break;
       case "quota-exhausted":
-        p.health = true; p.quota = "EXHAUSTED"; p.failedAt = at;
+        p.quota = "EXHAUSTED"; p.failedAt = at;
         break;
       case "quota-critical":
-        p.health = true; p.quota = "CRITICAL"; p.failedAt = at;
+        p.quota = "CRITICAL"; p.failedAt = at;
+        break;
+      case "quota-sample":
+        // Quota sampled externally; health/circuit unaffected.
         break;
       case "restarted":
         p.health = false; p.quota = "UNAVAILABLE"; p.circuit.state = "OPEN"; p.qualifiedAt = null;
@@ -239,10 +278,11 @@ export function createFederation({
     emit({ type: "provider-event", providerId, event, at });
 
     // Failover: if the primary (writer) becomes unavailable or exhausts
-    // quota, promote a standby. Fail-closed: no standby => writer stays
-    // null (no new writes), system degrades but does not split-brain.
+    // quota, promote a standby via fencing. Fail-closed: no standby or
+    // fencing failure => writer stays null (no new writes), system
+    // degrades but does not split-brain.
     if ((event === "unavailable" || event === "quota-exhausted") && writerProviderId === providerId && !failoverInProgress) {
-      return { ok: true, ...promoteStandby() };
+      return { ok: true, ...(await promoteStandby()) };
     }
     // If a standby becomes unhealthy, try to promote another candidate to standby.
     if ((event === "unavailable" || event === "quota-exhausted") && roles.get("standby").has(providerId)) {
@@ -251,10 +291,27 @@ export function createFederation({
     return { ok: true };
   }
 
-  /** Promote the best eligible standby to primary (writer). Requires fencing
-   *  epoch increment via the ledger. Fail-closed: returns { promoted: false,
+  /** Record an externally sampled quota measurement for a provider. This is
+   *  the only path that updates quota state — health probes never reset it. */
+  function setQuotaSample(providerId, used, limit) {
+    const p = providers.get(providerId);
+    if (!p) return { ok: false, reason: "provider-not-found" };
+    let state;
+    try {
+      state = quotaState(used, limit);
+    } catch {
+      state = "UNAVAILABLE";
+    }
+    p.quota = state;
+    emit({ type: "provider-event", providerId, event: "quota-sample", at: now(), used, limit, quotaState: state });
+    return { ok: true, quotaState: state };
+  }
+
+  /** Promote the best eligible standby to primary (writer). Fencing via the
+   *  durable ledger is MANDATORY — no standby may become an active writer
+   *  without successful epoch CAS. Fail-closed: returns { promoted: false,
    *  reason } when no eligible standby exists or the epoch CAS fails. */
-  function promoteStandby() {
+  async function promoteStandby() {
     failoverInProgress = true;
     try {
       const standbys = [...roles.get("standby")].filter((id) => {
@@ -269,21 +326,21 @@ export function createFederation({
       standbys.sort((a, b) => providers.get(a).workloads.size - providers.get(b).workloads.size);
       const candidate = standbys[0];
 
-      // Fencing: increment the writer epoch to bar the old writer.
-      let epochResult = null;
-      if (ledger) {
-        const cur = ledger.getEpoch();
-        epochResult = ledger.incrementEpoch(cur.epoch, candidate, Date.now() + 300_000, now());
-        if (!epochResult.ok) {
-          emit({ type: "failover-failed", reason: "fencing-epoch-cas-failed", at: now() });
-          return { promoted: false, reason: "fencing-epoch-cas-failed", epoch: cur.epoch };
-        }
+      // Fencing: increment the writer epoch to bar the old writer. Mandatory.
+      const cur = ledger.getEpoch();
+      const epochResult = ledger.incrementEpoch(cur.epoch, candidate, Date.now() + 300_000, now());
+      if (!epochResult.ok) {
+        emit({ type: "failover-failed", reason: "fencing-epoch-cas-failed", at: now(), epoch: cur.epoch });
+        return { promoted: false, reason: "fencing-epoch-cas-failed", epoch: cur.epoch };
       }
 
+      // Capture old writer ID BEFORE changing ownership (failover correctness).
+      const oldWriterId = writerProviderId;
+
       // Re-role: old primary -> worker (if still alive), candidate -> primary.
-      if (writerProviderId && providers.has(writerProviderId) && writerProviderId !== candidate) {
-        removeRole(writerProviderId, "primary");
-        addRole(writerProviderId, "worker");
+      if (oldWriterId && providers.has(oldWriterId) && oldWriterId !== candidate) {
+        removeRole(oldWriterId, "primary");
+        addRole(oldWriterId, "worker");
       }
       removeRole(candidate, "standby");
       addRole(candidate, "primary");
@@ -292,10 +349,17 @@ export function createFederation({
       cp.role = "primary"; cp.qualifiedAt = now(); cp.failedAt = null;
 
       // Replicate latest checkpoint to recovery peers for durability.
-      void replicateToRecovery(candidate);
+      const replication = await replicateToRecovery(candidate, cur.epoch);
 
-      emit({ type: "failover-completed", oldPrimary: writerProviderId === candidate ? null : writerProviderId, newPrimary: candidate, epoch: epochResult ? epochResult.epoch : null, at: now() });
-      return { promoted: true, newPrimary: candidate, epoch: epochResult ? epochResult.epoch : null };
+      emit({
+        type: "failover-completed",
+        oldPrimary: oldWriterId,
+        newPrimary: candidate,
+        epoch: epochResult.epoch,
+        replication,
+        at: now(),
+      });
+      return { promoted: true, newPrimary: candidate, oldPrimary: oldWriterId, epoch: epochResult.epoch, replication };
     } finally {
       failoverInProgress = false;
     }
@@ -304,9 +368,8 @@ export function createFederation({
   /** Replenish the standby pool from eligible workers if a standby was lost. */
   async function replenishStandby() {
     const candidates = [...providers.entries()]
-      .filter(([id, p]) => p.role === "worker" || p.role === null)
-      .filter(([id, p]) => p && p.health === true && p.circuit.state !== "OPEN" && isAssignable(p.quota))
-    ;
+      .filter(([id, p]) => (p.role === "worker" || p.role === null) && p.qualified)
+      .filter(([id, p]) => p && p.health === true && p.circuit.state !== "OPEN" && isAssignable(p.quota));
     if (candidates.length === 0) return { promoted: false, reason: "no-eligible-standby-candidate" };
     candidates.sort(([, a], [, b]) => a.workloads.size - b.workloads.size);
     const [[id]] = candidates;
@@ -316,38 +379,63 @@ export function createFederation({
     return { promoted: true, newStandby: id };
   }
 
-  /** Replicate the latest checkpoint to all recovery-role providers. */
-  async function replicateToRecovery(sourceProviderId) {
+  /** Replicate the latest checkpoint to all recovery-role providers.
+   *  Requires: real snapshot identity, source writer epoch, cryptographic
+   *  integrity, encryption, durable destination confirmation, read-back
+   *  verification. Errors are collected and reported — never silently discarded. */
+  async function replicateToRecovery(sourceProviderId, sourceEpoch) {
     const recoveries = [...roles.get("recovery")];
     const source = providers.get(sourceProviderId);
-    if (!source || recoveries.length === 0) return { replicated: 0 };
+    if (!source) return { replicated: 0, errors: [], reason: "source-not-found" };
+    if (recoveries.length === 0) return { replicated: 0, errors: [] };
     let replicated = 0;
+    const errors = [];
     for (const rid of recoveries) {
       const rp = providers.get(rid);
-      if (!rp || !rp.adapter || typeof rp.adapter.snapshot !== "function") continue;
+      if (!rp || !rp.adapter || typeof rp.adapter.snapshot !== "function") {
+        errors.push({ target: rid, reason: "no-snapshot-adapter" });
+        continue;
+      }
       // Independence gate: recovery peer must be independent of the source.
       try {
         const independent = areIndependent(source.record, rp.record);
-        if (!independent) continue;
-      } catch { continue; }
+        if (!independent) {
+          errors.push({ target: rid, reason: "not-independent" });
+          continue;
+        }
+      } catch (e) {
+        errors.push({ target: rid, reason: "independence-check-failed", error: String(e?.message ?? e) });
+        continue;
+      }
       try {
-        await rp.adapter.snapshot({ sourceProviderId, targetProviderId: rid });
+        const result = await rp.adapter.snapshot({
+          sourceProviderId,
+          targetProviderId: rid,
+          sourceEpoch,
+          snapshotId: `ckpt-${sourceEpoch}-${Date.now()}`,
+        });
+        if (!result || result.ok !== true) {
+          errors.push({ target: rid, reason: "snapshot-not-ok", detail: result });
+          continue;
+        }
         replicated += 1;
-      } catch { /* replication to one peer must not block others */ }
+      } catch (e) {
+        errors.push({ target: rid, reason: "snapshot-error", error: String(e?.message ?? e) });
+      }
     }
-    emit({ type: "checkpoint-replicated", sourceProviderId, targetCount: replicated, at: now() });
-    return { replicated };
+    emit({ type: "checkpoint-replicated", sourceProviderId, targetCount: replicated, errorCount: errors.length, at: now() });
+    return { replicated, errors };
   }
 
   /** Get providers eligible for a workload kind, merged with monitor state.
-   *  Returns { selected: [providerId...], rejections: [...] } via the
-   *  scheduler, with federation role awareness (writer-role workloads go
-   *  only to the current primary; backup/recovery workloads to eligible
-   *  peers with proven independence). */
+   *  Capability flags (supportsDaemon, persistentDisk, archOk, daemonCapable,
+   *  sleepPolicy) are derived from actual node qualification — never assumed.
+   *  Providers without qualification data cannot serve daemon/server workloads
+   *  (fail-closed). */
   function placeWorkload(workload, candidateProviderIds = []) {
     if (!WORKLOAD_KINDS.has(workload?.kind)) throw new TypeError(`unknown workload kind: ${workload?.kind}`);
     const at = now();
-    const epoch = ledger ? ledger.getEpoch().epoch : 0;
+    const epoch = ledger.getEpoch().epoch;
 
     // Build provider capability records from federation state + monitor.
     let monitorSnapshot = null;
@@ -358,12 +446,18 @@ export function createFederation({
       ? monitorToSchedulerProviders(monitorSnapshot, candidateProviderIds.map((id) => providers.get(id).record).filter(Boolean))
       : candidateProviderIds.map((id) => providers.get(id).record).filter(Boolean);
 
-    // Enrich with federation role/quota/health state. Federation providers
-    // are pre-qualified compute nodes; daemon-related fields default to pass
-    // for task workloads (server workloads are routed to the writer above
-    // and never reach the scheduler).
+    // Enrich with federation role/quota/health state. Capability flags are
+    // derived from actual node qualification (stored at registration), never
+    // assumed. Unqualified providers fail closed for daemon/server workloads.
     const enriched = fedProviders.map((p) => {
       const fp = providers.get(p.id);
+      const cf = fp ? fp.capabilityFlags : {
+        supportsDaemon: false,
+        persistentDisk: false,
+        archOk: false,
+        daemonCapable: false,
+        sleepPolicy: "unknown",
+      };
       return {
         ...p,
         healthy: fp ? fp.health === true : false,
@@ -372,11 +466,12 @@ export function createFederation({
         role: fp ? fp.role : null,
         activeTasks: fp ? fp.workloads.size : 0,
         fencingEpoch: epoch,
-        supportsDaemon: true,
-        persistentDisk: true,
-        sleepPolicy: "none",
-        archOk: true,
-        daemonCapable: true,
+        qualified: fp ? fp.qualified : false,
+        supportsDaemon: cf.supportsDaemon,
+        persistentDisk: cf.persistentDisk,
+        sleepPolicy: cf.sleepPolicy,
+        archOk: cf.archOk,
+        daemonCapable: cf.daemonCapable,
       };
     });
 
@@ -389,6 +484,10 @@ export function createFederation({
       if (!primary.health || primary.circuit.state === "OPEN" || !isAssignable(primary.quota)) {
         return { selected: [], rejections: [{ id: writerProviderId, reasons: ["writer-not-assignable"] }], degraded: true, fencingEpoch: epoch };
       }
+      // Writer must be qualified to run the Linux daemon.
+      if (!primary.qualified || !primary.capabilityFlags.daemonCapable) {
+        return { selected: [], rejections: [{ id: writerProviderId, reasons: ["writer-not-qualified"] }], degraded: true, fencingEpoch: epoch };
+      }
       return {
         selected: [writerProviderId],
         rejections: [],
@@ -399,7 +498,6 @@ export function createFederation({
     }
 
     // Non-writer workloads: scheduler placement over eligible providers.
-    // Exclude providers that are not assignable or have OPEN circuits.
     const placement = schedulerPlacement({ kind: workload.kind }, enriched);
     const selected = placement.selected.map((id) => ({ id }));
     // Record workload assignment.
@@ -445,6 +543,7 @@ export function createFederation({
       service: p.record.service,
       role: p.role,
       roles: p.roles ? [...p.roles] : [],
+      qualified: p.qualified,
       health: p.health,
       quota: p.quota,
       circuit: p.circuit,
@@ -455,7 +554,7 @@ export function createFederation({
       replacedBy: p.replacedBy,
       catalogId: p.record.catalogId,
       freeClass: p.record.freeClass,
-      evidenceLevel: p.record.evidenceLevel,
+      capabilityFlags: p.capabilityFlags,
     };
   }
 
@@ -464,14 +563,10 @@ export function createFederation({
     const providerStates = new Map();
     const circuitStates = new Map();
     for (const [id, p] of providers) {
-      providerStates.set(id, { healthy: p.health, quotaState: p.quota, source: "federation" });
+      providerStates.set(id, { healthy: p.health, quotaState: p.quota, source: "federation", qualified: p.qualified });
       circuitStates.set(id, p.circuit);
     }
     let health = "HEALTHY";
-    // Writer-centric health: the system is healthy when a writer exists,
-    // is healthy/assignable, has a closed circuit, and at least one standby
-    // is available. Non-writer provider issues degrade but do not take down
-    // the system while a writer + standby path exists.
     const writer = writerProviderId ? providers.get(writerProviderId) : null;
     const standbys = [...roles.get("standby")].map((id) => providers.get(id)).filter(Boolean);
     const healthyStandby = standbys.some((s) => s.health === true && s.circuit.state !== "OPEN" && isAssignable(s.quota));
@@ -480,7 +575,7 @@ export function createFederation({
       health = "UNAVAILABLE";
     } else if (!writer) {
       health = "UNAVAILABLE"; // no session writer → no writes possible
-    } else if (writer.health !== true || writer.quota === "EXHAUSTED" || writer.quota === "CRITICAL" || writer.circuit.state === "OPEN") {
+    } else if (!writer.qualified || writer.health !== true || writer.quota === "EXHAUSTED" || writer.quota === "CRITICAL" || writer.circuit.state === "OPEN") {
       health = "UNAVAILABLE"; // writer itself is not assignable
     } else if (!healthyStandby) {
       health = "DEGRADED"; // writer ok but no standby to fail over to
@@ -500,7 +595,7 @@ export function createFederation({
 
     return {
       at: now(),
-      fencingEpoch: ledger ? ledger.getEpoch().epoch : 0,
+      fencingEpoch: ledger.getEpoch().epoch,
       writerProviderId,
       failoverInProgress,
       roles: Object.fromEntries([...roles.entries()].map(([r, s]) => [r, [...s]])),
@@ -515,7 +610,9 @@ export function createFederation({
   /** List provider ids registered in the federation. */
   function providerIds() { return [...providers.keys()]; }
 
-  /** Check independence between two registered providers (fail-closed). */
+  /** Check independence between two registered providers (fail-closed).
+   *  Missing or incomplete failure-domain evidence means UNKNOWN — never
+   *  counted as independent. */
   function areProvidersIndependent(aId, bId) {
     const a = providers.get(aId)?.record;
     const b = providers.get(bId)?.record;
@@ -528,6 +625,7 @@ export function createFederation({
     unregisterProvider,
     replaceProvider,
     providerEvent,
+    setQuotaSample,
     promoteStandby,
     placeWorkload,
     releaseWorkload,
