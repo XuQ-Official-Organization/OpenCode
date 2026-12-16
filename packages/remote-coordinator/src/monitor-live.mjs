@@ -69,9 +69,17 @@ export function classifyProbeResult(result) {
  * Build a health prober over an injected fetch. probe() never throws.
  * @param {object} opts { fetchImpl, timeoutMs }
  */
-export function createHealthProber({ fetchImpl = fetch, timeoutMs = 5000 } = {}) {
+export function createHealthProber({ fetchImpl = fetch, timeoutMs = 5000, headers = {} } = {}) {
   if (typeof fetchImpl !== "function") throw new TypeError("createHealthProber fetchImpl must be a function");
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("createHealthProber timeoutMs must be a positive finite number");
+  if (!headers || typeof headers !== "object" || Array.isArray(headers)) throw new TypeError("createHealthProber headers must be an object");
+  const probeHeaders = {};
+  for (const [name, value] of Object.entries(headers)) {
+    if (!/^[A-Za-z0-9-]+$/.test(name) || typeof value !== "string" || /[\\r\\n]/.test(value)) {
+      throw new TypeError("createHealthProber headers must contain safe string header names and values");
+    }
+    probeHeaders[name] = value;
+  }
   return {
     probe(url, { timeoutMs: perCallTimeoutMs } = {}) {
       const t = perCallTimeoutMs === undefined ? timeoutMs : perCallTimeoutMs;
@@ -97,7 +105,7 @@ export function createHealthProber({ fetchImpl = fetch, timeoutMs = 5000 } = {})
       };
       return Promise.race([
         (async () => {
-          const res = await fetchImpl(url, { signal: ctrl.signal });
+          const res = await fetchImpl(url, { headers: probeHeaders, signal: ctrl.signal });
           return { ok: res.ok, status: res.status, latencyMs: Date.now() - start, error: null };
         })(),
         hardTimeout.then(() => { throw new Error("probe-timeout"); }),
