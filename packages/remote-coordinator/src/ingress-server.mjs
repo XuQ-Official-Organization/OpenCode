@@ -29,7 +29,7 @@ function tokenEquals(provided, expected) {
   return timingSafeEqual(a, b);
 }
 
-export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, authToken, basicPassword, basicUsername, upstreamAuthHeader, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch, monitor = null } = {}) {
+export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, originAuthToken, daemonAuthHeader, monitorToken, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch, monitor = null } = {}) {
   // tls: { key, cert } (PEM strings/Buffers from the node's secret store).
   // When provided, the public side terminates TLS here and forwards plain
   // HTTP to the loopback daemon. Without tls the server is plain HTTP and
@@ -51,13 +51,14 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
   if (!rateLimit || !Number.isFinite(rateLimit.max) || rateLimit.max <= 0 || !Number.isFinite(rateLimit.windowMs) || rateLimit.windowMs <= 0) {
     throw new TypeError("rateLimit.max and rateLimit.windowMs must be positive numbers");
   }
-  // Audit 6.5: official clients use pairing/Basic auth; coordinators use Bearer.
-  // At least one credential must be configured; both are compared in constant time.
-  if ((!authToken || typeof authToken !== "string") && (!basicPassword || typeof basicPassword !== "string")) {
-    throw new TypeError("authToken and/or basicPassword required (inject via secret store)");
+  if (typeof originAuthToken !== "string" || originAuthToken.length < 32) {
+    throw new TypeError("originAuthToken is required and must be at least 32 characters");
   }
-  if (typeof upstreamAuthHeader !== "string" || !/^Basic [A-Za-z0-9+/]+={0,2}$/.test(upstreamAuthHeader)) {
-    throw new TypeError("upstreamAuthHeader is required and must be a precomputed Basic auth header");
+  if (typeof daemonAuthHeader !== "string" || !/^Basic [A-Za-z0-9+/]+={0,2}$/.test(daemonAuthHeader)) {
+    throw new TypeError("daemonAuthHeader is required and must be a precomputed Basic auth header");
+  }
+  if (monitorToken !== undefined && (typeof monitorToken !== "string" || monitorToken.length < 32)) {
+    throw new TypeError("monitorToken must be at least 32 characters when supplied");
   }
   const hits = new Map(); // ip -> [timestamps]
   // Bounded memory (§5.2): no timestamp storage beyond max+1 per ip, and at
@@ -81,21 +82,29 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     return arr.length > rateLimit.max;
   }
 
-  function authorized(req) {
+  function authorizedOrigin(req) {
+    return tokenEquals(req.headers["x-origin-auth"], originAuthToken);
+  }
+
+  function authorizedMonitor(req) {
+    if (!monitorToken) return false;
     const h = req.headers.authorization ?? "";
-    const scheme = h.toLowerCase();
-    if (scheme.startsWith("bearer ") && authToken) return tokenEquals(h.slice(7), authToken);
-    if (scheme.startsWith("basic ") && basicPassword) {
-      let decoded = "";
-      try { decoded = Buffer.from(h.slice(6), "base64").toString("utf8"); } catch { return false; }
-      const idx = decoded.indexOf(":");
-      if (idx < 0) return false;
-      const user = decoded.slice(0, idx);
-      const pass = decoded.slice(idx + 1);
-      const userOk = basicUsername ? tokenEquals(user, basicUsername) : user.length > 0;
-      return userOk && tokenEquals(pass, basicPassword);
+    return h.toLowerCase().startsWith("bearer ") && tokenEquals(h.slice(7), monitorToken);
+  }
+
+  function forwardedHeaders(req) {
+    const blocked = new Set([
+      "host", "connection", "content-length", "transfer-encoding", "keep-alive",
+      "proxy-authenticate", "proxy-authorization", "te", "trailer", "upgrade",
+      "x-origin-auth", "x-client-ip", "cf-connecting-ip", "cf-ray", "cf-visitor",
+    ]);
+    const headers = {};
+    for (const [name, value] of Object.entries(req.headers)) {
+      if (blocked.has(name) || value === undefined) continue;
+      headers[name] = Array.isArray(value) ? value.join(", ") : value;
     }
-    return false;
+    headers["x-forwarded-for"] = req.headers["x-client-ip"] ?? req.socket.remoteAddress ?? "unknown";
+    return headers;
   }
 
   const requestHandler = async (req, res) => {
@@ -111,11 +120,12 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       return res.end(JSON.stringify({ status: "ok", service: "ingress", liveness: true }));
     }
     if (req.method === "GET" && url.pathname === "/healthz") {
+      if (!authorizedOrigin(req)) { res.writeHead(401, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: "origin_unauthorized" })); }
       // Readiness: probe the real upstream daemon before advertising ready.
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), healthTimeoutMs);
       try {
-        const up = await fetchImpl(`http://${upstreamHostForUrl}:${upstreamPort}${upstreamHealthPath}`, { method: "GET", headers: { authorization: upstreamAuthHeader }, signal: ctrl.signal });
+        const up = await fetchImpl(`http://${upstreamHostForUrl}:${upstreamPort}${upstreamHealthPath}`, { method: "GET", headers: { authorization: daemonAuthHeader }, signal: ctrl.signal });
         clearTimeout(timer);
         if (!up.ok) {
           res.writeHead(502, { "Content-Type": "application/json" });
@@ -130,25 +140,25 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       }
     }
     if (req.method === "GET" && url.pathname === "/monitor") {
-      if (!monitor || typeof monitor.snapshot !== "function") {
-        res.writeHead(503, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ error: "monitor_not_available" }));
+      if (!monitor || typeof monitor.snapshot !== "function" || !monitorToken) {
+        res.writeHead(404, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: "not_found" }));
       }
-      if (!authorized(req)) {
-        res.writeHead(401, { "Content-Type": "application/json", "WWW-Authenticate": 'Bearer, Basic realm="opencode"' });
+      if (!authorizedOrigin(req) || !authorizedMonitor(req)) {
+        res.writeHead(401, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ error: "unauthorized" }));
       }
       const snap = monitor.snapshot();
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ status: "ok", service: "ingress-monitor", ...snap }));
     }
-    if (rateLimited(req.socket.remoteAddress ?? "unknown")) {
+    if (!authorizedOrigin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: "origin_unauthorized" }));
+    }
+    if (rateLimited(req.headers["x-client-ip"] ?? req.socket.remoteAddress ?? "unknown")) {
       res.writeHead(429, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ error: "rate_limited" }));
-    }
-    if (!authorized(req)) {
-      res.writeHead(401, { "Content-Type": "application/json", "WWW-Authenticate": 'Bearer, Basic realm="opencode"' });
-      return res.end(JSON.stringify({ error: "unauthorized" }));
     }
     // Proxy to loopback upstream (daemon never binds publicly).
     // Refuse oversized declared payloads immediately. Other request bodies
@@ -188,12 +198,7 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     try {
       up = await fetchImpl(`http://${upstreamHostForUrl}:${upstreamPort}${url.pathname}${url.search}`, {
         method: req.method,
-        headers: {
-          "content-type": req.headers["content-type"] ?? "application/json",
-          // Never forward the caller credential. After authenticating at this boundary,
-          // use the daemon-only Basic credential from private service config.
-          authorization: upstreamAuthHeader,
-        },
+        headers: forwardedHeaders(req),
         body,
         duplex: "half",
         signal: ctrl.signal,
@@ -274,7 +279,13 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     const connectTimer = setTimeout(() => upstream.destroy(), upstreamTimeoutMs);
     const upstream = netConnect(upstreamPort, upstreamHost, () => {
       clearTimeout(connectTimer);
-      const upstreamHeaders = { ...req.headers, authorization: upstreamAuthHeader };
+      const upstreamHeaders = { ...req.headers };
+      delete upstreamHeaders["x-origin-auth"];
+      delete upstreamHeaders["x-client-ip"];
+      delete upstreamHeaders["cf-connecting-ip"];
+      delete upstreamHeaders["cf-ray"];
+      delete upstreamHeaders["cf-visitor"];
+      upstreamHeaders["x-forwarded-for"] = req.headers["x-client-ip"] ?? req.socket.remoteAddress ?? "unknown";
       const requestHead = Buffer.from(
         `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n` +
         Object.entries(upstreamHeaders).map(([k, v]) => `${k}: ${v}`).join("\r\n") +
