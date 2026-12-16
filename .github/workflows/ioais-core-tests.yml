@@ -1,0 +1,31 @@
+name: IOAIS core tests (Phase 12 CI prep — NOT production deployment)
+on:
+  pull_request:
+    paths:
+      - "packages/independent-ai-system/**"
+      - ".github/workflows/ioais-core-tests.yml"
+  push:
+    branches: [feat/independent-ai-system-v11]
+    paths:
+      - "packages/independent-ai-system/**"
+      - ".github/workflows/ioais-core-tests.yml"
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/independent-ai-system
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --version && node -e "import('node:sqlite').then(()=>console.log('node:sqlite OK'))"
+      - run: npm run check
+      - run: npm test
+      - name: Tier-A evidence report (deterministic, $0)
+        run: npm run report:tier-a -- /tmp/TIER_A_EVIDENCE_CI.md && head -n 12 /tmp/TIER_A_EVIDENCE_CI.md
+# Production deployment is intentionally absent: Phase 12 requires a separate
+# owner production approval. This workflow only runs tests.

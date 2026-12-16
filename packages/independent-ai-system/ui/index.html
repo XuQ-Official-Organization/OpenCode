@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Independent OpenCode AI System — Local Console</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--ok:#3fb950;--bad:#f85149;--warn:#d29922}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--text)}
+header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+header h1{font-size:16px;margin:0}.badge{border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--muted);font-size:12px}
+.badge.ok{color:var(--ok)}.badge.bad{color:var(--bad)}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line)}
+nav button{background:none;border:1px solid transparent;color:var(--muted);padding:6px 12px;border-radius:6px;cursor:pointer}
+nav button.active{color:var(--text);border-color:var(--line);background:var(--panel)}
+main{padding:16px;max-width:1200px;margin:auto}
+section{display:none}section.active{display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+label{display:block;color:var(--muted);font-size:12px;margin:8px 0 2px}
+input,select,textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px}
+button.act{background:#21262d;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;margin:4px 4px 0 0}
+button.act:hover{border-color:var(--accent)}button.danger:hover{border-color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
+code{color:var(--accent)}pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;max-height:320px;overflow:auto}
+#msg{white-space:pre-wrap;margin:0 16px}#msg.err{color:var(--bad)}#msg.ok{color:var(--ok)}
+.muted{color:var(--muted);font-size:12px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row>div{flex:1;min-width:160px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Independent OpenCode AI System — Local Console</h1>
+  <span class="badge" id="healthBadge">health: …</span>
+  <span class="badge" id="profileBadge">profile: …</span>
+  <span class="badge">Loopback-only · served by Node · NOT a native Android app</span>
+  <span class="badge">Phase 10 external profile: BLOCKED · Tier-B benchmarks: BLOCKED (U5)</span>
+</header>
+<nav id="tabs" aria-label="Console sections"></nav>
+<p id="msg" role="status"></p>
+<main>
+<section id="tab-dashboard">
+  <div class="grid">
+    <div class="panel"><h3>System health</h3><pre id="healthOut">loading…</pre>
+      <button class="act" data-reload="health">Reload health</button>
+      <button class="act" data-action="recover">Run recovery sweep</button></div>
+    <div class="panel"><h3>Metrics</h3><pre id="metricsOut">loading…</pre>
+      <button class="act" data-reload="metrics">Reload metrics</button></div>
+    <div class="panel"><h3>Audit chain</h3><pre id="auditSummary">loading…</pre>
+      <button class="act" data-reload="audit">Reload audit</button>
+      <button class="act" id="checkpointBtn">Sign checkpoint</button></div>
+  </div>
+  <div class="panel"><h3>Actor hints — authority comes from your token principal (GET /api/me), never from these fields</h3>
+    <p class="hint">Since the S3 fix the server derives actor identity and roles from the token principal registry. Values below are sent for compatibility but cannot grant authority the token does not hold; configure role-scoped tokens via <code>IOAIS_TOKENS_JSON</code> for separation of duties.</p>
+    <div class="row">
+      <div><label>Actor ID</label><input id="actorId" value="ui-operator"></div>
+      <div><label>Role</label><select id="actorRole">
+        <option>operator</option><option>owner</option><option>administrator</option>
+        <option>scheduler</option><option>security-engineer</option><option>verifier</option></select></div>
+      <div><label>Approver (for purge/decisions)</label><input id="approverId" value="owner-approver"></div>
+    </div>
+    <p class="muted">Workflow roles are enforced server-side (e.g. only scheduler/owner authorizes completion,
+    only independent-verification-agent submits verdicts, only owner lifts a security veto). The select above does not grant authority.</p></div>
+</section>
+
+<section id="tab-tasks">
+  <div class="panel"><h3>New task</h3>
+    <div class="row">
+      <div><label>Title</label><input id="tTitle" value="Demo: verify greeting implementation"></div>
+      <div><label>Software role</label><select id="tRole"><option>backend-engineer</option><option>frontend-engineer</option><option>senior-software-engineer</option><option>test-engineer</option></select></div>
+      <div><label>Capability</label><input id="tCap" value="coding"></div>
+    </div>
+    <div class="row">
+      <div><label>Acceptance criterion</label><input id="tCrit" value="implementation passes its checks"></div>
+      <div><label>Data class</label><select id="tData"><option>INTERNAL</option><option>PUBLIC</option><option>CONFIDENTIAL</option><option>SENSITIVE</option><option>SECRET</option></select></div>
+      <div><label>Verification class</label><select id="tVClass"><option>standard</option><option>critical</option><option>low</option></select></div>
+      <div><label>Requires approval</label><select id="tAppr"><option value="0">no</option><option value="1">yes</option></select></div>
+    </div>
+    <button class="act" id="createTask">Create task</button>
+    <span class="muted">SECRET tasks are created but never dispatched (rejected at claim).</span></div>
+  <div class="panel"><h3>Tasks</h3>
+    <div class="row"><div><label>Status filter</label><select id="taskStatus"><option value="">all</option></select></div>
+    <div><label>Limit</label><select id="taskLimit"><option>20</option><option selected>50</option><option>100</option></select></div></div>
+    <button class="act" id="reloadTasks">Reload tasks</button>
+    <table><thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Role</th><th>Data</th><th>Attempts</th><th></th></tr></thead><tbody id="taskRows"></tbody></table></div>
+  <div class="panel" id="taskDetailPanel" hidden><h3>Task detail</h3><pre id="taskDetail"></pre>
+    <div id="taskActions"></div>
+    <h4>Evidence</h4><div class="row">
+      <div><label>Kind</label><input id="evKind" value="test-log"></div>
+      <div><label>URI</label><input id="evUri" value="evidence://ui-run"></div>
+      <div><label>Statement</label><input id="evStmt" value="checks pass"></div>
+      <div><label>Content (hashed, not stored verbatim beyond hash)</label><input id="evContent" value="ui evidence content"></div></div>
+    <button class="act" data-task-action="evidence">Submit evidence</button>
+    <h4>Verdict</h4><div class="row">
+      <div><label>Verifier ID (≠ producer)</label><input id="vId" value="ui-verifier"></div>
+      <div><label>Verifier independence domain</label><input id="vDomain" value="dom-anthropic"></div>
+      <div><label>Producer domain override (dispatch)</label><input id="pDomain" value="dom-openai"></div></div>
+    <span class="muted">Verdict is always submitted as independent-verification-agent on the server. Criterion passes cite the selected evidence automatically.</span>
+    <div id="evList"></div></div>
+</section>
+
+<section id="tab-memory">
+  <div class="panel"><h3>Memory</h3>
+    <div class="row"><div><label>Title</label><input id="mTitle" value="Release note"></div>
+    <div><label>Body</label><input id="mBody" value="Phase 9 UI wired to real API"></div>
+    <div><label>Sensitivity</label><select id="mSens"><option>INTERNAL</option><option>PUBLIC</option><option>CONFIDENTIAL</option></select></div></div>
+    <button class="act" id="createMemory">Create memory</button>
+    <div class="row"><div><label>Search</label><input id="mSearch" placeholder="query"></div></div>
+    <button class="act" id="searchMemory">Search memory</button><button class="act" id="listMemory">List active memory</button>
+    <pre id="memoryOut"></pre><div id="memoryIdRow"></div></div>
+  <div class="panel"><h3>Knowledge</h3>
+    <div class="row"><div><label>URI</label><input id="kUri" value="knowledge://ui-note"></div>
+    <div><label>Content</label><input id="kContent" value="Grounded knowledge ingested via UI as untrusted model output"></div>
+    <div><label>Query</label><input id="kQuery" value="grounded knowledge"></div></div>
+    <button class="act" id="ingestKnowledge">Ingest as untrusted</button>
+    <button class="act" id="queryKnowledge">Query knowledge</button>
+    <div class="row"><div><label>Source ID to verify</label><input id="kId"></div>
+    <div><label>Evidence ref</label><input id="kEv" value="ui-review"></div></div>
+    <button class="act" id="verifyKnowledge">Verify/promote source</button>
+    <pre id="knowledgeOut"></pre></div>
+</section>
+
+<section id="tab-providers">
+  <div class="renderer panel"><h3>Providers, models, independence domains, quota</h3>
+  <p class="muted">Paid/unverified routes are never routable ($0 policy, fail-closed). Domains not verified with evidence cannot yield INDEPENDENT.</p>
+  <pre id="providersOut">loading…</pre><button class="act" id="reloadProviders">Reload registries</button></div>
+  <div class="panel"><h3>Software workforce roles</h3><pre id="rolesOut"></pre>
+  <button class="act" id="reloadRoles">Reload roles/agents</button>
+  <pre id="agentsOut"></pre></div>
+</section>
+
+<section id="tab-benchmarks">
+  <div class="panel"><h3>Tier-A benchmarks (deterministic local engines, $0)</h3>
+    <p class="muted">A/B/C/D ablations and held-out generalization are real stored runs. This is not a model-quality benchmark; Tier-B is BLOCKED.</p>
+    <div class="row"><div><label>Suite</label><input id="bSuite" value="tierA-core"></div>
+    <div><label>Trials (≥5)</label><input id="bTrials" type="number" value="5" min="5"></div></div>
+    <button class="act" id="runBench">Run Tier-A suite</button>
+    <button class="act" id="runAblation">Run A/B/C/D ablation</button>
+    <button class="act" id="benchSummary">Load summary</button>
+    <button class="act" id="benchRegression">Check regression</button>
+    <pre id="benchOut"></pre></div>
+  <div class="panel"><h3>Continuous Intelligence: gaps &amp; experiments</h3>
+    <div class="row"><div><label>Title</label><input id="gTitle" value="Quota stalls observed"></div>
+    <div><label>Root cause class</label><select id="gCause"><option>infra_quota</option><option>routing</option><option>memory</option><option>context_retrieval</option><option>verification</option><option>tooling</option><option>orchestration</option><option>prompt_spec</option><option>model_capability</option></select></div>
+    <div><label>Category</label><input id="gCat" value="routing"></div></div>
+    <div class="row"><div><label>Hypothesis</label><input id="gHyp" value="backoff retry recovers stalls"></div>
+    <div><label>Metric</label><input id="gMetric" value="recoveryRate"></div>
+    <div><label>Threshold</label><input id="gThresh" value="&gt;=0.8"></div>
+    <div><label>Evidence ref (required)</label><input id="gEv" value="ui-observation-1"></div></div>
+    <button class="act" id="createGap">Register gap</button><button class="act" id="listGaps">List gaps</button>
+    <div class="row"><div><label>Gap ID</label><input id="gId"></div>
+    <div><label>Transition to</label><select id="gTo"><option>baselined</option><option>experimenting</option><option>measured</option><option>security_review</option><option>adopted</option><option>rejected</option><option>rolled_back</option></select></div>
+    <div><label>Security cleared</label><select id="gSec"><option value="0">no</option><option value="1">yes</option></select></div>
+    <div><label>Experiment value</label><input id="gVal" type="number" step="0.01" value="0.9"></div>
+    <div><label>Decision</label><select id="gDec"><option>adopt</option><option>reject</option><option>rollback</option></select></div></div>
+    <button class="act" id="gapTransition">Transition gap</button>
+    <button class="act" id="gapExperiment">Record experiment</button>
+    <pre id="gapOut"></pre></div>
+</section>
+
+<section id="tab-ecosystem">
+  <div class="panel"><h3>Module 23 technology registry (read-only discovery ingestion)</h3>
+    <pre id="techOut">loading…</pre>
+    <button class="act" id="reloadTech">Reload technologies</button>
+    <div class="row"><div><label>Name</label><input id="techName" value="Example Tool"></div>
+    <div><label>Source URI</label><input id="techUri" value="https://example.invalid/tool"></div>
+    <div><label>License</label><input id="techLic" value="MIT"></div></div>
+    <button class="act" id="discoverTech">Import discovered candidate (DISCOVERED only)</button>
+    <div class="row"><div><label>Technology ID</label><input id="techId"></div>
+    <div><label>Transition to</label><select id="techTo"><option>UNDER_REVIEW</option><option>APPROVED</option><option>SANDBOX_TESTED</option><option>REJECTED</option><option>DEFERRED</option></select></div>
+    <div><label>License reviewed</label><select id="techLicRev"><option value="0">no</option><option value="1">yes</option></select></div></div>
+    <button class="act" id="techTransition">Transition technology</button>
+    <button class="act" id="techSec">Mark security reviewed-pass</button>
+    <pre id="techElig"></pre></div>
+</section>
+
+<section id="tab-audit">
+  <div class="panel"><h3>Audit log (hash-chained, tamper-evident)</h3>
+    <button class="act" id="reloadAudit">Reload audit</button>
+    <button class="act" id="verifyAudit">Verify chain</button>
+    <button class="act" id="signCheckpoint2">Sign checkpoint</button>
+    <pre id="auditOut">loading…</pre>
+    <h3>Checkpoints</h3><pre id="checkpointOut"></pre></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const tabs=[["dashboard","Dashboard"],["tasks","Tasks & Verification"],["memory","Memory & Knowledge"],["providers","Providers & Workforce"],["benchmarks","Benchmarks & CIE"],["ecosystem","Ecosystem"],["audit","Audit & Checkpoints"]];
+const nav=$("tabs");
+for(const [id,label] of tabs){const b=document.createElement("button");b.textContent=label;b.dataset.tab=id;b.onclick=()=>showTab(id);nav.appendChild(b);}
+function showTab(id){document.querySelectorAll("section").forEach(s=>s.classList.toggle("active",s.id==="tab-"+id));document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));if(id==="providers")loadProviders();if(id==="ecosystem")loadTech();if(id==="audit")loadAudit();}
+async function api(path,opts={}){const r=await fetch(path,{credentials:"same-origin",headers:{"content-type":"application/json"},...opts});const t=await r.text();let j;try{j=JSON.parse(t)}catch{j={raw:t}}if(!r.ok)throw new Error(`${r.status} ${(j.error&&j.error.code)||""}: ${(j.error&&j.error.message)||t}`);return j;}
+function post(path,body={}){return api(path,{method:"POST",body:JSON.stringify({...body,actorId:$("actorId").value,actorRole:$("actorRole").value})});}
+function msg(t,ok){const m=$("msg");m.textContent=t;m.className=ok?"ok":"err";}
+async function run(fn,fnOk){try{const out=await fn();msg(typeof fnOk==="function"?fnOk(out):"OK",true);return out;}catch(e){msg("ERROR "+e.message,false);}}
+const show=(id,v)=>{$(id).textContent=typeof v==="string"?v:JSON.stringify(v,null,2);};
+let currentTask=null,currentVerification=null;
+async function loadHealth(){const h=await run(async()=>api("/api/health"));if(!h)return;show("healthOut",h);$("healthBadge").textContent="health: "+h.adapter.status+" · audit "+(h.auditChainOk?"OK":"BROKEN");$("healthBadge").className="badge "+(h.auditChainOk&&h.integrity.ok?"ok":"bad");$("profileBadge").textContent="profile: "+h.profile;}
+async function loadMetrics(){const m=await run(()=>api("/api/metrics"));if(m)show("metricsOut",m);}
+async function loadAudit(){const a=await run(()=>api("/api/audit?limit=50"));if(a){show("auditOut",a);show("auditSummary",{head:a.head,chain:a.chain});const c=await api("/api/checkpoints");show("checkpointOut",c.checkpoints||[]);}}
+async function loadTasks(){const st=$("taskStatus").value;const out=await run(()=>api(`/api/tasks?limit=${$("taskLimit").value}${st?"&status="+encodeURIComponent(st):""}`));if(!out)return;const tb=$("taskRows");tb.innerHTML="";for(const t of out.items){const tr=document.createElement("tr");tr.innerHTML=`<td><code>${t.id}</code></td><td></td><td>${t.status}</td><td>${t.role}</td><td>${t.data_class}</td><td>${t.attempts}/${t.max_attempts}</td>`;tr.children[1].textContent=t.title;const td=document.createElement("td");const b=document.createElement("button");b.className="act";b.textContent="Open";b.onclick=()=>openTask(t.id);td.appendChild(b);tr.appendChild(td);tb.appendChild(tr);}}
+async function openTask(id){const d=await run(()=>api("/api/tasks/"+encodeURIComponent(id)));if(!d)return;currentTask=d;show("taskDetail",{task:d.task,verifications:d.verifications,vetoes:d.vetoes,approvals:d.approvals});
+  const ev=$("evList");ev.innerHTML="";for(const e of d.evidence){const div=document.createElement("div");div.innerHTML=`<code>${e.id}</code> ${e.kind} ${e.uri} ${e.quarantined?"<b>QUARANTINED</b>":""} `;const qb=document.createElement("button");qb.className="act danger";qb.textContent="Quarantine";qb.onclick=()=>run(async()=>post(`/api/evidence/${encodeURIComponent(e.id)}/quarantine`,{}),()=>{openTask(id);return "evidence quarantined";});div.appendChild(qb);ev.appendChild(div);}
+  const pending=d.verifications.find(v=>v.status==="verdict_submitted"&&v.decision==="pass");if(pending)currentVerification=pending.id;
+  const box=$("taskActions");box.innerHTML="";const t=d.task;
+  const mk=(label,fn,danger)=>{const b=document.createElement("button");b.className="act"+(danger?" danger":"");b.textContent=label;b.onclick=()=>run(fn,async()=>{await openTask(id);await loadTasks();return label+" done";});box.appendChild(b);};
+  const P="/api/tasks/"+encodeURIComponent(id);
+  if(["QUEUED","RETRYING","BLOCKED"].includes(t.status))mk("Claim (worker)",()=>post(P+"/claim",{workerId:"ui-worker"}));
+  if(t.status==="ASSIGNED")mk("Dispatch (mock/profile)",()=>post(P+"/dispatch",{independenceDomainId:$("pDomain").value}));
+  if(t.status==="RUNNING")mk("Submit result → verification",()=>post(P+"/result",{summaryRef:"ui"}));
+  if(t.status==="AWAITING_VERIFICATION"){mk("Claim verification (verifier)",()=>post(P+"/claim-verification",{verifierId:$("vId").value}));mk("Submit PASS verdict",()=>post(P+"/verdict",{decision:"pass",verifierDomainId:$("vDomain").value,verificationId:currentVerification}));mk("Submit FAIL verdict",()=>post(P+"/verdict",{decision:"fail",verifierDomainId:$("vDomain").value,verificationId:currentVerification}));if(currentVerification)mk("Authorize completion (control plane)",()=>post(P+"/complete",{verificationId:currentVerification,actorRole:"scheduler"}));mk("Handle failed verdict → BLOCKED",()=>post(P+"/fail-verdict",{verificationId:currentVerification,actorRole:"scheduler"}));}
+  if(t.requires_approval&&t.status==="AWAITING_VERIFICATION")mk("Request completion approval",()=>post(P+"/approvals",{requester:$("actorId").value}));
+  for(const a of d.approvals.filter(a=>!a.decision)){mk("Approve "+a.id.slice(0,18)+"…",()=>post("/api/approvals/"+encodeURIComponent(a.id),{decision:"approve",actorId:$("approverId").value,actorRole:"administrator"}));mk("Deny "+a.id.slice(0,18)+"…",()=>post("/api/approvals/"+encodeURIComponent(a.id),{decision:"deny",actorId:$("approverId").value,actorRole:"administrator"}),true);}
+  if(!["COMPLETED","FAILED","CANCELLED"].includes(t.status)){mk("Record security veto",()=>post(P+"/veto",{reason:"operator concern via UI",actorRole:"security-engineer"}),true);mk("Block task",()=>post(P+"/block",{reason:"blocked via UI"}));}
+  if(t.status==="BLOCKED")mk("Unblock → QUEUED",()=>post(P+"/unblock",{}));
+  if(!["COMPLETED","FAILED","CANCELLED"].includes(t.status))mk("Cancel task",()=>post(P+"/cancel",{reason:"cancelled via UI",actorRole:"owner"}),true);
+  for(const v of d.vetoes.filter(v=>!v.lifted_at))mk("Lift veto "+v.id.slice(0,18)+"… (owner)",()=>post("/api/vetoes/"+encodeURIComponent(v.id),{actorRole:"owner",actorId:$("approverId").value}));
+  $("taskDetailPanel").hidden=false;}
+async function loadProviders(){const p=await run(()=>api("/api/providers"));if(p)show("providersOut",p);const roles=await run(()=>api("/api/roles"));if(roles)show("rolesOut",roles.roles.map(r=>`${r.name} verifies=${r.verifies} caps=${r.capabilities.join(",")}`).join("\n"));const ag=await run(()=>api("/api/agents"));if(ag)show("agentsOut",ag.agents);}
+async function loadTech(){const t=await run(()=>api("/api/technologies"));if(t)show("techOut",t.technologies);}
+async function signCheckpoint(){const c=await run(()=>post("/api/checkpoints",{}));if(c){show("checkpointOut",c);loadAudit();}}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-reload]");if(b){({health:loadHealth,metrics:loadMetrics,audit:loadAudit}[b.dataset.reload]||loadHealth)();return;}
+  if(e.target.closest("[data-task-action='evidence']")&&currentTask){run(async()=>post("/api/tasks/"+encodeURIComponent(currentTask.task.id)+"/evidence",{kind:$("evKind").value,uri:$("evUri").value,statement:$("evStmt").value,content:$("evContent").value}),async()=>{await openTask(currentTask.task.id);return "evidence submitted";});}
+});
+$("checkpointBtn").onclick=signCheckpoint;$("signCheckpoint2").onclick=signCheckpoint;
+$("createTask").onclick=()=>run(async()=>{const t=await post("/api/tasks",{title:$("tTitle").value,role:$("tRole").value,capability:$("tCap").value,criterion:$("tCrit").value,dataClass:$("tData").value,verificationClass:$("tVClass").value,requiresApproval:$("tAppr").value==="1"});await loadTasks();return "task created "+t.task.id;});
+$("reloadTasks").onclick=loadTasks;$("taskStatus").onchange=loadTasks;$("taskLimit").onchange=loadTasks;
+$("createMemory").onclick=()=>run(async()=>{const m=await post("/api/memory",{title:$("mTitle").value,body:$("mBody").value,sensitivityClass:$("mSens").value});show("memoryOut",m);$("memoryIdRow").innerHTML="";const id=m.id;const mk=(label,fn)=>{const b=document.createElement("button");b.className="act";b.textContent=label;b.onclick=()=>run(fn);$("memoryIdRow").appendChild(b);};mk("Correct",()=>post(`/api/memory/${encodeURIComponent(id)}/correct`,{body:$("mBody").value+" (corrected)"}));mk("Archive",()=>post(`/api/memory/${encodeURIComponent(id)}/archive`,{}));mk("Export (with warning)",async()=>{show("memoryOut",await api(`/api/memory/${encodeURIComponent(id)}/export`));});mk("Tombstone (owner)",()=>post(`/api/memory/${encodeURIComponent(id)}/tombstone`,{actorRole:"owner"}));mk("Purge (approvedBy=token principal)",()=>post(`/api/memory/${encodeURIComponent(id)}/purge`,{actorRole:"owner"}));return "memory created "+id;});
+$("searchMemory").onclick=()=>run(async()=>{show("memoryOut",await api("/api/memory?q="+encodeURIComponent($("mSearch").value)));});
+$("listMemory").onclick=()=>run(async()=>{show("memoryOut",await api("/api/memory"));});
+$("ingestKnowledge").onclick=()=>run(async()=>{const s=await post("/api/knowledge/ingest",{uri:$("kUri").value,content:$("kContent").value});const sid=s.source&&s.source.id;$("kId").value=sid||"";show("knowledgeOut",s);return "ingested as UNTRUSTED "+sid;});
+$("queryKnowledge").onclick=()=>run(async()=>{show("knowledgeOut",await api("/api/knowledge?q="+encodeURIComponent($("kQuery").value)));});
+$("verifyKnowledge").onclick=()=>run(()=>post(`/api/knowledge/${encodeURIComponent($("kId").value)}/verify`,{evidenceRef:$("kEv").value}));
+$("reloadProviders").onclick=loadProviders;$("reloadRoles").onclick=loadProviders;
+$("runBench").onclick=()=>run(async()=>{const r=await post("/api/benchmarks/run",{suite:$("bSuite").value,trials:Number($("bTrials").value)});show("benchOut",r.summary);return "Tier-A runs recorded: "+r.runs.length;});
+$("runAblation").onclick=()=>run(async()=>{const r=await post("/api/benchmarks/ablation",{trials:Number($("bTrials").value)});show("benchOut",r.ablation);return "ablation complete";});
+$("benchSummary").onclick=()=>run(async()=>{const r=await api("/api/benchmarks/summary?suite="+encodeURIComponent($("bSuite").value));show("benchOut",r.summary);return "summary loaded";});
+$("benchRegression").onclick=()=>run(async()=>{const r=await post("/api/benchmarks/regression",{suite:$("bSuite").value});show("benchOut",r);return "regressionDetected="+r.regressionDetected;});
+$("createGap").onclick=()=>run(async()=>{const g=await post("/api/gaps",{category:$("gCat").value,rootCauseClass:$("gCause").value,title:$("gTitle").value,hypothesis:$("gHyp").value,metric:$("gMetric").value,failureThreshold:$("gThresh").value,evidenceRefs:[$("gEv").value]});$("gId").value=g.id;show("gapOut",g);return "gap registered "+g.id;});
+$("listGaps").onclick=()=>run(async()=>{show("gapOut",await api("/api/gaps"));});
+$("gapTransition").onclick=()=>run(async()=>{const g=await post(`/api/gaps/${encodeURIComponent($("gId").value)}/transition`,{to:$("gTo").value,securityCleared:$("gSec").value==="1",ownerApprovedBy:$("gSec").value==="1"?$("approverId").value:null});show("gapOut",g);return "gap -> "+g.status;});
+$("gapExperiment").onclick=()=>run(async()=>{const e=await post(`/api/gaps/${encodeURIComponent($("gId").value)}/experiments`,{metric:$("gMetric").value,threshold:$("gThresh").value,result:{value:Number($("gVal").value)},decision:$("gDec").value});show("gapOut",e);return "experiment recorded "+e.decision;});
+$("reloadTech").onclick=loadTech;
+$("discoverTech").onclick=()=>run(async()=>{const r=await post("/api/technologies/discover",{candidates:[{name:$("techName").value,sourceUri:$("techUri").value,license:$("techLic").value}]});await loadTech();return `imported=${r.imported.length} skipped=${r.skipped.length}`;});
+$("techTransition").onclick=()=>run(async()=>{const t=await post(`/api/technologies/${encodeURIComponent($("techId").value)}/transition`,{to:$("techTo").value,licenseReviewed:$("techLicRev").value==="1"});await loadTech();return "technology -> "+t.status;});
+$("techSec").onclick=()=>run(async()=>{const t=await post(`/api/technologies/${encodeURIComponent($("techId").value)}/security`,{status:"reviewed-pass"});const e=await api(`/api/technologies/${encodeURIComponent($("techId").value)}`);show("techElig",e.cieEligibility);await loadTech();return "security status set";});
+$("reloadAudit").onclick=loadAudit;$("verifyAudit").onclick=()=>run(async()=>{const v=await api("/api/audit/verify");show("auditOut",v);return "audit chain ok="+v.ok;});
+document.querySelectorAll("[data-action='recover']").forEach(b=>b.onclick=()=>run(async()=>{const r=await post("/api/recover",{});await loadHealth();return "recovery: "+JSON.stringify(r);}));
+for(const s of ["PROPOSED","QUEUED","ASSIGNED","RUNNING","AWAITING_VERIFICATION","BLOCKED","RETRYING","COMPLETED","FAILED","CANCELLED"]){const o=document.createElement("option");o.value=s;o.textContent=s;$("taskStatus").appendChild(o);}
+showTab("dashboard");loadHealth();loadMetrics();loadTasks();
+</script>
+</body>
+</html>
