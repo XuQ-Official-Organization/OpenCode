@@ -11,13 +11,14 @@ export { createStorageAdapter, defaultStorageHealthProbe, STORAGE_OPERATIONS } f
 export { sha256Hex, snapshotSqlite, encryptBytes, decryptBytes, createEncryptedBackup, verifyRestore } from "./backup.mjs";
 export { deriveProviderStates, stateForProvider, classifyFailure, quotaTrend, evaluateCircuitBreaker, CIRCUIT_STATES, DEFAULT_PROBE_TTL_MS } from "./monitor.mjs";
 export { createMonitor, createHealthProber, createProbeStore, createQuotaObservable, deriveSystemHealth, classifyProbeResult, MONITOR_STATES, PROBE_RESULT_STATES, DEFAULT_PROBE_INTERVAL_MS, DEFAULT_HEALTH_TTL_MS, DEFAULT_CIRCUIT_FAILURE_THRESHOLD, DEFAULT_CIRCUIT_COOLDOWN_MS } from "./monitor-live.mjs";
-export { buildLaunchPlan, preflight, launch, validateSupervisorEnv, buildDaemonEnv, DAEMON_ENV_ALLOWLIST, DAEMON_PASSWORD_ENV_NAME, daemonBasicAuthHeader, attachRedactedDaemonStdio, DAEMON_LOG_LINE_CAP_CHARS, PINNED_OPENCODE_VERSION } from "./supervisor.mjs";
+export { buildLaunchPlan, preflight, launch, validateSupervisorEnv, buildDaemonEnv, DAEMON_ENV_ALLOWLIST, DAEMON_PASSWORD_ENV_NAME, daemonBasicAuthHeader, writeDaemonServiceConfig, attachRedactedDaemonStdio, DAEMON_LOG_LINE_CAP_CHARS, PINNED_OPENCODE_VERSION } from "./supervisor.mjs";
 export { validateTokenRequest, approvalFromRecord, issueBrokerTokenRef, redactSecrets, resolveTokenPermissions, OPERATION_TOKEN_PERMISSIONS, DEFAULT_TOKEN_TTL_MS } from "./broker.mjs";
 export { createSupervisor } from "./supervisor.mjs";
 export { planRetention } from "./backup.mjs";
 export { validateEndpointConfig, routesIndependent } from "./ingress.mjs";
 export { createIngressServer } from "./ingress-server.mjs";
 export { createD1Adapter, D1AdapterError } from "./adapters/cloudflare-d1.mjs";
+export { createCloudflareD1BindingAdapter } from "./adapters/cloudflare-d1-binding.mjs";
 export { createR2Adapter, signR2Request, R2AdapterError } from "./adapters/cloudflare-r2.mjs";
 export { D1Ledger } from "./adapters/d1-ledger.mjs";
 export { SCHEMA_STATEMENTS } from "./ledger.mjs";
