@@ -72,7 +72,13 @@ export function createGitHubAppBroker({
   let parsedApiBase;
   try { parsedApiBase = new URL(apiBase); } catch { throw new TypeError("broker apiBase must be a valid URL"); }
   const isLoopbackApiBase = ["localhost", "127.0.0.1", "::1"].includes(parsedApiBase.hostname);
-  if (parsedApiBase.protocol !== "https:" && !isLoopbackApiBase) throw new TypeError("broker apiBase must use HTTPS (JWT must not traverse plaintext)");
+  const githubApiBase = parsedApiBase.hostname === "api.github.com"
+    && parsedApiBase.pathname.replace(/\/$/, "") === "";
+  if ((!githubApiBase && !isLoopbackApiBase) || parsedApiBase.username || parsedApiBase.password
+    || parsedApiBase.search || parsedApiBase.hash
+    || (parsedApiBase.protocol !== "https:" && !isLoopbackApiBase)) {
+    throw new TypeError("broker apiBase must be api.github.com or a loopback test endpoint");
+  }
   // Audit 6.2: authorization is read from the server-side ledger and consumed
   // atomically there. Caller-supplied approval/scope/consumed booleans are
   // never accepted as proof.
