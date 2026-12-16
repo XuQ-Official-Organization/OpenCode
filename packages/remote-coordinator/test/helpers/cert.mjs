@@ -22,7 +22,17 @@ function utcTime(d) {
   const s = `${p(d.getUTCFullYear() % 100)}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}Z`;
   return tlv(0x17, Buffer.from(s, "ascii"));
 }
-const intBytes = (buf) => tlv(0x02, (buf[0] & 0x80 ? Buffer.concat([Buffer.from([0]), buf]) : buf));
+const intBytes = (buf) => {
+  // DER INTEGERs must use the shortest positive encoding. Random serials can
+  // start with 0x00; retaining an unnecessary leading zero is rejected by
+  // OpenSSL as illegal padding on some generated certificates.
+  let value = Buffer.from(buf);
+  while (value.length > 1 && value[0] === 0x00 && (value[1] & 0x80) === 0) {
+    value = value.subarray(1);
+  }
+  if (value[0] & 0x80) value = Buffer.concat([Buffer.from([0]), value]);
+  return tlv(0x02, value);
+};
 
 export function selfSignedPair() {
   const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
