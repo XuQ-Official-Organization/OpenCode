@@ -87,7 +87,7 @@ test("integration: primary outage triggers failover to standby with fencing", as
   fed.setQuotaSample("p2", 10, 100); // standby must be assignable for promotion
 
   // Primary goes down.
-  const r = await await fed.providerEvent("p1", "unavailable");
+  const r = await fed.providerEvent("p1", "unavailable");
   assert.equal(r.promoted, true);
   assert.equal(r.newPrimary, "p2");
   assert.equal(r.oldPrimary, "p1");
@@ -126,7 +126,7 @@ test("integration: failover fail-closed when standby is also exhausted", async (
   fed.providerEvent("p2", "healthy");
   fed.setQuotaSample("p2", 100, 100); // standby at EXHAUSTED
 
-  const r = await await fed.providerEvent("p1", "unavailable");
+  const r = await fed.providerEvent("p1", "unavailable");
   assert.equal(r.promoted, false);
   assert.equal(r.reason, "no-eligible-standby");
   assert.equal(fed.getWriter(), "p1"); // writer unchanged when failover fails
@@ -147,7 +147,7 @@ test("integration: failover fail-closed when fencing CAS fails", async (t) => {
   fed.providerEvent("p2", "healthy");
   fed.setQuotaSample("p2", 10, 100); // standby eligible → reaches fencing step
 
-  const r = await await fed.providerEvent("p1", "unavailable");
+  const r = await fed.providerEvent("p1", "unavailable");
   assert.equal(r.promoted, false);
   assert.equal(r.reason, "fencing-epoch-cas-failed");
   assert.equal(fed.getWriter(), "p1"); // writer unchanged when fencing fails
