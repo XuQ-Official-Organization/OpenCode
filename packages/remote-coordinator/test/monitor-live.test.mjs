@@ -459,3 +459,27 @@ test("constants exported", () => {
   assert.ok(Number.isInteger(DEFAULT_CIRCUIT_FAILURE_THRESHOLD) && DEFAULT_CIRCUIT_FAILURE_THRESHOLD >= 1);
   assert.ok(Number.isFinite(DEFAULT_CIRCUIT_COOLDOWN_MS) && DEFAULT_CIRCUIT_COOLDOWN_MS >= 0);
 });
+
+
+test("createMonitor: concurrent ticks share one in-flight probe cycle", async () => {
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const prober = { probe: async () => {
+    calls += 1;
+    await gate;
+    return { ok: true, status: 200 };
+  } };
+  const m = createMonitor({ prober, store: createProbeStore() });
+  m.registerProvider({ providerId: "p", probeUrl: "http://x.invalid/healthz" });
+
+  const first = m.tick();
+  const overlapping = m.tick();
+  assert.strictEqual(overlapping, first);
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  release();
+  const [a, b] = await Promise.all([first, overlapping]);
+  assert.strictEqual(a, b);
+  assert.equal(calls, 1);
+});
