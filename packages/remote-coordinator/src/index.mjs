@@ -1,11 +1,12 @@
 export { Ledger, SENSITIVE_OPERATIONS } from "./ledger.mjs";
-export { evaluatePlacement, migrationPlan, WORKLOAD_KINDS } from "./scheduler.mjs";
+export { evaluatePlacement, migrationPlan, WORKLOAD_KINDS, monitorToSchedulerProviders } from "./scheduler.mjs";
 export { validateProviderRecord, areIndependent, eligibleProviders, QUALIFICATIONS, FREE_CLASSES, STRICT_FORBIDDEN_CLASSES } from "./registry.mjs";
 export { evaluatePromotion, PROMOTION_SEQUENCE } from "./fencing.mjs";
 export { quotaState, isAssignable, shouldRedistribute, QUOTA_STATES } from "./quota.mjs";
 export { createAdapter, adapterEligibleForScheduling, ADAPTER_OPERATIONS, UnsupportedCapability } from "./adapters.mjs";
 export { sha256Hex, snapshotSqlite, encryptBytes, decryptBytes, createEncryptedBackup, verifyRestore } from "./backup.mjs";
 export { deriveProviderStates, stateForProvider, classifyFailure, quotaTrend, evaluateCircuitBreaker, CIRCUIT_STATES, DEFAULT_PROBE_TTL_MS } from "./monitor.mjs";
+export { createMonitor, createHealthProber, createProbeStore, createQuotaObservable, deriveSystemHealth, classifyProbeResult, MONITOR_STATES, PROBE_RESULT_STATES, DEFAULT_PROBE_INTERVAL_MS, DEFAULT_HEALTH_TTL_MS, DEFAULT_CIRCUIT_FAILURE_THRESHOLD, DEFAULT_CIRCUIT_COOLDOWN_MS } from "./monitor-live.mjs";
 export { buildLaunchPlan, preflight, launch, validateSupervisorEnv, buildDaemonEnv, DAEMON_ENV_ALLOWLIST, DAEMON_PASSWORD_ENV_NAME, daemonBasicAuthHeader, attachRedactedDaemonStdio, DAEMON_LOG_LINE_CAP_CHARS, PINNED_OPENCODE_VERSION } from "./supervisor.mjs";
 export { validateTokenRequest, approvalFromRecord, issueBrokerTokenRef, redactSecrets, resolveTokenPermissions, OPERATION_TOKEN_PERMISSIONS, DEFAULT_TOKEN_TTL_MS } from "./broker.mjs";
 export { createSupervisor } from "./supervisor.mjs";
