@@ -250,7 +250,9 @@ export function createFederation({
         p.health = true; p.circuit.state = "CLOSED"; p.failedAt = null;
         break;
       case "degraded":
-        p.health = true; p.quota = "WARNING"; p.circuit.state = "HALF_OPEN";
+        // A degraded health/circuit signal is not quota evidence. Preserve the
+        // last independently measured quota state until a quota sample arrives.
+        p.health = true; p.circuit.state = "HALF_OPEN";
         break;
       case "unavailable":
         p.health = false; p.circuit.state = "OPEN"; p.failedAt = at;
