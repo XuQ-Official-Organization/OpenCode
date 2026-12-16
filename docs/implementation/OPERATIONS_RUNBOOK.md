@@ -9,7 +9,7 @@ Commands marked **[GATED]** require the corresponding gate approval first
 cd packages/remote-coordinator
 node bin/staging-rehearsal.mjs          # full suite + CLI scenario checks (L3-local)
 node bin/staging-rehearsal.mjs --skip-suite   # scenario checks only
-npm test                                 # 236 unit/integration tests (canonical count: gap matrix)
+npm test                                 # 244 unit/integration tests (canonical count: gap matrix)
 ```
 
 ## 1. Ledger CLI (node-local or staging)
@@ -75,8 +75,13 @@ not the local filesystem.
 verified in constant time before JSON parsing, 1 MiB bound, delivery-id
 replay dedup (24 h window, bounded; recorded only after the handler
 succeeds, so GitHub redelivery retries failures). The processor only
-authenticates/classifies `{event, deliveryId, payload}` — routing into
-ledger tasks is the caller's `onEvent` policy and must stay idempotent.
+authenticates/classifies `{event, deliveryId, payload}`. The reference
+`onEvent` policy is `createGitHubEventRouter`
+(`src/adapters/github-webhook-router.mjs`): branch pushes and
+same-repository PR-opens (fork PRs/tags/deletes ignored with stable
+reasons) become one `CREATED` ledger task per delivery
+(idempotency key `gh-delivery-<id>`), so redelivery after the replay
+window still cannot duplicate work.
 Registering the hook on the real GitHub App (dashboard/API write) is a
 G3 operator action; nothing is registered today.
 
