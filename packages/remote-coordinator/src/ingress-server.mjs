@@ -29,7 +29,7 @@ function tokenEquals(provided, expected) {
   return timingSafeEqual(a, b);
 }
 
-export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, authToken, basicPassword, basicUsername, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch, monitor = null } = {}) {
+export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, authToken, basicPassword, basicUsername, upstreamAuthHeader, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch, monitor = null } = {}) {
   // tls: { key, cert } (PEM strings/Buffers from the node's secret store).
   // When provided, the public side terminates TLS here and forwards plain
   // HTTP to the loopback daemon. Without tls the server is plain HTTP and
@@ -53,7 +53,7 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
   }
   // Audit 6.5: official clients use pairing/Basic auth; coordinators use Bearer.
   // At least one credential must be configured; both are compared in constant time.
-  if ((!authToken || typeof authToken !== "string") && (!basicPassword || typeof basicPassword !== "string")) {
+  if (upstreamAuthHeader !== undefined && (typeof upstreamAuthHeader !== "string" || !/^Basic [A-Za-z0-9+/]+={0,2}$/.test(upstreamAuthHeader))) { throw new TypeError("upstreamAuthHeader must be a precomputed Basic auth header"); }
     throw new TypeError("authToken and/or basicPassword required (inject via secret store)");
   }
   const hits = new Map(); // ip -> [timestamps]
@@ -112,7 +112,7 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), healthTimeoutMs);
       try {
-        const up = await fetchImpl(`http://${upstreamHostForUrl}:${upstreamPort}${upstreamHealthPath}`, { method: "GET", signal: ctrl.signal });
+        const up = await fetchImpl(`http://${upstreamHostForUrl}:${upstreamPort}${upstreamHealthPath}`, { method: "GET", headers: upstreamAuthHeader ? { authorization: upstreamAuthHeader } : {}, signal: ctrl.signal });
         clearTimeout(timer);
         if (!up.ok) {
           res.writeHead(502, { "Content-Type": "application/json" });
@@ -185,7 +185,12 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     try {
       up = await fetchImpl(`http://${upstreamHostForUrl}:${upstreamPort}${url.pathname}${url.search}`, {
         method: req.method,
-        headers: { "content-type": req.headers["content-type"] ?? "application/json" },
+        headers: {
+          "content-type": req.headers["content-type"] ?? "application/json",
+          // Never forward the caller credential. After authenticating at this boundary,
+          // use the daemon-only Basic credential from private service config.
+          ...(upstreamAuthHeader ? { authorization: upstreamAuthHeader } : {}),
+        },
         body,
         duplex: "half",
         signal: ctrl.signal,
