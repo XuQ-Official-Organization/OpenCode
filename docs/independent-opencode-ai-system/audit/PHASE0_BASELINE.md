@@ -7,10 +7,13 @@ recomputation of evidence hashes/signature. No prior claim was trusted.
 - Repo: `XuQ-Official-Organization/OpenCode`, origin main = `cd26849`
   (matches the remote inspection in the Master Prompt §3).
 - Session 2 worktree `work/OpenCode-s2`, branch `feat/independent-ai-system-v11`,
-  HEAD `5c6190f` at audit start (now +Phase-0 fixes). **Local-only: the branch
-  is not on the remote** (no `remotes/origin/feat/independent-ai-system-v11`).
-  It was NOT pushed during this audit — publishing needs explicit Owner
-  approval (Master Prompt §3). Until then, remote/PR status = UNVERIFIED.
+  HEAD `5c6190f` at audit start (now +Phase-0 fixes). **Update 2026-12-16:**
+  the Owner explicitly authorized pushing exact commit `565d813`; it was
+  pushed (no history change) and remote SHA verified equal via `ls-remote`
+  and the GitHub API. Remote CI run 49747629634 on `565d813`:
+  **completed / success** (https://github.com/XuQ-Official-Organization/OpenCode/actions/runs/49747629634).
+  PR status remains UNVERIFIED (no PR opened; opening one needs no merge —
+  merge stays approval-gated).
 - Session 2 working tree: clean at audit start.
 - Session 1 (`work/OpenCode-impl`, `feat/remote-coordinator` @ `e7a9856`):
   has its own in-progress modifications (Session 1's own work). This session
@@ -18,10 +21,10 @@ recomputation of evidence hashes/signature. No prior claim was trusted.
   only by Session 1 itself.
 - Incubator `work/session2-acceleration`: same 9 uncommitted entries as
   before (incl. Hermes-removal deletions) — preserved byte-for-byte.
-- `gh` CLI unavailable in this environment → PR list and remote CI execution
-  records could not be inspected. CI workflow file exists and is content-
-  verified (`.github/workflows/ioais-core-tests.yml`); its remote execution
-  is UNVERIFIED until the branch is pushed and a run completes.
+- `gh` CLI unavailable in this environment → PR list could not be inspected
+  via CLI. CI workflow file is content-verified
+  (`.github/workflows/ioais-core-tests.yml`) and its remote execution is now
+  VERIFIED via the GitHub Actions API (run 49747629634, success, on `565d813`).
 - Worktrees: OpenCode (feat/termux-one-time-bridge), OpenCode-impl,
   OpenCode-research, OpenCode-s2.
 
@@ -85,9 +88,10 @@ inside the pack comes from the script's own executed `node --test` run.
    and audited; exposed at `POST /api/admin/degraded`.
 
 ## G. Still unverified / partial (see BLOCKERS_AND_APPROVALS.md)
-Remote CI execution, PR status, live provider probes/quotas, native Android
+PR status, live provider probes/quotas, native Android
 app (web console only), Session 1 integration, Tier-B benchmarks, production
-deployment. Authentication on the loopback console is token possession only —
-identity/role are client-asserted (`actorId`/`actorRole` in request bodies),
-enforced by core role checks but not cryptographically authenticated. This is
-documented as the single-operator local trust model, PARTIAL vs §4.5.
+deployment. **Update:** S3 client-asserted identity is FIXED (server-side
+token principal registry, `test/phase-s3.test.mjs`); residuals are the
+legacy all-roles single-token mode and caller-supplied worker/verifier
+execution labels — see `SECURITY_AND_DEPS.md` S3. Non-loopback production
+remains BLOCKED on TLS/IdP + separate approval.

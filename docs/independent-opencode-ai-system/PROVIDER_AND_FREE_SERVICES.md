@@ -7,4 +7,8 @@ Seeded dated snapshots in `src/registry.mjs:seedVerifiedProviders`
 freeVerified). Zen/Kilo explicitly UNVERIFIED. Paid references
 (Astra 6.3 / Fable 5.2) are `freeEligible:false` — never routable.
 Exhaustion fails closed (`NO_FREE_PROVIDER_AVAILABLE`); no paid fallback
-exists anywhere in code. Live probes need keys/network + Owner direction (O4).
+exists anywhere in code. Live probes: workflow implemented in
+`scripts/probe-providers.mjs` (credential presence → one models-list request,
+no inference; `UNVERIFIED_NO_CREDENTIALS` when no keys) — running it for real
+still needs Owner-supplied free-tier keys via secret store (O4) and a quota
+reset-window record per provider before any dispatch relies on it.

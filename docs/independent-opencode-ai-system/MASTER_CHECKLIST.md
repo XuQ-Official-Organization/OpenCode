@@ -46,6 +46,10 @@ Documentation · Deployment · Post-deployment verification.
 
 | 00 Phase 0 audit (latest prompt) | TESTED (core) | TESTED | Baseline reconfirmed vs remote main cd26849; 63/63 reproduced → 69/69 after fixes; EVENT_GAP/ADAPTER_UNSUPPORTED/APPROVAL_DENIED/CHECKPOINT_CORRUPT implemented+tested; degraded mode real; CSRF Origin + rate limit; migration 0007 checkpoint seq_head fix; evidence pack regenerated + independently verified (hash/keyId/signature); deliverables in audit/; §12 canonical doc names added. Remote CI/PR/branch-push UNVERIFIED (not pushed — needs Owner approval) |
 
+| 18 S3 authenticated HTTP principals | TESTED | TESTED | Server-side token→principal registry (resolvePrincipal in src/server.mjs); body actor fields are hints only; verifier-role server gate; principal-derived approval requester + purge approver; GET /api/me; forged-role/actor, role-separation, self-approval, tampered-cookie tests (phase-s3). Residual: legacy single-token = all-roles operator; non-loopback still BLOCKED (TLS/IdP + approval) |
+| 19/20 Ops: supervision + provider probes | TESTED (core) | TESTED | scripts/supervise.mjs (health poll + capped exponential restart; smoke-verified live) + scripts/probe-providers.mjs (no-credential UNVERIFIED, stubbed-fetch tests, keys never printed). Live provider state remains UNVERIFIED until Owner supplies free-tier keys (O4) |
+| 10 Phase 10 gates review (G2/G3/U4) | BLOCKED | BLOCKED | Read-only review of Session 1 evidence (audit/SESSION1_GATES.md): G2 no qualified node, G3 no staging accounts/credentials, U4 identity candidate only. ExternalAdapter stays fail-closed |
+
 ## Phase gates
 - P2: migration + integrity + restore-replay suites green.
 - P3: kill-recovery, fencing-race, conformance green on device.

@@ -1,7 +1,8 @@
 // Start the Phase 9 local console (loopback only).
 // Usage: node scripts/ui.mjs [port] [dbPath]
-// Env: IOAIS_UI_TOKEN (else random per-process token printed below — copy into
-// header only if you call the API outside a browser; the browser gets it via cookie).
+// Env: IOAIS_UI_TOKEN (legacy single-operator token; else random per-process)
+//      IOAIS_TOKENS_JSON='[{"token":"...","actorId":"sched-1","roles":["scheduler"]}]'
+//      registers role-scoped principals (S3) — body actorId/actorRole are ignored.
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openStore } from "../src/db.mjs";
@@ -22,7 +23,13 @@ const keysDir = join(dirname(dbPath), "keys");
 ensureKeyPair(keysDir);
 const profile = process.env.IOAIS_PROFILE ?? "mock";
 const adapter = profile === "termux" ? new TermuxAdapter(store) : new MockAdapter(store);
-const server = createIoaisServer({ store, adapter, ledger, keysDir });
+let principals = null;
+if (process.env.IOAIS_TOKENS_JSON) {
+  try { principals = JSON.parse(process.env.IOAIS_TOKENS_JSON); }
+  catch (e) { console.error("IOAIS_TOKENS_JSON invalid JSON:", e.message); process.exit(2); }
+  if (!Array.isArray(principals) || !principals.every((p) => p.token && p.actorId)) { console.error("IOAIS_TOKENS_JSON must be [{token,actorId,roles}]"); process.exit(2); }
+}
+const server = createIoaisServer({ store, adapter, ledger, keysDir, principals });
 const { port: actual } = await listenLoopback(server, port);
 console.log(`IOAIS console (profile=${profile}) at http://127.0.0.1:${actual}/`);
 console.log(`DB: ${dbPath}`);

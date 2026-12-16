@@ -54,15 +54,46 @@ function tokenEq(a, b) {
   return timingSafeEqual(ba, bb);
 }
 
-export function createIoaisServer({ store, adapter, ledger = null, keysDir = null, token = process.env.IOAIS_UI_TOKEN ?? null, uiPath = UI_PATH } = {}) {
+export function createIoaisServer({ store, adapter, ledger = null, keysDir = null, token = process.env.IOAIS_UI_TOKEN ?? null, principals = null, uiPath = UI_PATH } = {}) {
   if (!store?.db) throw new Error("store required");
   if (!adapter) throw new Error("adapter required");
   const db = store.db;
-  const serverToken = token || randomUUID();
+  // S3 fix: authority is derived server-side from the credential, never from
+  // request-body actorId/actorRole (those are accepted only as role *hints*
+  // among roles the principal actually holds). `principals` registers
+  // role-scoped API tokens: [{token, actorId, roles}]. Legacy single-token
+  // mode maps that token to the local single-operator principal (all local
+  // roles, documented residual risk for shared deployments).
+  const OPERATOR_ROLES = ["owner", "administrator", "scheduler", "security-engineer", "independent-verification-agent", "verifier", "operator"];
+  const principalList = (principals && principals.length)
+    ? principals
+    : [{ token: token || randomUUID(), actorId: "owner", roles: OPERATOR_ROLES }];
+  const byToken = new Map(principalList.map((p) => [p.token, { actorId: p.actorId, roles: p.roles?.length ? [...p.roles] : ["operator"] }]));
+  const cookieToken = principalList.find((p) => p.roles?.includes("owner"))?.token ?? principalList[0].token;
+  function principalForToken(t) {
+    if (!t) return null;
+    for (const [tok, pr] of byToken) if (tokenEq(t, tok)) return pr;
+    return null;
+  }
+  function resolvePrincipal(req) {
+    const hdr = req.headers["x-ioais-token"];
+    const fromHdr = hdr ? principalForToken(hdr) : null;
+    if (fromHdr) return fromHdr;
+    const cookie = (req.headers.cookie || "").match(/(?:^|;\s*)ioais_token=([^;]+)/)?.[1];
+    if (!cookie) return null;
+    const pr = principalForToken(decodeURIComponent(cookie));
+    if (!pr) return null;
+    // Cookie-authenticated requests: reject cross-origin Origin (CSRF defense beyond SameSite).
+    const origin = req.headers.origin;
+    if (origin) {
+      try { if (!LOOPBACK.has(new URL(origin).hostname)) return null; } catch { return null; }
+    }
+    return pr;
+  }
+  const actorFor = (principal, hint) => ({ actorId: principal.actorId, role: (hint && principal.roles.includes(hint)) ? hint : principal.roles[0] });
   const leases = new Map();      // taskId -> execution lease (server-side custody)
   const vLeases = new Map();     // verificationId -> verification lease
   const idem = (p) => p.idempotencyKey || `ui-${randomUUID()}`;
-  const actorOf = (p = {}) => ({ actorId: p.actorId || "ui-operator", role: p.actorRole || "operator" });
 
   function send(res, status, body, headers = {}) {
     const data = typeof body === "string" ? body : JSON.stringify(body);
@@ -88,21 +119,7 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
     win.push(now); mutationHits.set(ip, win);
     return win.length > 600;
   }
-  function authed(req) {
-    const hdr = req.headers["x-ioais-token"];
-    if (hdr && tokenEq(hdr, serverToken)) return true;
-    const cookie = (req.headers.cookie || "").match(/(?:^|;\s*)ioais_token=([^;]+)/)?.[1];
-    if (!cookie || !tokenEq(decodeURIComponent(cookie), serverToken)) return false;
-    // Cookie-auth mutations: reject cross-origin requests (CSRF defense beyond SameSite).
-    const origin = req.headers.origin;
-    if (origin) {
-      try {
-        const host = new URL(origin).hostname;
-        if (!LOOPBACK.has(host)) return false;
-      } catch { return false; }
-    }
-    return true;
-  }
+  function authed(req) { return Boolean(resolvePrincipal(req)); }
   const needLedger = () => { if (!ledger) throw new HttpError(503, "NOT_CONFIGURED", "deletion ledger not configured on this server"); };
 
   async function route(req, res) {
@@ -113,7 +130,7 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
 
     if (method === "GET" && path === "/") {
       const html = existsSync(uiPath) ? readFileSync(uiPath, "utf8") : "<h1>IOAIS UI missing</h1>";
-      return send(res, 200, html, { "set-cookie": `ioais_token=${encodeURIComponent(serverToken)}; HttpOnly; Path=/; SameSite=Strict`, "cache-control": "no-store" });
+      return send(res, 200, html, { "set-cookie": `ioais_token=${encodeURIComponent(cookieToken)}; HttpOnly; Path=/; SameSite=Strict`, "cache-control": "no-store" });
     }
     if (seg[0] !== "api") throw new HttpError(404, "PLAN_INVALID", "route not found");
     const api = seg.slice(1);
@@ -121,6 +138,13 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
     if (isMutation && !authed(req)) throw new HttpError(403, "RBAC_DENIED", "valid IOAIS UI token required for mutations");
     if (isMutation && rateLimited(req)) throw new HttpError(429, "PLAN_INVALID", "mutation rate limit exceeded (600/min loopback)");
     const body = method === "GET" ? {} : await readBody(req);
+    // Server-verified principal (S3): body actorId/actorRole are hints only.
+    const principal = resolvePrincipal(req) ?? { actorId: "anonymous", roles: ["viewer"] };
+    const actorOf = (p = {}, hint) => actorFor(principal, hint ?? p.actorRole);
+    if (method === "GET" && api[0] === "me") {
+      if (principal.actorId === "anonymous") throw new HttpError(401, "RBAC_DENIED", "authentication required");
+      return send(res, 200, { actorId: principal.actorId, roles: principal.roles, auth: "token-principal" });
+    }
 
     // ---- health / capabilities / meta
     if (method === "GET" && api[0] === "health") {
@@ -195,6 +219,7 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
           leases.delete(taskId); return send(res, 200, out);
         }
         case "claim-verification": {
+          if (!principal.roles.includes("independent-verification-agent")) throw new HttpError(403, "RBAC_DENIED", "principal lacks independent-verification-agent role");
           const task = await adapter.getTask(taskId);
           const ver = (await adapter.listVerifications(taskId)).find((v) => v.status === "pending");
           if (!ver) throw new HttpError(400, "VERIFICATION_REQUIRED", "no pending verification");
@@ -202,6 +227,7 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
           vLeases.set(ver.id, vl); return send(res, 200, vl);
         }
         case "verdict": {
+          if (!principal.roles.includes("independent-verification-agent")) throw new HttpError(403, "RBAC_DENIED", "principal lacks independent-verification-agent role");
           const verId = body.verificationId;
           const vl = vLeases.get(verId); if (!vl) throw new HttpError(400, "LEASE_LOST_VERIFICATION", "no server-side verification lease — claim verification first");
           let ev = body.evidenceId ? [body.evidenceId] : (body.evidenceIds ?? []);
@@ -223,7 +249,7 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
         case "unblock": return send(res, 200, await adapter.unblock(taskId, actorOf(body), idem(body)));
         case "cancel": return send(res, 200, await adapter.cancel(taskId, actorOf(body), body.reason ?? "", null, idem(body)));
         case "veto": return send(res, 201, await adapter.recordSecurityVeto(taskId, { reason: body.reason ?? "", evidenceRef: body.evidenceRef ?? null, verificationId: body.verificationId ?? null }, actorOf({ ...body, actorRole: body.actorRole ?? "security-engineer" }), idem(body)));
-        case "approvals": return send(res, 201, await adapter.requestApproval(taskId, { action: body.action ?? "completion", requester: body.requester ?? body.actorId ?? "ui-operator", ttlMs: body.ttlMs }, actorOf(body), idem(body)));
+        case "approvals": return send(res, 201, await adapter.requestApproval(taskId, { action: body.action ?? "completion", requester: principal.actorId, ttlMs: body.ttlMs }, actorOf(body), idem(body)));
         default: throw new HttpError(404, "PLAN_INVALID", `unknown task action ${action}`);
       }
     }
@@ -259,7 +285,7 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
         return send(res, 200, { items });
       }
       if (method === "POST" && api.length === 1) {
-        return send(res, 201, createMemory(db, { title: body.title, body: body.body, kind: body.kind ?? "note", provenance: body.provenance ?? { source: "ui" }, sensitivityClass: body.sensitivityClass ?? "INTERNAL", retentionClass: body.retentionClass ?? "project", actor: body.actorId ?? "ui-operator", role: body.actorRole ?? "operator" }));
+        return send(res, 201, createMemory(db, { title: body.title, body: body.body, kind: body.kind ?? "note", provenance: body.provenance ?? { source: "ui" }, sensitivityClass: body.sensitivityClass ?? "INTERNAL", retentionClass: body.retentionClass ?? "project", actor: principal.actorId, role: actorFor(principal, body.actorRole).role }));
       }
       const mid = decodeURIComponent(api[1] ?? "");
       if (method === "GET" && api.length === 2) {
@@ -267,11 +293,11 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
         if (!item) throw new HttpError(404, "PLAN_INVALID", "memory not found");
         return send(res, 200, { item, chain: verifyMemoryChain(db, mid), deletion: ledger ? deletionState(db, ledger, mid) : null });
       }
-      if (method === "POST" && api[2] === "correct") return send(res, 200, correctMemory(db, mid, { title: body.title, body: body.body, actor: body.actorId ?? "ui-operator", role: body.actorRole ?? "operator", provenance: body.provenance }));
-      if (method === "POST" && api[2] === "archive") return send(res, 200, archiveMemory(db, mid, { actor: body.actorId ?? "ui-operator", role: body.actorRole ?? "operator", reason: body.reason ?? "archived via UI" }));
-      if (method === "POST" && api[2] === "tombstone") { needLedger(); return send(res, 200, tombstoneMemory(db, ledger, mid, { actor: body.actorId ?? "ui-operator", role: body.actorRole ?? "owner", backupBoundaryGeneration: body.backupBoundaryGeneration ?? "ui", reason: body.reason ?? "tombstoned via UI" })); }
-      if (method === "POST" && api[2] === "purge") { needLedger(); return send(res, 200, purgeMemory(db, ledger, mid, { actor: body.actorId ?? "ui-operator", role: body.actorRole ?? "owner", approvedBy: body.approvedBy })); }
-      if (method === "GET" && api[2] === "export") return send(res, 200, exportMemory(db, mid, { actor: "ui-operator", role: "operator" }));
+      if (method === "POST" && api[2] === "correct") return send(res, 200, correctMemory(db, mid, { title: body.title, body: body.body, actor: principal.actorId, role: actorFor(principal, body.actorRole).role, provenance: body.provenance }));
+      if (method === "POST" && api[2] === "archive") return send(res, 200, archiveMemory(db, mid, { actor: principal.actorId, role: actorFor(principal, body.actorRole).role, reason: body.reason ?? "archived via UI" }));
+      if (method === "POST" && api[2] === "tombstone") { needLedger(); return send(res, 200, tombstoneMemory(db, ledger, mid, { actor: principal.actorId, role: actorFor(principal, "owner").role, backupBoundaryGeneration: body.backupBoundaryGeneration ?? "ui", reason: body.reason ?? "tombstoned via UI" })); }
+      if (method === "POST" && api[2] === "purge") { needLedger(); return send(res, 200, purgeMemory(db, ledger, mid, { actor: principal.actorId, role: actorFor(principal, "owner").role, approvedBy: principal.actorId })); }
+      if (method === "GET" && api[2] === "export") return send(res, 200, exportMemory(db, mid, { actor: principal.actorId, role: principal.roles[0] }));
     }
     if (api[0] === "knowledge") {
       if (method === "GET") return send(res, 200, { results: retrieveKnowledge(db, url.searchParams.get("q") ?? "", { limit: Number(url.searchParams.get("limit") ?? 10) }) });
@@ -346,7 +372,8 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
       send(res, status, { error: { code, message: e.message } });
     });
   });
-  server.ioaisToken = serverToken;
+  server.ioaisToken = cookieToken;
+  server.ioaisPrincipals = () => principalList.map((p) => ({ actorId: p.actorId, roles: p.roles }));
   server.leaseCount = () => leases.size;
   return server;
 }
