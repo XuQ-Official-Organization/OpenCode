@@ -1,14 +1,15 @@
-// Cloudflare Worker ingress (Phase B1) — edge auth + proxy to the origin node.
-// CODE PREPARED ONLY: no account, route, secret, or deployment exists until
-// G3/G6 approval (account auxqent@gmail.com, user-owned). A Worker hostname
-// alone is NOT authentication: every data route requires Bearer
-// (env.INGRESS_TOKEN) or Basic (env.OPENCODE_BASIC_PASSWORD[/_USERNAME],
-// official-client pairing compat), compared in constant time. A 1 MiB body
-// cap matches the local ingress. /healthz is unauthenticated (liveness probes
-// cannot present credentials) but probes the ACTUAL upstream — the Worker
-// never reports healthy merely because its handler is running. The origin
-// (authenticated ingress on the node, reached via tunnel) must additionally
-// enforce its own auth — defense in depth.
+// Cloudflare Worker ingress (Phase B1) — public edge proxy to the private
+// Node origin. The Worker does not replace or validate OpenCode client auth:
+// OpenCode owns Basic credentials, one-time pairing redemption, and paired
+// session tokens. The Worker injects a private ORIGIN_AUTH_TOKEN that clients
+// cannot supply, plus Cloudflare-observed client IP/forwarding metadata. The
+// Node origin validates and strips that token before forwarding the original
+// Authorization/Cookie/protocol headers to the loopback-only daemon.
+//
+// /livez is process liveness. /healthz probes Node ingress /healthz with the
+// private origin token; Node ingress then probes daemon /api/info with the
+// daemon-only Basic credential. No Worker/account/route/secret/deployment is
+// created until the explicit G3/G6 approvals.
 
 const SECURITY_HEADERS = {
   "strict-transport-security": "max-age=31536000; includeSubDomains",
@@ -84,10 +85,9 @@ function originPolicyViolation(request, env) {
 export async function handleRequest(request, env = {}, fetchImpl = fetch) {
   const url = new URL(request.url);
 
-  // Health contract (§7 B5): GET /livez = Worker liveness only (never probes
-  // upstream). GET /healthz = readiness: probes the real upstream and only
-  // reports ok/ready when the daemon responds — an unauthenticated 200 never
-  // masks a dead daemon. Both precede auth/rate-limit (probe traffic).
+  // Health contract (§7 B5): GET /livez = Worker liveness only. GET /healthz
+  // probes the real Node ingress with the private origin token. The Node
+  // ingress then probes the daemon with its separate Basic credential.
   if (request.method === "GET" && url.pathname === "/livez") {
     return json({ status: "ok", liveness: true, service: "opencode-ingress-worker" });
   }
@@ -142,7 +142,7 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
     return json({ error: "origin_auth_not_configured" }, 503);
   }
 
-  // WebSocket upgrade: auth already enforced above. Pass the upgrade through
+  // WebSocket upgrade: the private origin token is attached below. Pass the upgrade through
   // to the origin (Workers fetch proxies WS handshakes natively); never
   // try to consume a body for upgrade requests.
   const isUpgrade = (request.headers.get("upgrade") ?? "").toLowerCase() === "websocket";
@@ -157,6 +157,8 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
   headers.delete("x-client-ip");
   headers.set("x-origin-auth", env.ORIGIN_AUTH_TOKEN);
   headers.set("x-client-ip", clientKey);
+  headers.set("x-forwarded-host", request.headers.get("host") ?? url.host);
+  headers.set("x-forwarded-proto", url.protocol.slice(0, -1));
   const init = { method: request.method, headers, redirect: "manual" };
 
   // True bounded streaming (§3.4): the request body is piped through a
