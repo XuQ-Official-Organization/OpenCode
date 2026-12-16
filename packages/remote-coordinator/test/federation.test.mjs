@@ -337,4 +337,4 @@ test("federation: areProvidersIndependent uses registry rule", (t) => {
   fed.registerProvider({ record: { id: "p3", service: "s", workloadClasses: ["worker"], qualification: "CONDITIONALLY QUALIFIED", freeClass: "B", account: "a", region: "r1", hostId: "h1", networkPath: "n1", storageSystem: "s1", controlPlane: "c1", upstreamDependencies: [] } });
   assert.equal(fed.areProvidersIndependent("p1", "p3"), false); // same everything
   assert.equal(fed.areProvidersIndependent("p1", "nope"), false); // unknown
-});
+}

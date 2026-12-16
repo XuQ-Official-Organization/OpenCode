@@ -237,4 +237,4 @@ test("integration: PROVIDER_EVENTS and FEDERATION_ROLES exported", () => {
   assert.ok(FEDERATION_ROLES.has("standby"));
   assert.ok(FEDERATION_ROLES.has("recovery"));
   assert.ok(FEDERATION_ROLES.has("worker"));
-});
+}
