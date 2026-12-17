@@ -3,8 +3,10 @@
 # The D1 binding below is optional future Workers-runtime wiring; current ingress does not use it.
 # R2 is NOT required and must not be bound by default (owner cannot enable R2 without a card).
 # Target account: auxqent@gmail.com (ID 70b7e76c34c4b61ce0a861be747ddb43).
-# Worker hostname alone is NOT authentication; every non-health route requires
-# Bearer (INGRESS_TOKEN) or Basic (OPENCODE_BASIC_PASSWORD/_USERNAME) constant-time.
+# Worker injects ORIGIN_AUTH_TOKEN to authenticate Worker -> private Node ingress.
+# OpenCode client Authorization/Cookie pass through unchanged; the daemon owns
+# Basic pairing and paired-session authentication. The Worker does NOT accept
+# INGRESS_TOKEN or daemon Basic credentials as substitutes for origin auth.
 
 name = "opencode-ingress"
 main = "src/index.js"
@@ -30,9 +32,10 @@ MAX_BODY_BYTES = "1048576"
 RATE_LIMIT_MAX = "120"
 
 # ===== Secrets (set via `wrangler secret put` at G3/G6; NEVER in git) =====
-#   INGRESS_TOKEN           — bearer token clients present; origin enforces its own too
-#   OPENCODE_BASIC_PASSWORD — pairing-compat Basic auth password
-#   OPENCODE_BASIC_USERNAME — optional Basic username (default "opencode")
+#   ORIGIN_AUTH_TOKEN       — shared private Worker -> Node ingress secret (>=32 chars)
+#                              Node ingress validates and strips it before daemon proxy.
+# OpenCode daemon password/session credentials belong only in the compute node's
+# private secret store; they are never configured on this public proxy Worker.
 
 # ===== Optional future native D1 binding (NOT required by current ingress) =====
 # Current Node coordinator uses the D1 REST API adapter with a node-local secret token.

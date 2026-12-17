@@ -72,6 +72,7 @@ function originPolicyViolation(request, env) {
     try { parsed = new URL(env.ORIGIN_URL); } catch { return "origin_not_configured"; }
     const host = parsed.hostname.toLowerCase();
     const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
+    if (parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== "/") return "origin_invalid_config";
     if (parsed.protocol !== "https:" && !isLoopback) return "origin_not_https";
   }
   if (env.ALLOWED_HOSTS) {
@@ -91,6 +92,9 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
   if (request.method === "GET" && url.pathname === "/livez") {
     return json({ status: "ok", liveness: true, service: "opencode-ingress-worker" });
   }
+  const policyViolation = originPolicyViolation(request, env);
+  if (policyViolation) return json({ error: policyViolation }, 403);
+
   if (request.method === "GET" && url.pathname === "/healthz") {
     if (!env.ORIGIN_URL) return json({ status: "degraded", ready: false, reason: "origin_not_configured", service: "opencode-ingress-worker" }, 503);
     const origin = env.ORIGIN_URL.replace(/\/$/, "");
@@ -133,9 +137,6 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
   if (limited) {
     return json({ error: "rate_limited" }, 429);
   }
-
-  const violation = originPolicyViolation(request, env);
-  if (violation) return json({ error: violation }, 403);
 
   if (!env.ORIGIN_URL) return json({ error: "origin_not_configured" }, 500);
   if (typeof env.ORIGIN_AUTH_TOKEN !== "string" || env.ORIGIN_AUTH_TOKEN.length < 32) {
