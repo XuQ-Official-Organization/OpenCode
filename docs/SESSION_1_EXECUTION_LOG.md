@@ -245,3 +245,9 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Added regression coverage for simultaneous stale conditional writes, exactly one checkpoint publisher winning the same manifest version, stale fencing epochs being rejected, and peer server ETag behavior.
 - Fixed duplicate `task.create` audit entries on idempotent webhook delivery: SQLite emits the event only when its INSERT changed one row; D1 uses the immediately preceding INSERT's `changes()=1` guard in the audit SELECT. Added concurrent webhook and D1 duplicate-delivery audit tests.
 - This is source/test work only. CI must verify the exact new head. Peer CAS is implemented and tested locally through the loopback transport, but no real external peer or Cloudflare deployment is claimed. Cross-system D1-to-peer fencing remains a residual distributed-systems race until the peer maintains an independently advanced fencing watermark or a stronger consensus protocol; production multi-writer safety remains blocked pending that final authority coupling.
+
+
+### Peer-store ETag propagation follow-up — 2026-12-17
+
+- Closed an adapter contract gap found during post-commit review: the peer store's `headObject` now preserves a validated strong ETag from the HTTP transport, and the checkpoint authenticated-store test double now implements conditional writes and ETag responses. Without this, the production HTTP path was version-aware but the higher-level checkpoint adapter could not pass the version token through.
+- CI on `63ec618` was queued/pending at observation time; the ETag propagation follow-up is a separate commit and requires fresh exact-head CI.

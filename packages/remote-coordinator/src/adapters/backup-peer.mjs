@@ -104,7 +104,11 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
       }
       if (result === null || result === undefined) return null;
       if (typeof result === "number" && Number.isFinite(result)) return { size: result };
-      if (Number.isFinite(result.size)) return { size: result.size };
+      if (Number.isFinite(result.size)) {
+        const out = { size: result.size };
+        if (typeof result.etag === "string" && /^"[0-9a-f]{64}"$/.test(result.etag)) out.etag = result.etag;
+        return out;
+      }
       throw new PeerBackupError("peer-node head returned a malformed result");
     },
     async compareAndSwapObject(key, bytes, expectedEtag) {

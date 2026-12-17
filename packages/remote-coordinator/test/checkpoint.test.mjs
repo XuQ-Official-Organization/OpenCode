@@ -221,7 +221,20 @@ test("checkpoint works over the authenticated peer-store contract", async (t) =>
   const calls = [];
   const transport = {
     async put(key, bytes, { authorization } = {}) { calls.push({ op: "put", auth: !!authorization }); backing.set(key, Buffer.from(bytes)); },
-    async head(key, { authorization } = {}) { calls.push({ op: "head", auth: !!authorization }); const b = backing.get(key); return b ? { size: b.length } : null; },
+    async putConditional(key, bytes, { authorization, ifMatch = null } = {}) {
+      calls.push({ op: "putConditional", auth: !!authorization });
+      const current = backing.get(key);
+      const currentEtag = current ? `"${sha256Hex(current)}"` : null;
+      if (currentEtag !== ifMatch) return { ok: false };
+      const copy = Buffer.from(bytes);
+      backing.set(key, copy);
+      return { ok: true, etag: `"${sha256Hex(copy)}"` };
+    },
+    async head(key, { authorization } = {}) {
+      calls.push({ op: "head", auth: !!authorization });
+      const b = backing.get(key);
+      return b ? { size: b.length, etag: `"${sha256Hex(b)}"` } : null;
+    },
     async get(key, { authorization } = {}) { calls.push({ op: "get", auth: !!authorization }); const b = backing.get(key); return b ? Buffer.from(b) : null; },
   };
   const store = createPeerNodeStore({ transport, peerId: "peer-node-1", authHeader: "Bearer test-peer-token" });
