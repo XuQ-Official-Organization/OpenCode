@@ -208,7 +208,11 @@ async function main() {
         writerWorkerId: authority.writerWorkerId,
         fencingEpoch: authority.fencingEpoch,
       });
-      out({ ok: true, command: cmd, sha256: m.sha256, size: m.size, takenAt: m.takenAt, readBackVerified: m.readBackVerified });
+      out({
+        ok: true, command: cmd, sha256: m.sha256, size: m.size, takenAt: m.takenAt,
+        writerWorkerId: m.writerWorkerId, fencingEpoch: m.fencingEpoch,
+        readBackVerified: m.readBackVerified,
+      });
     } else {
       const localState = probeLocalLedger(dbPath);
       let authority = null;
