@@ -228,3 +228,11 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Corrected the remaining stale Cloudflare readiness table entries: Worker-to-Node `ORIGIN_AUTH_TOKEN` is the private proxy credential; OpenCode Basic/pairing/session credentials remain on the compute node and are validated by the daemon. The Worker does not perform client Basic/Bearer auth itself.
 - These source/docs/test updates are not yet CI-verified. Existing latest-head run for `5e43ccc` was still in progress at last check; the new commit will require fresh full CI.
 - The peer manifest still lacks a conditional compare-and-swap. Keep distributed multi-writer checkpoint publication blocked until that is implemented; the immutable payload and lease rechecks do not eliminate the final manifest overwrite race.
+
+
+### Mandatory live-authority callback for all checkpoint restores — 2026-12-17
+
+- Tightened the checkpoint module contract: a remote restore now requires not only the independently sourced writer ID and epoch but also a live authority recheck callback. CLI restore supplies it and checks the same writer/epoch remains enrolled and lease-valid immediately before atomic local-ledger publication. Direct callers cannot accidentally restore using a stale authority snapshot.
+- Successful restore tests now provide explicit test authority callbacks; mismatch and stale-authority regressions remain covered.
+- Corrected the remaining Cloudflare readiness references that still described daemon Basic username/password as Worker secrets or said the Worker itself enforces client Bearer/Basic. These credentials remain compute-node/daemon-side; the Worker uses only the private Worker-to-Node `ORIGIN_AUTH_TOKEN`.
+- This is the intended last checkpoint hardening change before a controlled full CI run. Exact latest head and both push/PR workflow conclusions must be checked; no result from an older head may be reused.

@@ -208,9 +208,10 @@ export async function runBootRecovery({
   const hasPayload = !!payload && payload.length > 0;
   if (hasManifest && hasPayload) {
     if (typeof expectedWriterWorkerId !== "string" || expectedWriterWorkerId.length === 0 ||
-        !Number.isSafeInteger(expectedFencingEpoch) || expectedFencingEpoch < 0) {
+        !Number.isSafeInteger(expectedFencingEpoch) || expectedFencingEpoch < 0 ||
+        typeof verifyWriterAuthority !== "function") {
       throw new CheckpointError(
-        "checkpoint restore requires writer identity and fencing epoch from an independent authoritative fencing source",
+        "checkpoint restore requires writer identity, fencing epoch, and a live authority recheck from an independent authoritative fencing source",
         "fencing-authority-required",
       );
     }

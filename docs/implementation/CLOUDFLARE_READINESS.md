@@ -77,7 +77,7 @@
 |---|---|---|
 | `ORIGIN_AUTH_TOKEN` | Shared private Worker-to-Node ingress secret (minimum 32 characters); Node ingress validates and strips it before proxying to the daemon. | `wrangler secret put ORIGIN_AUTH_TOKEN` (G3/G6, user-owned value) |
 | OpenCode daemon password/session credentials | Used only by the compute node and daemon. Never configure these on the public Worker. | Store in the compute node's private secret store; never commit or place in Worker vars. |
-| `OPENCODE_BASIC_USERNAME` | Optional Basic username (default `opencode`) | `wrangler secret put OPENCODE_BASIC_USERNAME` |
+| OpenCode Basic username | Optional daemon-side username (default `opencode`); compute-node only, not a Worker secret. | Configure only in the compute node's private daemon settings if needed. |
 | Permissions needed | Cloudflare: secrets write on the Worker environment |
 | Rollback | `wrangler secret delete` + redeploy previous Worker version |
 | Security impact | Worker-to-Node origin token is never exposed to clients and is stripped before daemon proxying. Client OpenCode credentials are preserved and validated by OpenCode. Do not substitute a client token for the private origin token. |
@@ -138,7 +138,7 @@
 | DNS record | Proxied CNAME: `<hostname>` → `<tunnelId>.cfargotunnel.com`, TTL auto |
 | DNS plan | `buildDnsPlan({hostname, tunnelId})` — pure generator; creating/applying the record is G3 live write with explicit approval |
 | Rollback | Delete exact DNS record (name+type+content) — never touch unrelated zone records |
-| Security impact | Tunnel hostname is NOT authentication — ingress Bearer/Basic still applies. TLS terminates at Cloudflare edge; origin stays loopback plain HTTP on the node. `noTLSVerify: false`. |
+| Security impact | Tunnel hostname is NOT authentication. Worker-to-Node origin authentication uses `ORIGIN_AUTH_TOKEN`; OpenCode client Basic/pairing/session auth is preserved and enforced by the daemon. TLS terminates at Cloudflare edge; Node ingress-to-daemon remains loopback-only. |
 
 ---
 
