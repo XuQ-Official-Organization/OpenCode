@@ -57,7 +57,7 @@ enabled permanently.
   enrolled writer identity and fencing epoch from D1 and refuses when
   the writer is missing, revoked, malformed, or its lease has expired.
   It no longer accepts operator-supplied writer/epoch values. VACUUM-consistent SQLite snapshot →
-  sha256 manifest → AES-256-GCM encryption → payload+manifest stored on
+  sha256 manifest → AES-256-GCM encryption → immutable payload+latest manifest pointer stored on
   the authenticated peer node (`checkpoints/latest.enc.json` +
   `checkpoints/latest.manifest.json` under the peer's `peer/<peerId>/`
   namespace) → read-back decrypt+hash verification. A checkpoint that

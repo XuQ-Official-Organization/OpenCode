@@ -20,11 +20,22 @@
 import { DatabaseSync } from "node:sqlite";
 import { existsSync, readFileSync, writeFileSync, renameSync, rmSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { randomUUID } from "node:crypto";
 import { Ledger } from "./ledger.mjs";
 import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "./backup.mjs";
 
-export const CHECKPOINT_PAYLOAD_KEY = "checkpoints/latest.enc.json";
+// The manifest is the atomic "latest" pointer. Payloads are immutable and
+// snapshot-scoped, so overlapping writers can never overwrite one another's
+// bytes while publishing a manifest.
+export const CHECKPOINT_PAYLOAD_KEY = "checkpoints/latest.enc.json"; // legacy key: recognized only as an incomplete old-format checkpoint
 export const CHECKPOINT_MANIFEST_KEY = "checkpoints/latest.manifest.json";
+export const CHECKPOINT_PAYLOAD_PREFIX = "checkpoints/snapshots/";
+export function checkpointPayloadKey(snapshotId) {
+  if (typeof snapshotId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(snapshotId) || snapshotId.includes("..")) {
+    throw new TypeError("snapshotId must be a safe bounded identifier");
+  }
+  return `${CHECKPOINT_PAYLOAD_PREFIX}${snapshotId}.enc.json`;
+}
 
 export class CheckpointError extends Error {
   constructor(message, code) {
@@ -88,7 +99,7 @@ function parseManifest(raw) {
     if (typeof m.snapshotId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(m.snapshotId) || m.snapshotId.includes("..")) return null;
     if (typeof m.writerWorkerId !== "string" || m.writerWorkerId.length === 0 || m.writerWorkerId.length > 256) return null;
     if (!Number.isSafeInteger(m.fencingEpoch) || m.fencingEpoch < 0) return null;
-    if (m.objectKey !== CHECKPOINT_PAYLOAD_KEY) return null;
+    if (m.objectKey !== checkpointPayloadKey(m.snapshotId)) return null;
     return m;
   } catch {
     return null;
@@ -100,7 +111,7 @@ function parseManifest(raw) {
  * then read both back and verify (decrypt + sha256 + size). Returns the
  * manifest plus readBackVerified: true. Refuses missing/corrupt locals.
  */
-export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), snapshotId, writerWorkerId = "checkpoint", fencingEpoch = 0 } = {}) {
+export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), snapshotId, writerWorkerId = "checkpoint", fencingEpoch = 0, verifyWriterAuthority } = {}) {
   assertStore(store);
   if (typeof ledgerPath !== "string" || ledgerPath.length === 0) {
     throw new TypeError("runCheckpoint requires a ledgerPath");
@@ -108,20 +119,27 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
   if (probeLocalLedger(ledgerPath) !== "valid") {
     throw new CheckpointError("refusing to checkpoint a missing/corrupt local ledger", "local-ledger-not-valid");
   }
+  const resolvedSnapshotId = snapshotId ?? `checkpoint-${now}-${randomUUID()}`;
+  const payloadObjectKey = checkpointPayloadKey(resolvedSnapshotId);
   const tmpPayload = `${ledgerPath}.checkpoint.enc.tmp`;
   const tmpVerify = `${ledgerPath}.checkpoint.verify.tmp`;
   try {
     const manifest = createEncryptedBackup(ledgerPath, tmpPayload, key, {
-      snapshotId: snapshotId ?? `checkpoint-${now}`,
+      snapshotId: resolvedSnapshotId,
       writerWorkerId,
       fencingEpoch,
       now,
     });
-    const storedManifest = { ...manifest, objectKey: CHECKPOINT_PAYLOAD_KEY };
+    const storedManifest = { ...manifest, objectKey: payloadObjectKey };
     const payload = readFileSync(tmpPayload);
-    await store.putObject(CHECKPOINT_PAYLOAD_KEY, payload, { sha256: manifest.sha256 });
+    await store.putObject(payloadObjectKey, payload, { sha256: manifest.sha256 });
+    // The latest pointer is published only after the immutable payload has
+    // passed read-back verification and the caller's writer lease is rechecked.
+    if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority() !== true) {
+      throw new CheckpointError("writer authority changed before checkpoint publication", "writer-authority-changed");
+    }
     await store.putObject(CHECKPOINT_MANIFEST_KEY, Buffer.from(JSON.stringify(storedManifest), "utf8"), { sha256: manifest.sha256 });
-    const storedPayload = await store.getObject(CHECKPOINT_PAYLOAD_KEY);
+    const storedPayload = await store.getObject(payloadObjectKey);
     if (!storedPayload || storedPayload.length === 0) {
       throw new CheckpointError("checkpoint read-back returned no payload", "readback-missing");
     }
@@ -166,19 +184,26 @@ export async function runBootRecovery({
   const localState = probeLocalLedger(ledgerPath);
   if (localState === "valid") return { action: "keep-local" };
   mkdirSync(dirname(ledgerPath), { recursive: true });
-  const [manifestRaw, payload] = await Promise.all([
-    store.getObject(CHECKPOINT_MANIFEST_KEY),
-    store.getObject(CHECKPOINT_PAYLOAD_KEY),
-  ]);
+  const manifestRaw = await store.getObject(CHECKPOINT_MANIFEST_KEY);
   const manifest = parseManifest(manifestRaw);
+  if (manifestRaw && !manifest) {
+    throw new CheckpointError("checkpoint manifest is malformed or references an invalid immutable payload key", "checkpoint-manifest-invalid");
+  }
+  // Legacy fixed-key payloads without a manifest are incomplete. New-format
+  // unreferenced immutable payloads are harmless orphans: only the manifest
+  // pointer makes a snapshot eligible for restore.
+  if (!manifest) {
+    const legacyPayload = await store.getObject(CHECKPOINT_PAYLOAD_KEY);
+    if (legacyPayload && legacyPayload.length > 0) {
+      throw new CheckpointError("checkpoint store holds a legacy payload without its manifest; refusing to boot", "checkpoint-partial");
+    }
+  }
+  const payload = manifest ? await store.getObject(manifest.objectKey) : null;
+  if (manifest && (!payload || payload.length === 0)) {
+    throw new CheckpointError("checkpoint manifest points to a missing payload; refusing to boot", "checkpoint-partial");
+  }
   const hasManifest = manifest !== null;
   const hasPayload = !!payload && payload.length > 0;
-  if (hasManifest !== hasPayload) {
-    throw new CheckpointError(
-      "checkpoint store holds a partial checkpoint (payload/manifest mismatch); refusing to boot",
-      "checkpoint-partial",
-    );
-  }
   if (hasManifest && hasPayload) {
     if (typeof expectedWriterWorkerId !== "string" || expectedWriterWorkerId.length === 0 ||
         !Number.isSafeInteger(expectedFencingEpoch) || expectedFencingEpoch < 0) {
@@ -254,7 +279,7 @@ export async function runBootRecovery({
  * race keeps running in the background, and checkpoint writes are
  * idempotent overwrites of the same keys.
  */
-export async function runBestEffortCheckpoint({ ledgerPath, store, key, timeoutMs = 10_000, now, snapshotId, writerWorkerId = "checkpoint-auto", fencingEpoch = 0 } = {}) {
+export async function runBestEffortCheckpoint({ ledgerPath, store, key, timeoutMs = 10_000, now, snapshotId, writerWorkerId = "checkpoint-auto", fencingEpoch = 0, verifyWriterAuthority } = {}) {
   const budget = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.floor(timeoutMs) : 10_000;
   let timer = null;
   try {
@@ -266,7 +291,7 @@ export async function runBestEffortCheckpoint({ ledgerPath, store, key, timeoutM
       timer.unref?.();
     });
     const manifest = await Promise.race([
-      runCheckpoint({ ledgerPath, store, key, now, snapshotId, writerWorkerId, fencingEpoch }),
+      runCheckpoint({ ledgerPath, store, key, now, snapshotId, writerWorkerId, fencingEpoch, verifyWriterAuthority }),
       timeout,
     ]);
     return { ok: true, sha256: manifest.sha256, size: manifest.size, readBackVerified: manifest.readBackVerified === true };

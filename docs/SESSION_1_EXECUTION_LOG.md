@@ -198,3 +198,14 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - CI run for prior checkpoint-hardening head `8a2787e8ffe18482d8ab3726cd401e5e42507b2c` was still in progress at last observation; new commits have triggered fresh runs. Full test pass is not yet verified.
 - No live Cloudflare D1 credentials/bindings were configured, no D1 migration was applied, and no external resource was created.
 - Next: inspect and implement the authenticated Cloudflare D1 fencing-authority read adapter plus CLI boot wiring and tests, while preserving the zero-cost and no-secrets-in-repository constraints. Verify exact account/database/permissions before any external setup; no staging/production writes or deployment.
+
+
+### Immutable checkpoint publication and lease revalidation — 2026-12-17
+
+- Current branch head before this change: `4b30f3ad3bb3c6c11523d8274cb6bb1af40194b6`. The two CI runs for that head remained reported in progress; no full-suite result is being inferred from preliminary steps.
+- Identified a real concurrency defect in the checkpoint path: all writers uploaded to the same fixed payload key before replacing the manifest, so concurrent uploads could produce a valid-looking manifest/payload pair from different snapshots.
+- Changed new checkpoint payloads to immutable per-snapshot object keys (`checkpoints/snapshots/<snapshotId>.enc.json`). The fixed manifest is now a commit pointer published only after payload read-back verification. Orphan immutable payloads without a manifest are ignored; legacy fixed-key payloads without a manifest remain fail-closed as partial state.
+- Added a second independent D1 writer/epoch/lease validation immediately before publishing the latest manifest. Automatic checkpoints use the same check. Boot now uses peer HEAD for presence detection rather than downloading payload bytes once for detection and again for recovery.
+- Added tests for overlapping checkpoint writes, orphan/legacy partial handling, and a writer lease changing before publication. These changes are IMPLEMENTED but not verified until full CI passes on the resulting exact head.
+- This is not a distributed atomic compare-and-swap on the peer manifest. The D1 recheck narrows the lease-change window, while immutable payloads prevent payload tearing; a strict single-writer manifest CAS/version token is still required for production-grade multi-writer concurrency. Do not claim complete distributed checkpoint serialization until that peer-side conditional-write contract is implemented and tested.
+- No live D1 query, D1 write/migration, secret change, peer deployment, staging write, production deployment, PR merge, DNS/tunnel activation, or external-provider activation occurred.

@@ -207,6 +207,12 @@ async function main() {
         ledgerPath: dbPath, store, key,
         writerWorkerId: authority.writerWorkerId,
         fencingEpoch: authority.fencingEpoch,
+        verifyWriterAuthority: async () => {
+          const current = await checkpointWriterAuthority();
+          return current.writerWorkerId === authority.writerWorkerId &&
+            current.fencingEpoch === authority.fencingEpoch &&
+            current.leaseExpiresAt > Date.now();
+        },
       });
       out({
         ok: true, command: cmd, sha256: m.sha256, size: m.size, takenAt: m.takenAt,
@@ -217,20 +223,17 @@ async function main() {
       const localState = probeLocalLedger(dbPath);
       let authority = null;
       if (localState !== "valid") {
-        let manifestBytes;
-        let payloadBytes;
+        let manifestHead;
+        let legacyPayloadHead;
         try {
-          [manifestBytes, payloadBytes] = await Promise.all([
-            store.getObject(CHECKPOINT_MANIFEST_KEY),
-            store.getObject(CHECKPOINT_PAYLOAD_KEY),
-          ]);
+          manifestHead = await store.headObject(CHECKPOINT_MANIFEST_KEY);
+          legacyPayloadHead = manifestHead ? null : await store.headObject(CHECKPOINT_PAYLOAD_KEY);
         } catch {
-          fail(2, { ok: false, reason: "checkpoint store inspection failed; boot recovery refused" });
+          fail(2, { ok: false, reason: "checkpoint store HEAD inspection failed; boot recovery refused" });
         }
-        // No remote checkpoint means explicit bootstrap policy can be
-        // evaluated without inventing an active writer. A real restore
-        // always requires the independent D1 authority lookup below.
-        if (manifestBytes && payloadBytes) authority = await checkpointWriterAuthority();
+        // HEAD avoids downloading checkpoint bytes twice. The recovery
+        // routine fetches and validates the manifest/payload exactly once.
+        if (manifestHead || legacyPayloadHead) authority = await checkpointWriterAuthority();
       }
       const r = await runBootRecovery({
         ledgerPath: dbPath, store, key,
@@ -473,6 +476,13 @@ async function main() {
           ledgerPath: checkpoint.ledgerPath, store: checkpoint.store, key: checkpoint.key,
           writerWorkerId: authority.writerWorkerId,
           fencingEpoch: authority.fencingEpoch,
+          verifyWriterAuthority: async () => {
+            const current = await checkpoint.authorityLedger.getWriterAuthority(Date.now());
+            return !!current &&
+              current.writerWorkerId === authority.writerWorkerId &&
+              current.fencingEpoch === authority.fencingEpoch &&
+              current.leaseExpiresAt > Date.now();
+          },
         });
         out({
           ok: r.ok, command: "checkpoint-auto", trigger,

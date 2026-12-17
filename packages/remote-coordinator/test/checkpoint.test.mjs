@@ -90,7 +90,7 @@ test("checkpoint roundtrip survives local loss (spin-down simulation)", async (t
   const before = new Ledger(path).getTask("t1");
   const m = await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
   assert.equal(m.readBackVerified, true);
-  assert.equal(m.snapshotId, `checkpoint-${T}`);
+  assert.match(m.snapshotId, new RegExp(`^checkpoint-${T}-`));
   assert.equal(m.writerWorkerId, "checkpoint");
   assert.equal(m.fencingEpoch, 0);
   assert.match(m.sha256, /^[0-9a-f]{64}$/);
@@ -129,7 +129,8 @@ test("tampered checkpoint payload refuses boot and creates no ledger", async (t)
   const store = new MemoryStore();
   seedLedger(path);
   await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
-  const payload = store.map.get(CHECKPOINT_PAYLOAD_KEY);
+  const manifest = JSON.parse(store.map.get(CHECKPOINT_MANIFEST_KEY).toString("utf8"));
+  const payload = store.map.get(manifest.objectKey);
   payload[payload.length - 5] ^= 0xff;
   rmSync(path, { force: true });
   await assert.rejects(runBootRecovery({ ledgerPath: path, store, key: KEY, expectedWriterWorkerId: "checkpoint", expectedFencingEpoch: 0 }), Error);
@@ -141,13 +142,43 @@ test("partial checkpoint (payload without manifest) refuses boot", async (t) => 
   const store = new MemoryStore();
   seedLedger(path);
   await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
+  const manifest = JSON.parse(store.map.get(CHECKPOINT_MANIFEST_KEY).toString("utf8"));
   store.map.delete(CHECKPOINT_MANIFEST_KEY);
+  // A new-format immutable payload without the "latest" manifest pointer
+  // is an uncommitted orphan and must not be restored.
   rmSync(path, { force: true });
+  await assert.rejects(
+    runBootRecovery({ ledgerPath: path, store, key: KEY, allowBootstrap: true }),
+    (e) => e instanceof CheckpointError && e.code === "no-valid-local-ledger-no-checkpoint",
+  );
+  assert.equal(store.map.has(manifest.objectKey), true);
+  assert.equal(existsSync(path), false);
+});
+
+test("legacy fixed-key payload without a manifest is rejected as partial", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  await store.putObject(CHECKPOINT_PAYLOAD_KEY, Buffer.from("orphan-legacy"));
   await assert.rejects(
     runBootRecovery({ ledgerPath: path, store, key: KEY, allowBootstrap: true }),
     (e) => e instanceof CheckpointError && e.code === "checkpoint-partial",
   );
   assert.equal(existsSync(path), false);
+});
+
+test("overlapping checkpoint writes use distinct immutable payload keys", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  const [a, b] = await Promise.all([
+    runCheckpoint({ ledgerPath: path, store, key: KEY, now: T, writerWorkerId: "worker-a", fencingEpoch: 4 }),
+    runCheckpoint({ ledgerPath: path, store, key: KEY, now: T, writerWorkerId: "worker-b", fencingEpoch: 5 }),
+  ]);
+  const ma = JSON.parse(store.map.get(CHECKPOINT_MANIFEST_KEY).toString("utf8"));
+  assert.notEqual(a.snapshotId, b.snapshotId);
+  assert.ok(store.map.has(`checkpoints/snapshots/${a.snapshotId}.enc.json`));
+  assert.ok(store.map.has(`checkpoints/snapshots/${b.snapshotId}.enc.json`));
+  assert.ok([a.snapshotId, b.snapshotId].includes(ma.snapshotId));
 });
 
 test("valid local ledger is kept (never downgraded to checkpoint)", async (t) => {
@@ -258,6 +289,21 @@ test("checkpoint manifest read-back rejects changed fencing metadata", async (t)
     runCheckpoint({ ledgerPath: path, store, key: KEY, now: T, writerWorkerId: "worker-a", fencingEpoch: 4 }),
     (e) => e instanceof CheckpointError && e.code === "manifest-readback-mismatch",
   );
+});
+
+test("runCheckpoint refuses to publish latest when the independent writer lease changed", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  await assert.rejects(
+    runCheckpoint({
+      ledgerPath: path, store, key: KEY, now: T,
+      writerWorkerId: "worker-a", fencingEpoch: 4,
+      verifyWriterAuthority: async () => false,
+    }),
+    (e) => e instanceof CheckpointError && e.code === "writer-authority-changed",
+  );
+  assert.equal(store.map.has(CHECKPOINT_MANIFEST_KEY), false);
 });
 
 test("runCheckpoint refuses a missing/corrupt local ledger", async (t) => {
