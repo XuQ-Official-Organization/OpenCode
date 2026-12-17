@@ -180,11 +180,17 @@ export async function runBootRecovery({
     );
   }
   if (hasManifest && hasPayload) {
-    if (expectedWriterWorkerId !== undefined && manifest.writerWorkerId !== expectedWriterWorkerId) {
+    if (typeof expectedWriterWorkerId !== "string" || expectedWriterWorkerId.length === 0 ||
+        !Number.isSafeInteger(expectedFencingEpoch) || expectedFencingEpoch < 0) {
+      throw new CheckpointError(
+        "checkpoint restore requires writer identity and fencing epoch from an independent authoritative fencing source",
+        "fencing-authority-required",
+      );
+    }
+    if (manifest.writerWorkerId !== expectedWriterWorkerId) {
       throw new CheckpointError("checkpoint writer identity does not match the accepted writer", "checkpoint-writer-mismatch");
     }
-    if (expectedFencingEpoch !== undefined &&
-        (!Number.isSafeInteger(expectedFencingEpoch) || manifest.fencingEpoch !== expectedFencingEpoch)) {
+    if (manifest.fencingEpoch !== expectedFencingEpoch) {
       throw new CheckpointError("checkpoint fencing epoch does not match the accepted epoch", "checkpoint-epoch-mismatch");
     }
   }
