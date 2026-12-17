@@ -32,7 +32,7 @@ Commands:
   peer-node --dir PATH --token-env NAME [--port N] [--max-bytes N]
                                                     Authenticated peer object receiver (loopback; checkpoint server side)
   quota --used N --limit N                         Print quota threshold state as JSON
-  serve --binary <path> --port N --origin-auth-token-env NAME [--ingress-port N] [--sha256 HEX] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--monitor-token-env NAME] [--daemon-env-passthrough A,B] [--checkpoint-ledger PATH --checkpoint-key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--checkpoint-every-ms N]]
+  serve --binary <path> --port N --origin-auth-token-env NAME [--ingress-port N] [--sha256 HEX] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--monitor-token-env NAME] [--daemon-env-passthrough A,B] [--checkpoint-ledger PATH --checkpoint-key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID --d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME [--checkpoint-every-ms N]]
                                                     Preflight-gated daemon serve (refuses without pinned binary; waits for real readiness)
   --help                                           Show this help
 Secrets: supplied via environment variables only. Exit: 0 ok, 2 refusal, 3 usage/secret, 1 error.`;
@@ -169,7 +169,7 @@ async function main() {
     });
   }
 
-  async function checkpointWriterAuthority() {
+  function createCheckpointAuthorityLedger() {
     const accountEnv = argValue(args, "--d1-account-id-env");
     const databaseEnv = argValue(args, "--d1-database-id-env");
     const tokenEnv = argValue(args, "--d1-token-env");
@@ -177,11 +177,14 @@ async function main() {
     const databaseId = databaseEnv ? process.env[databaseEnv] : undefined;
     const apiToken = tokenEnv ? process.env[tokenEnv] : undefined;
     if (!accountId || !databaseId || !apiToken) {
-      fail(2, { ok: false, reason: "checkpoint operation requires Cloudflare D1 account, database, and API-token environment variables for independent fencing authority" });
+      throw new Error("Cloudflare D1 account, database, and API-token environment variables are required");
     }
+    return new D1Ledger(createD1Adapter({ accountId, databaseId, apiToken }));
+  }
+
+  async function checkpointWriterAuthority() {
     try {
-      const adapter = createD1Adapter({ accountId, databaseId, apiToken });
-      const ledger = new D1Ledger(adapter);
+      const ledger = createCheckpointAuthorityLedger();
       const authority = await ledger.getWriterAuthority(Date.now());
       if (!authority) fail(2, { ok: false, reason: "Cloudflare D1 has no active, enrolled writer with an unexpired lease; checkpoint operation refused" });
       return authority;
@@ -321,11 +324,14 @@ async function main() {
     const checkpointLedger = argValue(args, "--checkpoint-ledger");
     const checkpointKeyEnv = argValue(args, "--checkpoint-key-env");
     const checkpointEveryMsRaw = argValue(args, "--checkpoint-every-ms");
-    const hasCheckpointFlags = [checkpointLedger, checkpointKeyEnv, argValue(args, "--peer-url-env"), argValue(args, "--peer-token-env"), argValue(args, "--peer-id")].some((v) => v !== undefined);
+    const d1AccountEnv = argValue(args, "--d1-account-id-env");
+    const d1DatabaseEnv = argValue(args, "--d1-database-id-env");
+    const d1TokenEnv = argValue(args, "--d1-token-env");
+    const hasCheckpointFlags = [checkpointLedger, checkpointKeyEnv, argValue(args, "--peer-url-env"), argValue(args, "--peer-token-env"), argValue(args, "--peer-id"), d1AccountEnv, d1DatabaseEnv, d1TokenEnv].some((v) => v !== undefined);
     let checkpoint = null;
     if (hasCheckpointFlags) {
-      if (!checkpointLedger || !checkpointKeyEnv) {
-        fail(3, { ok: false, reason: "serve checkpointing requires --checkpoint-ledger and --checkpoint-key-env together with --peer-url-env/--peer-token-env/--peer-id" });
+      if (!checkpointLedger || !checkpointKeyEnv || !d1AccountEnv || !d1DatabaseEnv || !d1TokenEnv) {
+        fail(3, { ok: false, reason: "serve checkpointing requires checkpoint, peer, and Cloudflare D1 authority flag groups" });
       }
       let everyMs = null;
       if (checkpointEveryMsRaw !== undefined) {
@@ -334,7 +340,13 @@ async function main() {
           fail(3, { ok: false, reason: "serve requires --checkpoint-every-ms integer >= 5000" });
         }
       }
-      checkpoint = { ledgerPath: checkpointLedger, key: secretKey(checkpointKeyEnv), store: checkpointPeerStore(), everyMs };
+      let authorityLedger;
+      try { authorityLedger = createCheckpointAuthorityLedger(); }
+      catch { fail(2, { ok: false, reason: "serve checkpointing requires valid Cloudflare D1 authority configuration" }); }
+      checkpoint = {
+        ledgerPath: checkpointLedger, key: secretKey(checkpointKeyEnv),
+        store: checkpointPeerStore(), authorityLedger, everyMs,
+      };
     } else if (checkpointEveryMsRaw !== undefined) {
       fail(3, { ok: false, reason: "serve requires the checkpoint flag group with --checkpoint-every-ms" });
     }
@@ -429,11 +441,21 @@ async function main() {
       if (!checkpoint || cpInFlight) return;
       cpInFlight = true;
       try {
+        const authority = await checkpoint.authorityLedger.getWriterAuthority(Date.now());
+        if (!authority) {
+          out({ ok: false, command: "checkpoint-auto", trigger, reason: "no-active-d1-writer-authority" });
+          return;
+        }
         const r = await runBestEffortCheckpoint({
           ledgerPath: checkpoint.ledgerPath, store: checkpoint.store, key: checkpoint.key,
-          writerWorkerId: `serve-${trigger}`,
+          writerWorkerId: authority.writerWorkerId,
+          fencingEpoch: authority.fencingEpoch,
         });
-        out({ ok: r.ok, command: "checkpoint-auto", trigger, sha256: r.sha256 ?? null, reason: r.reason ?? null });
+        out({
+          ok: r.ok, command: "checkpoint-auto", trigger,
+          writerWorkerId: authority.writerWorkerId, fencingEpoch: authority.fencingEpoch,
+          sha256: r.sha256 ?? null, reason: r.reason ?? null,
+        });
       } finally { cpInFlight = false; }
     };
     const cpTimer = checkpoint?.everyMs ? setInterval(() => { void runCp("interval"); }, checkpoint.everyMs) : null;
