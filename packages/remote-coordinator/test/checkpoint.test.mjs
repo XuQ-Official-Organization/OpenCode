@@ -25,7 +25,15 @@ class MemoryStore {
   constructor() { this.map = new Map(); }
   async putObject(key, bytes) { this.map.set(key, Buffer.from(bytes)); return { ok: true, size: bytes.length }; }
   async getObject(key) { const b = this.map.get(key); return b ? Buffer.from(b) : null; }
-  async headObject(key) { const b = this.map.get(key); return b ? { size: b.length } : null; }
+  async headObject(key) { const b = this.map.get(key); return b ? { size: b.length, etag: `"${sha256Hex(b)}"` } : null; }
+  async compareAndSwapObject(key, bytes, expectedEtag) {
+    const current = this.map.get(key);
+    const currentEtag = current ? `"${sha256Hex(current)}"` : null;
+    if (currentEtag !== expectedEtag) return { ok: false };
+    const copy = Buffer.from(bytes);
+    this.map.set(key, copy);
+    return { ok: true, etag: `"${sha256Hex(copy)}"` };
+  }
 }
 
 function tmpLedger(t) {
@@ -170,15 +178,20 @@ test("overlapping checkpoint writes use distinct immutable payload keys", async 
   const path = tmpLedger(t);
   const store = new MemoryStore();
   seedLedger(path);
-  const [a, b] = await Promise.all([
+  const outcomes = await Promise.allSettled([
     runCheckpoint({ ledgerPath: path, store, key: KEY, now: T, writerWorkerId: "worker-a", fencingEpoch: 4 }),
     runCheckpoint({ ledgerPath: path, store, key: KEY, now: T, writerWorkerId: "worker-b", fencingEpoch: 5 }),
   ]);
+  const winners = outcomes.filter((x) => x.status === "fulfilled").map((x) => x.value);
+  const losers = outcomes.filter((x) => x.status === "rejected").map((x) => x.reason);
+  assert.equal(winners.length, 1, "only one writer may publish against the same manifest version");
+  assert.equal(losers.length, 1);
+  assert.ok(losers[0] instanceof CheckpointError);
+  assert.equal(losers[0].code, "manifest-cas-conflict");
+  const winner = winners[0];
   const ma = JSON.parse(store.map.get(CHECKPOINT_MANIFEST_KEY).toString("utf8"));
-  assert.notEqual(a.snapshotId, b.snapshotId);
-  assert.ok(store.map.has(`checkpoints/snapshots/${a.snapshotId}.enc.json`));
-  assert.ok(store.map.has(`checkpoints/snapshots/${b.snapshotId}.enc.json`));
-  assert.ok([a.snapshotId, b.snapshotId].includes(ma.snapshotId));
+  assert.ok(store.map.has(`checkpoints/snapshots/${winner.snapshotId}.enc.json`));
+  assert.equal(ma.snapshotId, winner.snapshotId);
 });
 
 test("valid local ledger is kept (never downgraded to checkpoint)", async (t) => {
@@ -289,6 +302,17 @@ test("checkpoint manifest read-back rejects changed fencing metadata", async (t)
   await assert.rejects(
     runCheckpoint({ ledgerPath: path, store, key: KEY, now: T, writerWorkerId: "worker-a", fencingEpoch: 4 }),
     (e) => e instanceof CheckpointError && e.code === "manifest-readback-mismatch",
+  );
+});
+
+test("checkpoint refuses to overwrite a manifest from a higher fencing epoch", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T, writerWorkerId: "worker-new", fencingEpoch: 9 });
+  await assert.rejects(
+    runCheckpoint({ ledgerPath: path, store, key: KEY, now: T + 1, writerWorkerId: "worker-old", fencingEpoch: 8 }),
+    (e) => e instanceof CheckpointError && e.code === "manifest-stale-writer",
   );
 });
 

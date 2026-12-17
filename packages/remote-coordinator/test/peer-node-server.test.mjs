@@ -49,6 +49,32 @@ test("PUT/GET/HEAD roundtrip over loopback with namespaced keys", async (t) => {
   assert.equal(missing.status, 404);
 });
 
+test("conditional PUT uses strong ETags and rejects stale concurrent writers", async (t) => {
+  const { obj } = await startServer(t);
+  const key = "peer/p1/checkpoints/latest.manifest.json";
+  const first = await fetch(obj(key), {
+    method: "PUT", headers: { ...AUTH, "if-none-match": "*", "content-type": "application/octet-stream" },
+    body: Buffer.from("epoch-1"),
+  });
+  assert.equal(first.status, 201);
+  const etag = first.headers.get("etag");
+  assert.match(etag, /^"[0-9a-f]{64}"$/);
+  const stale = await fetch(obj(key), {
+    method: "PUT", headers: { ...AUTH, "if-match": etag, "content-type": "application/octet-stream" },
+    body: Buffer.from("epoch-2-a"),
+  });
+  assert.equal(stale.status, 201);
+  const [r1, r2] = await Promise.all([
+    fetch(obj(key), { method: "PUT", headers: { ...AUTH, "if-match": etag, "content-type": "application/octet-stream" }, body: Buffer.from("epoch-2-b") }),
+    fetch(obj(key), { method: "PUT", headers: { ...AUTH, "if-match": etag, "content-type": "application/octet-stream" }, body: Buffer.from("epoch-2-c") }),
+  ]);
+  assert.deepEqual([r1.status, r2.status].sort(), [201, 412]);
+  const get = await fetch(obj(key), { headers: AUTH });
+  const body = Buffer.from(await get.arrayBuffer()).toString();
+  assert.ok(["epoch-2-b", "epoch-2-c"].includes(body));
+  assert.equal(get.headers.get("etag"), r1.status === 201 ? r1.headers.get("etag") : r2.headers.get("etag"));
+});
+
 test("overwrite replaces atomically (second PUT wins)", async (t) => {
   const { obj } = await startServer(t);
   const key = "peer/p1/backups/s1.enc.json";

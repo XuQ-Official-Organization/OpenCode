@@ -74,6 +74,7 @@ test("D1Ledger: idempotent create + exactly one CAS claimant", async () => {
   const b = await l.createTask(mkTask({ taskId: "t-other" }), T);
   assert.equal(a.taskId, "t1");
   assert.equal(b.taskId, "t1");
+  assert.equal((await l.auditEvents("task.create")).length, 1, "duplicate idempotency key must not emit a second create audit");
   await l.validateAndAuthorize("t1", T);
   const c1 = await l.acquireLease("t1", "w-primary", "L1", 60_000, T);
   const c2 = await l.acquireLease("t1", "w-standby", "L2", 60_000, T);

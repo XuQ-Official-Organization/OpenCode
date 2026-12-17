@@ -107,6 +107,28 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
       if (Number.isFinite(result.size)) return { size: result.size };
       throw new PeerBackupError("peer-node head returned a malformed result");
     },
+    async compareAndSwapObject(key, bytes, expectedEtag) {
+      if (!Buffer.isBuffer(bytes) && !(bytes instanceof Uint8Array)) {
+        throw new TypeError("peer compareAndSwapObject requires byte payload");
+      }
+      if (expectedEtag !== null && (typeof expectedEtag !== "string" || !/^"[0-9a-f]{64}"$/.test(expectedEtag))) {
+        throw new TypeError("peer compareAndSwapObject requires a strong ETag or null for create-only");
+      }
+      if (typeof transport.putConditional !== "function") {
+        throw new PeerBackupError("peer transport does not support atomic conditional writes");
+      }
+      const namespacedKey = namespace(key);
+      try {
+        const result = await transport.putConditional(namespacedKey, bytes, { authorization, ifMatch: expectedEtag });
+        if (!result || result.ok !== true) return { ok: false };
+        if (typeof result.etag !== "string" || !/^"[0-9a-f]{64}"$/.test(result.etag)) {
+          throw new PeerBackupError("peer conditional write returned a malformed ETag");
+        }
+        return { ok: true, etag: result.etag };
+      } catch (e) {
+        throw wrapTransportError("conditional-put", e);
+      }
+    },
     async getObject(key) {
       const namespacedKey = namespace(key);
       let result;

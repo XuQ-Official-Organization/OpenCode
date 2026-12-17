@@ -98,6 +98,19 @@ test("router creates one CREATED task per delivery and dedupes redelivery", asyn
   assert.equal(r3.taskId, "gh-del-2");
 });
 
+test("concurrent duplicate deliveries create one task and exactly one task.create audit event", async () => {
+  const ledger = new Ledger(":memory:");
+  const route = createGitHubEventRouter({ ledger, now: () => T });
+  const results = await Promise.all([
+    route({ event: "push", deliveryId: "parallel-1", payload: pushPayload() }),
+    route({ event: "push", deliveryId: "parallel-1", payload: pushPayload() }),
+  ]);
+  assert.equal(ledger.getTask("gh-parallel-1")?.task_id, "gh-parallel-1");
+  assert.equal(ledger.auditEvents("task.create").length, 1);
+  assert.equal(results.filter((r) => r.action === "created").length, 1);
+  assert.equal(results.filter((r) => r.action === "duplicate").length, 1);
+});
+
 test("router ignored outcomes create nothing", async () => {
   const ledger = new Ledger(":memory:");
   const route = createGitHubEventRouter({ ledger, now: () => T });

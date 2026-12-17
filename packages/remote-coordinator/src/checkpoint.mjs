@@ -119,6 +119,26 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
   if (probeLocalLedger(ledgerPath) !== "valid") {
     throw new CheckpointError("refusing to checkpoint a missing/corrupt local ledger", "local-ledger-not-valid");
   }
+  if (typeof store.headObject !== "function" || typeof store.compareAndSwapObject !== "function") {
+    throw new CheckpointError("checkpoint store lacks atomic manifest compare-and-swap", "manifest-cas-unavailable");
+  }
+  // Capture the manifest version before snapshot work. Concurrent publishers
+  // must compete against this same version; a later blind overwrite is unsafe.
+  const manifestHead = await store.headObject(CHECKPOINT_MANIFEST_KEY);
+  const expectedManifestEtag = manifestHead?.etag ?? null;
+  if (manifestHead && (typeof expectedManifestEtag !== "string" || expectedManifestEtag.length === 0)) {
+    throw new CheckpointError("existing checkpoint manifest has no strong version token", "manifest-cas-unavailable");
+  }
+  const previousManifest = manifestHead ? parseManifest(await store.getObject(CHECKPOINT_MANIFEST_KEY)) : null;
+  if (manifestHead && !previousManifest) {
+    throw new CheckpointError("existing checkpoint manifest is invalid; refusing to replace it", "manifest-existing-invalid");
+  }
+  if (previousManifest && (
+    fencingEpoch < previousManifest.fencingEpoch ||
+    (fencingEpoch === previousManifest.fencingEpoch && writerWorkerId !== previousManifest.writerWorkerId)
+  )) {
+    throw new CheckpointError("checkpoint writer is older than or conflicts with the published fencing authority", "manifest-stale-writer");
+  }
   const resolvedSnapshotId = snapshotId ?? `checkpoint-${now}-${randomUUID()}`;
   const payloadObjectKey = checkpointPayloadKey(resolvedSnapshotId);
   // Snapshot/encryption temp files must also be per-snapshot. Unique remote
@@ -150,8 +170,19 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
     if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority() !== true) {
       throw new CheckpointError("writer authority changed before checkpoint publication", "writer-authority-changed");
     }
-    await store.putObject(CHECKPOINT_MANIFEST_KEY, Buffer.from(JSON.stringify(storedManifest), "utf8"), { sha256: manifest.sha256 });
+    const cas = await store.compareAndSwapObject(
+      CHECKPOINT_MANIFEST_KEY,
+      Buffer.from(JSON.stringify(storedManifest), "utf8"),
+      expectedManifestEtag,
+    );
+    if (!cas || cas.ok !== true || typeof cas.etag !== "string" || cas.etag.length === 0) {
+      throw new CheckpointError("checkpoint manifest changed concurrently; immutable payload left unreferenced", "manifest-cas-conflict");
+    }
     const storedManifestNow = parseManifest(await store.getObject(CHECKPOINT_MANIFEST_KEY));
+    const manifestHeadNow = await store.headObject(CHECKPOINT_MANIFEST_KEY);
+    if (!manifestHeadNow || manifestHeadNow.etag !== cas.etag) {
+      throw new CheckpointError("checkpoint manifest changed after compare-and-swap", "manifest-cas-readback-mismatch");
+    }
     if (!storedManifestNow ||
         storedManifestNow.sha256 !== manifest.sha256 ||
         storedManifestNow.size !== manifest.size ||

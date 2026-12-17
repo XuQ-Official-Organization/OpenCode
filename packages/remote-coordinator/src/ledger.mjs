@@ -144,14 +144,16 @@ export class Ledger {
       throw new TypeError("repositoryId must be a positive integer when provided");
     }
     return this.#tx(() => {
-      this.db.prepare(
+      const inserted = this.db.prepare(
         `INSERT INTO tasks (task_id, idempotency_key, repo_owner, repo_name, repository_id, branch, base_commit,
                             operation, state, created_at, updated_at)
          VALUES (?,?,?,?,?,?,?,?, 'CREATED', ?, ?)
          ON CONFLICT(idempotency_key) DO NOTHING`,
       ).run(t.taskId, t.idempotencyKey, t.repoOwner, t.repoName, t.repositoryId ?? null, t.branch, t.baseCommit, t.operation, now, now);
       const row = this.db.prepare("SELECT task_id, state FROM tasks WHERE idempotency_key=?").get(t.idempotencyKey);
-      this.audit(now, "coordinator", "task.create", { taskId: row.task_id, detail: { idempotencyKey: t.idempotencyKey } });
+      if (Number(inserted.changes) === 1) {
+        this.audit(now, "coordinator", "task.create", { taskId: row.task_id, detail: { idempotencyKey: t.idempotencyKey } });
+      }
       return { taskId: row.task_id, state: row.state };
     });
   }

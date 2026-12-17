@@ -24,7 +24,7 @@
 //     the presented credential.
 
 import { createServer } from "node:http";
-import { createReadStream, createWriteStream, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { createReadStream, createWriteStream, mkdirSync, renameSync, rmSync, statSync, readFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { once } from "node:events";
@@ -94,6 +94,21 @@ export function createPeerNodeServer({ directory, token, authHeader, maxBytes = 
   mkdirSync(root, { recursive: true });
   let tmpCounter = 0;
   let server = null;
+  const objectLocks = new Map();
+
+  const etagForPath = (path) => `"${createHash("sha256").update(readFileSync(path)).digest("hex")}"`;
+  async function withObjectLock(path, operation) {
+    const previous = objectLocks.get(path) ?? Promise.resolve();
+    let release;
+    const current = new Promise((resolveLock) => { release = resolveLock; });
+    objectLocks.set(path, current);
+    await previous;
+    try { return await operation(); }
+    finally {
+      release();
+      if (objectLocks.get(path) === current) objectLocks.delete(path);
+    }
+  }
 
   function resolveObjectPath(segments) {
     const dest = resolve(join(root, ...segments));
@@ -147,18 +162,51 @@ export function createPeerNodeServer({ directory, token, authHeader, maxBytes = 
     }
     ws.end();
     await once(ws, "finish");
-    renameSync(tmp, dest);
-    return sendJson(res, 201, { ok: true, size: total });
+    const ifMatch = req.headers["if-match"];
+    const ifNoneMatch = req.headers["if-none-match"];
+    if (ifMatch !== undefined && ifNoneMatch !== undefined) {
+      rmSync(tmp, { force: true });
+      return sendJson(res, 400, { ok: false, reason: "invalid-precondition" });
+    }
+    if (ifMatch !== undefined && (typeof ifMatch !== "string" || !/^"[0-9a-f]{64}"$/.test(ifMatch))) {
+      rmSync(tmp, { force: true });
+      return sendJson(res, 400, { ok: false, reason: "invalid-precondition" });
+    }
+    if (ifNoneMatch !== undefined && ifNoneMatch !== "*") {
+      rmSync(tmp, { force: true });
+      return sendJson(res, 400, { ok: false, reason: "invalid-precondition" });
+    }
+    const published = await withObjectLock(dest, async () => {
+      let currentEtag = null;
+      try { currentEtag = etagForPath(dest); }
+      catch (e) { if (e?.code !== "ENOENT") throw e; }
+      if ((ifMatch !== undefined && currentEtag !== ifMatch) ||
+          (ifNoneMatch === "*" && currentEtag !== null)) {
+        return { conflict: true, etag: currentEtag };
+      }
+      renameSync(tmp, dest);
+      return { conflict: false, etag: etagForPath(dest) };
+    });
+    if (published.conflict) {
+      rmSync(tmp, { force: true });
+      return sendJson(res, 412, { ok: false, reason: "precondition-failed" },
+        published.etag ? { etag: published.etag } : {});
+    }
+    return sendJson(res, 201, { ok: true, size: total }, { etag: published.etag });
   }
 
   function handleGetOrHead(req, res, dest) {
     let st;
     try { st = statSync(dest); } catch { return sendJson(res, 404, { ok: false, reason: "not-found" }); }
     if (!st.isFile()) return sendJson(res, 404, { ok: false, reason: "not-found" });
+    let etag;
+    try { etag = etagForPath(dest); }
+    catch { return sendJson(res, 404, { ok: false, reason: "not-found" }); }
     res.writeHead(200, {
       "content-type": "application/octet-stream",
       "content-length": st.size,
       "cache-control": "no-store",
+      etag,
     });
     if (req.method === "HEAD") { res.end(); return; }
     const rs = createReadStream(dest);
@@ -264,7 +312,17 @@ export function createHttpPeerTransport({ baseUrl, fetchImpl = fetch } = {}) {
       if (r.status === 404) return null;
       if (!r.ok) failStatus("head", r.status);
       const n = Number(r.headers.get("content-length"));
-      return Number.isFinite(n) ? { size: n } : null;
+      const etag = r.headers.get("etag");
+      return Number.isFinite(n) && etag ? { size: n, etag } : null;
+    },
+    async putConditional(key, bytes, { authorization, ifMatch = null } = {}) {
+      const headers = { authorization, "content-type": "application/octet-stream" };
+      if (ifMatch === null) headers["if-none-match"] = "*";
+      else headers["if-match"] = ifMatch;
+      const r = await fetchImpl(objectUrl(key), { method: "PUT", headers, body: bytes });
+      if (r.status === 412) return { ok: false };
+      if (!r.ok) failStatus("conditional-put", r.status);
+      return { ok: true, etag: r.headers.get("etag") };
     },
   };
 }

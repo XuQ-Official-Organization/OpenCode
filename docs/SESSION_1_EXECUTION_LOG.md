@@ -236,3 +236,12 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Successful restore tests now provide explicit test authority callbacks; mismatch and stale-authority regressions remain covered.
 - Corrected the remaining Cloudflare readiness references that still described daemon Basic username/password as Worker secrets or said the Worker itself enforces client Bearer/Basic. These credentials remain compute-node/daemon-side; the Worker uses only the private Worker-to-Node `ORIGIN_AUTH_TOKEN`.
 - This is the intended last checkpoint hardening change before a controlled full CI run. Exact latest head and both push/PR workflow conclusions must be checked; no result from an older head may be reused.
+
+
+### Atomic checkpoint manifest publication and webhook audit idempotency — 2026-12-17
+
+- Added a peer object-store conditional PUT contract backed by strong SHA-256 ETags and server-side per-object serialization. Create-only publication uses `If-None-Match: *`; updates use `If-Match`; stale versions receive HTTP 412. GET/HEAD expose ETags, and the authenticated peer-store adapter exposes `compareAndSwapObject`.
+- Checkpoint publishers now capture the manifest version before snapshot work, verify existing manifest validity and fencing monotonicity, and publish the latest pointer only through atomic compare-and-swap. A concurrent publisher loses with `manifest-cas-conflict`; its immutable payload remains an unreferenced object. Read-back confirms the manifest ETag has not changed.
+- Added regression coverage for simultaneous stale conditional writes, exactly one checkpoint publisher winning the same manifest version, stale fencing epochs being rejected, and peer server ETag behavior.
+- Fixed duplicate `task.create` audit entries on idempotent webhook delivery: SQLite emits the event only when its INSERT changed one row; D1 uses the immediately preceding INSERT's `changes()=1` guard in the audit SELECT. Added concurrent webhook and D1 duplicate-delivery audit tests.
+- This is source/test work only. CI must verify the exact new head. Peer CAS is implemented and tested locally through the loopback transport, but no real external peer or Cloudflare deployment is claimed. Cross-system D1-to-peer fencing remains a residual distributed-systems race until the peer maintains an independently advanced fencing watermark or a stronger consensus protocol; production multi-writer safety remains blocked pending that final authority coupling.

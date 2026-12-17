@@ -131,7 +131,7 @@ export class D1Ledger {
       {
         sql: `INSERT INTO audit_log (at, actor, event, task_id, worker_id, fencing_epoch, detail_json)
               SELECT ?, 'coordinator', 'task.create', task_id, NULL, NULL, ?
-              FROM tasks WHERE idempotency_key=?`,
+              FROM tasks WHERE idempotency_key=? AND changes()=1`,
         params: [now, JSON.stringify({ idempotencyKey: t.idempotencyKey }), t.idempotencyKey],
       },
     ]);
