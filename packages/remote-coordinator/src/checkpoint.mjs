@@ -133,12 +133,6 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
     const storedManifest = { ...manifest, objectKey: payloadObjectKey };
     const payload = readFileSync(tmpPayload);
     await store.putObject(payloadObjectKey, payload, { sha256: manifest.sha256 });
-    // The latest pointer is published only after the immutable payload has
-    // passed read-back verification and the caller's writer lease is rechecked.
-    if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority() !== true) {
-      throw new CheckpointError("writer authority changed before checkpoint publication", "writer-authority-changed");
-    }
-    await store.putObject(CHECKPOINT_MANIFEST_KEY, Buffer.from(JSON.stringify(storedManifest), "utf8"), { sha256: manifest.sha256 });
     const storedPayload = await store.getObject(payloadObjectKey);
     if (!storedPayload || storedPayload.length === 0) {
       throw new CheckpointError("checkpoint read-back returned no payload", "readback-missing");
@@ -149,6 +143,12 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
     if (verifyRestore(tmpVerify, key, manifest) !== true) {
       throw new CheckpointError("checkpoint read-back verification failed", "readback-verify-failed");
     }
+    // Publish the latest pointer only after immutable payload verification
+    // and an independent recheck of the exact active writer lease.
+    if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority() !== true) {
+      throw new CheckpointError("writer authority changed before checkpoint publication", "writer-authority-changed");
+    }
+    await store.putObject(CHECKPOINT_MANIFEST_KEY, Buffer.from(JSON.stringify(storedManifest), "utf8"), { sha256: manifest.sha256 });
     const storedManifestNow = parseManifest(await store.getObject(CHECKPOINT_MANIFEST_KEY));
     if (!storedManifestNow ||
         storedManifestNow.sha256 !== manifest.sha256 ||
@@ -157,7 +157,7 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
         storedManifestNow.writerWorkerId !== manifest.writerWorkerId ||
         storedManifestNow.fencingEpoch !== manifest.fencingEpoch ||
         storedManifestNow.takenAt !== manifest.takenAt ||
-        storedManifestNow.objectKey !== CHECKPOINT_PAYLOAD_KEY) {
+        storedManifestNow.objectKey !== payloadObjectKey) {
       throw new CheckpointError("checkpoint manifest read-back mismatch", "manifest-readback-mismatch");
     }
     return { ...manifest, readBackVerified: true };
