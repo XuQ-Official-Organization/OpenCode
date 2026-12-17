@@ -250,6 +250,7 @@ test("boot recovery rejects checkpoint writer identity and fencing epoch mismatc
   const restored = await runBootRecovery({
     ledgerPath: path, store, key: KEY,
     expectedWriterWorkerId: "worker-primary", expectedFencingEpoch: 7,
+    verifyWriterAuthority: async () => true,
   });
   assert.equal(restored.action, "restore-checkpoint");
   assert.equal(restored.snapshotId, "snap-fenced-1");
