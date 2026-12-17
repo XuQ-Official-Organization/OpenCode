@@ -108,9 +108,10 @@ enabled permanently.
   `COORD_PEER_TOKEN`, `COORD_INGRESS_TOKEN`,
   `OPENCODE_SERVER_PASSWORD`, `COORD_D1_ACCOUNT_ID`,
   `COORD_D1_DATABASE_ID`, `COORD_D1_API_TOKEN`. D1 identifiers and
-  token are dashboard-only environment values; the token is used by the
-  coordinator for read-only writer-authority lookups in this checkpoint
-  flow and is never committed or logged.
+  token are dashboard-only environment values; the token is used by this checkpoint flow only for SELECT-based
+  writer-authority lookups; the API token's account-level permissions
+  still need owner review and least-privilege configuration. It is never
+  committed or logged.
 
 ## Limits accepted (no 24/7 guarantee)
 
