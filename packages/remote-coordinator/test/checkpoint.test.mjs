@@ -148,7 +148,7 @@ test("partial checkpoint (payload without manifest) refuses boot", async (t) => 
   // is an uncommitted orphan and must not be restored.
   rmSync(path, { force: true });
   await assert.rejects(
-    runBootRecovery({ ledgerPath: path, store, key: KEY, allowBootstrap: true }),
+    runBootRecovery({ ledgerPath: path, store, key: KEY }),
     (e) => e instanceof CheckpointError && e.code === "no-valid-local-ledger-no-checkpoint",
   );
   assert.equal(store.map.has(manifest.objectKey), true);
