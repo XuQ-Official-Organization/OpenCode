@@ -48,6 +48,26 @@ function mkTask(over = {}) {
   return { taskId: "t1", idempotencyKey: "k1", repoOwner: "o", repoName: "r", branch: "main", baseCommit: "abc123", operation: "edit_file", ...over };
 }
 
+
+test("D1Ledger: writer authority requires a live lease and exactly the enrolled active writer", async () => {
+  const l = await freshD1Ledger();
+  const expires = T + 60_000;
+  await l.d1.query(
+    "UPDATE writer_epoch SET epoch=?, writer_worker_id=?, lease_expires_at=?, updated_at=? WHERE id=1",
+    [9, "w-primary", expires, T],
+  );
+  assert.deepEqual(await l.getWriterAuthority(T), {
+    writerWorkerId: "w-primary", fencingEpoch: 9, leaseExpiresAt: expires,
+  });
+  assert.equal(await l.getWriterAuthority(expires), null, "lease expiry boundary is not valid");
+  assert.equal(await l.getWriterAuthority(expires + 1), null);
+  await l.d1.query("UPDATE workers SET revoked_at=? WHERE worker_id=?", [T + 1, "w-primary"]);
+  assert.equal(await l.getWriterAuthority(T + 2), null, "revoked writer cannot authorize restore");
+  await l.d1.query("UPDATE workers SET revoked_at=NULL WHERE worker_id=?", ["w-primary"]);
+  await l.d1.query("UPDATE writer_epoch SET writer_worker_id=NULL WHERE id=1");
+  assert.equal(await l.getWriterAuthority(T + 2), null, "missing writer identity fails closed");
+});
+
 test("D1Ledger: idempotent create + exactly one CAS claimant", async () => {
   const l = await freshD1Ledger();
   const a = await l.createTask(mkTask(), T);
