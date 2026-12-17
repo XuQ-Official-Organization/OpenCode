@@ -24,7 +24,11 @@ Official Render Free facts that drive the design:
 ## Boot sequence (render.yaml startCommand)
 
 1. `checkpoint-boot .state/ledger.db …` — recovery decision before anything
-   else (**fail-closed**):
+   else (**fail-closed**). If a remote checkpoint exists, the CLI reads
+   the independent active-writer record from Cloudflare D1 and requires
+   an enrolled, non-revoked writer with a currently unexpired lease before
+   restore. The D1 read uses the Node REST adapter; it does not initialize
+   or mutate the database:
    - local ledger valid → `keep-local` (never downgraded);
    - local missing/corrupt + verified checkpoint on peer → restore
      (corrupt file quarantined to `<ledger>.corrupt-<ts>`, never deleted;
@@ -38,24 +42,37 @@ Official Render Free facts that drive the design:
    token + dedicated daemon password).
 
 **First deploy:** a brand-new filesystem has no ledger and no checkpoint,
-so step 1 refuses by design. One-time remedy: temporarily append
-`--allow-bootstrap` to the start command for the first start only, run
-`checkpoint-take`, then remove the flag. Never leave bootstrap enabled.
+so step 1 refuses by design unless an explicit one-time bootstrap is
+authorized. The bootstrap flag is not enabled in this blueprint. Before
+any real deployment, the initial D1 writer enrollment/lease establishment
+must be designed and separately owner-approved; the default D1 row has no
+active writer, so checkpoint-take and remote restore intentionally refuse
+until that authority exists. Do not improvise a D1 write or leave bootstrap
+enabled permanently.
 
 ## Checkpoint lifecycle
 
-- **Take** (`checkpoint-take`): VACUUM-consistent SQLite snapshot →
+- **Take** (`checkpoint-take`): requires `--d1-account-id-env`,
+  `--d1-database-id-env`, and `--d1-token-env`; it obtains the current
+  enrolled writer identity and fencing epoch from D1 and refuses when
+  the writer is missing, revoked, malformed, or its lease has expired.
+  It no longer accepts operator-supplied writer/epoch values. VACUUM-consistent SQLite snapshot →
   sha256 manifest → AES-256-GCM encryption → payload+manifest stored on
   the authenticated peer node (`checkpoints/latest.enc.json` +
   `checkpoints/latest.manifest.json` under the peer's `peer/<peerId>/`
   namespace) → read-back decrypt+hash verification. A checkpoint that
   fails read-back is never reported as taken.
-- **Boot** (`checkpoint-boot`): as above. A partial checkpoint (payload
-  without manifest or vice versa) is treated as corruption and refuses
-  boot rather than falling through to bootstrap.
+- **Boot** (`checkpoint-boot`): requires the same D1 environment flags
+  only when a complete remote checkpoint is present and must be restored.
+  A valid local ledger is kept without D1 access. If there is no remote
+  checkpoint, the explicit bootstrap policy is evaluated separately.
+  A partial checkpoint (payload without manifest or vice versa) is
+  treated as corruption and refuses boot rather than falling through to bootstrap.
+  The accepted writer identity/epoch must exactly match the checkpoint manifest.
 - **Triggers:** manual CLI (`checkpoint-take`); automatic in `serve`
   via `--checkpoint-ledger … --checkpoint-key-env … --peer-url-env …
-  --peer-token-env … --peer-id … --checkpoint-every-ms N` — a serialized,
+  --peer-token-env … --peer-id … --d1-account-id-env …
+  --d1-database-id-env … --d1-token-env … --checkpoint-every-ms N` — a serialized,
   time-bounded (10 s) best-effort checkpoint on interval and on
   SIGINT/SIGTERM shutdown (after ingress close, before daemon stop;
   failures logged as codes, never blocking exit; RPO ≤ interval).
@@ -89,7 +106,11 @@ so step 1 refuses by design. One-time remedy: temporarily append
   secrets dashboard-only (`sync: false`): `COORD_CHECKPOINT_KEY_B64`
   (canonical base64, 32-byte AES key), `COORD_PEER_URL`,
   `COORD_PEER_TOKEN`, `COORD_INGRESS_TOKEN`,
-  `OPENCODE_SERVER_PASSWORD`.
+  `OPENCODE_SERVER_PASSWORD`, `COORD_D1_ACCOUNT_ID`,
+  `COORD_D1_DATABASE_ID`, `COORD_D1_API_TOKEN`. D1 identifiers and
+  token are dashboard-only environment values; the token is used by the
+  coordinator for read-only writer-authority lookups in this checkpoint
+  flow and is never committed or logged.
 
 ## Limits accepted (no 24/7 guarantee)
 
