@@ -85,6 +85,10 @@ function parseManifest(raw) {
     if (!/^[0-9a-f]{64}$/.test(m.sha256 ?? "")) return null;
     if (!Number.isInteger(m.size) || m.size <= 0) return null;
     if (!Number.isFinite(m.takenAt)) return null;
+    if (typeof m.snapshotId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(m.snapshotId) || m.snapshotId.includes("..")) return null;
+    if (typeof m.writerWorkerId !== "string" || m.writerWorkerId.length === 0 || m.writerWorkerId.length > 256) return null;
+    if (!Number.isSafeInteger(m.fencingEpoch) || m.fencingEpoch < 0) return null;
+    if (m.objectKey !== CHECKPOINT_PAYLOAD_KEY) return null;
     return m;
   } catch {
     return null;
@@ -128,7 +132,14 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
       throw new CheckpointError("checkpoint read-back verification failed", "readback-verify-failed");
     }
     const storedManifestNow = parseManifest(await store.getObject(CHECKPOINT_MANIFEST_KEY));
-    if (!storedManifestNow || storedManifestNow.sha256 !== manifest.sha256 || storedManifestNow.size !== manifest.size) {
+    if (!storedManifestNow ||
+        storedManifestNow.sha256 !== manifest.sha256 ||
+        storedManifestNow.size !== manifest.size ||
+        storedManifestNow.snapshotId !== manifest.snapshotId ||
+        storedManifestNow.writerWorkerId !== manifest.writerWorkerId ||
+        storedManifestNow.fencingEpoch !== manifest.fencingEpoch ||
+        storedManifestNow.takenAt !== manifest.takenAt ||
+        storedManifestNow.objectKey !== CHECKPOINT_PAYLOAD_KEY) {
       throw new CheckpointError("checkpoint manifest read-back mismatch", "manifest-readback-mismatch");
     }
     return { ...manifest, readBackVerified: true };
@@ -144,7 +155,10 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
  * before restore; unverifiable checkpoints throw and leave no ledger
  * masquerading as good. Returns { action, sha256?, quarantinedPath? }.
  */
-export async function runBootRecovery({ ledgerPath, store, key, allowBootstrap = false, now = Date.now() } = {}) {
+export async function runBootRecovery({
+  ledgerPath, store, key, allowBootstrap = false, now = Date.now(),
+  expectedWriterWorkerId, expectedFencingEpoch,
+} = {}) {
   assertStore(store);
   if (typeof ledgerPath !== "string" || ledgerPath.length === 0) {
     throw new TypeError("runBootRecovery requires a ledgerPath");
@@ -164,6 +178,15 @@ export async function runBootRecovery({ ledgerPath, store, key, allowBootstrap =
       "checkpoint store holds a partial checkpoint (payload/manifest mismatch); refusing to boot",
       "checkpoint-partial",
     );
+  }
+  if (hasManifest && hasPayload) {
+    if (expectedWriterWorkerId !== undefined && manifest.writerWorkerId !== expectedWriterWorkerId) {
+      throw new CheckpointError("checkpoint writer identity does not match the accepted writer", "checkpoint-writer-mismatch");
+    }
+    if (expectedFencingEpoch !== undefined &&
+        (!Number.isSafeInteger(expectedFencingEpoch) || manifest.fencingEpoch !== expectedFencingEpoch)) {
+      throw new CheckpointError("checkpoint fencing epoch does not match the accepted epoch", "checkpoint-epoch-mismatch");
+    }
   }
   const plan = planBootRecovery({ localState, hasCheckpoint: hasManifest && hasPayload, allowBootstrap });
   if (plan.action === "fail-closed") {
@@ -204,7 +227,15 @@ export async function runBootRecovery({ ledgerPath, store, key, allowBootstrap =
   if (probeLocalLedger(ledgerPath) !== "valid") {
     throw new CheckpointError("restored checkpoint is not a valid ledger; refusing to boot", "restored-invalid");
   }
-  return { action: "restore-checkpoint", sha256: manifest.sha256, quarantinedPath };
+  return {
+    action: "restore-checkpoint",
+    sha256: manifest.sha256,
+    snapshotId: manifest.snapshotId,
+    writerWorkerId: manifest.writerWorkerId,
+    fencingEpoch: manifest.fencingEpoch,
+    takenAt: manifest.takenAt,
+    quarantinedPath,
+  };
 }
 
 /**
