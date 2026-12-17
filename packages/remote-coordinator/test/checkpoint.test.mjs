@@ -185,7 +185,10 @@ test("checkpoint works over the authenticated peer-store contract", async (t) =>
   const m = await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
   assert.equal(m.readBackVerified, true);
   rmSync(path, { force: true });
-  const r = await runBootRecovery({ ledgerPath: path, store, key: KEY });
+  const r = await runBootRecovery({
+    ledgerPath: path, store, key: KEY,
+    expectedWriterWorkerId: "checkpoint", expectedFencingEpoch: 0,
+  });
   assert.equal(r.action, "restore-checkpoint");
   assert.equal(probeLocalLedger(path), "valid");
   assert.ok(calls.length >= 4 && calls.every((c) => c.auth === true), "every peer call must be authenticated");
