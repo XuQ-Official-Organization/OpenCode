@@ -404,8 +404,10 @@ test("runBestEffortCheckpoint times out instead of hanging on a dead peer", asyn
   const path = tmpLedger(t);
   seedLedger(path);
   const hangingStore = {
+    async headObject() { return null; },
     async putObject() { return new Promise(() => {}); },
     async getObject() { return new Promise(() => {}); },
+    async compareAndSwapObject() { return new Promise(() => {}); },
   };
   const started = Date.now();
   const r = await runBestEffortCheckpoint({ ledgerPath: path, store: hangingStore, key: KEY, now: T, timeoutMs: 60 });
