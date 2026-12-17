@@ -78,6 +78,34 @@ export class D1Ledger {
     return results[0] ?? null;
   }
 
+  /**
+   * Read the independently authoritative active writer for checkpoint
+   * operations. A missing, expired, malformed, or revoked writer is not
+   * authority. This method is read-only and never initializes or mutates D1.
+   */
+  async getWriterAuthority(now = Date.now()) {
+    if (!Number.isSafeInteger(now) || now < 0) throw new TypeError("now must be a non-negative safe integer");
+    const { results } = await this.#q(
+      `SELECT e.epoch, e.writer_worker_id, e.lease_expires_at,
+              w.worker_id AS enrolled_worker_id, w.revoked_at
+         FROM writer_epoch e
+         LEFT JOIN workers w ON w.worker_id=e.writer_worker_id
+        WHERE e.id=1`,
+    );
+    const row = results?.[0];
+    if (!row ||
+        !Number.isSafeInteger(row.epoch) || row.epoch < 0 ||
+        typeof row.writer_worker_id !== "string" || row.writer_worker_id.length === 0 ||
+        row.enrolled_worker_id !== row.writer_worker_id ||
+        row.revoked_at != null ||
+        !Number.isSafeInteger(row.lease_expires_at) || row.lease_expires_at <= now) return null;
+    return {
+      writerWorkerId: row.writer_worker_id,
+      fencingEpoch: row.epoch,
+      leaseExpiresAt: row.lease_expires_at,
+    };
+  }
+
   /** Resolve one active enrolled worker for a provider. Ambiguous mappings fail closed. */
   async getWorkerForProvider(providerId) {
     if (typeof providerId !== "string" || providerId.length === 0) throw new TypeError("providerId required");
