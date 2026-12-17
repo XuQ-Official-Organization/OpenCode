@@ -186,3 +186,15 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Commits: source `7290187026b5a582142abfa761b0d451ce46ced0`; tests `6f9341ebac37d8dd57b1d36293fc45493486518c`.
 - Status: IMPLEMENTED-BUT-UNVERIFIED pending full CI. Important limitation: the expected writer/epoch must be supplied by the trusted caller; production wiring must source these from the authoritative durable fencing ledger, not user input or the checkpoint itself. Do not mark end-to-end fencing integration complete until this caller binding is verified and tested.
 - Next: trace every `runBootRecovery` caller, bind authoritative expected writer/epoch from the durable ledger/fencing authority, then run uninterrupted full CI. No merge, staging/production writes, deployments, or external-provider activation.
+
+
+### Independent fencing authority gate — 2026-12-17
+
+- Tightened `runBootRecovery`: whenever a remote checkpoint would be restored, both `expectedWriterWorkerId` and `expectedFencingEpoch` are now mandatory, validated values. Missing authority fails closed with `fencing-authority-required`; identity and epoch mismatches still fail with their dedicated codes.
+- Updated restore-path regression tests to provide independently expected metadata and added a test proving restore is refused when the independent authority is absent.
+- Commits: `ef4da16e0cb0abe18aaa5278e35cad6932bf3682` (implementation), `110b527fc5c3f13922614b07888f953051437335` (tests).
+- Critical integration blocker remains: the CLI `checkpoint-boot` currently has no trusted remote fencing-authority resolver and therefore cannot supply those values. This is intentionally fail-closed; do not derive the expected writer/epoch from the checkpoint manifest or an untrusted operator-supplied value. Need a separately authenticated, durable authority lookup (planned Cloudflare D1 control-plane path) before enabling automatic restore. Existing local-valid boot remains unaffected.
+- Deployment blueprint first-boot behavior also needs a separately reviewed bootstrap/authority design; do not add `--allow-bootstrap` blindly because that could silently create an empty ledger and discard recoverable remote state.
+- CI run for prior checkpoint-hardening head `8a2787e8ffe18482d8ab3726cd401e5e42507b2c` was still in progress at last observation; new commits have triggered fresh runs. Full test pass is not yet verified.
+- No live Cloudflare D1 credentials/bindings were configured, no D1 migration was applied, and no external resource was created.
+- Next: inspect and implement the authenticated Cloudflare D1 fencing-authority read adapter plus CLI boot wiring and tests, while preserving the zero-cost and no-secrets-in-repository constraints. Verify exact account/database/permissions before any external setup; no staging/production writes or deployment.
