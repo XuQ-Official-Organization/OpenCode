@@ -98,7 +98,7 @@ test("checkpoint roundtrip survives local loss (spin-down simulation)", async (t
   rmSync(path, { force: true });
   rmSync(`${path}-wal`, { force: true });
   rmSync(`${path}-shm`, { force: true });
-  const r = await runBootRecovery({ ledgerPath: path, store, key: KEY });
+  const r = await runBootRecovery({ ledgerPath: path, store, key: KEY, expectedWriterWorkerId: "checkpoint", expectedFencingEpoch: 0 });
   assert.equal(r.action, "restore-checkpoint");
   assert.equal(r.sha256, m.sha256);
   assert.equal(r.quarantinedPath, null);
@@ -117,7 +117,7 @@ test("corrupt local ledger is quarantined and replaced from checkpoint", async (
   seedLedger(path);
   await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
   writeFileSync(path, "GARBAGE-CORRUPTION");
-  const r = await runBootRecovery({ ledgerPath: path, store, key: KEY, now: T + 1 });
+  const r = await runBootRecovery({ ledgerPath: path, store, key: KEY, now: T + 1, expectedWriterWorkerId: "checkpoint", expectedFencingEpoch: 0 });
   assert.equal(r.action, "restore-checkpoint");
   assert.equal(r.quarantinedPath, `${path}.corrupt-${T + 1}`);
   assert.equal(readFileSync(r.quarantinedPath, "utf8"), "GARBAGE-CORRUPTION");
@@ -132,7 +132,7 @@ test("tampered checkpoint payload refuses boot and creates no ledger", async (t)
   const payload = store.map.get(CHECKPOINT_PAYLOAD_KEY);
   payload[payload.length - 5] ^= 0xff;
   rmSync(path, { force: true });
-  await assert.rejects(runBootRecovery({ ledgerPath: path, store, key: KEY }), Error);
+  await assert.rejects(runBootRecovery({ ledgerPath: path, store, key: KEY, expectedWriterWorkerId: "checkpoint", expectedFencingEpoch: 0 }), Error);
   assert.equal(existsSync(path), false);
 });
 
@@ -221,6 +221,20 @@ test("boot recovery rejects checkpoint writer identity and fencing epoch mismatc
   assert.equal(restored.snapshotId, "snap-fenced-1");
   assert.equal(restored.writerWorkerId, "worker-primary");
   assert.equal(restored.fencingEpoch, 7);
+});
+
+
+test("boot recovery refuses a checkpoint when independent fencing authority is absent", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T, writerWorkerId: "worker-primary", fencingEpoch: 12 });
+  rmSync(path, { force: true });
+  await assert.rejects(
+    runBootRecovery({ ledgerPath: path, store, key: KEY }),
+    (e) => e instanceof CheckpointError && e.code === "fencing-authority-required",
+  );
+  assert.equal(existsSync(path), false);
 });
 
 test("checkpoint manifest read-back rejects changed fencing metadata", async (t) => {
