@@ -150,7 +150,7 @@ export function createGitHubEventRouter({ ledger, now = () => Date.now(), operat
       baseCommit: association.baseCommit,
       operation,
     }, now());
-    if (!created || created.taskId !== taskId) {
+    if (!created || created.taskId !== taskId || created.created === false) {
       return { action: "duplicate", taskId: created?.taskId ?? taskId, state: created?.state ?? null };
     }
     return {

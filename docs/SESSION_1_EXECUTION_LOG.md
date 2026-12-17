@@ -251,3 +251,10 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 
 - Closed an adapter contract gap found during post-commit review: the peer store's `headObject` now preserves a validated strong ETag from the HTTP transport, and the checkpoint authenticated-store test double now implements conditional writes and ETag responses. Without this, the production HTTP path was version-aware but the higher-level checkpoint adapter could not pass the version token through.
 - CI on `63ec618` was queued/pending at observation time; the ETag propagation follow-up is a separate commit and requires fresh exact-head CI.
+
+
+### Concurrency regression follow-up — task creation result and conditional ETag test — 2026-12-17
+
+- Follow-up review tightened the idempotency result contract: SQLite and D1 `createTask` now return an explicit `created` boolean derived from the atomic INSERT change count. The GitHub webhook router uses it to classify the losing concurrent delivery as `duplicate`, not a second `created` result. This is additive and preserves existing task identifiers/states.
+- Corrected the peer conditional-write test to use the ETag returned by the preceding successful update when racing two subsequent writers; both now compete against the same current version, so exactly one must succeed and one must receive 412.
+- The previous exact-head CI run was still in progress at observation time; this commit supersedes it and will trigger a new exact-head run. No deployment or external service writes.

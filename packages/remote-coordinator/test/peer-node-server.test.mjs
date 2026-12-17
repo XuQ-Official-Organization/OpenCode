@@ -64,9 +64,11 @@ test("conditional PUT uses strong ETags and rejects stale concurrent writers", a
     body: Buffer.from("epoch-2-a"),
   });
   assert.equal(stale.status, 201);
+  const currentEtag = stale.headers.get("etag");
+  assert.match(currentEtag, /^"[0-9a-f]{64}"$/);
   const [r1, r2] = await Promise.all([
-    fetch(obj(key), { method: "PUT", headers: { ...AUTH, "if-match": etag, "content-type": "application/octet-stream" }, body: Buffer.from("epoch-2-b") }),
-    fetch(obj(key), { method: "PUT", headers: { ...AUTH, "if-match": etag, "content-type": "application/octet-stream" }, body: Buffer.from("epoch-2-c") }),
+    fetch(obj(key), { method: "PUT", headers: { ...AUTH, "if-match": currentEtag, "content-type": "application/octet-stream" }, body: Buffer.from("epoch-2-b") }),
+    fetch(obj(key), { method: "PUT", headers: { ...AUTH, "if-match": currentEtag, "content-type": "application/octet-stream" }, body: Buffer.from("epoch-2-c") }),
   ]);
   assert.deepEqual([r1.status, r2.status].sort(), [201, 412]);
   const get = await fetch(obj(key), { headers: AUTH });

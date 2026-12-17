@@ -154,7 +154,7 @@ export class Ledger {
       if (Number(inserted.changes) === 1) {
         this.audit(now, "coordinator", "task.create", { taskId: row.task_id, detail: { idempotencyKey: t.idempotencyKey } });
       }
-      return { taskId: row.task_id, state: row.state };
+      return { taskId: row.task_id, state: row.state, created: Number(inserted.changes) === 1 };
     });
   }
 

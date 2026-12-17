@@ -120,7 +120,7 @@ export class D1Ledger {
     if (t.repositoryId != null && !(Number.isInteger(t.repositoryId) && t.repositoryId > 0)) {
       throw new TypeError("repositoryId must be a positive integer when provided");
     }
-    await this.d1.batch([
+    const batchResults = await this.d1.batch([
       {
         sql: `INSERT INTO tasks (task_id, idempotency_key, repo_owner, repo_name, repository_id, branch, base_commit,
                            operation, state, created_at, updated_at)
@@ -136,7 +136,7 @@ export class D1Ledger {
       },
     ]);
     const { results } = await this.#q("SELECT task_id, state FROM tasks WHERE idempotency_key=?", [t.idempotencyKey]);
-    return { taskId: results[0].task_id, state: results[0].state };
+    return { taskId: results[0].task_id, state: results[0].state, created: (batchResults?.[0]?.meta?.changes ?? 0) === 1 };
   }
 
   async getTask(taskId) {
