@@ -6,7 +6,9 @@
 
 import { Ledger } from "../src/ledger.mjs";
 import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "../src/backup.mjs";
-import { runCheckpoint, runBootRecovery, runBestEffortCheckpoint } from "../src/checkpoint.mjs";
+import { runCheckpoint, runBootRecovery, runBestEffortCheckpoint, probeLocalLedger } from "../src/checkpoint.mjs";
+import { createD1Adapter } from "../src/adapters/cloudflare-d1.mjs";
+import { D1Ledger } from "../src/adapters/d1-ledger.mjs";
 import { createPeerNodeStore } from "../src/adapters/backup-peer.mjs";
 import { createPeerNodeServer, createHttpPeerTransport } from "../src/adapters/peer-node-server.mjs";
 import { buildLaunchPlan, preflight, createSupervisor, buildDaemonEnv, daemonBasicAuthHeader, writeDaemonServiceConfig, PINNED_OPENCODE_VERSION } from "../src/supervisor.mjs";
@@ -23,10 +25,10 @@ Commands:
   init-db <path>                                   Create/open SQLite ledger at <path>
   backup <dbPath> <payloadPath> --key-env NAME     Encrypted snapshot (key = base64 32B in env NAME)
   restore <payloadPath> <targetPath> --key-env NAME --manifest <manifest.json>
-  checkpoint-take <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--writer W] [--epoch N]
-                                                    Encrypted checkpoint to peer node (read-back verified)
-  checkpoint-boot <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--allow-bootstrap]
-                                                    Boot recovery: keep valid local / restore verified checkpoint / refuse
+  checkpoint-take <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID --d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME
+                                                    Encrypted checkpoint using the live Cloudflare D1 writer authority
+  checkpoint-boot <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME] [--allow-bootstrap]
+                                                    Keep valid local; otherwise require live D1 writer authority before restore
   peer-node --dir PATH --token-env NAME [--port N] [--max-bytes N]
                                                     Authenticated peer object receiver (loopback; checkpoint server side)
   quota --used N --limit N                         Print quota threshold state as JSON
@@ -167,26 +169,56 @@ async function main() {
     });
   }
 
+  async function checkpointWriterAuthority() {
+    const accountEnv = argValue(args, "--d1-account-id-env");
+    const databaseEnv = argValue(args, "--d1-database-id-env");
+    const tokenEnv = argValue(args, "--d1-token-env");
+    const accountId = accountEnv ? process.env[accountEnv] : undefined;
+    const databaseId = databaseEnv ? process.env[databaseEnv] : undefined;
+    const apiToken = tokenEnv ? process.env[tokenEnv] : undefined;
+    if (!accountId || !databaseId || !apiToken) {
+      fail(2, { ok: false, reason: "checkpoint operation requires Cloudflare D1 account, database, and API-token environment variables for independent fencing authority" });
+    }
+    try {
+      const adapter = createD1Adapter({ accountId, databaseId, apiToken });
+      const ledger = new D1Ledger(adapter);
+      const authority = await ledger.getWriterAuthority(Date.now());
+      if (!authority) fail(2, { ok: false, reason: "Cloudflare D1 has no active, enrolled writer with an unexpired lease; checkpoint operation refused" });
+      return authority;
+    } catch {
+      fail(2, { ok: false, reason: "Cloudflare D1 fencing-authority lookup failed; checkpoint operation refused" });
+    }
+  }
+
   if (cmd === "checkpoint-take" || cmd === "checkpoint-boot") {
     const dbPath = args[1];
     if (!dbPath) fail(3, { ok: false, reason: `${cmd} requires <dbPath>` });
     const key = secretKey(argValue(args, "--key-env"));
     const store = checkpointPeerStore();
     if (cmd === "checkpoint-take") {
-      const epoch = Number(argValue(args, "--epoch") ?? 0);
-      if (!Number.isInteger(epoch) || epoch < 0) fail(3, { ok: false, reason: "--epoch must be a non-negative integer" });
+      const authority = await checkpointWriterAuthority();
       const m = await runCheckpoint({
         ledgerPath: dbPath, store, key,
-        writerWorkerId: argValue(args, "--writer") ?? "checkpoint-take",
-        fencingEpoch: epoch,
+        writerWorkerId: authority.writerWorkerId,
+        fencingEpoch: authority.fencingEpoch,
       });
       out({ ok: true, command: cmd, sha256: m.sha256, size: m.size, takenAt: m.takenAt, readBackVerified: m.readBackVerified });
     } else {
+      const localState = probeLocalLedger(dbPath);
+      const authority = localState === "valid" ? null : await checkpointWriterAuthority();
       const r = await runBootRecovery({
         ledgerPath: dbPath, store, key,
         allowBootstrap: args.includes("--allow-bootstrap"),
+        ...(authority ? {
+          expectedWriterWorkerId: authority.writerWorkerId,
+          expectedFencingEpoch: authority.fencingEpoch,
+        } : {}),
       });
-      out({ ok: true, command: cmd, action: r.action, sha256: r.sha256 ?? null, quarantined: !!r.quarantinedPath });
+      out({
+        ok: true, command: cmd, action: r.action, sha256: r.sha256 ?? null,
+        snapshotId: r.snapshotId ?? null, writerWorkerId: r.writerWorkerId ?? null,
+        fencingEpoch: r.fencingEpoch ?? null, quarantined: !!r.quarantinedPath,
+      });
     }
     return;
   }
