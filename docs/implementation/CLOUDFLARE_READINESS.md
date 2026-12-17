@@ -42,8 +42,8 @@
 | Source | `workers/ingress/src/index.js` (prepared, unapplied) |
 | wrangler.toml | `workers/ingress/wrangler.toml` — `name = "opencode-ingress"`, `main = "src/index.js"`, `workers_dev = false`, `compatibility_date = "2026-12-15"`, target-account-pinned via deploy plan |
 | Deploy command | `wrangler deploy --env staging` (or equivalent env-specific) at G3/G6 with explicit approval |
-| Health contract | `GET /livez` = ingress liveness only (200, never probes upstream). `GET /healthz` = readiness: probes ACTUAL upstream daemon health path; reports `ready:true` only when daemon responds OK; 502/503 degraded otherwise. Both unauthenticated + rate-limit-exempt |
-| Auth enforcement | Every non-health route requires Bearer (`env.INGRESS_TOKEN`) or Basic (`env.OPENCODE_BASIC_PASSWORD[_USERNAME]`, official-client pairing compat) compared in constant time. Worker hostname alone is NOT authentication |
+| Health contract | Worker `GET /livez` = Worker liveness only. Worker `GET /healthz` probes Node ingress readiness with the private origin token. Node `GET /livez` is public process liveness; Node `GET /healthz` requires origin auth and probes the daemon with its daemon-only Basic credential. Worker health routes are rate-limit-exempt. |
+| Auth enforcement | Worker injects the private `ORIGIN_AUTH_TOKEN` header on every proxied request. Node ingress validates and strips it, then preserves the client's OpenCode `Authorization` and `Cookie` for the daemon. OpenCode itself enforces Basic/pairing and paired-session tokens. The Worker does not replace client auth with the private origin token. |
 | Body cap | 1 MiB (`MAX_BODY_BYTES`); oversize declared bodies refused immediately; streamed bodies counted with crossing-chunk withheld, never a complete oversize body delivered; never-ending source cancelled at cap |
 | Upstream | Origin = authenticated local ingress on the compute node reached via tunnel (`ORIGIN_URL` placeholder `https://origin.example.invalid` until G3); origin MUST be HTTPS/WSS non-loopback hostname for real deployment; non-HTTPS origin, URL userinfo, query, fragment, or path components are rejected before proxying |
 | WebSocket | Upgrade only after auth; raw TCP pipe to upstream; connect phase timeout-bounded |
@@ -75,12 +75,12 @@
 
 | Secret | Purpose | Set via |
 |---|---|---|
-| `INGRESS_TOKEN` | Bearer token clients present; origin enforces its own too | `wrangler secret put INGRESS_TOKEN` (G3/G6, user-owned value) |
-| `OPENCODE_BASIC_PASSWORD` | Pairing-compat Basic auth password | `wrangler secret put OPENCODE_BASIC_PASSWORD` |
+| `ORIGIN_AUTH_TOKEN` | Shared private Worker-to-Node ingress secret (minimum 32 characters); Node ingress validates and strips it before proxying to the daemon. | `wrangler secret put ORIGIN_AUTH_TOKEN` (G3/G6, user-owned value) |
+| OpenCode daemon password/session credentials | Used only by the compute node and daemon. Never configure these on the public Worker. | Store in the compute node's private secret store; never commit or place in Worker vars. |
 | `OPENCODE_BASIC_USERNAME` | Optional Basic username (default `opencode`) | `wrangler secret put OPENCODE_BASIC_USERNAME` |
 | Permissions needed | Cloudflare: secrets write on the Worker environment |
 | Rollback | `wrangler secret delete` + redeploy previous Worker version |
-| Security impact | Values never logged/printed (redactSecrets surfaces). Constant-time comparison. At least one of `INGRESS_TOKEN`/`OPENCODE_BASIC_PASSWORD` required at ingress construction (fail closed). |
+| Security impact | Worker-to-Node origin token is never exposed to clients and is stripped before daemon proxying. Client OpenCode credentials are preserved and validated by OpenCode. Do not substitute a client token for the private origin token. |
 
 ---
 

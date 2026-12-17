@@ -218,3 +218,13 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Cloudflare ingress audit found a configuration-documentation mismatch: `wrangler.toml` and `CLOUDFLARE_READINESS.md` described client Bearer/Basic authentication at the Worker, but the actual Worker injects `ORIGIN_AUTH_TOKEN` and forwards OpenCode client Authorization/Cookie to the Node ingress/daemon. Corrected the intended contract and added source-level Worker tests for unsafe origin URL rejection, host allow-list enforcement on health/proxy paths, spoofed-header replacement, and client credential pass-through.
 - These Worker tests and docs/config changes are pending CI verification. No Worker deployment, route, DNS, secret, D1, tunnel, or external account change occurred.
 - Remaining checkpoint limitation: the latest-manifest pointer still lacks a peer-side conditional compare-and-swap/version precondition. Immutable payload keys prevent payload tearing and the second D1 read narrows stale-writer publication, but a race remains between D1 revalidation and manifest overwrite. Keep multi-writer remote checkpoint publication BLOCKED for production until peer manifest CAS is implemented and tested.
+
+
+### Restore-time lease revalidation and concurrent local snapshot isolation — 2026-12-17
+
+- Further concurrency review found that immutable remote payload keys still shared the same local SQLite snapshot/encryption temporary filenames. Changed local temporary filenames to include the validated unique snapshot ID, preventing concurrent checkpoint invocations from overwriting each other's temporary snapshot or ciphertext.
+- Added a second live D1 authority check to remote restore after payload download, decryption, and integrity verification, immediately before atomic local-ledger publication. The CLI supplies this verifier; a lease expiry, writer change, epoch change, or D1 lookup failure now blocks restore publication.
+- Added a regression test proving a changed writer authority during restore leaves the local ledger unpublished.
+- Corrected the remaining stale Cloudflare readiness table entries: Worker-to-Node `ORIGIN_AUTH_TOKEN` is the private proxy credential; OpenCode Basic/pairing/session credentials remain on the compute node and are validated by the daemon. The Worker does not perform client Basic/Bearer auth itself.
+- These source/docs/test updates are not yet CI-verified. Existing latest-head run for `5e43ccc` was still in progress at last check; the new commit will require fresh full CI.
+- The peer manifest still lacks a conditional compare-and-swap. Keep distributed multi-writer checkpoint publication blocked until that is implemented; the immutable payload and lease rechecks do not eliminate the final manifest overwrite race.

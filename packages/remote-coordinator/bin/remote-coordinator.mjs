@@ -241,6 +241,12 @@ async function main() {
         ...(authority ? {
           expectedWriterWorkerId: authority.writerWorkerId,
           expectedFencingEpoch: authority.fencingEpoch,
+          verifyWriterAuthority: async () => {
+            const current = await checkpointWriterAuthority();
+            return current.writerWorkerId === authority.writerWorkerId &&
+              current.fencingEpoch === authority.fencingEpoch &&
+              current.leaseExpiresAt > Date.now();
+          },
         } : {}),
       });
       out({

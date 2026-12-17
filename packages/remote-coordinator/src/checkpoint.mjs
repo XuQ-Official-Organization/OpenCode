@@ -121,8 +121,10 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
   }
   const resolvedSnapshotId = snapshotId ?? `checkpoint-${now}-${randomUUID()}`;
   const payloadObjectKey = checkpointPayloadKey(resolvedSnapshotId);
-  const tmpPayload = `${ledgerPath}.checkpoint.enc.tmp`;
-  const tmpVerify = `${ledgerPath}.checkpoint.verify.tmp`;
+  // Snapshot/encryption temp files must also be per-snapshot. Unique remote
+  // keys alone are insufficient if concurrent calls share local temp paths.
+  const tmpPayload = `${ledgerPath}.${resolvedSnapshotId}.checkpoint.enc.tmp`;
+  const tmpVerify = `${ledgerPath}.${resolvedSnapshotId}.checkpoint.verify.tmp`;
   try {
     const manifest = createEncryptedBackup(ledgerPath, tmpPayload, key, {
       snapshotId: resolvedSnapshotId,
@@ -175,7 +177,7 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
  */
 export async function runBootRecovery({
   ledgerPath, store, key, allowBootstrap = false, now = Date.now(),
-  expectedWriterWorkerId, expectedFencingEpoch,
+  expectedWriterWorkerId, expectedFencingEpoch, verifyWriterAuthority,
 } = {}) {
   assertStore(store);
   if (typeof ledgerPath !== "string" || ledgerPath.length === 0) {
@@ -250,6 +252,11 @@ export async function runBootRecovery({
       throw new CheckpointError("checkpoint plaintext mismatch", "plaintext-mismatch");
     }
     writeFileSync(tmpPlain, plain);
+    // Revalidate the live D1 writer lease after potentially slow download,
+    // decrypt, and integrity checks, immediately before publishing the DB.
+    if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority() !== true) {
+      throw new CheckpointError("writer authority changed before checkpoint restore publication", "writer-authority-changed");
+    }
     renameSync(tmpPlain, ledgerPath);
   } finally {
     rmSync(tmpEnc, { force: true });

@@ -306,6 +306,26 @@ test("runCheckpoint refuses to publish latest when the independent writer lease 
   assert.equal(store.map.has(CHECKPOINT_MANIFEST_KEY), false);
 });
 
+test("checkpoint restore revalidates the live writer lease before publishing the local ledger", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  await runCheckpoint({
+    ledgerPath: path, store, key: KEY, now: T,
+    writerWorkerId: "worker-primary", fencingEpoch: 7,
+  });
+  rmSync(path, { force: true });
+  await assert.rejects(
+    runBootRecovery({
+      ledgerPath: path, store, key: KEY,
+      expectedWriterWorkerId: "worker-primary", expectedFencingEpoch: 7,
+      verifyWriterAuthority: async () => false,
+    }),
+    (e) => e instanceof CheckpointError && e.code === "writer-authority-changed",
+  );
+  assert.equal(existsSync(path), false, "a lease change during restore must not publish the local ledger");
+});
+
 test("runCheckpoint refuses a missing/corrupt local ledger", async (t) => {
   const path = tmpLedger(t);
   const store = new MemoryStore();
