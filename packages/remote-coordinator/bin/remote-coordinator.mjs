@@ -6,7 +6,10 @@
 
 import { Ledger } from "../src/ledger.mjs";
 import { createEncryptedBackup, verifyRestore, decryptBytes, sha256Hex } from "../src/backup.mjs";
-import { runCheckpoint, runBootRecovery, runBestEffortCheckpoint, probeLocalLedger } from "../src/checkpoint.mjs";
+import {
+  runCheckpoint, runBootRecovery, runBestEffortCheckpoint, probeLocalLedger,
+  CHECKPOINT_MANIFEST_KEY, CHECKPOINT_PAYLOAD_KEY,
+} from "../src/checkpoint.mjs";
 import { createD1Adapter } from "../src/adapters/cloudflare-d1.mjs";
 import { D1Ledger } from "../src/adapters/d1-ledger.mjs";
 import { createPeerNodeStore } from "../src/adapters/backup-peer.mjs";
@@ -208,7 +211,23 @@ async function main() {
       out({ ok: true, command: cmd, sha256: m.sha256, size: m.size, takenAt: m.takenAt, readBackVerified: m.readBackVerified });
     } else {
       const localState = probeLocalLedger(dbPath);
-      const authority = localState === "valid" ? null : await checkpointWriterAuthority();
+      let authority = null;
+      if (localState !== "valid") {
+        let manifestBytes;
+        let payloadBytes;
+        try {
+          [manifestBytes, payloadBytes] = await Promise.all([
+            store.getObject(CHECKPOINT_MANIFEST_KEY),
+            store.getObject(CHECKPOINT_PAYLOAD_KEY),
+          ]);
+        } catch {
+          fail(2, { ok: false, reason: "checkpoint store inspection failed; boot recovery refused" });
+        }
+        // No remote checkpoint means explicit bootstrap policy can be
+        // evaluated without inventing an active writer. A real restore
+        // always requires the independent D1 authority lookup below.
+        if (manifestBytes && payloadBytes) authority = await checkpointWriterAuthority();
+      }
       const r = await runBootRecovery({
         ledgerPath: dbPath, store, key,
         allowBootstrap: args.includes("--allow-bootstrap"),
