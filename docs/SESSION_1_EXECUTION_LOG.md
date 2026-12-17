@@ -175,3 +175,14 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Separate `checkpoint.mjs` path has a narrower manifest check: read-back compares SHA-256 and size, but does not compare snapshotId, writerWorkerId, fencingEpoch, or a durable store version/receipt. Boot recovery also does not bind the checkpoint to the currently accepted writer epoch. This is a concrete remaining integration/safety gap before this path can authorize failover.
 - `createIngressServer` was re-read: it authenticates the private origin header, strips it for HTTP proxying, preserves client OpenCode Authorization/Cookie, and applies origin auth to WebSocket upgrades while preserving client Authorization. This is source-level evidence only; end-to-end Cloudflare Worker + live Node origin + Android pairing/session validation remains unverified.
 - No source changes were made in this audit cycle. Next implementation target: bind checkpoint manifest/read-back/restore to snapshot identity and writer fencing metadata, add regression tests for mismatched manifest metadata and stale epochs, then obtain a complete uninterrupted CI result. Continue GitHub and Cloudflare work first; owner-only and external-provider setup remain deferred. No staging or production writes, secret changes, deployment, merge, DNS/tunnel activation, or paid-service activation.
+
+
+### Checkpoint fencing hardening — 2026-12-17
+
+- Updated `checkpoint.mjs` to reject manifests missing/invalid `snapshotId`, `writerWorkerId`, or non-negative safe-integer `fencingEpoch`, and to require the canonical payload object key.
+- Checkpoint write read-back now compares all identity/fencing metadata as well as digest, size, and timestamp; a manifest with altered writer/epoch metadata cannot be accepted as a successful checkpoint.
+- Boot recovery accepts optional authoritative `expectedWriterWorkerId` and `expectedFencingEpoch` inputs and fails closed with stable mismatch codes before publishing restored bytes. Restore results now expose snapshot/writer/epoch metadata for the caller's audit.
+- Added regression tests for mismatched writer identity, stale epoch, successful exact-match restore, and altered manifest metadata on read-back.
+- Commits: source `7290187026b5a582142abfa761b0d451ce46ced0`; tests `6f9341ebac37d8dd57b1d36293fc45493486518c`.
+- Status: IMPLEMENTED-BUT-UNVERIFIED pending full CI. Important limitation: the expected writer/epoch must be supplied by the trusted caller; production wiring must source these from the authoritative durable fencing ledger, not user input or the checkpoint itself. Do not mark end-to-end fencing integration complete until this caller binding is verified and tested.
+- Next: trace every `runBootRecovery` caller, bind authoritative expected writer/epoch from the durable ledger/fencing authority, then run uninterrupted full CI. No merge, staging/production writes, deployments, or external-provider activation.
