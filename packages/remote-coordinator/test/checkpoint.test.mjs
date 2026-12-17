@@ -90,6 +90,9 @@ test("checkpoint roundtrip survives local loss (spin-down simulation)", async (t
   const before = new Ledger(path).getTask("t1");
   const m = await runCheckpoint({ ledgerPath: path, store, key: KEY, now: T });
   assert.equal(m.readBackVerified, true);
+  assert.equal(m.snapshotId, `checkpoint-${T}`);
+  assert.equal(m.writerWorkerId, "checkpoint");
+  assert.equal(m.fencingEpoch, 0);
   assert.match(m.sha256, /^[0-9a-f]{64}$/);
   // Simulate spin-down/redeploy: local filesystem gone.
   rmSync(path, { force: true });
@@ -186,6 +189,58 @@ test("checkpoint works over the authenticated peer-store contract", async (t) =>
   assert.equal(r.action, "restore-checkpoint");
   assert.equal(probeLocalLedger(path), "valid");
   assert.ok(calls.length >= 4 && calls.every((c) => c.auth === true), "every peer call must be authenticated");
+});
+
+
+test("boot recovery rejects checkpoint writer identity and fencing epoch mismatches", async (t) => {
+  const path = tmpLedger(t);
+  const store = new MemoryStore();
+  seedLedger(path);
+  const m = await runCheckpoint({
+    ledgerPath: path, store, key: KEY, now: T,
+    snapshotId: "snap-fenced-1", writerWorkerId: "worker-primary", fencingEpoch: 7,
+  });
+  assert.equal(m.snapshotId, "snap-fenced-1");
+  assert.equal(m.writerWorkerId, "worker-primary");
+  assert.equal(m.fencingEpoch, 7);
+  rmSync(path, { force: true });
+  await assert.rejects(
+    runBootRecovery({ ledgerPath: path, store, key: KEY, expectedWriterWorkerId: "worker-old", expectedFencingEpoch: 7 }),
+    (e) => e instanceof CheckpointError && e.code === "checkpoint-writer-mismatch",
+  );
+  await assert.rejects(
+    runBootRecovery({ ledgerPath: path, store, key: KEY, expectedWriterWorkerId: "worker-primary", expectedFencingEpoch: 8 }),
+    (e) => e instanceof CheckpointError && e.code === "checkpoint-epoch-mismatch",
+  );
+  assert.equal(existsSync(path), false, "mismatched checkpoint must never publish a ledger");
+  const restored = await runBootRecovery({
+    ledgerPath: path, store, key: KEY,
+    expectedWriterWorkerId: "worker-primary", expectedFencingEpoch: 7,
+  });
+  assert.equal(restored.action, "restore-checkpoint");
+  assert.equal(restored.snapshotId, "snap-fenced-1");
+  assert.equal(restored.writerWorkerId, "worker-primary");
+  assert.equal(restored.fencingEpoch, 7);
+});
+
+test("checkpoint manifest read-back rejects changed fencing metadata", async (t) => {
+  const path = tmpLedger(t);
+  seedLedger(path);
+  const store = new MemoryStore();
+  const originalPut = store.putObject.bind(store);
+  store.putObject = async (key, bytes, meta) => {
+    let value = Buffer.from(bytes);
+    if (key === CHECKPOINT_MANIFEST_KEY) {
+      const parsed = JSON.parse(value.toString("utf8"));
+      parsed.fencingEpoch = 99;
+      value = Buffer.from(JSON.stringify(parsed));
+    }
+    return originalPut(key, value, meta);
+  };
+  await assert.rejects(
+    runCheckpoint({ ledgerPath: path, store, key: KEY, now: T, writerWorkerId: "worker-a", fencingEpoch: 4 }),
+    (e) => e instanceof CheckpointError && e.code === "manifest-readback-mismatch",
+  );
 });
 
 test("runCheckpoint refuses a missing/corrupt local ledger", async (t) => {
