@@ -85,3 +85,62 @@ test("authority watermark and manifest survive store restart", (t) => {
   assert.equal(JSON.parse(store.getManifest().body.toString()).snapshotId, "durable");
   store.close();
 });
+
+test("peer authority monotonicity survives concurrent writers in separate OS processes", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "peer-authority-process-race-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const databasePath = join(dir, "authority.sqlite");
+  const initial = new PeerAuthorityStore({ databasePath });
+  initial.advanceAuthority({ writerWorkerId: "writer", fencingEpoch: 1, now: T });
+  initial.close();
+
+  const moduleUrl = new URL("../src/adapters/peer-authority.mjs", import.meta.url).href;
+  const runChild = (input) => new Promise((resolve, reject) => {
+    const code = [
+      `import { PeerAuthorityStore } from ${JSON.stringify(moduleUrl)};`,
+      `const store = new PeerAuthorityStore({ databasePath: process.env.PEER_AUTHORITY_DB });`,
+      `try { const result = store.advanceAuthority(JSON.parse(process.env.PEER_AUTHORITY_INPUT)); process.stdout.write(JSON.stringify({ ok: true, result })); }`,
+      `catch (error) { process.stdout.write(JSON.stringify({ ok: false, code: error.code ?? "unknown" })); process.exitCode = 1; }`,
+      `finally { store.close(); }`,
+    ].join("\\n");
+    const child = spawn(process.execPath, ["--input-type=module", "-e", code], {
+      env: {
+        PATH: process.env.PATH ?? "",
+        PEER_AUTHORITY_DB: databasePath,
+        PEER_AUTHORITY_INPUT: JSON.stringify(input),
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => child.kill("SIGKILL"), 10_000);
+    timer.unref?.();
+    child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+    child.once("error", (error) => { clearTimeout(timer); reject(error); });
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      try { resolve({ exitCode: code, output: JSON.parse(stdout), stderr }); }
+      catch { reject(new Error(`authority child returned invalid output (exit=${code}): ${stderr}`)); }
+    });
+  });
+
+  const results = await Promise.all([
+    runChild({ writerWorkerId: "writer", fencingEpoch: 2, now: T + 1 }),
+    runChild({ writerWorkerId: "writer", fencingEpoch: 3, now: T + 2 }),
+  ]);
+  assert.ok(results.some((result) => result.exitCode === 0 && result.output.ok));
+  for (const result of results) {
+    if (result.exitCode !== 0) assert.equal(result.output.code, "authority-epoch-regression");
+  }
+  const reopened = new PeerAuthorityStore({ databasePath });
+  try {
+    assert.deepEqual(reopened.getAuthority(), {
+      writerWorkerId: "writer",
+      fencingEpoch: 3,
+      advancedAt: T + 2,
+    });
+  } finally {
+    reopened.close();
+  }
+});
