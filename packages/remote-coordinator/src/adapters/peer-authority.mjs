@@ -7,7 +7,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { dirname } from "node:path";
-import { mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, statSync } from "node:fs";
 
 function validWriter(writerWorkerId) {
   return typeof writerWorkerId === "string" &&
@@ -46,10 +46,22 @@ export class PeerAuthorityStore {
     if (typeof databasePath !== "string" || databasePath.length === 0) {
       throw new TypeError("PeerAuthorityStore requires databasePath");
     }
-    mkdirSync(dirname(databasePath), { recursive: true });
+    const directory = dirname(databasePath);
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    if ((statSync(directory).mode & 0o077) !== 0) {
+      throw new TypeError("peer authority directory must be owner-only (mode 0700)");
+    }
     this.db = new DatabaseSync(databasePath);
     this.db.exec("PRAGMA busy_timeout=5000");
     this.db.exec("PRAGMA journal_mode=WAL");
+    // The control database contains the integrity-critical writer watermark
+    // and manifest pointer. Keep it and any already-created SQLite sidecars
+    // owner-only even when the host's default umask is permissive.
+    chmodSync(databasePath, 0o600);
+    for (const suffix of ["-wal", "-shm"]) {
+      const sidecar = `${databasePath}${suffix}`;
+      if (existsSync(sidecar)) chmodSync(sidecar, 0o600);
+    }
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS peer_writer_authority (
         id INTEGER PRIMARY KEY CHECK (id = 1),

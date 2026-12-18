@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
@@ -146,4 +146,14 @@ test("peer authority monotonicity survives concurrent writers in separate OS pro
   } finally {
     reopened.close();
   }
+});
+
+test("peer authority refuses a group/world-accessible database directory", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "peer-authority-permissions-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  chmodSync(dir, 0o755);
+  assert.throws(
+    () => new PeerAuthorityStore({ databasePath: join(dir, "authority.sqlite") }),
+    /owner-only \(mode 0700\)/,
+  );
 });

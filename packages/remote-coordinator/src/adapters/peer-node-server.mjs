@@ -141,7 +141,10 @@ export function createPeerNodeServer({ directory, token, authHeader, maxBytes = 
     throw new TypeError("authorityVerifier must be a function when configured");
   }
   const root = resolve(directory);
-  mkdirSync(root, { recursive: true });
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  if ((statSync(root).mode & 0o077) !== 0) {
+    throw new TypeError("peer node root directory must be owner-only (mode 0700)");
+  }
   // The control DB is a hidden sibling of the object namespace. Safe object
   // keys cannot address dot-prefixed files, so HTTP object APIs cannot read
   // or overwrite the SQLite authority watermark or its WAL sidecars.
@@ -181,9 +184,9 @@ export function createPeerNodeServer({ directory, token, authHeader, maxBytes = 
       res.once("finish", () => { try { req.destroy(); } catch { /* ignore */ } });
       return sendJson(res, 413, { ok: false, reason: "payload-too-large" }, { connection: "close" });
     }
-    mkdirSync(dirname(dest), { recursive: true });
+    mkdirSync(dirname(dest), { recursive: true, mode: 0o700 });
     const tmp = `${dest}.tmp-${process.pid}-${tmpCounter++}-${randomBytes(6).toString("hex")}`;
-    const ws = createWriteStream(tmp, { flags: "wx" });
+    const ws = createWriteStream(tmp, { flags: "wx", mode: 0o600 });
     let total = 0;
     let tooLarge = false;
     let discardOver = 0;

@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync, readdirSync, chmodSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -305,4 +305,29 @@ test("CLI peer-node refuses without --dir / token env (exit 3)", async (t) => {
   });
   assert.equal(noToken.status, 3);
   assert.ok(!noToken.stdout.includes(TOKEN));
+});
+
+test("peer storage refuses a shared root and creates owner-only control and object files", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "coord-peer-permissions-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  chmodSync(dir, 0o755);
+  assert.throws(
+    () => createPeerNodeServer({ directory: dir, token: TOKEN, authorityVerifier: async () => true }),
+    /owner-only \(mode 0700\)/,
+  );
+
+  chmodSync(dir, 0o700);
+  const peer = createPeerNodeServer({ directory: dir, token: TOKEN, authorityVerifier: async () => true });
+  const { port } = await peer.listen({ port: 0 });
+  t.after(() => peer.close());
+  assert.equal(statSync(join(dir, ".peer-authority.sqlite")).mode & 0o777, 0o600);
+
+  const response = await fetch(`http://127.0.0.1:${port}/objects/private/state.bin`, {
+    method: "PUT",
+    headers: AUTH,
+    body: "private-state",
+  });
+  assert.equal(response.status, 200);
+  assert.equal(statSync(join(dir, "private")).mode & 0o777, 0o700);
+  assert.equal(statSync(join(dir, "private", "state.bin")).mode & 0o777, 0o600);
 });
