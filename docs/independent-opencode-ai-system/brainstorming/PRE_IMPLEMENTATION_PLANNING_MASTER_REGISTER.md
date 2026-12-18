@@ -284,3 +284,24 @@ No plugin installed/created, no OpenCode config changes, no provider/model regis
 
 ### Next action
 Design the provider gateway protocol and capability matrix (chat, streaming, tools, structured output, context limits, multimodal, cancellation, usage/quota reporting), then map the IOAIS provider/router/reasoning modules to it. Compare the gateway with the current `reasoning-live.mjs` and adapter contracts. Do not code.
+
+
+## 9. Owner directive — complete blueprint before any adaptation (2026-12-19)
+
+The owner clarified the controlling sequence:
+- **Plan first, all of it.** Do not start adjustments to the existing implementation while the ultimate plan is incomplete.
+- Existing implementation is preserved as potentially reusable material. It may inform requirements and reveal evidence, but it must not constrain the target design or be discarded.
+- Complete all product journeys, requirements, architecture domains, security/privacy, zero-cost feasibility, integration contracts, testing, operations, production readiness, risks, dependencies, blocked items and owner-only actions first.
+- Only after the entire target blueprint is complete and owner-approved, create the separate existing-implementation adaptation map (reuse/configure/extend/refactor/replace/new/defer/retire-candidate). Any retirement requires explicit approval and rollback/replacement proof.
+- Only after that adaptation plan is approved, create the Complete Master Prompt that carries the complete scope through verified production readiness.
+- External providers/account onboarding/API keys/live inference are to be postponed until internal design, implementation readiness and mocked/local conformance are complete, where possible. If a provider is truly required, its eligibility, terms, privacy and no-card status must be proven first; owner-only setup is clearly identified.
+- Owner-only actions, external blockers and approval gates must be listed separately. Never treat blocked as complete and never bypass a gate.
+
+### Canonical controlling plan
+`ULTIMATE_END_TO_END_PLAN.md` is now the controlling sequence and scope definition. It defines P0–P12 planning workstreams, the blueprint completion gate, the later adaptation phase, the Master Prompt creation gate, and I0–I9 future implementation/release gates.
+
+### Sequence correction
+Previous next-action notes in earlier log sections are historical. The current next action is **P1 complete product journeys and requirements**, not implementation adaptation or code. W0/W1 findings remain preliminary planning inputs only.
+
+### Explicit non-actions
+No existing implementation file, test, migration, database, session, server, PR, provider, credential, MCP, staging or production resource was modified. Only planning documentation on `docs/session2-ultimate-vision-brainstorm` was changed.
