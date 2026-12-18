@@ -3,15 +3,14 @@
 // Installs Miniflare only into a temporary directory; the coordinator remains zero-dependency.
 // This is a local runtime test, NOT a live Cloudflare account or staging write.
 import assert from "node:assert/strict";
-import { cp, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const temporary = await mkdtemp(join(tmpdir(), "opencode-d1-workerd-"));
+const temporary = await mkdtemp(join(process.cwd(), ".opencode-d1-workerd-"));
 const tools = join(temporary, "tools");
 const worker = join(temporary, "worker");
 const miniflareVersion = "4.20260730.0";
@@ -36,10 +35,15 @@ try {
   for (const [source, destination] of [
     ["src/adapters/d1-ledger.mjs", "src/adapters/d1-ledger.mjs"],
     ["src/adapters/cloudflare-d1-binding.mjs", "src/adapters/cloudflare-d1-binding.mjs"],
-    ["src/ledger-schema.mjs", "src/ledger-schema.mjs"],
+    ["src/ledger-schema.mjs", "src/adapters/ledger-schema.mjs"],
   ]) {
     await cp(join(root, "packages/remote-coordinator", source), join(worker, destination));
   }
+
+  const d1LedgerPath = join(worker, "src/adapters/d1-ledger.mjs");
+  const d1LedgerSource = await readFile(d1LedgerPath, "utf8");
+  assert.ok(d1LedgerSource.includes('"../ledger-schema.mjs"'));
+  await writeFile(d1LedgerPath, d1LedgerSource.replace('"../ledger-schema.mjs"', '"./ledger-schema.mjs"'));
 
   await writeFile(join(worker, "worker.mjs"), String.raw`import { D1Ledger } from "./src/adapters/d1-ledger.mjs";
 import { createCloudflareD1BindingAdapter } from "./src/adapters/cloudflare-d1-binding.mjs";
