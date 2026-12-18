@@ -281,3 +281,18 @@ Official references:
 - The commit contains documentation-only D1 qualification clarifications; the code under test is the same previously verified source tree. CI was nevertheless rerun and passed on this exact commit.
 - PR #6 remains OPEN / DRAFT / UNMERGED.
 - Strict percentage rule: end-to-end production release is **0% fully verified** until all release gates (real Workerd/DO, D1, isolated remote compute, Android, staging, security review, owner approval, production and post-deployment checks) pass. CI success is real repository evidence, not production completion.
+
+## 18. Workerd SDK entrypoint and dependency-tree qualification — 2026-12-18
+
+The v2.6.3 and v2.6.4 source audit shows that Promise entrypoint `@opencode/sdk/workerd` does not expose `workspaceProviders`. The Effect Workerd entrypoint `@opencode/sdk/workerd/effect` does, forwarding it to `EffectSdk.createWithHost`; this is the required API for the intended remote WorkspaceProvider integration.
+
+The published `@opencode/sdk@2.6.3` is MIT-licensed and lists seven runtime dependencies (six `@opencode/*` packages plus `effect`). The v2.6.4 source manifest has the same runtime dependency shape. Upstream package verification builds a packed consumer Worker using `nodejs_compat` and Miniflare, so source-only import-graph checks do not qualify the packed artifact or runtime.
+
+**Decision:** no SDK package or dependency was added to the zero-dependency coordinator. G0 remains PARTIAL pending exact tarball integrity, pinned dependency tree, license/advisory review, transitive closure, SBOM, reproducibility, bundle-size, nodejs_compat, and actual Workerd/DO runtime tests. If accepted later, isolate it in a separate host package rather than silently relaxing the coordinator's dependency gate.
+
+Sources:
+- https://www.npmjs.com/package/@opencode/sdk
+- https://www.npmjs.com/package/@opencode/sdk?activeTab=dependencies
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/workerd.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/effect/workerd.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/script/verify-package.ts

@@ -548,3 +548,10 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - PR #6 is still OPEN / DRAFT / UNMERGED.
 - The D1 consistency addendum records confirmed D1 ordered transactional batch behavior, default FK enforcement, primary-only routing without Sessions API, and the unresolved real-D1 validation of changes() semantics.
 - Production-release progress remains **0% fully verified**; CI and local source/test evidence do not close real runtime/provider, Android, staging, independent security, owner approval, production, or post-deployment requirements.
+
+### 2026-12-18 — Workerd SDK entrypoint and dependency review
+
+- Compared v2.6.3 and v2.6.4 Promise and Effect Workerd source entrypoints.
+- Confirmed `workspaceProviders` is exposed by `@opencode/sdk/workerd/effect`, not the Promise `@opencode/sdk/workerd` entrypoint. Use Effect Workerd for the intended isolated remote WorkspaceProvider path.
+- Published SDK 2.6.3 is MIT but brings seven runtime dependencies (six OpenCode packages plus Effect). Upstream verification uses a packed Worker consumer and nodejs_compat/Miniflare.
+- No dependency installed or added; G0 remains PARTIAL pending full artifact and supply-chain review plus Workerd runtime qualification.

@@ -159,3 +159,10 @@ Status: **evaluated / cost-disqualified**. No subscription, SDK dependency, Cont
 - The 447 tests include the recursive Workerd source import-graph audit and its literal dynamic-import / builtin-subpath parser regression cases. This is not a Workerd bundle or actual Cloudflare runtime test.
 - PR #6 remains open, draft, and unmerged. No Cloudflare writes, staging operations, paid activation, or production deployment.
 - **End-to-end production release fully verified: 0%.** Do not treat local tests, source review, CI, documentation, or prepared deployment plans as completion of real-provider, Android, staging, security, owner approval, production, or post-deployment gates.
+
+## Workerd SDK entrypoint and supply-chain qualification — 2026-12-18
+
+- The Promise Workerd entrypoint does not accept workspaceProviders; the Effect Workerd entrypoint does. Remote WorkspaceProvider integration must use `@opencode/sdk/workerd/effect`.
+- Published `@opencode/sdk@2.6.3` is MIT and lists seven runtime dependencies (six OpenCode packages + Effect). The source build externalizes packages; upstream package verification uses a packed Worker consumer with nodejs_compat and Miniflare.
+- No SDK dependency was added. G0 remains PARTIAL until tarball integrity, pinned dependency closure, licenses/advisories, SBOM, reproducible build, bundle/runtime qualification pass. Keep dependency isolated from zero-dependency coordinator.
+- Source references and detailed decision: `EXECUTION_ISOLATION_DESIGN.md` §2.8.

@@ -230,3 +230,23 @@ Official references reviewed 2026-12-18:
 - https://developers.cloudflare.com/d1/sql-api/foreign-keys/
 - https://developers.cloudflare.com/d1/worker-api/return-object/
 - https://developers.cloudflare.com/d1/best-practices/read-replication/
+
+### 2.8 SDK entrypoint distinction and dependency review — 2026-12-18
+
+A direct comparison of upstream v2.6.3 and v2.6.4 source confirms an important API distinction:
+
+- Promise entrypoint `@opencode/sdk/workerd` exposes Workerd host fetch/WebSocket/alarm support, but its `CreateOptions` does **not** include `workspaceProviders`.
+- Effect entrypoint `@opencode/sdk/workerd/effect` does include `workspaceProviders` and forwards it to `EffectSdk.createWithHost`. This is the entrypoint required for the intended remote WorkspaceProvider architecture.
+- The published `@opencode/sdk@2.6.3` is MIT-licensed and lists seven runtime dependencies: six `@opencode/*` packages plus `effect`. The upstream v2.6.4 source package manifest has the same six workspace-package dependencies and Effect dependency.
+- The SDK's upstream package build externalizes packages; its package verification script builds a packed consumer Worker with `nodejs_compat` and Miniflare. This makes exact packed-artifact and Workerd-runtime verification mandatory; source-level API presence is insufficient.
+
+**Decision:** Do not import the Promise entrypoint as the remote-workspace solution. Do not add the SDK or its dependency tree to the strict-zero-dependency coordinator yet. A separate, isolated Workerd host package may be evaluated only after reviewing exact npm tarball integrity, all seven runtime dependency versions/licenses/advisories, transitive dependency closure, SBOM, bundle size, nodejs_compat requirements, and reproducible build. Keep the coordinator's existing dependency gate intact. No SDK dependency has been installed or added.
+
+Sources reviewed 2026-12-18:
+- https://www.npmjs.com/package/@opencode/sdk
+- https://www.npmjs.com/package/@opencode/sdk?activeTab=dependencies
+- https://github.com/anomalyco/opencode/blob/v2.6.3/packages/sdk/src/workerd.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.3/packages/sdk/src/effect/workerd.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/workerd.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/effect/workerd.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/script/verify-package.ts
