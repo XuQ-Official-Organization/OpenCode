@@ -123,9 +123,11 @@ function assertPeerAndD1Authority(peerAuthority, manifest, {
   } else if (manifestSource === "peer-control") {
     throw new CheckpointError("peer manifest exists without its durable authority watermark", "peer-authority-missing");
   }
-  if (manifest.fencingEpoch > expectedFencingEpoch ||
-      (manifest.fencingEpoch === expectedFencingEpoch && manifest.writerWorkerId !== expectedWriterWorkerId)) {
-    throw new CheckpointError("checkpoint manifest is newer than or conflicts with the current D1 writer", "checkpoint-d1-authority-mismatch");
+  if (manifest.fencingEpoch > expectedFencingEpoch) {
+    throw new CheckpointError("checkpoint manifest fencing epoch is newer than current D1 authority", "checkpoint-epoch-mismatch");
+  }
+  if (manifest.fencingEpoch === expectedFencingEpoch && manifest.writerWorkerId !== expectedWriterWorkerId) {
+    throw new CheckpointError("checkpoint manifest writer conflicts with current D1 authority", "checkpoint-writer-mismatch");
   }
 }
 
@@ -410,11 +412,10 @@ export async function runBootRecovery({
         expectedFencingEpoch,
         manifestSource,
       });
-    } else if (
-      manifest.writerWorkerId !== expectedWriterWorkerId ||
-      manifest.fencingEpoch !== expectedFencingEpoch
-    ) {
-      throw new CheckpointError("checkpoint writer identity or fencing epoch does not match the accepted D1 writer", "checkpoint-authority-mismatch");
+    } else if (manifest.writerWorkerId !== expectedWriterWorkerId) {
+      throw new CheckpointError("checkpoint writer identity does not match the accepted D1 writer", "checkpoint-writer-mismatch");
+    } else if (manifest.fencingEpoch !== expectedFencingEpoch) {
+      throw new CheckpointError("checkpoint fencing epoch does not match the accepted D1 writer", "checkpoint-epoch-mismatch");
     }
   } else if (peerAuthorityApi && peerAuthority) {
     // Even without a manifest, a peer watermark ahead of D1 means the
