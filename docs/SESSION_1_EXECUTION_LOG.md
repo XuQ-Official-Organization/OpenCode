@@ -400,3 +400,13 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Therefore a shell tool process sharing the daemon UID can access same-UID files; mode 0600 is not an execution-isolation boundary. This confirms the existing same-UID isolation item is a hard production blocker.
 - Upstream source references: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/shell.ts ; https://github.com/anomalyco/opencode/blob/v2.6.4/packages/cli/src/services/service-registration.ts
 - No upstream source was modified; no deployment or external write occurred.
+
+
+### Workspace-provider isolation alternative research — 2026-12-18
+
+- Upstream OpenCode v2.6.4 includes a first-party Effect SDK WorkspaceProvider/WorkspaceDriver abstraction. A provider can supply a remote execution environment for shell and file operations; provider identity receives only a restricted signer capability, not the private seed.
+- The Effect SDK CreateOptions supports workspaceProviders. The Workerd entrypoint also supports workspaceProviders and is designed for a Durable Object host with persistent DO storage and WebSocket hibernation.
+- The ordinary official CLI opencode serve --service has no custom workspace-provider flag; its default provider registry is empty. A custom embedded host or Workerd host is required; this is not a config-only fix.
+- The SDK Promise facade omits workspaceProviders from its public CreateOptions, while the Effect facade exposes it. npm's current package listing showed SDK 2.6.3 while GitHub source tag v2.6.4 exists; exact package parity and dependency graph need verification.
+- Added docs/implementation/EXECUTION_ISOLATION_DESIGN.md as a research-only candidate with security properties and G0–G6 qualification gates. No pivot or implementation was authorized.
+- Cloudflare Durable Objects are available on Workers Free with documented limits (SQLite storage, request/CPU quotas); the candidate remains subject to exact account quota/billing verification and all existing zero-paid gates.
