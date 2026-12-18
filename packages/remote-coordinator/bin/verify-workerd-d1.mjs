@@ -5,10 +5,9 @@
 import assert from "node:assert/strict";
 import { cp, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -42,7 +41,7 @@ try {
     await cp(join(root, "packages/remote-coordinator", source), join(worker, destination));
   }
 
-  await writeFile(join(worker, "worker.mjs"), String.raw\`import { D1Ledger } from "./src/adapters/d1-ledger.mjs";
+  await writeFile(join(worker, "worker.mjs"), String.raw`import { D1Ledger } from "./src/adapters/d1-ledger.mjs";
 import { createCloudflareD1BindingAdapter } from "./src/adapters/cloudflare-d1-binding.mjs";
 
 export default {
@@ -109,7 +108,7 @@ export default {
     });
   },
 };
-\`);
+`);
 
   const require = createRequire(join(tools, "package.json"));
   const miniflareEntry = require.resolve("miniflare");
