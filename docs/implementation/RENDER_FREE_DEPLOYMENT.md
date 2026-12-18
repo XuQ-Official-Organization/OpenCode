@@ -98,7 +98,7 @@ enabled permanently.
   `opencode-linux-x64.tar.gz` (v2.6.4, immutable release 2026-12-18),
   verifies sha256 `df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170` via the release API digest,
   unpacks and installs `.runtime/opencode-bin`. (For non-Render hosts,
-  `opencode-linux-arm64.tar.gz` sha256 `14416c34a8b777a9f4f1631eb17b6c4d075c0c7b9a715d45eb7782217437af19` exists.)
+  `opencode-linux-arm64.tar.gz` sha256 `14416c34a8b777a9f4f1631eb17b6c4d075c0c7b9a715d45eb7782217437af19` exists; the official ARM64 archive now also passes the same native managed-service CI smoke. The Render blueprint remains x64.)
   Assumes the Render native build image provides curl/tar/coreutils —
   unverified until G3.
 - **startCommand:** `checkpoint-boot … && serve … --ingress-port ${PORT:-8080}`.

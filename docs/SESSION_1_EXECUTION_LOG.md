@@ -345,3 +345,11 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Exact implementation head `6ba1c209c1b25b56647c1445e0407fbcd8ce3e90`: push run `50290840575` and PR run `50290845628` both **SUCCESS**; full coordinator suite **444 passed, 0 failed**. Runtime smoke, syntax, bounded ingress diagnostics, zero-dependency gate, tracked-file secret scan, and migration validation all passed.
 - Runtime status is now **PARTIAL / CI-verified**, not production-ready: no persistent external host, actual Android app pairing, real peer/D1 staging, same-UID process isolation, independent security review, or production deployment has been verified.
 - No Render blueprint was applied; no external provider account, Cloudflare resource, staging, secret, tunnel, DNS, billing, or production setting was changed.
+
+
+### Native ARM64 OpenCode runtime qualification — 2026-12-18
+
+- Confirmed the GitHub repository is public and GitHub's official hosted-runner documentation lists standard `ubuntu-24.04-arm` Linux ARM64 runners as free for public repositories. Added a separate ARM64 runtime smoke job using the same immutable Node 24 action pins and no secrets/deploy permissions.
+- ARM64 archive digest pinned: `14416c34a8b777a9f4f1631eb17b6c4d075c0c7b9a715d45eb7782217437af19`. Native ARM64 job downloaded and verified the archive, started the actual v2.6.4 managed service, validated Basic auth and `/api/info`, confirmed mode-0600 registration, and verified graceful shutdown.
+- Exact implementation head `b28829c020d9c3667c6fe558e85e0c513e141a2c`: push run `50291557607` and PR run `50291567885` both **SUCCESS**. Both x64 and ARM64 runtime smoke jobs passed; full coordinator suite **444 passed, 0 failed**.
+- The official runtime is now CI-qualified on both supported Linux architectures. This is still not a persistent external host, Render deployment, real Android pairing, staging, or production verification.
