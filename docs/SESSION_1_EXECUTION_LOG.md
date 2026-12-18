@@ -569,3 +569,10 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Retrieved npm attestations and decoded SLSA provenance. Its subject SHA-512 matches the npm dist.integrity exactly. Provenance points to upstream commit `8ab0a0bf705d6f956fe0c81061e9b3a2279f19f4`, dev branch, `.github/workflows/release.yml`, GitHub-hosted runner; the v2.6.3 tag is one release commit later.
 - Exact dependencies recorded: six `@opencode/*@2.6.3` packages plus `effect@4.1.0`; Effect Workerd export is `dist/effect/workerd.js`.
 - This verifies digest agreement and provenance metadata only; signature verification, reproducible build, transitive dependency/advisory/license scan, SBOM, packed Workerd bundle, nodejs_compat and v2.6.4 compatibility remain open. No package was installed or added.
+
+### 2026-12-18 — OpenCode SDK dependency advisory screening
+
+- Screened four upstream OpenCode security advisories. The V2 advisory GHSA-6rrh-crf8-pfvx is fixed from 2.2.6; pinned runtime v2.6.4 is outside its affected range. Other reviewed advisories apply to legacy v1 package ranges.
+- Published SDK 2.6.3 dependency manifest uses cross-spawn 7.1.2 (above the older 7.0.6 advisory range) and pins @effect/platform-node-shared 4.1.0, addressing the documented duplicate Effect runtime issue.
+- All seven direct dependency registry records report MIT and signature/provenance metadata. The transitive dependency surface is still large (core has 38 direct dependencies, util 12); full transitive security/license review and packed Workerd runtime tests remain open.
+- No dependency installed or added.

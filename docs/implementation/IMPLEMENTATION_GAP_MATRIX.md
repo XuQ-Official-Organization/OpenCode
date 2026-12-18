@@ -185,3 +185,10 @@ Strict verified-only progress: **2 / 35 = 5.7%**. All other 33 workstreams (incl
 - Decoded SLSA provenance subject SHA-512 exactly matches npm dist.integrity. Provenance names upstream source commit `8ab0a0bf705d6f956fe0c81061e9b3a2279f19f4`, dev branch, release workflow, and GitHub-hosted runner; upstream v2.6.3 tag is one release commit later.
 - Exact runtime dependencies: six `@opencode/*@2.6.3` packages plus `effect@4.1.0`; Workerd Effect export is `dist/effect/workerd.js`.
 - **Verified:** published artifact metadata and SLSA subject digest agreement. **Not yet verified:** cryptographic Sigstore bundle validation, reproducible build, transitive dependency/advisory/license scan, SBOM, packed Workerd bundle/nodejs_compat, or compatibility with OpenCode v2.6.4 runtime. No dependency added; G0 remains PARTIAL.
+
+## Upstream dependency advisory screen — 2026-12-18
+
+- Reviewed GHSA-6rrh-crf8-pfvx: V2 `@opencode/cli` affected only `>=2.0.0 <2.2.6`, patched 2.2.6; pinned OpenCode runtime v2.6.4 is above the fixed range.
+- Other reviewed advisories GHSA-632h-h47v-g4x4, GHSA-c83v-7274-4vgp, GHSA-vxw4-wv6m-9hhh concern legacy v1 package ranges.
+- Published SDK 2.6.3 uses `cross-spawn@7.1.2` (older public issue was 7.0.6, fixed 7.1.1) and pins `@effect/platform-node-shared@4.1.0` in core, addressing the documented duplicate-Effect install issue.
+- All seven direct package metadata records report MIT license plus npm signature/provenance. But core has 38 direct dependencies and util 12; full transitive scan, packed install/Effect singleton, and Workerd runtime qualification remain open. No dependency added.

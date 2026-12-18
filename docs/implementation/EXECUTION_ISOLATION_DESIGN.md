@@ -271,3 +271,23 @@ Sources:
 - https://registry.npmjs.org/-/npm/v1/attestations/%40opencode%2Fsdk@2.6.3
 - https://github.com/anomalyco/opencode/commit/8ab0a0bf705d6f956fe0c81061e9b3a2279f19f4
 - https://github.com/anomalyco/opencode/commit/af61279cc079a90a911258eea4d20790a4ad2ac7
+
+### 2.10 Upstream OpenCode advisory and dependency-version screening — 2026-12-18
+
+A bounded public-advisory review was performed for the upstream OpenCode V2 runtime and direct SDK package versions:
+
+- GHSA-6rrh-crf8-pfvx (High) affects `@opencode/cli >=2.0.0 <2.2.6`, patched in 2.2.6. The pinned OpenCode runtime v2.6.4 is above the fixed version. This is a version-range screen, not a substitute for testing the exact affected code path.
+- GHSA-632h-h47v-g4x4 applies to legacy `opencode-ai` v1 package versions and is patched in 1.18.22; it is not the package/version family used by this V2 SDK integration.
+- GHSA-c83v-7274-4vgp applies to legacy `opencode` versions below 1.1.10; GHSA-vxw4-wv6m-9hhh applies to legacy `opencode-ai` versions below 1.0.216. These ranges do not include the V2 package versions under evaluation.
+- The published SDK dependency manifest pins `cross-spawn@7.1.2` through `@opencode/util@2.6.3`; the public upstream issue concerning `cross-spawn@7.0.6` described a vulnerable older pin fixed in 7.1.1. The SDK's `@opencode/core@2.6.3` manifest also pins `@effect/platform-node-shared@4.1.0`, addressing the documented multiple-Effect-runtime resolution issue in the current published manifest.
+
+All seven direct npm dependency manifests are MIT-licensed and registry metadata reports signatures and provenance for each. However, `@opencode/core@2.6.3` alone declares 38 direct dependencies, including native/Node-oriented packages; `@opencode/util@2.6.3` declares 12. Workerd tree-shaking/replacement may exclude some paths, but this has not been independently established.
+
+**Decision:** no known advisory in the reviewed version ranges directly disqualifies the pinned V2.6.4 runtime or SDK 2.6.3. Do not call the dependency tree fully security-cleared: complete transitive advisory/license analysis, packed consumer installation, Effect singleton check, and Workerd bundle/runtime verification remain mandatory before dependency adoption.
+
+Advisories/issues reviewed:
+- https://github.com/anomalyco/opencode/security/advisories/GHSA-6rrh-crf8-pfvx
+- https://github.com/anomalyco/opencode/security/advisories/GHSA-632h-h47v-g4x4
+- https://github.com/anomalyco/opencode/security/advisories/GHSA-c83v-7274-4vgp
+- https://github.com/anomalyco/opencode/security/advisories/GHSA-vxw4-wv6m-9hhh
+- https://github.com/anomalyco/opencode/issues/67251

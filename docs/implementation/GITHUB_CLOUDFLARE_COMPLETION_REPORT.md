@@ -306,3 +306,11 @@ Provenance identifies source commit `8ab0a0bf705d6f956fe0c81061e9b3a2279f19f4` o
 Published runtime dependency versions: `@opencode/client@2.6.3`, `@opencode/core@2.6.3`, `@opencode/plugin@2.6.3`, `@opencode/schema@2.6.3`, `@opencode/server@2.6.3`, `@opencode/util@2.6.3`, `effect@4.1.0`. Export `./workerd/effect` resolves to `dist/effect/workerd.js`.
 
 This verifies registry integrity metadata and digest agreement with the SLSA subject; it does **not** mean the Sigstore bundle was independently cryptographically validated or that the build was reproduced. Transitive dependency closure, advisories/licenses, SBOM, Workerd bundle, nodejs_compat, and v2.6.4 runtime compatibility remain open. No dependency was installed or added.
+
+## 20. Upstream SDK/runtime advisory screening — 2026-12-18
+
+Screened public OpenCode advisories and exact dependency versions. The V2 advisory GHSA-6rrh-crf8-pfvx affects `@opencode/cli >=2.0.0 <2.2.6` and is patched in 2.2.6; pinned runtime v2.6.4 is above the patched version. Other reviewed advisories (GHSA-632h-h47v-g4x4, GHSA-c83v-7274-4vgp, GHSA-vxw4-wv6m-9hhh) apply to legacy v1 package/version ranges, not the V2 package versions being evaluated.
+
+The SDK dependency manifest uses `cross-spawn@7.1.2` via `@opencode/util@2.6.3` (the public issue concerned older vulnerable 7.0.6, fixed in 7.1.1) and pins `@effect/platform-node-shared@4.1.0` in `@opencode/core@2.6.3` (the documented multiple-Effect runtime resolution fix). All seven direct dependency package metadata records show MIT license, signature, and provenance metadata. However, core alone has 38 direct dependencies and util has 12; full transitive audit is not complete.
+
+No reviewed advisory version range directly disqualifies v2.6.4 / SDK 2.6.3, but the dependency tree is **not** security-cleared. Full transitive audit, Effect singleton packed-install verification, and actual Workerd bundle/runtime remain open. No SDK package was installed or added.
