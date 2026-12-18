@@ -420,3 +420,12 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Added a research-only execution-isolation design. The upstream Effect SDK supports WorkspaceProviders and Workerd Durable Object hosts; remote workspace drivers can provide separate process/file execution. This requires a custom embedded/Workerd host, not a flag on the official CLI.
 - Confirmed a session-binding caveat: Location.Ref accepts workspaceID and session.create forwards location, but workspace create/attach/provision are in-process SDK methods. Android default flow and automatic server-side workspace assignment remain unverified; this is an explicit compatibility gate.
 - Candidate is not adopted. No SDK dependency added, no upstream source modified, no Worker/DO created, no provider provisioned, and no Render blueprint applied.
+
+
+### Latest isolation research and exact-head verification — 2026-12-18
+
+- Exact branch head: `b31011f9abba67ab7a50ae1e713b4f73c04f7da3`.
+- Push run `50297374413` and PR run `50297382768` both **SUCCESS**. Full coordinator suite: **444 passed, 0 failed**; native OpenCode v2.6.4 Linux x64 and ARM64 runtime smoke jobs both passed.
+- Reviewed the upstream workspace provider identity boundary: provider-driver code runs in the host and receives a restricted signer interface (public key + sign operation), not the raw seed. The signing operation is still privileged; provider-driver code must be trusted and the remote workspace must not receive the signer capability.
+- The research design now records the host-side signer trust boundary, the session/workspace assignment caveat, and the npm SDK 2.6.3 vs upstream v2.6.4 version-parity check.
+- Candidate remains research only. No dependency, runtime, provider, Worker, Durable Object, or deployment change was made.

@@ -41,7 +41,15 @@ Relevant upstream v2.6.4 source:
 
 The ordinary official CLI command (opencode serve --service) does not expose a CLI flag or environment variable to inject a custom WorkspaceProvider. Its default workspace provider registry is empty. Therefore this is **not** a configuration-only fix. It requires a custom embedded host/runtime that wires the provider registry, or a separately built Workerd host. Do not claim the current official CLI binary is isolated.
 
-The SDK's Promise facade does not expose workspaceProviders in its public CreateOptions; the Effect SDK does. The current npm listing showed SDK version 2.6.3 while the upstream source tag is 2.6.4, so package/version parity and the published dependency graph must be verified before pinning a build. A source build from the exact upstream tag is an alternative, but would require a reviewed build and supply-chain plan.
+The SDK's Promise facade does not expose workspaceProviders in its public CreateOptions; the Effect SDK does. The current npm listing showed SDK version 2.6.3 while the upstream source tag is 2.6.4 (https://www.npmjs.com/package/@opencode/sdk), so package/version parity and the published dependency graph must be verified before pinning a build. A source build from the exact upstream tag is an alternative, but would require a reviewed build and supply-chain plan.
+
+### Provider-driver trust boundary
+
+The upstream WorkspaceProvider driver itself runs inside the OpenCode host and receives an Identity.Signer capability with publicKey and sign operations. The raw private seed is withheld, but the sign function is still a privileged signing oracle. Treat provider-driver code as trusted control-plane code: pin/review it, do not dynamically load untrusted drivers, scope and domain-separate signed handshake payloads, and ensure the remote workspace receives only the minimum handshake material—not a callable host signer. Adversarial tests must prove the remote workspace cannot call host signing operations or obtain unrelated identity material.
+
+Source:
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/machine/identity.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/workspace/driver.ts
 
 ## 3. Candidate topology
 
