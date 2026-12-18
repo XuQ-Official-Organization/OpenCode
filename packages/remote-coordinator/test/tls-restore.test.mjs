@@ -14,6 +14,10 @@ import { createIngressServer } from "../src/ingress-server.mjs";
 import { buildLaunchPlan, createSupervisor } from "../src/supervisor.mjs";
 import { createEncryptedBackup } from "../src/backup.mjs";
 
+const ORIGIN_AUTH_TOKEN = "tls-origin-auth-token-0123456789-ABCDEFGH";
+const CLIENT_AUTH = "Bearer tls-token";
+const DAEMON_AUTH_HEADER = "Basic " + Buffer.from("opencode:daemon-password").toString("base64");
+
 
 function rawRequest(requestFn, port, path, headers = {}) {
   return new Promise((resolve, reject) => {
@@ -29,6 +33,12 @@ function rawRequest(requestFn, port, path, headers = {}) {
 
 async function startStub() {
   const server = createServer((req, res) => {
+    const authorization = req.headers.authorization ?? "";
+    if (authorization !== CLIENT_AUTH && authorization !== DAEMON_AUTH_HEADER) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "unauthorized" }));
+      return;
+    }
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ upstream: true, path: req.url }));
   });
@@ -39,23 +49,24 @@ async function startStub() {
 test("TLS ingress: https terminates at ingress, auth still enforced, plain HTTP to TLS port fails", async () => {
   const up = await startStub();
   const { key, cert } = selfSignedPair();
-  const ing = createIngressServer({ upstreamPort: up.port, authToken: "tls-token", tls: { key, cert }, rateLimit: { max: 50, windowMs: 60_000 } });
+  const ing = createIngressServer({ upstreamPort: up.port, originAuthToken: ORIGIN_AUTH_TOKEN, daemonAuthHeader: DAEMON_AUTH_HEADER, tls: { key, cert }, rateLimit: { max: 50, windowMs: 60_000 } });
   const port = await ing.listen(0);
   try {
-    const unauth = await rawRequest(httpsRequest, port, "/api/info");
+    const unauth = await rawRequest(httpsRequest, port, "/api/info", { "x-origin-auth": ORIGIN_AUTH_TOKEN });
     assert.equal(unauth.status, 401);
 
-    const ok = await rawRequest(httpsRequest, port, "/api/info", { Authorization: "Bearer tls-token" });
+    const ok = await rawRequest(httpsRequest, port, "/api/info", { "x-origin-auth": ORIGIN_AUTH_TOKEN, Authorization: CLIENT_AUTH });
     assert.equal(ok.status, 200);
     assert.equal(JSON.parse(ok.body).upstream, true);
 
-    const health = await rawRequest(httpsRequest, port, "/healthz");
+    const health = await rawRequest(httpsRequest, port, "/healthz", { "x-origin-auth": ORIGIN_AUTH_TOKEN });
     assert.equal(health.status, 200);
 
     await assert.rejects(() => rawRequest(httpRequest, port, "/healthz"));
   } finally {
     await ing.close();
-    up.server.close();
+    up.server.closeAllConnections?.();
+    await new Promise((resolve) => up.server.close(resolve));
   }
 });
 

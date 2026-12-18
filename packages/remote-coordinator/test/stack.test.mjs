@@ -13,6 +13,9 @@ import { createIngressServer } from "../src/ingress-server.mjs";
 import { createLedgerBackedDaemonHandler } from "../src/daemon-stub.mjs";
 import { selfSignedPair } from "./helpers/cert.mjs";
 
+const ORIGIN_AUTH_TOKEN = "stack-origin-auth-token-0123456789-ABCDEFGH";
+const DAEMON_AUTH_HEADER = "Basic " + Buffer.from("opencode:daemon-password").toString("base64");
+
 // Composed-stack local integration (LEVEL 3-local): node-A ledger ->
 // encrypted snapshot -> supervisor restore on node-B -> ledger-backed daemon
 // -> HTTPS authenticated ingress -> client requests. The daemon binary is a
@@ -21,7 +24,8 @@ import { selfSignedPair } from "./helpers/cert.mjs";
 
 function httpsGet(port, path, token) {
   return new Promise((resolve, reject) => {
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const headers = { "x-origin-auth": ORIGIN_AUTH_TOKEN };
+    if (token) headers.Authorization = `Bearer ${token}`;
     const req = httpsRequest({ host: "127.0.0.1", port, path, method: "GET", headers, rejectUnauthorized: false }, (res) => {
       const chunks = [];
       res.on("data", (c) => chunks.push(c));
@@ -72,18 +76,28 @@ test("composed stack: approve on A -> snapshot -> restore on B -> HTTPS ingress 
     assert.equal(ledgerB.getTask("t1").worker_id, "w1");
 
     // --- Daemon stand-in backed by B's restored ledger, behind TLS ingress
-    daemon = createServer(createLedgerBackedDaemonHandler(ledgerB));
+    const daemonHandler = createLedgerBackedDaemonHandler(ledgerB);
+    daemon = createServer((req, res) => {
+      const authorization = req.headers.authorization ?? "";
+      if (authorization !== "Bearer stack-token" && authorization !== DAEMON_AUTH_HEADER) {
+        res.writeHead(401, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "unauthorized" }));
+        return;
+      }
+      return daemonHandler(req, res);
+    });
     await new Promise((r) => daemon.listen(0, "127.0.0.1", r));
     const { key: tlsKey, cert } = selfSignedPair();
     ing = createIngressServer({
       upstreamPort: daemon.address().port,
-      authToken: "stack-token",
+      originAuthToken: ORIGIN_AUTH_TOKEN,
+      daemonAuthHeader: DAEMON_AUTH_HEADER,
       tls: { key: tlsKey, cert },
       rateLimit: { max: 100, windowMs: 60_000 },
     });
     const port = await ing.listen(0);
 
-    // unauthenticated: refused at ingress before reaching daemon
+    // Private origin auth succeeds; the daemon rejects a missing client credential.
     assert.equal((await httpsGet(port, "/api/tasks")).status, 401);
 
     // authenticated: restored state visible through the stack
@@ -111,7 +125,7 @@ test("composed stack: approve on A -> snapshot -> restore on B -> HTTPS ingress 
     assert.equal((await httpsGet(port, "/api/tasks/nope", "stack-token")).status, 404);
   } finally {
     if (ing) await ing.close();
-    if (daemon) { daemon.closeAllConnections?.(); daemon.close(); }
+    if (daemon) { daemon.closeAllConnections?.(); await new Promise((resolve) => daemon.close(resolve)); }
     ledgerB?.close();
     rmSync(dirA, { recursive: true, force: true });
     rmSync(dirB, { recursive: true, force: true });

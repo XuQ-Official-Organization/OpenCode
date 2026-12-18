@@ -14,6 +14,10 @@ import { createMonitor, createHealthProber, createProbeStore } from "../src/moni
 import { createIngressServer } from "../src/ingress-server.mjs";
 import * as index from "../src/index.mjs";
 
+const ORIGIN_AUTH_TOKEN = "monitor-origin-auth-token-0123456789-ABCDEFGH";
+const MONITOR_TOKEN = "monitor-access-token-0123456789-ABCDEFGH";
+const DAEMON_AUTH_HEADER = "Basic " + Buffer.from("opencode:daemon-password").toString("base64");
+
 // ---------- monitorToSchedulerProviders ----------
 
 test("monitorToSchedulerProviders: merges healthy provider + CLOSED circuit", () => {
@@ -87,7 +91,7 @@ test("index.mjs exports monitor-live items", () => {
 
 // ---------- /monitor endpoint (ingress-server) ----------
 
-test("ingress /monitor: 503 when no monitor wired", async () => {
+test("ingress /monitor: 404 when no monitor is wired", async () => {
   const upstream = createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ ok: true }));
@@ -95,19 +99,19 @@ test("ingress /monitor: 503 when no monitor wired", async () => {
   await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
   const upPort = upstream.address().port;
   try {
-    const ing = createIngressServer({ upstreamPort: upPort, authToken: "tok", basicPassword: "pass" });
+    const ing = createIngressServer({ upstreamPort: upPort, originAuthToken: ORIGIN_AUTH_TOKEN, daemonAuthHeader: DAEMON_AUTH_HEADER });
     const port = await ing.listen(0);
     try {
       const res = await fetch(`http://127.0.0.1:${port}/monitor`);
-      assert.equal(res.status, 503);
+      assert.equal(res.status, 404);
       const body = await res.json();
-      assert.equal(body.error, "monitor_not_available");
+      assert.equal(body.error, "not_found");
     } finally {
       await ing.close();
     }
   } finally {
     upstream.closeAllConnections?.();
-    upstream.close();
+    await new Promise((resolve) => upstream.close(resolve));
   }
 });
 
@@ -125,10 +129,10 @@ test("ingress /monitor: 401 without auth when monitor present", async () => {
       intervalMs: 60_000,
     });
     monitor.registerProvider({ providerId: "p1", probeUrl: `http://127.0.0.1:${upPort}/api/info` });
-    const ing = createIngressServer({ upstreamPort: upPort, authToken: "tok", basicPassword: "pass", monitor });
+    const ing = createIngressServer({ upstreamPort: upPort, originAuthToken: ORIGIN_AUTH_TOKEN, daemonAuthHeader: DAEMON_AUTH_HEADER, monitor, monitorToken: MONITOR_TOKEN });
     const port = await ing.listen(0);
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/monitor`);
+      const res = await fetch(`http://127.0.0.1:${port}/monitor`, { headers: { "x-origin-auth": ORIGIN_AUTH_TOKEN } });
       assert.equal(res.status, 401);
     } finally {
       monitor.stop();
@@ -136,7 +140,7 @@ test("ingress /monitor: 401 without auth when monitor present", async () => {
     }
   } finally {
     upstream.closeAllConnections?.();
-    upstream.close();
+    await new Promise((resolve) => upstream.close(resolve));
   }
 });
 
@@ -155,11 +159,11 @@ test("ingress /monitor: 200 with auth returns monitor snapshot", async () => {
     });
     monitor.registerProvider({ providerId: "p1", probeUrl: `http://127.0.0.1:${upPort}/api/info` });
     await monitor.tick();
-    const ing = createIngressServer({ upstreamPort: upPort, authToken: "tok", basicPassword: "pass", monitor });
+    const ing = createIngressServer({ upstreamPort: upPort, originAuthToken: ORIGIN_AUTH_TOKEN, daemonAuthHeader: DAEMON_AUTH_HEADER, monitor, monitorToken: MONITOR_TOKEN });
     const port = await ing.listen(0);
     try {
       const res = await fetch(`http://127.0.0.1:${port}/monitor`, {
-        headers: { Authorization: "Bearer tok" },
+        headers: { "x-origin-auth": ORIGIN_AUTH_TOKEN, Authorization: `Bearer ${MONITOR_TOKEN}` },
       });
       assert.equal(res.status, 200);
       const body = await res.json();
@@ -174,7 +178,7 @@ test("ingress /monitor: 200 with auth returns monitor snapshot", async () => {
     }
   } finally {
     upstream.closeAllConnections?.();
-    upstream.close();
+    await new Promise((resolve) => upstream.close(resolve));
   }
 });
 
