@@ -1,5 +1,12 @@
 # GitHub + Cloudflare Completion Report (Phase 5)
 
+## Workerd SDK release parity — 2026-12-18
+
+- Checked npm registry listing: latest published `@opencode/sdk` is `2.6.3`; upstream GitHub tag `v2.6.4` declares package version `2.6.4`. Therefore a published SDK 2.6.4 package is not currently available.
+- Do not add `@opencode/sdk@2.6.4` as a dependency. Qualification must either wait for a matching published release or build from the exact upstream monorepo tag. The package uses `workspace:*` dependencies, so a source build must validate the complete package closure, build toolchain, SBOM/licenses, immutable artifacts, and reproducibility.
+- Updated `EXECUTION_ISOLATION_DESIGN.md` with the release-parity blocker. No dependency or code was added.
+
+
 ## Upstream Workerd SDK source verification — 2026-12-18
 
 - Audited official OpenCode upstream tag `v2.6.4` directly. The SDK package metadata declares `2.6.4`, MIT, and exports `./workerd/effect`. `OpenCodeWorkerd.create` accepts `workspaceProviders` and returns HTTP fetch, WebSocket lifecycle callbacks, and idle-workspace alarm handling.
