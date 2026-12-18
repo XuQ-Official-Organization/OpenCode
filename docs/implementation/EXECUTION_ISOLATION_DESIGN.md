@@ -41,7 +41,7 @@ Relevant upstream v2.6.4 source:
 
 The ordinary official CLI command (opencode serve --service) does not expose a CLI flag or environment variable to inject a custom WorkspaceProvider. Its default workspace provider registry is empty. Therefore this is **not** a configuration-only fix. It requires a custom embedded host/runtime that wires the provider registry, or a separately built Workerd host. Do not claim the current official CLI binary is isolated.
 
-The SDK's Promise facade does not expose workspaceProviders in its public CreateOptions; the Effect SDK does. The current npm listing showed SDK version 2.6.3 while the upstream source tag is 2.6.4 (https://www.npmjs.com/package/@opencode/sdk), so package/version parity and the published dependency graph must be verified before pinning a build. A source build from the exact upstream tag is an alternative, but would require a reviewed build and supply-chain plan.
+The SDK's Promise facade does not expose workspaceProviders in its public CreateOptions; the Effect SDK does. The npm registry currently lists SDK 2.6.3 while upstream source tag v2.6.4 declares 2.6.4. The required Workerd Effect entrypoint and WorkspaceProvider files were later confirmed byte-identical across those tags, so 2.6.3 is suitable for a contained API prototype. Runtime compatibility and the published dependency graph still require verification before adoption.
 
 ### Provider-driver trust boundary
 
@@ -180,3 +180,8 @@ The candidate may solve the same-UID shell isolation blocker while reducing depe
 ### 2.2 Published SDK 2.6.3 Workerd API parity correction — 2026-12-18
 
 A follow-up comparison of upstream tags `v2.6.3` and `v2.6.4` found that the exact Git blob for `packages/sdk/src/effect/workerd.ts` is identical in both tags (SHA `e6a1f786e50008111ce91bd06eb6be45e2914cc2`). The `packages/core/src/workspace/provider.ts` and `packages/sdk/src/internal/workerd.ts` blobs are also identical. Therefore the currently published `@opencode/sdk@2.6.3` already contains the required `OpenCodeWorkerd.create`, `workspaceProviders`, Durable Object fetch/WebSocket/hibernation API, and provider contract. A 2.6.3 package can be used for a contained qualification prototype; do not assume compatibility with the 2.6.4 server runtime until explicitly tested. The version mismatch is a runtime/package-parity test gate, not a blocker to starting API qualification.
+
+
+### 2.3 Workerd import-graph correction — 2026-12-18
+
+A static import audit found that `D1Ledger` imported `SCHEMA_STATEMENTS` and `SENSITIVE_OPERATIONS` from `ledger.mjs`, which statically imports Node's `node:sqlite`. That would unnecessarily pull a Node-only module into a Workerd bundle. The dependency was corrected by extracting the schema and shared operation policy into runtime-neutral `ledger-schema.mjs`; the Node SQLite ledger imports/re-exports those constants, while D1Ledger imports the neutral module directly. Added `workerd-import-graph.test.mjs` to guard this dependency boundary. This is a source-level correction, not proof of a successful Workerd bundle or deployment; the full SDK/runtime bundle and runtime integration remain qualification gates.
