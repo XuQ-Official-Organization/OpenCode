@@ -88,6 +88,47 @@ function assertStore(store) {
   }
 }
 
+function hasPeerAuthorityApi(store) {
+  return store?.supportsFencingAuthority === true &&
+    typeof store.getAuthority === "function" &&
+    typeof store.advanceAuthority === "function" &&
+    typeof store.getCheckpointManifest === "function" &&
+    typeof store.publishCheckpointManifest === "function";
+}
+
+function assertD1WriterInput({ expectedWriterWorkerId, expectedFencingEpoch, verifyWriterAuthority } = {}) {
+  if (typeof expectedWriterWorkerId !== "string" || expectedWriterWorkerId.length === 0 ||
+      !Number.isSafeInteger(expectedFencingEpoch) || expectedFencingEpoch < 0 ||
+      typeof verifyWriterAuthority !== "function") {
+    throw new CheckpointError(
+      "checkpoint recovery requires writer identity, fencing epoch, and a live independent D1 authority recheck",
+      "fencing-authority-required",
+    );
+  }
+}
+
+function assertPeerAndD1Authority(peerAuthority, manifest, {
+  expectedWriterWorkerId, expectedFencingEpoch, manifestSource,
+} = {}) {
+  if (!manifest || typeof manifest !== "object") return;
+  if (manifest.fencingEpoch > expectedFencingEpoch ||
+      (manifest.fencingEpoch === expectedFencingEpoch && manifest.writerWorkerId !== expectedWriterWorkerId)) {
+    throw new CheckpointError("checkpoint manifest is newer than or conflicts with the current D1 writer", "checkpoint-d1-authority-mismatch");
+  }
+  if (peerAuthority) {
+    if (peerAuthority.fencingEpoch > expectedFencingEpoch ||
+        (peerAuthority.fencingEpoch === expectedFencingEpoch && peerAuthority.writerWorkerId !== expectedWriterWorkerId)) {
+      throw new CheckpointError("peer authority is ahead of or conflicts with current D1 authority", "peer-authority-d1-mismatch");
+    }
+    if (manifest.fencingEpoch > peerAuthority.fencingEpoch ||
+        (manifest.fencingEpoch === peerAuthority.fencingEpoch && manifest.writerWorkerId !== peerAuthority.writerWorkerId)) {
+      throw new CheckpointError("checkpoint manifest is ahead of or conflicts with peer authority", "peer-authority-manifest-mismatch");
+    }
+  } else if (manifestSource === "peer-control") {
+    throw new CheckpointError("peer manifest exists without its durable authority watermark", "peer-authority-missing");
+  }
+}
+
 function parseManifest(raw) {
   if (!raw) return null;
   try {
@@ -111,7 +152,11 @@ function parseManifest(raw) {
  * then read both back and verify (decrypt + sha256 + size). Returns the
  * manifest plus readBackVerified: true. Refuses missing/corrupt locals.
  */
-export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), snapshotId, writerWorkerId = "checkpoint", fencingEpoch = 0, verifyWriterAuthority } = {}) {
+export async function runCheckpoint({
+  ledgerPath, store, key, now = Date.now(), snapshotId,
+  writerWorkerId = "checkpoint", fencingEpoch = 0,
+  verifyWriterAuthority, requirePeerAuthority = false,
+} = {}) {
   assertStore(store);
   if (typeof ledgerPath !== "string" || ledgerPath.length === 0) {
     throw new TypeError("runCheckpoint requires a ledgerPath");
@@ -119,19 +164,61 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
   if (probeLocalLedger(ledgerPath) !== "valid") {
     throw new CheckpointError("refusing to checkpoint a missing/corrupt local ledger", "local-ledger-not-valid");
   }
-  if (typeof store.headObject !== "function" || typeof store.compareAndSwapObject !== "function") {
+
+  const peerAuthorityApi = hasPeerAuthorityApi(store);
+  if (requirePeerAuthority && !peerAuthorityApi) {
+    throw new CheckpointError("checkpoint store lacks transactional peer authority and manifest operations", "peer-authority-unavailable");
+  }
+  if (peerAuthorityApi) {
+    if (typeof verifyWriterAuthority !== "function") {
+      throw new CheckpointError("peer-authority checkpoint requires an independent live D1 writer recheck", "fencing-authority-required");
+    }
+    if (await verifyWriterAuthority() !== true) {
+      throw new CheckpointError("writer authority changed before peer authority advancement", "writer-authority-changed");
+    }
+    try {
+      const advanced = await store.advanceAuthority({ writerWorkerId, fencingEpoch, now });
+      if (!advanced || advanced.ok !== true ||
+          advanced.authority?.writerWorkerId !== writerWorkerId ||
+          advanced.authority?.fencingEpoch !== fencingEpoch) {
+        throw new Error("peer authority advancement was not confirmed");
+      }
+    } catch {
+      throw new CheckpointError("peer authority advancement failed; writer activation is refused", "peer-authority-advance-failed");
+    }
+  } else if (typeof store.headObject !== "function" || typeof store.compareAndSwapObject !== "function") {
     throw new CheckpointError("checkpoint store lacks atomic manifest compare-and-swap", "manifest-cas-unavailable");
   }
-  // Capture the manifest version before snapshot work. Concurrent publishers
-  // must compete against this same version; a later blind overwrite is unsafe.
-  const manifestHead = await store.headObject(CHECKPOINT_MANIFEST_KEY);
-  const expectedManifestEtag = manifestHead?.etag ?? null;
-  if (manifestHead && (typeof expectedManifestEtag !== "string" || expectedManifestEtag.length === 0)) {
-    throw new CheckpointError("existing checkpoint manifest has no strong version token", "manifest-cas-unavailable");
-  }
-  const previousManifest = manifestHead ? parseManifest(await store.getObject(CHECKPOINT_MANIFEST_KEY)) : null;
-  if (manifestHead && !previousManifest) {
-    throw new CheckpointError("existing checkpoint manifest is invalid; refusing to replace it", "manifest-existing-invalid");
+
+  // Capture the current manifest version before snapshot work. With the
+  // authority API this record and its ETag come from the peer SQLite control
+  // DB; legacy stores retain the object-CAS path for test/migration use.
+  let expectedManifestEtag = null;
+  let previousManifest = null;
+  if (peerAuthorityApi) {
+    let record;
+    try { record = await store.getCheckpointManifest(); }
+    catch { throw new CheckpointError("peer checkpoint manifest read failed", "manifest-read-failed"); }
+    if (record) {
+      expectedManifestEtag = record.etag;
+      previousManifest = parseManifest(Buffer.from(JSON.stringify(record.manifest)));
+      if (typeof expectedManifestEtag !== "string" || !/^"[0-9a-f]{64}"$/.test(expectedManifestEtag)) {
+        throw new CheckpointError("existing peer manifest has no strong version token", "manifest-cas-unavailable");
+      }
+      if (!previousManifest) {
+        throw new CheckpointError("existing peer checkpoint manifest is invalid; refusing to replace it", "manifest-existing-invalid");
+      }
+    }
+  } else {
+    const manifestHead = await store.headObject(CHECKPOINT_MANIFEST_KEY);
+    expectedManifestEtag = manifestHead?.etag ?? null;
+    if (manifestHead && (typeof expectedManifestEtag !== "string" || expectedManifestEtag.length === 0)) {
+      throw new CheckpointError("existing checkpoint manifest has no strong version token", "manifest-cas-unavailable");
+    }
+    previousManifest = manifestHead ? parseManifest(await store.getObject(CHECKPOINT_MANIFEST_KEY)) : null;
+    if (manifestHead && !previousManifest) {
+      throw new CheckpointError("existing checkpoint manifest is invalid; refusing to replace it", "manifest-existing-invalid");
+    }
   }
   if (previousManifest && (
     fencingEpoch < previousManifest.fencingEpoch ||
@@ -139,10 +226,9 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
   )) {
     throw new CheckpointError("checkpoint writer is older than or conflicts with the published fencing authority", "manifest-stale-writer");
   }
+
   const resolvedSnapshotId = snapshotId ?? `checkpoint-${now}-${randomUUID()}`;
   const payloadObjectKey = checkpointPayloadKey(resolvedSnapshotId);
-  // Snapshot/encryption temp files must also be per-snapshot. Unique remote
-  // keys alone are insufficient if concurrent calls share local temp paths.
   const tmpPayload = `${ledgerPath}.${resolvedSnapshotId}.checkpoint.enc.tmp`;
   const tmpVerify = `${ledgerPath}.${resolvedSnapshotId}.checkpoint.verify.tmp`;
   try {
@@ -160,37 +246,55 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
       throw new CheckpointError("checkpoint read-back returned no payload", "readback-missing");
     }
     writeFileSync(tmpVerify, storedPayload);
-    // Throws on GCM/sha256/size mismatch — a checkpoint that does not
-    // verify on read-back is never reported as taken.
     if (verifyRestore(tmpVerify, key, manifest) !== true) {
       throw new CheckpointError("checkpoint read-back verification failed", "readback-verify-failed");
     }
-    // Publish the latest pointer only after immutable payload verification
-    // and an independent recheck of the exact active writer lease.
     if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority() !== true) {
       throw new CheckpointError("writer authority changed before checkpoint publication", "writer-authority-changed");
     }
-    const cas = await store.compareAndSwapObject(
-      CHECKPOINT_MANIFEST_KEY,
-      Buffer.from(JSON.stringify(storedManifest), "utf8"),
-      expectedManifestEtag,
-    );
+
+    let cas;
+    if (peerAuthorityApi) {
+      try {
+        cas = await store.publishCheckpointManifest(storedManifest, expectedManifestEtag);
+      } catch {
+        throw new CheckpointError("transactional peer checkpoint manifest publication failed", "manifest-cas-conflict");
+      }
+    } else {
+      cas = await store.compareAndSwapObject(
+        CHECKPOINT_MANIFEST_KEY,
+        Buffer.from(JSON.stringify(storedManifest), "utf8"),
+        expectedManifestEtag,
+      );
+    }
     if (!cas || cas.ok !== true || typeof cas.etag !== "string" || cas.etag.length === 0) {
       throw new CheckpointError("checkpoint manifest changed concurrently; immutable payload left unreferenced", "manifest-cas-conflict");
     }
-    const storedManifestNow = parseManifest(await store.getObject(CHECKPOINT_MANIFEST_KEY));
-    const manifestHeadNow = await store.headObject(CHECKPOINT_MANIFEST_KEY);
-    if (!manifestHeadNow || manifestHeadNow.etag !== cas.etag) {
+
+    let storedManifestNow;
+    let readBackEtag;
+    if (peerAuthorityApi) {
+      const record = await store.getCheckpointManifest();
+      storedManifestNow = record
+        ? parseManifest(Buffer.from(JSON.stringify(record.manifest)))
+        : null;
+      readBackEtag = record?.etag ?? null;
+    } else {
+      storedManifestNow = parseManifest(await store.getObject(CHECKPOINT_MANIFEST_KEY));
+      readBackEtag = (await store.headObject(CHECKPOINT_MANIFEST_KEY))?.etag ?? null;
+    }
+    if (!storedManifestNow || readBackEtag !== cas.etag) {
       throw new CheckpointError("checkpoint manifest changed after compare-and-swap", "manifest-cas-readback-mismatch");
     }
-    if (!storedManifestNow ||
-        storedManifestNow.sha256 !== manifest.sha256 ||
-        storedManifestNow.size !== manifest.size ||
-        storedManifestNow.snapshotId !== manifest.snapshotId ||
-        storedManifestNow.writerWorkerId !== manifest.writerWorkerId ||
-        storedManifestNow.fencingEpoch !== manifest.fencingEpoch ||
-        storedManifestNow.takenAt !== manifest.takenAt ||
-        storedManifestNow.objectKey !== payloadObjectKey) {
+    if (
+      storedManifestNow.sha256 !== manifest.sha256 ||
+      storedManifestNow.size !== manifest.size ||
+      storedManifestNow.snapshotId !== manifest.snapshotId ||
+      storedManifestNow.writerWorkerId !== manifest.writerWorkerId ||
+      storedManifestNow.fencingEpoch !== manifest.fencingEpoch ||
+      storedManifestNow.takenAt !== manifest.takenAt ||
+      storedManifestNow.objectKey !== payloadObjectKey
+    ) {
       throw new CheckpointError("checkpoint manifest read-back mismatch", "manifest-readback-mismatch");
     }
     return { ...manifest, readBackVerified: true };
@@ -209,22 +313,89 @@ export async function runCheckpoint({ ledgerPath, store, key, now = Date.now(), 
 export async function runBootRecovery({
   ledgerPath, store, key, allowBootstrap = false, now = Date.now(),
   expectedWriterWorkerId, expectedFencingEpoch, verifyWriterAuthority,
+  requirePeerAuthority = false,
 } = {}) {
   assertStore(store);
   if (typeof ledgerPath !== "string" || ledgerPath.length === 0) {
     throw new TypeError("runBootRecovery requires a ledgerPath");
   }
+  const peerAuthorityApi = hasPeerAuthorityApi(store);
+  if (requirePeerAuthority && !peerAuthorityApi) {
+    throw new CheckpointError("boot recovery requires transactional peer authority and manifest operations", "peer-authority-unavailable");
+  }
+  if (requirePeerAuthority) {
+    assertD1WriterInput({ expectedWriterWorkerId, expectedFencingEpoch, verifyWriterAuthority });
+  }
+
   const localState = probeLocalLedger(ledgerPath);
   if (localState === "valid") return { action: "keep-local" };
   mkdirSync(dirname(ledgerPath), { recursive: true });
-  const manifestRaw = await store.getObject(CHECKPOINT_MANIFEST_KEY);
-  const manifest = parseManifest(manifestRaw);
-  if (manifestRaw && !manifest) {
-    throw new CheckpointError("checkpoint manifest is malformed or references an invalid immutable payload key", "checkpoint-manifest-invalid");
+
+  let peerAuthority = null;
+  let manifest = null;
+  let manifestSource = "legacy-object";
+  if (peerAuthorityApi) {
+    let record;
+    try {
+      peerAuthority = await store.getAuthority();
+      record = await store.getCheckpointManifest();
+    } catch {
+      throw new CheckpointError("peer authority or manifest read failed; boot recovery refused", "peer-authority-read-failed");
+    }
+    if (record) {
+      manifest = parseManifest(Buffer.from(JSON.stringify(record.manifest)));
+      manifestSource = "peer-control";
+      if (!manifest) {
+        throw new CheckpointError("peer checkpoint manifest is malformed", "checkpoint-manifest-invalid");
+      }
+      if (!peerAuthority) {
+        throw new CheckpointError("peer manifest exists without its durable authority watermark", "peer-authority-missing");
+      }
+    } else {
+      // Upgrade path: a prior version stored the manifest as an ordinary
+      // object. It may be restored only as a verified baseline; the caller
+      // must advance peer authority and publish a fresh control manifest
+      // before enabling the daemon.
+      const legacyRaw = await store.getObject(CHECKPOINT_MANIFEST_KEY);
+      manifest = parseManifest(legacyRaw);
+      if (legacyRaw && !manifest) {
+        throw new CheckpointError("legacy checkpoint manifest is malformed", "checkpoint-manifest-invalid");
+      }
+      if (manifest) manifestSource = "legacy-object";
+    }
+  } else {
+    const manifestRaw = await store.getObject(CHECKPOINT_MANIFEST_KEY);
+    manifest = parseManifest(manifestRaw);
+    if (manifestRaw && !manifest) {
+      throw new CheckpointError("checkpoint manifest is malformed or references an invalid immutable payload key", "checkpoint-manifest-invalid");
+    }
   }
-  // Legacy fixed-key payloads without a manifest are incomplete. New-format
-  // unreferenced immutable payloads are harmless orphans: only the manifest
-  // pointer makes a snapshot eligible for restore.
+
+  if (manifest) {
+    assertD1WriterInput({ expectedWriterWorkerId, expectedFencingEpoch, verifyWriterAuthority });
+    if (peerAuthorityApi) {
+      assertPeerAndD1Authority(peerAuthority, manifest, {
+        expectedWriterWorkerId,
+        expectedFencingEpoch,
+        manifestSource,
+      });
+    } else if (
+      manifest.writerWorkerId !== expectedWriterWorkerId ||
+      manifest.fencingEpoch !== expectedFencingEpoch
+    ) {
+      throw new CheckpointError("checkpoint writer identity or fencing epoch does not match the accepted D1 writer", "checkpoint-authority-mismatch");
+    }
+  } else if (peerAuthorityApi && peerAuthority) {
+    // Even without a manifest, a peer watermark ahead of D1 means the
+    // authoritative source has rolled back or the wrong D1 database is
+    // configured. Do not bootstrap under that ambiguity.
+    assertD1WriterInput({ expectedWriterWorkerId, expectedFencingEpoch, verifyWriterAuthority });
+    if (peerAuthority.fencingEpoch > expectedFencingEpoch ||
+        (peerAuthority.fencingEpoch === expectedFencingEpoch && peerAuthority.writerWorkerId !== expectedWriterWorkerId)) {
+      throw new CheckpointError("peer authority is ahead of or conflicts with current D1 authority", "peer-authority-d1-mismatch");
+    }
+  }
+
   if (!manifest) {
     const legacyPayload = await store.getObject(CHECKPOINT_PAYLOAD_KEY);
     if (legacyPayload && legacyPayload.length > 0) {
@@ -237,22 +408,6 @@ export async function runBootRecovery({
   }
   const hasManifest = manifest !== null;
   const hasPayload = !!payload && payload.length > 0;
-  if (hasManifest && hasPayload) {
-    if (typeof expectedWriterWorkerId !== "string" || expectedWriterWorkerId.length === 0 ||
-        !Number.isSafeInteger(expectedFencingEpoch) || expectedFencingEpoch < 0 ||
-        typeof verifyWriterAuthority !== "function") {
-      throw new CheckpointError(
-        "checkpoint restore requires writer identity, fencing epoch, and a live authority recheck from an independent authoritative fencing source",
-        "fencing-authority-required",
-      );
-    }
-    if (manifest.writerWorkerId !== expectedWriterWorkerId) {
-      throw new CheckpointError("checkpoint writer identity does not match the accepted writer", "checkpoint-writer-mismatch");
-    }
-    if (manifest.fencingEpoch !== expectedFencingEpoch) {
-      throw new CheckpointError("checkpoint fencing epoch does not match the accepted epoch", "checkpoint-epoch-mismatch");
-    }
-  }
   const plan = planBootRecovery({ localState, hasCheckpoint: hasManifest && hasPayload, allowBootstrap });
   if (plan.action === "fail-closed") {
     throw new CheckpointError(`boot recovery refused: ${plan.reason}`, plan.reason);
@@ -265,8 +420,7 @@ export async function runBootRecovery({
     }
     return { action: "bootstrap-empty" };
   }
-  // restore-checkpoint: quarantine corrupt local first (evidence retained),
-  // verify before publish, atomic rename, re-probe before reporting success.
+
   let quarantinedPath = null;
   if (localState === "corrupt") {
     quarantinedPath = `${ledgerPath}.corrupt-${now}`;
@@ -284,8 +438,6 @@ export async function runBootRecovery({
       throw new CheckpointError("checkpoint plaintext mismatch", "plaintext-mismatch");
     }
     writeFileSync(tmpPlain, plain);
-    // Revalidate the live D1 writer lease after potentially slow download,
-    // decrypt, and integrity checks, immediately before publishing the DB.
     if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority() !== true) {
       throw new CheckpointError("writer authority changed before checkpoint restore publication", "writer-authority-changed");
     }
@@ -305,6 +457,8 @@ export async function runBootRecovery({
     fencingEpoch: manifest.fencingEpoch,
     takenAt: manifest.takenAt,
     quarantinedPath,
+    manifestSource,
+    peerAuthority: peerAuthority ?? null,
   };
 }
 
@@ -318,7 +472,7 @@ export async function runBootRecovery({
  * race keeps running in the background, and checkpoint writes are
  * idempotent overwrites of the same keys.
  */
-export async function runBestEffortCheckpoint({ ledgerPath, store, key, timeoutMs = 10_000, now, snapshotId, writerWorkerId = "checkpoint-auto", fencingEpoch = 0, verifyWriterAuthority } = {}) {
+export async function runBestEffortCheckpoint({ ledgerPath, store, key, timeoutMs = 10_000, now, snapshotId, writerWorkerId = "checkpoint-auto", fencingEpoch = 0, verifyWriterAuthority, requirePeerAuthority = false } = {}) {
   const budget = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.floor(timeoutMs) : 10_000;
   let timer = null;
   try {
@@ -330,7 +484,7 @@ export async function runBestEffortCheckpoint({ ledgerPath, store, key, timeoutM
       timer.unref?.();
     });
     const manifest = await Promise.race([
-      runCheckpoint({ ledgerPath, store, key, now, snapshotId, writerWorkerId, fencingEpoch, verifyWriterAuthority }),
+      runCheckpoint({ ledgerPath, store, key, now, snapshotId, writerWorkerId, fencingEpoch, verifyWriterAuthority, requirePeerAuthority }),
       timeout,
     ]);
     return { ok: true, sha256: manifest.sha256, size: manifest.size, readBackVerified: manifest.readBackVerified === true };
