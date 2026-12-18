@@ -491,3 +491,10 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Follow-up upstream tag comparison corrected the earlier conclusion: although npm latest is `@opencode/sdk@2.6.3` and v2.6.4 is not yet published, the Workerd Effect entrypoint blob is identical across v2.6.3 and v2.6.4 (SHA `e6a1f786e50008111ce91bd06eb6be45e2914cc2`). WorkspaceProvider and Workerd profile blobs are also identical.
 - The published 2.6.3 SDK can therefore support a contained Workerd API qualification prototype. Compatibility with the project's v2.6.4 runtime remains unverified; test it before adoption. Exact 2.6.4 source build is only needed if strict version parity is required.
 - Updated the design and completion report to remove the implication that no usable published Workerd SDK exists. No dependencies or runtime code were added.
+
+
+### 2026-12-18 — Workerd D1 import-graph hardening
+
+- Found a runtime-boundary issue: D1Ledger imported shared constants from `ledger.mjs`, which statically imports `node:sqlite`. Extracted schema + shared operation policy to runtime-neutral `ledger-schema.mjs`; SQLite Ledger imports/re-exports constants, D1Ledger imports neutral module.
+- Added static dependency-boundary regression test `test/workerd-import-graph.test.mjs`.
+- Commit `ce5f25acd50d4ec9324792dcae400be71175c793`; CI for exact head pending at time of documentation update. No runtime bundle/deployment or real D1 test performed.
