@@ -1,5 +1,21 @@
 # GitHub + Cloudflare Completion Report (Phase 5)
 
+## Workerd qualification update — 2026-12-18
+
+- Official Cloudflare documentation was rechecked. SQLite-backed Durable Objects are available on Workers Free: 100 classes/account, 5 GB total SQLite-backed storage/account, 100,000 DO requests/day, and 13,000 GB-s/day duration allowance. DO-specific CPU allowance is 30 seconds per incoming network event (reset by incoming HTTP/WebSocket messages); this differs from the general Workers Free HTTP Worker limit of 10 ms. The ingress Worker remains subject to the 10 ms Free CPU limit.
+- The DO limits page is inconsistent about per-object SQLite storage: summary table says 10 GB/object, FAQ says 1 GB/object on Free. Design conservatively budgets under 1 GB/object pending Cloudflare clarification; 5 GB/account cap is explicit.
+- Design consequence: Workerd + SQLite DO is the preferred Cloudflare session/control-plane candidate for qualification, not production-adopted. It does not provide Linux shell execution; isolated remote WorkspaceProviders remain mandatory.
+- Required validation: 30-second CPU/network-event behavior, DO hibernation/reconnect, active-WebSocket duration usage, daily request/duration budgets, storage-full behavior, runtime-update recovery, Android HTTP/WebSocket compatibility, and fail-closed remote workspace lifecycle.
+- No Cloudflare resource or external provider was provisioned or modified.
+- Previous report estimate remains provisional: GitHub ~80%, Cloudflare ~35%, combined ~65%; no percentage increase from documentation/research alone.
+
+## Documentation CI verification — 2026-12-18
+
+- The two documentation commits `022fe3e` and `b72e61b` are on `feat/remote-coordinator`.
+- Exact-head push run `50300381258` and PR run `50300389056` both completed SUCCESS on `b72e61b099ee7e4561479be5895e4b96b213e6af`.
+- PR #6 remains OPEN / DRAFT / UNMERGED. No merge or deployment was performed.
+
+
 ## Latest superseding checkpoint — 2026-12-18 (read-only audit)
 
 - **Current branch head at audit start:** `72f00734731ce58181030f80ca4f1c22c1ea383a`; branch `feat/remote-coordinator`; PR #6 OPEN / DRAFT / UNMERGED, base `main`.
