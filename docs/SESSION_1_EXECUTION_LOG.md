@@ -391,3 +391,12 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Cloudflare membership review remains read-only. The connector has broad account privileges, but this does not authorize writes; all protected resources remain untouched.
 - No live Cloudflare D1, Worker, peer host, Render service, GitHub App installation/webhook, tunnel/DNS, Android device, staging, or production evidence is claimed. Same-UID tool isolation remains a critical security blocker.
 - No merge, staging write, Cloudflare resource/settings/secret/database write, Render account/service creation, external provider activation, tunnel/DNS action, paid action, or production deployment occurred.
+
+
+### Upstream OpenCode runtime isolation audit — 2026-12-18
+
+- Reviewed official OpenCode v2.6.4 shell execution and managed-service registration source.
+- The local shell execution path launches child processes under the server's OS identity by default. The managed-service registration record contains the daemon authentication credential and is owner-only (0600).
+- Therefore a shell tool process sharing the daemon UID can access same-UID files; mode 0600 is not an execution-isolation boundary. This confirms the existing same-UID isolation item is a hard production blocker.
+- Upstream source references: https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/shell.ts ; https://github.com/anomalyco/opencode/blob/v2.6.4/packages/cli/src/services/service-registration.ts
+- No upstream source was modified; no deployment or external write occurred.
