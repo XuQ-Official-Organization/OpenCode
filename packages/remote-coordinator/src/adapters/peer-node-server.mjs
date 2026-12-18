@@ -309,7 +309,7 @@ export function createPeerNodeServer({ directory, token, authHeader, maxBytes = 
           try { body = await readControlJson(req); }
           catch (error) {
             if (error.status === 413) res.once("finish", () => { try { req.destroy(); } catch { /* ignore */ } });
-            return sendJson(res, error.status ?? 400, { ok: false, reason: error.status === 413 ? "payload-too-large" : error.status === 415 ? "invalid-content-type" : "invalid-json" }, { connection: error.status === 413 ? "close" : undefined });
+            return sendJson(res, error.status ?? 400, { ok: false, reason: error.status === 413 ? "payload-too-large" : error.status === 415 ? "invalid-content-type" : "invalid-json" }, error.status === 413 ? { connection: "close" } : {});
           }
           let verified = false;
           try {

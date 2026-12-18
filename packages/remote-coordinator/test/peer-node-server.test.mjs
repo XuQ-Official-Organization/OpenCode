@@ -254,7 +254,7 @@ test("createHttpPeerTransport validates baseUrl and maps 404 -> null", async (t)
 test("CLI peer-node: starts loopback, serves objects, exits 0 on SIGTERM", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "coord-peer-cli-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const child = spawn(process.execPath, [BIN, "peer-node", "--dir", dir, "--token-env", "PEER_CLI_TOKEN", "--port", "0"], {
+  const child = spawn(process.execPath, [BIN, "peer-node", "--dir", dir, "--peer-token-env", "PEER_CLI_TOKEN", "--port", "0"], {
     env: { ...process.env, PEER_CLI_TOKEN: TOKEN },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -289,12 +289,12 @@ test("CLI peer-node: starts loopback, serves objects, exits 0 on SIGTERM", async
 
 test("CLI peer-node refuses without --dir / token env (exit 3)", async (t) => {
   const { spawnSync } = await import("node:child_process");
-  const noDir = spawnSync(process.execPath, [BIN, "peer-node", "--token-env", "PEER_CLI_TOKEN"], {
+  const noDir = spawnSync(process.execPath, [BIN, "peer-node", "--peer-token-env", "PEER_CLI_TOKEN"], {
     encoding: "utf8", env: { ...process.env, PEER_CLI_TOKEN: TOKEN },
   });
   assert.equal(noDir.status, 3);
   assert.match(noDir.stdout, /--dir/);
-  const noToken = spawnSync(process.execPath, [BIN, "peer-node", "--dir", "/nonexistent-x", "--token-env", "PEER_CLI_TOKEN_UNSET_XYZ"], {
+  const noToken = spawnSync(process.execPath, [BIN, "peer-node", "--dir", "/nonexistent-x", "--peer-token-env", "PEER_CLI_TOKEN_UNSET_XYZ"], {
     encoding: "utf8", env: { ...process.env },
   });
   assert.equal(noToken.status, 3);

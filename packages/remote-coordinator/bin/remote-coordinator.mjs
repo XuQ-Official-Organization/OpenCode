@@ -32,7 +32,7 @@ Commands:
                                                     Encrypted checkpoint using the live Cloudflare D1 writer authority
   checkpoint-boot <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME] [--allow-bootstrap]
                                                     Keep valid local; otherwise require live D1 writer authority before restore
-  peer-node --dir PATH --token-env NAME [--d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME] [--port N] [--max-bytes N]
+  peer-node --dir PATH --peer-token-env NAME [--d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME] [--port N] [--max-bytes N]
                                                     Authenticated peer object receiver (loopback; checkpoint server side)
   quota --used N --limit N                         Print quota threshold state as JSON
   serve --binary <path> --port N --origin-auth-token-env NAME [--ingress-port N] [--sha256 HEX] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--monitor-token-env NAME] [--daemon-env-passthrough A,B] [--checkpoint-ledger PATH --checkpoint-key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID --d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME [--checkpoint-every-ms N]]
@@ -263,10 +263,10 @@ async function main() {
     // contract). Loopback-only bind; expose via tunnel/ingress at G3,
     // never a public bind. Token arrives via an operator-named env var.
     const dir = argValue(args, "--dir");
-    const tokenEnv = argValue(args, "--origin-auth-token-env") ?? argValue(args, "--token-env");
+    const tokenEnv = argValue(args, "--peer-token-env") ?? argValue(args, "--token-env");
     const token = tokenEnv ? process.env[tokenEnv] : undefined;
     if (!dir) fail(3, { ok: false, reason: "peer-node requires --dir <object-root>" });
-    if (!token) fail(3, { ok: false, reason: `peer-node requires --token-env NAME with ${tokenEnv ?? "<unset>"} set in env` });
+    if (!token) fail(3, { ok: false, reason: `peer-node requires --peer-token-env NAME with ${tokenEnv ?? "<unset>"} set in env` });
     const portRaw = argValue(args, "--port");
     const port = portRaw === undefined ? 0 : Number(portRaw);
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
