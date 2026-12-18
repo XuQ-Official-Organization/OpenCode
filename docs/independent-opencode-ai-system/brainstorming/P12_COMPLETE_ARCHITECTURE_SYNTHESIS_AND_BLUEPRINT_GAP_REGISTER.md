@@ -383,3 +383,21 @@ This synthesis changes planning documentation only. It does not modify implement
 - `PRE_IMPLEMENTATION_PLANNING_MASTER_REGISTER.md`
 
 All source documents are planning proposals/evidence records, not implementation verification.
+
+
+## 17. P12 capacity and decision-register additions (2026-12-19)
+
+Two additional canonical artifacts now extend this synthesis:
+
+- [P12 Architecture Decision, Assumption and Owner Decision Register](P12_ARCHITECTURE_DECISION_ASSUMPTION_AND_OWNER_DECISION_REGISTER.md): reconciles ADR-001..035, 14 assumptions A-001..A-014, and 18 owner decision topics OD-001..OD-018. It distinguishes owner constraints, evidence decisions, proposed ADRs, operational parameters and owner-only actions. The 50-question questionnaire is explicitly non-exhaustive.
+- [P12 Workforce, Provider and Storage Capacity Model](P12_WORKFORCE_PROVIDER_AND_STORAGE_CAPACITY_MODEL.md): separates logical profile catalog capacity, control-plane capacity, active worker capacity and provider capacity; defines bottleneck/concurrency, token, queue, throughput, storage and recovery formulas; gives eight test scenarios and 13 required capacity evidence artifacts. All numeric runtime limits remain unmeasured.
+
+### Reconciled design implications
+- 1,000+ is a logical profile catalog target, not 1,000 simultaneous model workers.
+- Active concurrency is the minimum of host, memory, CPU, database, provider, tool, policy and owner-budget constraints.
+- Provider RPM/RPD/TPM/TPD must be qualified per provider/model/account/region; free-tier limits are not guaranteed capacity.
+- No topology, production concurrency, SLO, RPO or RTO is selected or claimed until measured on an eligible no-card topology.
+- The decision register is not owner approval for provider onboarding, staging, production, external execution or coding.
+
+### P12 remains open
+The architecture synthesis still requires exact OpenCode client/server pinning, full route/event contract extraction, final ERD and state-machine diagrams, P0–P11 traceability reconciliation, evidence-backed topology comparison, risk/decision closure and a final consistency audit. No blueprint exit is claimed.
