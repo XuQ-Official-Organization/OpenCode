@@ -35,10 +35,10 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 - [ ] Define a safe isolated design/research worktree strategy.
 
 ### C. Product and OpenCode protocol
-- [ ] Verify current OpenCode Android client/server compatibility and supported features.
-- [ ] Define streaming, reconnect, cancellation, attachments, tool interactions and long-running task UX.
-- [ ] Define session continuity and context-window management.
-- [ ] Define what cannot be represented in the installed client and safe backend workarounds.
+- [x] Research current official OpenCode Android client/server architecture and documented capabilities (public-source planning research).
+- [x] Document streaming, reconnect, cancellation, attachments, tool interactions and long-running task UX requirements.
+- [x] Document session continuity and message/task mapping requirements.
+- [~] Confirm exact installed app build/server pair and experimental route compatibility; owner-side version capture and pinned contract diff remain required.
 
 ### D. Intelligence and reasoning
 - [ ] Compare single-model, routed-model, ensemble, planner/executor/verifier and hybrid approaches.
@@ -137,7 +137,7 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 | Conversation continuity | Documented | CONVERSATION_DOCUMENTATION_PROTOCOL.md |
 | Free AI ecosystem | Initial screening documented | FREE_AI_ECOSYSTEM_INITIAL_RESEARCH.md; deepen account/terms/privacy review |
 | Current implementation audit | Initial read-only audit documented | CURRENT_IMPLEMENTATION_AUDIT.md; exact head SHA/CI refresh and 23×19 traceability still open |
-| OpenCode client/server UX | Not started | Protocol and client compatibility research |
+| OpenCode client/server UX | Research documented; exact installed pair unverified | OPENCODE_CLIENT_SERVER_COMPATIBILITY.md; next pin exact app/server versions and schema |
 | Reasoning architecture | Not started | Alternatives and trade-off study |
 | Workforce/orchestration | Not started | Role/lifecycle/concurrency design |
 | Memory/learning | Not started | Data model and lifecycle design |
@@ -213,3 +213,29 @@ Continue W0 current-state inventory and W1 OpenCode client/server compatibility 
 
 ### Next action
 W1 official OpenCode Android/mobile client and server protocol compatibility research, strictly read-only. Produce the compatibility matrix and backend-only UX requirements before proposing any implementation changes.
+
+
+## 6. Session log — OpenCode client/server compatibility research (2026-12-19)
+
+### Research findings
+- Official Android development moved from `anomalyco/opencode-android` (archived 2026-12-10; v0.8.30 final) to `anomalyco/opencode-mobile` (official iOS/Android repo).
+- Official Android is native Kotlin/Jetpack Compose and connects to a separate OpenCode server. Its server layer uses a typed client, a single retry layer, REST snapshots as authoritative state and SSE as event-driven projection updates.
+- Current official API docs describe 217 operations / 633 schemas and explicitly label the HttpApi surface experimental for selected routes.
+- Prompt submission returns when queued, not when work is complete. The event stream is volatile: events can be missed during disconnection and slow consumers can overflow. Reconnect must reconcile from authoritative REST snapshots.
+- Session/message paging, tool lifecycle events, permissions, forms, agent/model selection, compaction, import/export, attachments/blob/media and PTY/WebSocket are documented; several routes are experimental and require version pinning.
+- Official mobile source and parity docs show existing native attachment staging, transcript streaming and permission/form UX. This supports the owner's backend-only direction as a viable candidate, not yet a proven exact build match.
+
+### Architecture direction (candidate only)
+Preserve the existing Android app and current IOAIS deterministic core. Prefer a server-side OpenCode-compatible integration boundary (native plugin/provider extension, compatibility façade, or hybrid) after comparing alternatives. Map OpenCode session/message IDs separately to IOAIS task/run IDs. Use REST snapshots for recovery, SSE for low-latency updates, and idempotent send/acknowledgement semantics. Do not use an independent UI as a substitute.
+
+### Open questions
+- Exact installed Android package ID/version/build/release channel has not been captured; prior owner-reported version string alone is insufficient to identify the exact source tag.
+- Exact OpenCode server build and matching OpenAPI schema have not been pinned.
+- The current IOAIS `src/server.mjs` has not yet been mapped endpoint-by-endpoint to the target app's contract.
+- Need to compare native plugin/provider integration vs façade vs hybrid, including version skew and experimental routes.
+
+### Explicit non-actions
+- Research only. No app source changed, no fork, no build, no server call, no API credentials, no session repair, no provider/MCP activation, no staging or production write.
+
+### Next action
+Continue W1 by preparing a route-level gap map from existing IOAIS server code to the pinned OpenCode protocol. First refresh exact implementation branch head and inspect `src/server.mjs` and its tests read-only; do not alter implementation. Exact owner app/server version capture remains a later necessary input, not a reason to interrupt planning now.
