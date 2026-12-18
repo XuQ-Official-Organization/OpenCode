@@ -462,3 +462,41 @@ spin-down with ~1-minute wake and recovery from checkpoint. Continuity
 is best-effort within documented free limits; no 24/7 guarantee is
 claimed. Sources: render.com/docs/free, northflank.com/pricing,
 koyeb.com/pricing, alwaysdata.com/en/pricing (fetched 2026-12-16).
+
+
+## 14. Session 3 outcome — Instabox.gg temporary server in use (2026-12-19)
+
+### 14.1 User-reported result
+
+The user reports that the OpenCode Android App has been successfully switched from the prior Termux Local Server workflow to an Instabox.gg-hosted server and is currently using it.
+
+**Status: SUCCESSFUL — temporary access objective achieved, based on the user's direct report.**
+
+### 14.2 Scope and evidence boundary
+
+- Provider currently in use: **Instabox.gg**.
+- Workstream: **Session 3 — temporary OpenCode server access**.
+- Role: **TEMPORARY ONLY**; this is not a permanent infrastructure selection.
+- Evidence level: **USER-REPORTED**. No independent inspection has yet verified account configuration, server endpoint, uptime, CPU/RAM, persistence, restart behavior, security, quotas, expiry, or billing/card terms.
+- This success means the user can currently use the OpenCode App through the temporary Instabox.gg server. It does not prove guaranteed 24/7 availability or production suitability.
+- The prior Render/Oracle/Railway research remains historical research; it must not override the user's current report that Instabox.gg is the active temporary server.
+
+### 14.3 Relationship to Session 1 and Session 2
+
+- Session 1 remains the permanent 24/7 Customized OpenCode App Server project and the active engineering priority. Its complete architecture, implementation, security, persistence, recovery, staging, production approval, deployment, and post-deployment verification requirements remain unchanged.
+- Session 3's immediate temporary-access objective is achieved. Do not continue provider hunting as though no temporary server is available; perform further Session 3 work only when needed for safe verification, troubleshooting, or migration.
+- Session 2 remains separate and paused unless the user explicitly reactivates it.
+- Do not count Instabox.gg availability as Session 1 implementation progress or as proof that Session 1 is production-ready.
+
+### 14.4 Follow-up verification (read-only first)
+
+If/when verification is needed, inspect and document:
+1. Exact provider product/instance type and the endpoint configured in the OpenCode Android App (do not publish credentials or secrets).
+2. Runtime/architecture compatibility and actual resource limits.
+3. Uptime, sleep/idle behavior, restart/reclamation, and service supervision.
+4. Filesystem and database persistence across restart/redeploy; backup/export and restore path.
+5. HTTPS/WSS ingress, authentication, access controls, and credential handling.
+6. Free-tier eligibility, card requirements, quotas, expiry, overage, billing exposure, and cancellation.
+7. A safe migration/exit procedure that preserves all work in GitHub and approved durable storage.
+
+No account changes, provisioning, paid activation, payment-method changes, staging writes, production changes, or destructive actions are authorized by this status update.
