@@ -82,7 +82,7 @@ function originPolicyViolation(request, env) {
     const entries = env.ALLOWED_HOSTS.split(",").map((s) => s.trim().toLowerCase());
     if (entries.length === 0 || entries.some((host) =>
       !host || host.length > 253 ||
-      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/.test(host)
+      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/.test(host)
     )) return "host_allowlist_invalid_config";
     const host = new URL(request.url).hostname.toLowerCase();
     if (!entries.includes(host)) return "host_not_allowed";
