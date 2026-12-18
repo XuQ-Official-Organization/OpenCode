@@ -348,3 +348,15 @@ The corrected qualification job passed on both events for exact branch head \`87
 CI also emitted non-fatal npm engine/deprecation warnings during packed consumer setup (including \`@opentui/core\` requiring Node >=26.4.0 while the package verifier used Node 24, plus deprecated \`glob\` and \`node-domexception\`). These warnings are recorded for dependency compatibility review; they did not fail the Workerd package verification. Do not treat the transitive dependency tree as security-cleared.
 
 The branch remains PR #6 OPEN / DRAFT / UNMERGED. Strict verified-only project progress remains **5.7% (2/35)** because this qualification is supporting evidence, not completion of a full top-level workstream.
+
+
+### 2.14 Upstream Workerd qualification passed on exact PR head — 2026-12-18
+
+The integrated qualification job passed on exact PR head \`cfc28176fa973a80f9fff6452819986e00ebb101\` in both GitHub Actions events:
+- Push run \`50310064856\`: SUCCESS.
+- Pull request run \`50310073469\`: SUCCESS.
+- In each qualification job, the upstream SDK test command reported test groups of 21 pass / 0 fail and 40 pass / 0 fail; packed consumer verification completed with \`packed SDK consumer OK\`.
+- Wrangler 4.110.0 Miniflare/Workerd packed consumer dry-run completed; observed bundle size 20,922.37 KiB (gzip 4,660.08 KiB), with SQLite Durable Object binding recognized. This was a local CI dry-run only; no deployment.
+- Both existing coordinator test jobs and both ARM64 runtime smoke jobs also passed on that exact head.
+
+This closes the *upstream source-contract + existing packed Promise consumer qualification task* only. It does **not** establish a packed Effect Workerd + WorkspaceProvider consumer, actual Linux shell execution, remote compute provisioning, real Cloudflare Durable Object deployment, D1 production semantics, or provider SLA. Those remain open. Strict whole-project verified-only progress remains **5.7% (2/35)** because no complete top-level workstream has yet met all acceptance criteria; do not promote a subtask result into a full workstream completion.
