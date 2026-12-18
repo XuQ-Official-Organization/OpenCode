@@ -332,3 +332,19 @@ Sources:
 The standalone \`.github/workflows/workerd-sdk-qualification.yml\` file mentioned in §2.12 was removed after GitHub did not schedule its first branch-only workflow as expected and it would have duplicated work. The qualification job is now integrated into the existing \`.github/workflows/coordinator-tests.yml\`, which is already active on the repository's default branch. This is the canonical workflow location; do not recreate the standalone file.
 
 The first integration attempt used direct \`bun test packages/sdk/test/workerd.test.ts\`, which failed because the upstream monorepo's Bun test configuration intentionally blocks direct root test invocation (\`do-not-run-tests-from-root\`). The job was corrected to use the upstream repository's own official Turbo entrypoints: \`bun turbo test --filter=@opencode/sdk\` and \`bun turbo verify:package --filter=@opencode/sdk\`. The corrected commands are now running in GitHub Actions; mark qualification complete only after both exact-head push and PR jobs pass.
+
+
+### 2.14 Workerd SDK qualification — both CI events green — 2026-12-18
+
+The corrected qualification job passed on both events for exact branch head \`8781736f4cac36ccc5ec2823aa74cd8bfd33c71f\`:
+- Push run \`50308382055\`: SUCCESS.
+- Pull-request run \`50308386953\`: SUCCESS.
+- Both completed the pinned upstream v2.6.4 checkout, frozen Bun dependency install, upstream Effect Workerd + WorkspaceDriver tests, and packed SDK consumer/Miniflare dry-run verification.
+- Each upstream SDK-filtered test run reported two groups: 21 passed / 0 failed across 7 files, and 40 passed / 0 failed across 6 files. The packed consumer printed \`packed SDK consumer OK\`; Wrangler 4.110.0 dry-run resolved the OpenCode Durable Object binding and exited without deploying.
+- The repository coordinator test job passed 447/447, secret scan and zero-dependency gate passed, and Linux ARM64 runtime smoke passed on both push and PR runs.
+
+**Qualification limits remain:** the upstream Effect Workerd + WorkspaceDriver tests run under Bun with test fixtures; the packed consumer verifier currently exercises the Promise Workerd entrypoint, not the packed Effect Workerd + WorkspaceProvider entrypoint. Wrangler was run with \`--dry-run\`; no Cloudflare account resource was provisioned or changed. This does not validate a live Cloudflare Durable Object, real D1 behavior, real filesystem/process execution, a real Linux WorkspaceDriver provider, or end-to-end Android pairing.
+
+CI also emitted non-fatal npm engine/deprecation warnings during packed consumer setup (including \`@opentui/core\` requiring Node >=26.4.0 while the package verifier used Node 24, plus deprecated \`glob\` and \`node-domexception\`). These warnings are recorded for dependency compatibility review; they did not fail the Workerd package verification. Do not treat the transitive dependency tree as security-cleared.
+
+The branch remains PR #6 OPEN / DRAFT / UNMERGED. Strict verified-only project progress remains **5.7% (2/35)** because this qualification is supporting evidence, not completion of a full top-level workstream.
