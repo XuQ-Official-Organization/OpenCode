@@ -620,3 +620,26 @@ Continue P12 closure with a logical canonical data dictionary and lifecycle/dele
 
 ### Next action
 Build a reconciled ADR/assumption/owner-decision register and quantify the workforce/provider/storage resource model using explicit formulas and scenario ranges, not invented guaranteed limits. Numeric SLI/SLO/RPO/RTO targets remain TBD until an actual no-card topology can be measured. Then perform a consistency audit across P0–P12 before declaring the target blueprint stable.
+
+
+## 13. Session log — P12 decision governance and capacity model (2026-12-19)
+
+### Work completed
+- Created `P12_ARCHITECTURE_DECISION_ASSUMPTION_AND_OWNER_DECISION_REGISTER.md`; fetch-back verified. It contains 35 ADR entries, 14 assumptions and 18 owner decision topics, with decision classes, status, evidence and revisit rules.
+- Created `P12_WORKFORCE_PROVIDER_AND_STORAGE_CAPACITY_MODEL.md`; fetch-back verified. It separates logical catalog, control plane, worker and provider capacity; defines bottleneck formulas for concurrency, token throughput, task throughput, queue stability and storage; includes 8 scenario test profiles and 13 capacity evidence artifacts.
+- Explicitly distinguished 1,000+ logical profiles from concurrent worker instances. No promise of 1,000 simultaneous executions is made.
+- Kept actual host limits, provider quotas, safe concurrency, queue limits, storage/backup budgets, SLO, RPO and RTO unmeasured until a selected no-card topology and controlled tests exist.
+- Linked both documents from the P12 synthesis and fetched back the synthesis to verify the links and reconciled implications.
+
+### Important non-claims
+- No topology or provider is selected/approved.
+- No production concurrency or availability target is asserted.
+- No capacity test, external provider call, live inference, staging write or production operation was performed.
+- Formula-based scenarios and profile sizing are planning models, not measured guarantees.
+
+### Explicit non-actions
+- No source code, tests, migrations, database, original session, app, server, credentials, provider, MCP, staging or production resource changed.
+- No PR merge or deployment occurred.
+
+### Next action
+Run a P0–P12 consistency and traceability audit: check requirements, journeys, contracts, data dictionary, ADRs, capacity model, security, testing and release gates for orphan requirements, contradictions, stale assumptions and missing acceptance evidence. Add only evidence-justified questions. Then determine whether the remaining blueprint gaps can be closed from public/versioned evidence or require the owner's exact Android build/device-side details. Do not start implementation adaptation until the audit is complete and target design is stable.
