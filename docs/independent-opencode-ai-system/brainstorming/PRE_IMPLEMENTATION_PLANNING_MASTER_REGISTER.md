@@ -394,3 +394,25 @@ Proceed to P3 — intelligence and reasoning target-state architecture: compare 
 - P1 requirements catalog, P3 reasoning architecture and P4 workforce/orchestration architecture are documented as planning proposals.
 - Owner approval, exact client contract, resource measurements and later test evidence remain pending.
 - P5 memory and knowledge architecture is next.
+
+
+## 11. Session log — P5 memory and knowledge architecture (2026-12-19)
+
+### Durable deliverable created
+- Added `P5_MEMORY_AND_KNOWLEDGE_ARCHITECTURE.md` and fetched it back from GitHub for verification.
+- Defined system policy, owner preferences, episodic, semantic, procedural, project, session, task, research-cache and derived-summary memory domains.
+- Specified canonical provenance-rich memory records, trust/promotion lifecycle, capture pipeline and policy-filtered retrieval.
+- Established FTS-first storage/search; embeddings remain optional and require measurable benefit, privacy qualification and no mandatory paid dependency.
+- Defined safe context compression, knowledge ingestion/license/source checks, contradiction/staleness/poisoning defenses, owner inspect/correct/export/delete controls and deletion propagation.
+- Defined evidence-gated learning that cannot autonomously alter policy or permissions.
+- Mapped P5 design to P1 memory, knowledge, file and reasoning requirements; recorded retention, data residency and original-session import gates.
+
+### Verification and scope
+- GitHub fetch-back confirmed the P5 document and key sections.
+- Documentation-only change on the planning branch. No memory DB, schema, migration, index, backup, session history, app, server, provider, credential, MCP, staging or production resource changed.
+- Original Session 2 session was not resumed or imported.
+
+### Planning status
+- P1 requirements, P3 reasoning, P4 workforce/orchestration and P5 memory/knowledge designs are documented as proposals.
+- Exact retention periods, data residency, encryption implementation and optional embedding decision remain open gates.
+- P6 provider/gateway architecture is next.
