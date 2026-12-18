@@ -476,3 +476,21 @@ Proceed to P3 — intelligence and reasoning target-state architecture: compare 
 
 ### Next action
 Proceed to P9 infrastructure, data and operations architecture; preserve all security and zero-cost constraints above.
+
+
+## 7. Session log — P9 infrastructure/data/operations architecture (2026-12-19)
+
+### Work completed — planning documentation only
+- Created `P9_INFRASTRUCTURE_DATA_AND_OPERATIONS_ARCHITECTURE.md` and fetched it back from the planning branch.
+- Compared local-first, cloud-first single-host and hybrid/federated topologies; hybrid/federated is the leading candidate for P12 comparison, not yet a final decision.
+- Specified logical component topology, OpenCode endpoint requirements, bounded compute/workers, relational and object storage, append-only audit/evidence, migration discipline, queue consistency, leases/fencing, and idempotency.
+- Defined strict free-tier/no-card qualification, environment separation, network/egress boundaries, observability, backup/restore, portability, graceful degradation, resource/cost governance and operational runbooks.
+- Explicitly left hosting/provider selection, numeric SLO/RPO/RTO and storage feasibility unresolved pending evidence; no paid fallback is allowed.
+- Linked P9 dependencies to P1–P8 and downstream P10/P11/P12 traceability.
+
+### Verification and boundaries
+- GitHub fetch-back confirmed the P9 document exists on the planning branch and contains the principal topology, data, operations, acceptance and decision sections.
+- Documentation-only change. No service provisioning, account creation, credentials, DB writes, staging writes, provider connections, MCP execution, PR merge or deployment.
+
+### Next action
+Proceed to P10 testing, evaluation and quality architecture, including deterministic system tests and fair model/system benchmarking under the strict no-paid-reference rule.
