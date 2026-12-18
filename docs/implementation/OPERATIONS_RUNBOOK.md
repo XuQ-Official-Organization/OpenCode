@@ -9,7 +9,7 @@ Commands marked **[GATED]** require the corresponding gate approval first
 ```
 cd packages/remote-coordinator
 node bin/staging-rehearsal.mjs          # full suite + CLI scenario checks (L3-local)
-node bin/staging-rehearsal.mjs --skip-sync   # scenario checks only
+node bin/staging-rehearsal.mjs --skip-suite   # scenario checks only
 npm test                                 # 444 unit/integration tests (canonical count: gap matrix)
 ```
 

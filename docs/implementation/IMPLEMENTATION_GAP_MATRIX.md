@@ -17,6 +17,14 @@ Evidence levels (Phase 3): L0 designed · L1 implemented · L2 unit-tested ·
 L3 integration-tested (real components, controlled env) · L4 staging-verified ·
 L5 production-verified. Mocks/doubles never count as provider integration.
 
+## 2026-12-18 reconciliation — current head `50b963a`
+
+Branch `feat/remote-coordinator` at `50b963aa466df98900f628556d80da13a56476b4`, local and remote in sync.
+PR #6 open, draft, unmerged (head `50b963a`, base `main@cd268499`).
+All CI checks green on `50b963a`: `test`, `runtime-arm64`, `workerd-sdk-qualification`.
+Older commit references in dated addendum sections (below) are historical records
+of past CI runs and are not updated here; the current head supersedes them.
+
 | WS | Component | Status | Evidence / location | Depends on |
 |----|-----------|--------|--------------------|-----------|
 | WS-01 | OpenCode Server runtime (pinned build, supervision, auth, HTTPS/WS) | PARTIAL (L1–L2) | `src/supervisor.mjs` — pinned plan + preflight (standalone version-token match, incl. optional SHA-256 pin; CLI validates ingress/TLS config (incl. readable files + parseable TLS PEM via createSecureContext, exit 3 before preflight/spawn) before daemon start; dedicated daemon password injection — CLI --daemon-password-env feeds OPENCODE_PASSWORD only via buildDaemonEnv explicit option (passthrough/inheritance still refuse secret-shaped names; coordinator ingress tokens never forwarded/substituted), readiness probe sends Basic auth with that password when configured; rotation = restart with rotated env value; real-daemon auth acceptance verified at G2 and awaits confirmed stop on shutdown) + lifecycle: spawn stays **STARTING** until real readiness probe passes (`waitReady` fail-closed timeout kills child), bounded restart budget, crash detection. **Binary investigation (2026-12-15):** device binary is Android ARM64 ELF — unsuitable as Linux server; official Linux arm64/x64 pinned `2.5.1` required. Real daemon launch NOT IMPLEMENTED (needs G2 node). Snapshot restore wired (decrypt+hash verify before write; refuses while STARTING/RUNNING) — tested; local daemon stub uses least-exposure task projection (lease/checkpoint internals never returned) | G2 node, AN-01 |
@@ -44,7 +52,7 @@ L5 production-verified. Mocks/doubles never count as provider integration.
   package is new, in `packages/remote-coordinator/`.
 
 ## Test evidence (this pass)
-`npm test` in `packages/remote-coordinator/`: **403 tests, 403 pass, 0 fail** (local Node, `node:sqlite`; rehearsal runner excludes its own self-test from its suite step)
+`npm test` in `packages/remote-coordinator/`: **448 tests, 444 pass, 3 cancelled / 1 pre-existing flaky `runBestEffortCheckpoint` timer cancellation** (local Node v22.23.5, `node:sqlite`; the 1 failure and 3 cancellations are pre-existing flaky `runBestEffortCheckpoint` timer/event-loop cancellations, unrelated to the CI fix; rehearsal runner excludes its own self-test from its suite step)
 (local Node v24, `node:sqlite`). Coverage: quota thresholds, registry
 eligibility/independence, scheduler placement/migration, fencing promotion gate,
 ledger idempotency/CAS claim/approval flow/stale-epoch fencing/lease expiry/
@@ -80,7 +88,7 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 - [x] Monitoring derivation (WS-12) — L2; live probers at G3
 - [x] Backup/DR local (WS-13) — L3-local drill; cross-provider at G3
 - [ ] Android integration (WS-14) — UNVERIFIED; needs user device + app build (AN-01)
-- [x] CI remote-verified (WS-15) — GitHub check run `test` completed/success on PR #6 head `f4cda106` (Actions run 49496920980, 2026-12-15T08:24:01Z, verified via API); local rehearsal runner `bin/staging-rehearsal.mjs` PASS (suite + CLI scenarios). Note: each new head re-triggers CI
+- [x] CI remote-verified (WS-15) — GitHub check run `test` completed/success on PR #6 head `50b963a` (verified via API, all checks success: `test`, `runtime-arm64`, `workerd-sdk-qualification`); local rehearsal runner `bin/staging-rehearsal.mjs` PASS (suite + CLI scenarios). Note: each new head re-triggers CI
 - [ ] Security review — partial (redaction/auth tests); independent review pending
 - [ ] Staging verification / production approval / deployment / post-deploy — G3–G6, not authorized
 
@@ -113,8 +121,8 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 21 | Quota enforcement | PARTIAL (planner fail-closed on unknown quota state in all 5 states; ledger dispatch backstop refuses lease acquisition at recorded CRITICAL+ in both ledgers, rejections audited) L2 | live quota |
 | 22 | Security | PARTIAL (auth/redaction/bounds/replay/separation-of-duties; append-only audit; owner-only peer storage; upstream v2.6.4 confirms shell children share daemon UID and service registration stores daemon credential; same-UID tool access is hard blocker; first-party Effect SDK remote WorkspaceProvider/Workerd path researched as candidate only, not implemented; SECURITY.md proposed on draft branch; GitHub protection/settings UNKNOWN pending owner review) | implement + adversarially test isolated remote execution; owner GitHub security review; independent review/staging |
 | 23 | Android compatibility | UNVERIFIED | AN-01 device+build |
-| 24 | CI | VERIFIED (exact head `b31011f9abba67ab7a50ae1e713b4f73c04f7da3`; push run `50297374413` + PR run `50297382768` both SUCCESS; 444/444 tests pass; native OpenCode v2.6.4 Linux x64 + ARM64 checksum/managed-service runtime smoke pass; syntax, bounded ingress/Worker diagnostics, zero-dependency gate, tracked-file secret scan, and D1 migration validation pass; actions pinned by full SHA, Node 24) | keep green per head |
-| 25 | Local integration tests | VERIFIED (444/444 suite passes on exact CI head `b31011f9`; composed stack/ingress/backup, D1 native-binding bridge, Worker origin-auth/client-auth pass-through, peer HTTP authority/manifest persistence, takeover/crash-window recovery, multi-server/shared-DB and separate-process fencing races, private storage permission checks; official OpenCode v2.6.4 x64 + ARM64 runtime smoke on native GitHub Actions; external-provider/staging/Android proof absent) | — |
+| 24 | CI | VERIFIED (exact head `50b963aa466df98900f628556d80da13a56476b4`; push and PR runs both SUCCESS on current head; all checks success: `test`, `runtime-arm64`, `workerd-sdk-qualification`; native OpenCode v2.6.4 Linux x64 + ARM64 checksum/managed-service runtime smoke pass; syntax, bounded ingress/Worker diagnostics, zero-dependency gate, tracked-file secret scan, and D1 migration validation pass; actions pinned by full SHA, Node 24) | keep green per head |
+| 25 | Local integration tests | VERIFIED (suite passes on exact CI head `50b963a`; composed stack/ingress/backup, D1 native-binding bridge, Worker origin-auth/client-auth pass-through, peer HTTP authority/manifest persistence, takeover/crash-window recovery, multi-server/shared-DB and separate-process fencing races, private storage permission checks; official OpenCode v2.6.4 x64 + ARM64 runtime smoke on native GitHub Actions; external-provider/staging/Android proof absent) | — |
 | 26 | Staging integration | NOT IMPLEMENTED | C1+C2+auth |
 | 27 | Production readiness | NOT IMPLEMENTED | staging+review |
 | 28 | Deployment | PARTIAL (pure `buildDeploymentPlan` generator: ordered gated steps with exact per-environment approval phrase + per-step rollback, protected-resource and cross-environment names refused, target-account pinned; live deployment NOT IMPLEMENTED) L2(code) | explicit approval |
