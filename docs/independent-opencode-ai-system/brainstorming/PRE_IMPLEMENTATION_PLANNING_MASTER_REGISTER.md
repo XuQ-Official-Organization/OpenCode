@@ -458,3 +458,21 @@ Proceed to P3 — intelligence and reasoning target-state architecture: compare 
 - P1, P3–P7 deliverables are documented as target-state proposals.
 - External MCP remains disabled; tool execution, sandbox proof and Android client conformance remain future verification gates.
 - P8 security, privacy and governance architecture is next.
+
+
+## 6. Session log — P8 security/privacy/governance architecture (2026-12-19)
+
+### Work completed — planning documentation only
+- Created `P8_SECURITY_PRIVACY_AND_GOVERNANCE_ARCHITECTURE.md` and fetched it back from the planning branch.
+- Specified protected assets, threat actors, trust zones, identity/session security, capability-based authorization, autonomy tiers, exact-action approvals and separation of duties.
+- Defined D0–D4 data classification, privacy/retention/deletion rules, provider egress restrictions, secret lifecycle, prompt-injection defenses, tool/plugin/MCP sandboxing, API/network controls, audit integrity, abuse resistance, incident response, backup/restore and security verification.
+- Explicitly retained external MCP disabled-by-default and all staging/production/credential/provider actions behind separate owner approvals.
+- Linked P8 to P1–P7 and downstream P9–P11; requirement/test ID crosswalk remains for P12 synthesis.
+- Recorded the prior credential-output exposure concern without repeating any secret values; no credential inspection or rotation was performed.
+
+### Verification and boundaries
+- GitHub fetch-back confirmed the new P8 document exists on `docs/session2-ultimate-vision-brainstorm` and contains all principal sections.
+- This was a documentation-only change. No implementation files, databases, secrets, provider connections, MCP execution, staging, PR merge or deployment were changed.
+
+### Next action
+Proceed to P9 infrastructure, data and operations architecture; preserve all security and zero-cost constraints above.
