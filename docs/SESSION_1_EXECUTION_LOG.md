@@ -583,3 +583,14 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Effect Workerd exposes workspaceProviders. WorkspaceDriver adapter limits host identity to public key/sign and refuses seed access.
 - Upstream Bun test covers Effect Workerd with an in-memory provider; upstream packed Miniflare/Wrangler verifier exercises the Promise Workerd path, not the Effect Workerd + WorkspaceProvider combination.
 - Next qualification is an isolated packed Effect Workerd test Worker in Miniflare with nodejs_compat, leaving the coordinator zero-dependency. No package installed, Cloudflare resource created, or external provider activated.
+
+
+### 2026-12-18 — Pinned upstream Workerd SDK qualification workflow prepared
+
+- Added dedicated workflow \`.github/workflows/workerd-sdk-qualification.yml\` at commit \`378e58fb81b0700ca6604c9af87df50c5abdeb87\`.
+- It checks out upstream OpenCode v2.6.4 exact release commit \`a448ad5c1c124f63b3395a2099a9f19269282247\`, verifies the SHA, installs upstream frozen dependencies, runs upstream \`packages/sdk/test/workerd.test.ts\`, then runs \`@opencode/sdk verify:package\` (packed consumer via Wrangler/Miniflare).
+- The upstream test exercises Effect Workerd + WorkspaceDriver lifecycle, auth/CORS and WebSocket behavior. The packed consumer verifier currently covers the Promise Workerd path, not packed Effect Workerd + WorkspaceProvider. Filesystem operations, process-spawn fail-closed and real remote Linux compute still require dedicated tests.
+- GitHub reports the workflow active, but no workflow run was returned for the new commit at this checkpoint. Treat as PREPARED, not verified.
+- Source tag v2.6.4 resolves to immutable commit \`a448ad5c1c124f63b3395a2099a9f19269282247\`; npm latest SDK remains 2.6.3. No SDK dependency was added to the coordinator.
+- No Cloudflare writes, staging activity, paid activation, external provider activation, merge or deployment.
+- Strict verified-only progress remains **5.7% (2/35)**; this workflow is not complete until exact-head push and PR CI both pass.
