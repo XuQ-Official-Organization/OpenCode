@@ -416,3 +416,24 @@ Proceed to P3 — intelligence and reasoning target-state architecture: compare 
 - P1 requirements, P3 reasoning, P4 workforce/orchestration and P5 memory/knowledge designs are documented as proposals.
 - Exact retention periods, data residency, encryption implementation and optional embedding decision remain open gates.
 - P6 provider/gateway architecture is next.
+
+
+## 12. Session log — P6 models, providers and gateway architecture (2026-12-19)
+
+### Durable deliverable created
+- Added `P6_MODELS_PROVIDERS_AND_GATEWAY_ARCHITECTURE.md` and fetched it back from GitHub.
+- Defined provider-neutral gateway responsibilities, provider/model/account/endpoint/adapter distinctions, capability registry, task capability requests and normalized request/response envelopes.
+- Specified adapter conformance contract, hard eligibility filters, quality ranking, free-only fallback, bounded retries, circuit breakers, quota reservation/settlement and privacy tiers.
+- Added a dated provider qualification screen: Groq and OpenRouter free variants as conditional low-sensitivity candidates; Gemini unpaid API not approved for private personal-assistant context due data-use/human-review terms and unresolved intended-use eligibility; Workers AI conditional with a 10,000 Neurons/day free cap and paid-model exclusions; Hugging Face/Cerebras/GitHub Models remain excluded under previously recorded evidence; local inference remains unqualified.
+- Captured official source links and emphasized revalidation before onboarding.
+- Defined model task profiles, independent verification limits, streaming/tool proposal handling, credential lifecycle, observability and requalification.
+- Mapped P6 to model/provider/integration/security/operations requirement groups.
+
+### Verification and scope
+- GitHub fetch-back confirmed all seven principal P6 sections and the full document.
+- Documentation-only change on planning branch. No provider account, API key, live inference, billing, Cloudflare resource, MCP, staging or production action occurred.
+
+### Planning status
+- P1, P3, P4, P5 and P6 deliverables are documented as proposals.
+- Provider eligibility remains conditional/blocked until owner-stage verification and approval.
+- P7 tools, skills, integrations and ecosystem intelligence is next.
