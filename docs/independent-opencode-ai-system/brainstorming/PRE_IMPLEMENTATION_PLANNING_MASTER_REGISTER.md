@@ -261,3 +261,26 @@ Continue W1 by preparing a route-level gap map from existing IOAIS server code t
 
 ### Next action
 Inspect official OpenCode plugin/provider extension APIs and the complete existing IOAIS data contracts; compare A/B/C feature coverage and operational risk. Then complete the compatibility decision matrix. Exact app/server release pinning remains a required owner/build verification gate.
+
+
+## 8. Session log — OpenCode plugin/provider feasibility (2026-12-19)
+
+### Official-source findings
+- V2 server plugins can register agents, providers/models, tools, commands and skills; subscribe to typed events; access session and permission APIs; and intercept prompt/context/model/tool operations.
+- Plugin package/API version must match the OpenCode release target. V1 plugin code is not compatible with V2 without porting.
+- Prompt hook is not a redirect/handoff mechanism: it cannot redirect session admission, is not an exactly-once side-effect boundary, and does not provide a typed rejection API.
+- Experimental model-resolve hook is same-provider only; it cannot be relied on as the sole cross-provider dynamic router.
+- Native tools with progress and cancellation signals are a strong integration seam, but IOAIS authorization and security policy must remain authoritative.
+- OpenCode permission checks can display approval prompts, but they do not replace IOAIS's independent approval/veto ledger.
+
+### Architecture assessment
+- Option A (plugin-only): promising for native UX and catalog/tool hooks, but dynamic cross-provider routing is not established.
+- Option B (full façade): full control, but duplicates many session/message/event/attachment/permission contracts and incurs high compatibility maintenance.
+- Option C (hybrid plugin + provider gateway): leading candidate for further investigation; a small version-pinned plugin plus an OpenAI-compatible or other supported model gateway may preserve native session UX and let IOAIS retain provider routing. This is not a final decision.
+- 1,000+ workforce should mean logical profiles/templates and on-demand instances, not 1,000 visible OpenCode agents or simultaneous inference calls. OpenCode-facing agent catalog should remain curated.
+
+### Explicit non-actions
+No plugin installed/created, no OpenCode config changes, no provider/model registration, no MCP activation, no credentials read/changed, no implementation code or runtime/database/session/PR/staging/production changes.
+
+### Next action
+Design the provider gateway protocol and capability matrix (chat, streaming, tools, structured output, context limits, multimodal, cancellation, usage/quota reporting), then map the IOAIS provider/router/reasoning modules to it. Compare the gateway with the current `reasoning-live.mjs` and adapter contracts. Do not code.
