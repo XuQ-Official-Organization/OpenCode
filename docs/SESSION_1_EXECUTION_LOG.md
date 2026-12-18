@@ -515,3 +515,13 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - After the 445/445 CI success on `d18b8ba` and docs-only `a9b6ad8`, manually reviewed the new dependency-graph test and found a coverage gap: plain-string dynamic imports were not added to the traversal, although computed imports were rejected. Bare Node builtin subpaths also needed explicit recognition.
 - Corrected `packages/remote-coordinator/test/workerd-import-graph.test.mjs`: traverse literal dynamic imports, fail closed on non-literal arguments, classify Node builtin subpaths, and add two focused parser regression tests.
 - This is a test-quality correction, not evidence of Workerd runtime qualification. Await exact-head CI before counting the correction as verified.
+
+### 2026-12-18 — Workerd import-audit correction fully CI-verified; Cloudflare inventory rechecked
+
+- Corrected import-graph test head: `8cc9a84238fa95b0c653c7b9f50cd3e50c8af6ae`.
+- Push workflow `50302909350` and PR workflow `50302919370` both SUCCESS on the exact same SHA.
+- Both test jobs report **447 passed, 0 failed**; both ARM64 OpenCode v2.6.4 runtime smoke jobs passed. The two added tests prove literal dynamic imports are traversed, computed imports fail closed, and bare Node built-in subpaths are recognized.
+- This remains source dependency-graph verification; no actual Workerd bundle, Durable Object, live D1 binding, Android app, or remote workspace runtime has been exercised.
+- Cloudflare read-only inventory rechecked against the target Auxqent account: 2 existing Workers (`auxqent-ai-office`, `auxqent-ai-studio`), 2 existing D1 databases (`auxqent-ai-office-preview-db`, `xuq-nexus-db`), 0 Cloudflare Tunnels, and 0 zones. Existing resources remain protected; no Session-1 D1/Worker/tunnel/domain resources exist in the inventory. No Cloudflare writes were made. Authenticated Cloudflare connector remains `elianssotero11@gmail.com`.
+- PR #6 remains open/draft/unmerged. No staging writes, production changes, secrets, external providers, or deployment.
+- Progress metric: **0% of the end-to-end production release is fully verified** because no staging or production execution has been approved or exercised. This does not mean no implementation exists: 447 CI tests and ARM64 runtime smoke are verified repository evidence, but partial/L2/L3-local work is not equivalent to a fully verified production release. Do not reuse the earlier provisional 65% estimate.

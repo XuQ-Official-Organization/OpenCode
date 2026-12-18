@@ -129,3 +129,11 @@ Source-of-truth reconciliation: see `docs/implementation/ARCHITECTURE_RECONCILIA
 The initial Workerd import-graph test passed CI with 445 tests, but a manual review found its parser did not traverse plain-string dynamic imports and did not classify every bare builtin subpath. The test was corrected to cover literal dynamic imports, fail closed on unsupported argument syntax, recognize builtin subpaths, and add two parser regression tests. Canonical test file: `packages/remote-coordinator/test/workerd-import-graph.test.mjs`.
 
 The earlier 445/445 result remains valid for the code that ran, but it must not be described as verifying literal dynamic-import traversal. The correction is unverified until the new exact-head CI completes successfully. Overall production-release completion remains unverified; local/CI evidence does not close real D1, Workerd runtime, Android, external provider, isolation, staging, or production gates.
+
+## 2026-12-18 verification addendum — corrected Workerd import audit
+
+- Code head `8cc9a84238fa95b0c653c7b9f50cd3e50c8af6ae`: push run `50302909350` and PR run `50302919370` both SUCCESS.
+- Both test jobs: **447 pass / 0 fail**; ARM64 OpenCode v2.6.4 runtime smoke passed in both workflows.
+- Workerd import audit now includes literal dynamic imports, fails closed on non-literal/computed imports, and detects Node builtin subpaths. It verifies source dependency closure only; no Workerd bundle or deployed runtime is claimed.
+- Cloudflare read-only inventory: two existing protected Workers, two existing protected D1 databases, zero tunnels, zero zones. No Session-1 resources were created and no Cloudflare writes occurred.
+- **End-to-end production release fully verified: 0%.** All partially implemented or local/CI-only work remains incomplete against the full production acceptance checklist until real-provider, Android, staging, security, production, and post-deployment gates pass.
