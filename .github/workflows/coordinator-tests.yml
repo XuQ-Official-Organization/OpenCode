@@ -65,3 +65,19 @@ jobs:
       - name: Run coordinator unit tests (no deploy, no secrets)
         working-directory: packages/remote-coordinator
         run: npm test
+
+  runtime-arm64:
+    # Public repositories receive standard GitHub-hosted ARM64 runners free.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
+        with:
+          node-version: "24"
+      - name: Pinned OpenCode v2.6.4 Linux ARM64 runtime integration smoke (no secrets/deploy)
+        run: bash .github/scripts/opencode-runtime-smoke.sh arm64

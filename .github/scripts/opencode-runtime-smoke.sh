@@ -8,10 +8,31 @@ set +x
 # It does not deploy, write external resources, or expose the runner to secrets.
 
 VERSION="2.6.4"
-ARCHIVE_SHA256="df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170"
-ARCHIVE_URL="https://github.com/anomalyco/opencode/releases/download/v${VERSION}/opencode-linux-x64.tar.gz"
+ARCH="${1:-x64}"
+case "${ARCH}" in
+  x64)
+    EXPECTED_MACHINE="x86_64"
+    ARCHIVE_NAME="opencode-linux-x64.tar.gz"
+    ARCHIVE_SHA256="df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170"
+    ;;
+  arm64)
+    EXPECTED_MACHINE="aarch64"
+    ARCHIVE_NAME="opencode-linux-arm64.tar.gz"
+    ARCHIVE_SHA256="14416c34a8b777a9f4f1631eb17b6c4d075c0c7b9a715d45eb7782217437af19"
+    ;;
+  *)
+    echo "Unsupported OpenCode smoke architecture: ${ARCH}" >&2
+    exit 2
+    ;;
+esac
+ARCHIVE_URL="https://github.com/anomalyco/opencode/releases/download/v${VERSION}/${ARCHIVE_NAME}"
 
-test "$(uname -m)" = "x86_64"
+actual_machine="$(uname -m)"
+if [[ "${ARCH}" = "arm64" ]]; then
+  [[ "${actual_machine}" = "aarch64" || "${actual_machine}" = "arm64" ]]
+else
+  [[ "${actual_machine}" = "${EXPECTED_MACHINE}" ]]
+fi
 tmp="$(mktemp -d)"
 pid=""
 cleanup() {
@@ -112,4 +133,4 @@ wait "${pid}" 2>/dev/null || true
 pid=""
 test ! -e "${tmp}/state/opencode/service.json"
 
-echo "PASS: OpenCode v${VERSION} Linux x64 asset checksum, --service startup, Basic auth, /api/info, private registration, and graceful shutdown"
+echo "PASS: OpenCode v${VERSION} Linux ${ARCH} asset checksum, --service startup, Basic auth, /api/info, private registration, and graceful shutdown"
