@@ -355,3 +355,15 @@ Next qualification: isolated Workerd host test package (dependency-scoped, leavi
 - Coverage limitation: Effect Workerd tests are upstream source tests with fixtures; packed consumer verifier is Promise Workerd, not packed Effect Workerd + WorkspaceProvider. No live Cloudflare DO/D1, external Linux compute, process isolation, or Android end-to-end has been tested.
 - PR #6 remains OPEN / DRAFT / UNMERGED. No production/staging writes or deployment.
 - Verified-only progress remains **5.7% (2/35)**. This supporting qualification does not close a complete top-level checklist workstream.
+
+
+## 24. Upstream Workerd qualification passed — 2026-12-18
+
+- Exact branch/PR head: \`cfc28176fa973a80f9fff6452819986e00ebb101\`.
+- Push run \`50310064856\`: SUCCESS; PR run \`50310073469\`: SUCCESS.
+- Each run's upstream SDK test output: 21 pass / 0 fail and 40 pass / 0 fail; packed consumer reported \`packed SDK consumer OK\`.
+- Wrangler 4.110.0 packed consumer Miniflare/Workerd dry-run passed; 20,922.37 KiB upload bundle (4,660.08 KiB gzip); SQLite Durable Object binding recognized. Dry-run only, no deploy.
+- Coordinator test job and ARM64 runtime smoke job passed on both events.
+- This validates upstream Effect Workerd + WorkspaceDriver source contract tests and the upstream packed Promise Workerd consumer path. It does not validate a packed Effect Workerd + WorkspaceProvider consumer or actual remote Linux compute.
+- Strict whole-project verified-only progress remains **5.7% (2/35)**; this subtask is not a complete top-level workstream.
+- PR #6 remains OPEN / DRAFT / UNMERGED. No Cloudflare writes, staging, secrets, production changes, paid services, or external providers.
