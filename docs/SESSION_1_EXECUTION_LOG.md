@@ -369,3 +369,14 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Repository tree inspection found no existing `SECURITY.md`, `CODEOWNERS`, or Dependabot configuration. No CODEOWNERS file was invented because no verified owner/team slug is available; dependency automation is not useful for the current zero-dependency package.
 - The main-branch protection API remains inaccessible to the connector (403); repository rulesets endpoint returned an empty list. Main branch protection, required status checks, review rules, secret scanning/push protection, and private vulnerability reporting remain owner-dashboard verification items.
 - No repository settings, branch protection, rulesets, access controls, secrets, or production settings were changed.
+
+
+### Latest Render-origin / Cloudflare Worker topology and native runtime verification — 2026-12-18
+
+- Clarified Worker ingress comments and Wrangler variable documentation: the Worker is the public endpoint; the authenticated Node ingress on Render (or an HTTPS tunnel origin) is origin-only. This is documentation/comment clarification; no Worker behavior or deployment setting changed.
+- Exact branch head: `5ec6033d8a5a9a9acbfa29bd6d6e3b4506d19257`.
+- Push run `50293697667` and PR run `50293703709` both **SUCCESS**. Coordinator suite: **444 passed, 0 failed**.
+- Native runtime jobs both passed against official OpenCode v2.6.4: Linux x64 and ARM64 asset checksum, managed `--service` startup, HTTP Basic auth, `/api/info`, private service registration, and graceful shutdown. The ARM64 log explicitly reports the complete smoke as PASS.
+- Syntax checks, bounded ingress/Worker diagnostics, zero-dependency gate, tracked-file secret scan, and D1 migration validation passed.
+- Evidence remains GitHub-hosted native CI plus repository tests. Render Free deployment, a real peer host, real Cloudflare D1 writes/lease enrollment, Android pairing/wake recovery, same-UID process isolation, staging, independent security review, and production deployment remain unverified/gated.
+- No Cloudflare resource/settings/secret/database write, Render account creation, blueprint application, DNS/tunnel change, paid action, PR merge, or production deployment occurred.
