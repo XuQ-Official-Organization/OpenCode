@@ -380,3 +380,14 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Syntax checks, bounded ingress/Worker diagnostics, zero-dependency gate, tracked-file secret scan, and D1 migration validation passed.
 - Evidence remains GitHub-hosted native CI plus repository tests. Render Free deployment, a real peer host, real Cloudflare D1 writes/lease enrollment, Android pairing/wake recovery, same-UID process isolation, staging, independent security review, and production deployment remain unverified/gated.
 - No Cloudflare resource/settings/secret/database write, Render account creation, blueprint application, DNS/tunnel change, paid action, PR merge, or production deployment occurred.
+
+
+### Exact-head CI and completion-report reconciliation — 2026-12-18
+
+- Exact branch head: `890fa07ae629d183a34257f776bdb97b1db63946`.
+- Push run `50295590448` and PR run `50295598542` both completed **SUCCESS**. Full coordinator suite: **444 passed, 0 failed**. The runtime smoke on the x64 test runner and the dedicated native ARM64 runner both passed.
+- Both native runtime smokes verified official OpenCode v2.6.4 asset checksum, `serve --service` startup, Basic authentication, `/api/info`, private service registration, and graceful shutdown.
+- Reconciled the implementation matrix, Cloudflare readiness CI rows, and GitHub + Cloudflare completion report to this exact head and the latest account/governance findings.
+- Cloudflare membership review remains read-only. The connector has broad account privileges, but this does not authorize writes; all protected resources remain untouched.
+- No live Cloudflare D1, Worker, peer host, Render service, GitHub App installation/webhook, tunnel/DNS, Android device, staging, or production evidence is claimed. Same-UID tool isolation remains a critical security blocker.
+- No merge, staging write, Cloudflare resource/settings/secret/database write, Render account/service creation, external provider activation, tunnel/DNS action, paid action, or production deployment occurred.

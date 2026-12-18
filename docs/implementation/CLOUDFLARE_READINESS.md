@@ -184,8 +184,8 @@
 | Artifact | Purpose | Evidence |
 |---|---|---|
 | `bin/staging-rehearsal.mjs` | One-command local verification battery: full suite (excl. self-test) + CLI scenario checks (init-db → backup → restore, quota CRITICAL, serve preflight refusal exit 2) | `verdict: PASS`, 6/6 checks pass (verified 2026-12-16) |
-| `npm test` | 444 tests, 0 fail (GitHub Actions Node 24, `node:sqlite`, exact head `5ec6033d8a5a9a9acbfa29bd6d6e3b4506d19257`) | `pass 444 / fail 0`; push run `50293697667` + PR run `50293703709` SUCCESS (2026-12-18) |
-| CI .github/workflows/coordinator-tests.yml | Syntax-check Worker + sources + tests; bounded ingress/Worker regression diagnostics; zero-dependency gate; tracked-file secret scan; migration validation; full coordinator suite; native OpenCode Linux x64/ARM64 runtime smoke | Exact head `5ec6033d8a5a9a9acbfa29bd6d6e3b4506d19257`: push run `50293697667` and PR run `50293703709` both SUCCESS; 444/444 tests and both native runtime smoke jobs pass. Every new head still requires fresh CI. |
+| `npm test` | 444 tests, 0 fail (GitHub Actions Node 24, `node:sqlite`, exact head `890fa07ae629d183a34257f776bdb97b1db63946`) | `pass 444 / fail 0`; push run `50295590448` + PR run `50295598542` SUCCESS (2026-12-18) |
+| CI .github/workflows/coordinator-tests.yml | Syntax-check Worker + sources + tests; bounded ingress/Worker regression diagnostics; zero-dependency gate; tracked-file secret scan; migration validation; full coordinator suite; native OpenCode Linux x64/ARM64 runtime smoke | Exact head `890fa07ae629d183a34257f776bdb97b1db63946`: push run `50295590448` and PR run `50295598542` both SUCCESS; 444/444 tests and x64 + ARM64 runtime smoke pass. Every new head still requires fresh CI. |
 | `test/migration.test.mjs` | D1 migration file matches `SCHEMA_STATEMENTS` column-for-column; full approval flow on migration-only DB | Passes standalone |
 | `test/worker-config.test.mjs` | wrangler.toml↔Worker env-read consistency: all `env.*` declared, secrets never [vars], gated bindings commented, protected names absent, target-account pin, .invalid origin placeholder | Passes |
 
