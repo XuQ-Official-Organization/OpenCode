@@ -310,3 +310,11 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Owner-only filesystem modes protect against other OS users but do **not** isolate processes sharing the same UID. Dedicated OS identity/container/tool-execution isolation remains a production security blocker; do not treat the permission change as a substitute.
 - Updated the operations runbook to require the peer server's D1 authority-verifier environment flags for production checkpoint operations and to describe the takeover/restore/fresh-checkpoint boot sequence. PR #6 title/body now identify Session 1 and reflect the current evidence; it remains open and draft.
 - No merge, staging write, Cloudflare resource write, secret/binding change, Worker deployment, DNS/tunnel activation, paid service, external-provider activation, or production operation was performed.
+
+
+### Cloudflare account-membership permission recheck — 2026-12-18
+
+- Read-only Cloudflare account-membership API now confirms the current connector profile `elianssotero11@gmail.com` is an accepted member of the target Auxqent account. Its assigned account policy includes `Super Administrator - All Privileges`, plus Workers Admin, D1 Admin, and Cloudflare Tunnel Admin permission groups. The `auxqent@gmail.com` member is also accepted with `Super Administrator - All Privileges`.
+- This resolves the earlier uncertainty about whether the connector identity had only basic member access: the API reports broad administrator capability. It does **not** establish which person is the primary account owner, and it does not grant approval for staging, production, billing, secrets, deployment, DNS, tunnel, or other gated writes.
+- The connector identity was not switched. All account membership, Worker, D1, and D1 Studio calls were read-only. The two existing Workers and two existing D1 databases remain protected; D1 Studio again confirmed 52 tables in the AI Office preview DB with zero rows written.
+- PR #6 remains open/draft/unmerged. Current code head `8caa31a5985201dd71e7d07e8d416d89e5b46a8c` has push run `50288365917` and PR run `50288372515` both **SUCCESS**, with 444/444 tests passing. The later documentation-only head is verified separately in the next CI run.
