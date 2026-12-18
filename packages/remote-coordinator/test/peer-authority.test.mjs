@@ -102,7 +102,7 @@ test("peer authority monotonicity survives concurrent writers in separate OS pro
       `try { const result = store.advanceAuthority(JSON.parse(process.env.PEER_AUTHORITY_INPUT)); process.stdout.write(JSON.stringify({ ok: true, result })); }`,
       `catch (error) { process.stdout.write(JSON.stringify({ ok: false, code: error.code ?? "unknown" })); process.exitCode = 1; }`,
       `finally { store.close(); }`,
-    ].join("\\n");
+    ].join("\n");
     const child = spawn(process.execPath, ["--input-type=module", "-e", code], {
       env: {
         PATH: process.env.PATH ?? "",
