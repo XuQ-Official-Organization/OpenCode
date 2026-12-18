@@ -21,8 +21,8 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 - [x] Record personal-use audience (owner only).
 - [x] Record zero mandatory cost, no-card, no-credit, no-billing policy.
 - [x] Record 50 questionnaire answers and 1,000+ logical workforce ambition.
-- [ ] Define complete user journeys and expected assistant experience.
-- [ ] Define functional and non-functional requirements.
+- [~] Draft complete product journeys and expected assistant experience; detailed requirement IDs/contracts/security/tests still pending.
+- [ ] Define complete functional and non-functional requirements.
 - [ ] Define explicit out-of-scope and infeasible items without silently omitting desired capabilities.
 
 ### B. Current-state and continuity
@@ -133,6 +133,8 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 | Workstream | Status | Evidence / next action |
 |---|---|---|
 | Vision and owner answers | Documented | ULTIMATE_VISION_AND_OWNER_ANSWERS.md |
+| Ultimate end-to-end sequence | Draft documented | ULTIMATE_END_TO_END_PLAN.md; owner approval still pending |
+| Product journeys | First comprehensive draft | P1_COMPLETE_PRODUCT_JOURNEYS.md; map to requirement IDs/contracts/acceptance evidence |
 | Deep architecture plan | Documented | DEEP_ARCHITECTURE_DISCOVERY_PLAN.md |
 | Conversation continuity | Documented | CONVERSATION_DOCUMENTATION_PROTOCOL.md |
 | Free AI ecosystem | Initial screening documented | FREE_AI_ECOSYSTEM_INITIAL_RESEARCH.md; deepen account/terms/privacy review |
@@ -305,3 +307,18 @@ Previous next-action notes in earlier log sections are historical. The current n
 
 ### Explicit non-actions
 No existing implementation file, test, migration, database, session, server, PR, provider, credential, MCP, staging or production resource was modified. Only planning documentation on `docs/session2-ultimate-vision-brainstorm` was changed.
+
+
+## 10. Session log — P1 product journey design started (2026-12-19)
+
+### Work completed
+- Read and used the recorded 50 owner answers and deep discovery plan; did not ask the owner to repeat them.
+- Created `P1_COMPLETE_PRODUCT_JOURNEYS.md` with 19 end-to-end journeys: secure connection, quick chat, deep reasoning, research, coding, long-running tasks, multi-agent collaboration, memory, attachments, tool approval, provider routing/fallback, quota exhaustion, reconnect/recovery, emergency stop/audit, ecosystem improvement, owner diagnostics, backup/DR, upgrade/rollback and release verification.
+- Added cross-journey quality attributes, experience-level task states, acceptance rules and unresolved decisions.
+- Created `ULTIMATE_END_TO_END_PLAN.md` as the controlling plan-first sequence; no adaptation phase until P0–P12 blueprint completion and owner approval.
+
+### Current planning status
+P1 is in progress. The journeys are a broad first draft; they still need requirement IDs, exact client/API/event/data contracts, security controls, acceptance tests and evidence mapping. This is planning work only.
+
+### Next action
+Continue P1 by converting journeys into a structured functional/non-functional requirements catalog and traceability scheme. Then design P3 intelligence/reasoning and P4 workforce/orchestration at target-state level. Do not alter existing implementation until the complete blueprint and later adaptation plan are approved.
