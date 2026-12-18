@@ -350,3 +350,25 @@ Continue P1 by converting journeys into a structured functional/non-functional r
 
 ### Next action
 Proceed to P3 — intelligence and reasoning target-state architecture: compare execution strategies, define classification/planning/execution/verification/synthesis, context and retrieval, evidence and uncertainty, routing interaction, budget controls and measurable acceptance. Keep the design independent of existing code; current implementation remains read-only reference material.
+
+
+## 9. Session log — P3 intelligence and reasoning architecture (2026-12-19)
+
+### Durable deliverable created
+- Added `P3_INTELLIGENCE_AND_REASONING_ARCHITECTURE.md` and fetched it back from GitHub.
+- Compared six execution patterns: single model, routed model, sequential specialists, parallel ensemble/critics, planner–executor–verifier and hybrid deterministic control plane + model workers.
+- Proposed a hybrid foundation: deterministic control plane owns policy/state/budgets/permissions/evidence; model workers return untrusted proposals; independent verification and deterministic acceptance govern completion.
+- Defined the 14-stage target reasoning pipeline from admission through classification, policy, context, strategy, budgets, planning, execution, evidence, verification, bounded repair, synthesis, completion gate and persistence.
+- Defined multi-dimensional classification, planning envelope, context hierarchy/retrieval trust, verification layers, uncertainty/contradiction behavior, provider-router interaction, budget controls and failure/degraded-mode behavior.
+- Established competitive benchmark fairness rules and prohibited unsupported claims of superiority over named reference models.
+- Mapped P3 design sections to P1 requirement IDs and listed unresolved owner/provider/client gates.
+
+### Verification and scope
+- GitHub fetch-back confirmed the P3 document and its principal sections.
+- Documentation-only change on the planning branch. No source code, tests, migrations, database, server, app, credentials, provider account, MCP, staging or production resources were changed.
+- No live model inference or paid benchmark was performed.
+
+### Planning status
+- P1 journey and initial requirement catalogs documented.
+- P3 target-state reasoning architecture documented as a proposal; owner approval and P10 validation remain pending.
+- P4 workforce/orchestration design remains next.
