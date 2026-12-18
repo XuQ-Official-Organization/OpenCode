@@ -343,3 +343,15 @@ Next qualification: isolated Workerd host test package (dependency-scoped, leavi
 - Corrected workflow commit: \`2175e192112d2d11d43c0f2be595baf11f7f77ae\`. Push run \`50308173170\` was in progress at the time of this note; PR run \`50308179436\` was pending. The qualification job had reached upstream SDK test execution after a successful pinned checkout and frozen dependency installation; final verdict not yet available.
 - Do not count the qualification workstream complete until both push and PR runs pass, including the packed SDK/Miniflare verification step. The job is not yet evidence of packed Effect Workerd + WorkspaceProvider coverage.
 - No Cloudflare writes, staging, paid services, external providers, merge or deployment.
+
+
+## 24. Workerd SDK qualification — verified on push and PR — 2026-12-18
+
+- Exact head \`8781736f4cac36ccc5ec2823aa74cd8bfd33c71f\`: push run \`50308382055\` SUCCESS; PR run \`50308386953\` SUCCESS.
+- Both runs completed the exact upstream OpenCode v2.6.4 source checkout (\`a448ad5c1c124f63b3395a2099a9f19269282247\`), frozen Bun install, Effect Workerd + WorkspaceDriver contract tests, and packed SDK consumer / Miniflare Wrangler dry-run.
+- Each upstream SDK-filtered test execution reported 21 passed / 0 failed (7 files) plus 40 passed / 0 failed (6 files). Packed consumer verification ended with \`packed SDK consumer OK\`; Wrangler 4.110.0 dry-run resolved the OpenCode Durable Object binding and did not deploy.
+- Coordinator CI: 447/447 passed; zero-dependency gate and tracked-file secret scan passed; ARM64 runtime smoke passed. Same results on push and PR.
+- Non-fatal package-verification warnings: \`@opentui/core\` declares Node >=26.4.0 while verifier ran on Node 24; npm also reported deprecated \`glob\` and \`node-domexception\`. Track these in transitive compatibility/security review.
+- Coverage limitation: Effect Workerd tests are upstream source tests with fixtures; packed consumer verifier is Promise Workerd, not packed Effect Workerd + WorkspaceProvider. No live Cloudflare DO/D1, external Linux compute, process isolation, or Android end-to-end has been tested.
+- PR #6 remains OPEN / DRAFT / UNMERGED. No production/staging writes or deployment.
+- Verified-only progress remains **5.7% (2/35)**. This supporting qualification does not close a complete top-level checklist workstream.
