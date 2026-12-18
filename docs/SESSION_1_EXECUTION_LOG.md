@@ -460,3 +460,10 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Confirmed provider contract: idempotent create by workspace ID, connect, suspend, destroy; environment backend supports remote process and filesystem primitives. Host signing capability remains privileged/trusted; seed is not exposed but signer must not cross trust boundary.
 - G0 source API review is verified at source level. Published npm artifact availability/integrity, full dependency closure, SBOM/license audit, and reproducible build remain unverified. No SDK dependency added, no build/deploy, no external provider activation.
 - Android official app pairing, WebSocket streaming/reconnect, and actual workspace isolation remain G4/G2 unverified gates.
+
+
+### 2026-12-18 — Workerd SDK published release parity
+
+- Checked npm registry: latest published `@opencode/sdk` is 2.6.3, while upstream tag v2.6.4 source declares package version 2.6.4. No published 2.6.4 package is currently listed.
+- Updated G0 gate: do not depend on `@opencode/sdk@2.6.4`; wait for a matching release or build from exact upstream monorepo tag. The SDK package's `workspace:*` dependencies require full monorepo closure/toolchain qualification, SBOM/license review, immutable artifact integrity, and reproducible build.
+- No SDK dependency added, no code build or deploy, no provider activation.
