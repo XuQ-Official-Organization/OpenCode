@@ -1,5 +1,18 @@
 # GitHub + Cloudflare Completion Report (Phase 5)
 
+## Latest superseding checkpoint — 2026-12-18 (read-only audit)
+
+- **Current branch head at audit start:** `72f00734731ce58181030f80ca4f1c22c1ea383a`; branch `feat/remote-coordinator`; PR #6 OPEN / DRAFT / UNMERGED, base `main`.
+- **Exact-head CI:** push run `50297696585` and PR run `50297704287` both COMPLETED / SUCCESS on exact head `72f00734731ce58181030f80ca4f1c22c1ea383a`. PR description records 444/444 coordinator tests and native Linux x64 + ARM64 OpenCode v2.6.4 runtime smoke checks. These are CI/runner proofs, not live-host or Android proofs.
+- **Cloudflare connector identity:** `elianssotero11@gmail.com`; selected target account is `Auxqent@gmail.com's Account` (ID `70b7e76c34c4b61ce0a861be747ddb43`). Account visibility/read access verified.
+- **Cloudflare read-only inventory:** exactly 2 existing Workers (`auxqent-ai-office`, `auxqent-ai-studio`), 2 existing D1 databases (`auxqent-ai-office-preview-db`, `xuq-nexus-db`), 0 zones, 0 tunnels, 0 Durable Object namespaces, and 0 KV namespaces. Existing Workers and D1 databases remain protected and untouched. No Session-1 Cloudflare resources are provisioned.
+- **Security/architecture blocker:** `EXECUTION_ISOLATION_DESIGN.md` remains research-only. The same-OS-identity exposure in the official OpenCode daemon's shell/tool execution remains a production blocker. Workerd/embedded SDK + remote WorkspaceProvider is a candidate, not adopted or implemented; Android compatibility and workspace-provider qualification remain unverified.
+- **External-host reality:** Render Free remains prepared only and is not a persistent 24/7 host: its free service sleeps after 15 minutes without inbound traffic and local filesystem changes are lost on spin-down/restart/redeploy. No Render account/service was created.
+- **Provisional engineering estimate (not a verified acceptance score):** GitHub implementation/readiness ~80%; Cloudflare integration/readiness ~35%; combined ~65%. This is a planning estimate only, not a claim of live integration or production readiness. Recalculate after the weighted checklist is reconciled and each item has evidence.
+- **Remaining blockers:** isolated execution/workspace host; qualified persistent compute and independent peer; live D1 writer enrollment and concurrency verification; live Worker ingress and private origin configuration; live GitHub App credentials/installation/webhook; Android pairing/WebSocket/stream/reconnect; GitHub owner governance settings (branch protection, required reviews/checks, secret scanning/push protection, private vulnerability reporting, CODEOWNERS); independent security review; staging and production gates.
+- **Approval boundary unchanged:** no merge, staging/production write, Cloudflare resource/database/settings/secret change, Worker deployment, tunnel/DNS activation, external-provider activation, paid service, or production operation was performed or authorized.
+
+
 ## Current superseding checkpoint — 2026-12-18
 
 > This checkpoint supersedes every older test count, branch head, and completion statement below. Sections 1–10 are retained as historical implementation evidence; do not treat their earlier counts or "everything internal implemented" language as current.
