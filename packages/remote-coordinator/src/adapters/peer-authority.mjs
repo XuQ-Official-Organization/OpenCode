@@ -20,6 +20,18 @@ function validEpoch(fencingEpoch) {
 function etagFor(bytes) {
   return `"${createHash("sha256").update(bytes).digest("hex")}"`;
 }
+function validManifest(manifest) {
+  return !!manifest && typeof manifest === "object" &&
+    validWriter(manifest.writerWorkerId) &&
+    validEpoch(manifest.fencingEpoch) &&
+    typeof manifest.snapshotId === "string" &&
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(manifest.snapshotId) &&
+    !manifest.snapshotId.includes("..") &&
+    /^[0-9a-f]{64}$/.test(manifest.sha256 ?? "") &&
+    Number.isSafeInteger(manifest.size) && manifest.size > 0 &&
+    Number.isSafeInteger(manifest.takenAt) && manifest.takenAt >= 0 &&
+    manifest.objectKey === `checkpoints/snapshots/${manifest.snapshotId}.enc.json`;
+}
 
 export class PeerAuthorityError extends Error {
   constructor(message, code) {
@@ -104,13 +116,16 @@ export class PeerAuthorityStore {
       "SELECT body, etag FROM peer_checkpoint_manifest WHERE id=1"
     ).get();
     if (!row) return null;
-    return { body: Buffer.from(row.body), etag: row.etag };
+    const body = Buffer.from(row.body);
+    if (typeof row.etag !== "string" || row.etag !== etagFor(body)) {
+      throw new PeerAuthorityError("stored checkpoint manifest failed its ETag integrity check", "manifest-corrupt");
+    }
+    return { body, etag: row.etag };
   }
 
   publishManifest({ manifest, expectedEtag = null } = {}) {
-    if (!manifest || typeof manifest !== "object" ||
-        !validWriter(manifest.writerWorkerId) || !validEpoch(manifest.fencingEpoch)) {
-      throw new TypeError("manifest requires valid writerWorkerId and fencingEpoch");
+    if (!validManifest(manifest)) {
+      throw new TypeError("manifest must contain valid snapshot identity, checksum, size, timestamp, object key, writer, and fencing epoch");
     }
     if (expectedEtag !== null && (typeof expectedEtag !== "string" ||
         !/^"[0-9a-f]{64}"$/.test(expectedEtag))) {

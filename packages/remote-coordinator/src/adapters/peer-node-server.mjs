@@ -28,6 +28,7 @@ import { createReadStream, createWriteStream, mkdirSync, renameSync, rmSync, sta
 import { dirname, join, resolve, sep } from "node:path";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { once } from "node:events";
+import { PeerAuthorityStore, PeerAuthorityError } from "./peer-authority.mjs";
 
 const SAFE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
@@ -59,6 +60,52 @@ function sendJson(res, status, body, extraHeaders = {}) {
   res.end(payload);
 }
 
+const CONTROL_BODY_MAX_BYTES = 16 * 1024;
+async function readControlJson(req) {
+  const contentType = String(req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+  if (contentType !== "application/json") {
+    const error = new Error("invalid-content-type");
+    error.status = 415;
+    throw error;
+  }
+  const declared = Number(req.headers["content-length"] ?? 0);
+  if (Number.isFinite(declared) && declared > CONTROL_BODY_MAX_BYTES) {
+    const error = new Error("payload-too-large");
+    error.status = 413;
+    throw error;
+  }
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of req) {
+    total += chunk.length;
+    if (total > CONTROL_BODY_MAX_BYTES) {
+      const error = new Error("payload-too-large");
+      error.status = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  try {
+    const value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid-json");
+    return value;
+  } catch {
+    const error = new Error("invalid-json");
+    error.status = 400;
+    throw error;
+  }
+}
+
+function peerAuthorityHttpStatus(error) {
+  if (error instanceof PeerAuthorityError) {
+    if (error.code === "manifest-cas-conflict") return 412;
+    if (error.code?.startsWith("authority-")) return 409;
+    if (error.code === "manifest-corrupt") return 500;
+  }
+  if (error instanceof TypeError) return 400;
+  return 500;
+}
+
 /**
  * Create the peer-node receiver. Exactly one credential source is expected:
  *   { directory, token }        -> expects `Authorization: Bearer <token>`
@@ -66,7 +113,7 @@ function sendJson(res, status, body, extraHeaders = {}) {
  * `directory` is the object root (created on demand). `maxBytes` bounds a
  * single PUT (default 128 MiB).
  */
-export function createPeerNodeServer({ directory, token, authHeader, maxBytes = DEFAULT_PEER_MAX_BYTES } = {}) {
+export function createPeerNodeServer({ directory, token, authHeader, maxBytes = DEFAULT_PEER_MAX_BYTES, authorityVerifier } = {}) {
   if (typeof directory !== "string" || directory.length === 0) {
     throw new TypeError("peer node server requires a root directory");
   }
@@ -90,8 +137,18 @@ export function createPeerNodeServer({ directory, token, authHeader, maxBytes = 
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) {
     throw new TypeError("peer node maxBytes must be a positive integer");
   }
+  if (authorityVerifier !== undefined && typeof authorityVerifier !== "function") {
+    throw new TypeError("authorityVerifier must be a function when configured");
+  }
   const root = resolve(directory);
   mkdirSync(root, { recursive: true });
+  // The control DB is a hidden sibling of the object namespace. Safe object
+  // keys cannot address dot-prefixed files, so HTTP object APIs cannot read
+  // or overwrite the SQLite authority watermark or its WAL sidecars.
+  const authorityStore = authorityVerifier
+    ? new PeerAuthorityStore({ databasePath: join(root, ".peer-authority.sqlite") })
+    : null;
+  let authorityStoreClosed = false;
   let tmpCounter = 0;
   let server = null;
   const objectLocks = new Map();
@@ -222,13 +279,109 @@ export function createPeerNodeServer({ directory, token, authHeader, maxBytes = 
           ? sendJson(res, 200, { ok: true })
           : sendJson(res, 200, { ok: true, liveness: true });
       }
-      if (!url.pathname.startsWith("/objects/")) {
+
+      const isAuthorityRoute = url.pathname === "/authority";
+      const isManifestRoute = url.pathname === "/checkpoint-manifest";
+      const isObjectRoute = url.pathname.startsWith("/objects/");
+      if (!isAuthorityRoute && !isManifestRoute && !isObjectRoute) {
         return sendJson(res, 404, { ok: false, reason: "not-found" });
       }
+
       const presented = req.headers.authorization ?? "";
       if (!constantTimeTextEqual(presented, expectedAuthorization)) {
         return sendJson(res, 401, { ok: false, reason: "unauthorized" }, { "www-authenticate": 'Bearer realm="peer-node"' });
       }
+
+      if (isAuthorityRoute || isManifestRoute) {
+        if (url.search || url.hash) return sendJson(res, 400, { ok: false, reason: "invalid-control-url" });
+        if (!authorityStore || !authorityVerifier) {
+          return sendJson(res, 503, { ok: false, reason: "authority-control-not-configured" });
+        }
+
+        if (isAuthorityRoute) {
+          if (req.method === "GET") {
+            return sendJson(res, 200, { ok: true, authority: authorityStore.getAuthority() });
+          }
+          if (req.method !== "PUT") {
+            return sendJson(res, 405, { ok: false, reason: "method-not-allowed" }, { allow: "GET, PUT" });
+          }
+          let body;
+          try { body = await readControlJson(req); }
+          catch (error) {
+            if (error.status === 413) res.once("finish", () => { try { req.destroy(); } catch { /* ignore */ } });
+            return sendJson(res, error.status ?? 400, { ok: false, reason: error.status === 413 ? "payload-too-large" : error.status === 415 ? "invalid-content-type" : "invalid-json" }, { connection: error.status === 413 ? "close" : undefined });
+          }
+          let verified = false;
+          try {
+            verified = await authorityVerifier({
+              writerWorkerId: body.writerWorkerId,
+              fencingEpoch: body.fencingEpoch,
+              operation: "advance",
+            });
+          } catch {
+            return sendJson(res, 503, { ok: false, reason: "external-authority-unavailable" });
+          }
+          if (verified !== true) return sendJson(res, 403, { ok: false, reason: "external-authority-rejected" });
+          try {
+            const result = authorityStore.advanceAuthority({
+              writerWorkerId: body.writerWorkerId,
+              fencingEpoch: body.fencingEpoch,
+              now: body.now ?? Date.now(),
+            });
+            return sendJson(res, 200, result);
+          } catch (error) {
+            return sendJson(res, peerAuthorityHttpStatus(error), {
+              ok: false,
+              reason: error instanceof PeerAuthorityError ? error.code : "invalid-authority-request",
+            });
+          }
+        }
+
+        if (req.method === "GET") {
+          try {
+            const record = authorityStore.getManifest();
+            if (!record) return sendJson(res, 404, { ok: false, reason: "manifest-not-found" });
+            const manifest = JSON.parse(record.body.toString("utf8"));
+            return sendJson(res, 200, { ok: true, manifest, etag: record.etag }, { etag: record.etag });
+          } catch {
+            return sendJson(res, 500, { ok: false, reason: "manifest-read-failed" });
+          }
+        }
+        if (req.method !== "PUT") {
+          return sendJson(res, 405, { ok: false, reason: "method-not-allowed" }, { allow: "GET, PUT" });
+        }
+        let body;
+        try { body = await readControlJson(req); }
+        catch (error) {
+          if (error.status === 413) res.once("finish", () => { try { req.destroy(); } catch { /* ignore */ } });
+          return sendJson(res, error.status ?? 400, { ok: false, reason: error.status === 413 ? "payload-too-large" : error.status === 415 ? "invalid-content-type" : "invalid-json" }, { connection: error.status === 413 ? "close" : undefined });
+        }
+        const manifest = body.manifest;
+        let verified = false;
+        try {
+          verified = await authorityVerifier({
+            writerWorkerId: manifest?.writerWorkerId,
+            fencingEpoch: manifest?.fencingEpoch,
+            operation: "publish-manifest",
+          });
+        } catch {
+          return sendJson(res, 503, { ok: false, reason: "external-authority-unavailable" });
+        }
+        if (verified !== true) return sendJson(res, 403, { ok: false, reason: "external-authority-rejected" });
+        try {
+          const result = authorityStore.publishManifest({
+            manifest,
+            expectedEtag: body.expectedEtag ?? null,
+          });
+          return sendJson(res, 200, result, { etag: result.etag });
+        } catch (error) {
+          return sendJson(res, peerAuthorityHttpStatus(error), {
+            ok: false,
+            reason: error instanceof PeerAuthorityError ? error.code : "invalid-manifest-request",
+          });
+        }
+      }
+
       let key;
       try { key = decodeURIComponent(url.pathname.slice("/objects/".length)); }
       catch { return sendJson(res, 400, { ok: false, reason: "invalid-key" }); }
@@ -264,9 +417,14 @@ export function createPeerNodeServer({ directory, token, authHeader, maxBytes = 
       });
     },
     /** Gracefully close (waits for in-flight requests). Safe if never listened. */
-    close() {
-      if (!server || !server.listening) return Promise.resolve();
-      return new Promise((resolveClose) => server.close(() => resolveClose()));
+    async close() {
+      if (server?.listening) {
+        await new Promise((resolveClose) => server.close(() => resolveClose()));
+      }
+      if (authorityStore && !authorityStoreClosed) {
+        authorityStoreClosed = true;
+        authorityStore.close();
+      }
     },
     get listening() { return Boolean(server?.listening); },
   };
@@ -287,12 +445,45 @@ export function createHttpPeerTransport({ baseUrl, fetchImpl = fetch } = {}) {
   }
   if (typeof fetchImpl !== "function") throw new TypeError("peer transport requires a fetch implementation");
   const objectUrl = (key) => new URL(`/objects/${encodeURIComponent(key)}`, base);
+  const controlUrl = (path) => new URL(path, base);
   const failStatus = (op, status) => {
     const e = new Error(`peer ${op} failed`);
     e.status = status;
     throw e;
   };
+  async function controlJson(path, method, body, authorization, op) {
+    const r = await fetchImpl(controlUrl(path), {
+      method,
+      headers: { authorization, "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (r.status === 404 && method === "GET") return null;
+    if (!r.ok) failStatus(op, r.status);
+    try { return await r.json(); }
+    catch { failStatus(`${op}-response`, 502); }
+  }
   return {
+    async getAuthority({ authorization } = {}) {
+      const data = await controlJson("/authority", "GET", undefined, authorization, "get-authority");
+      if (!data || !Object.hasOwn(data, "authority")) failStatus("get-authority-response", 502);
+      return data.authority;
+    },
+    async advanceAuthority(authority, { authorization } = {}) {
+      const data = await controlJson("/authority", "PUT", authority, authorization, "advance-authority");
+      if (!data || data.ok !== true || !data.authority) failStatus("advance-authority-response", 502);
+      return data;
+    },
+    async getCheckpointManifest({ authorization } = {}) {
+      const data = await controlJson("/checkpoint-manifest", "GET", undefined, authorization, "get-checkpoint-manifest");
+      if (data === null) return null;
+      if (!data || !data.manifest || typeof data.etag !== "string") failStatus("get-checkpoint-manifest-response", 502);
+      return { manifest: data.manifest, etag: data.etag };
+    },
+    async publishCheckpointManifest(payload, { authorization } = {}) {
+      const data = await controlJson("/checkpoint-manifest", "PUT", payload, authorization, "publish-checkpoint-manifest");
+      if (!data || data.ok !== true || typeof data.etag !== "string") failStatus("publish-checkpoint-manifest-response", 502);
+      return data;
+    },
     async put(key, bytes, { authorization } = {}) {
       const r = await fetchImpl(objectUrl(key), {
         method: "PUT",

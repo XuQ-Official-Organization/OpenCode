@@ -79,9 +79,15 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
     return `peer/${peerId}/${key}`;
   };
 
-  return Object.freeze({
+  const supportsFencingAuthority =
+    typeof transport.getAuthority === "function" &&
+    typeof transport.advanceAuthority === "function" &&
+    typeof transport.getCheckpointManifest === "function" &&
+    typeof transport.publishCheckpointManifest === "function";
+  const store = {
     authenticated: true,
     peerId,
+    supportsFencingAuthority,
     async putObject(key, bytes, meta) {
       if (!Buffer.isBuffer(bytes) && !(bytes instanceof Uint8Array)) {
         throw new TypeError("peer putObject requires byte payload");
@@ -146,5 +152,52 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
       if (result instanceof Uint8Array) return Buffer.from(result);
       throw new PeerBackupError("peer-node get returned a non-byte result");
     },
-  });
+    ...(supportsFencingAuthority ? {
+      async getAuthority() {
+        let result;
+        try { result = await transport.getAuthority({ authorization }); }
+        catch (e) { throw wrapTransportError("get-authority", e); }
+        if (result === null || result === undefined) return null;
+        if (typeof result.writerWorkerId !== "string" || !Number.isSafeInteger(result.fencingEpoch) || result.fencingEpoch < 0) {
+          throw new PeerBackupError("peer authority endpoint returned a malformed result");
+        }
+        return result;
+      },
+      async advanceAuthority({ writerWorkerId, fencingEpoch, now = Date.now() } = {}) {
+        let result;
+        try { result = await transport.advanceAuthority({ writerWorkerId, fencingEpoch, now }, { authorization }); }
+        catch (e) { throw wrapTransportError("advance-authority", e); }
+        if (!result || result.ok !== true || !result.authority ||
+            result.authority.writerWorkerId !== writerWorkerId ||
+            result.authority.fencingEpoch !== fencingEpoch) {
+          throw new PeerBackupError("peer authority advancement was not confirmed");
+        }
+        return result;
+      },
+      async getCheckpointManifest() {
+        let result;
+        try { result = await transport.getCheckpointManifest({ authorization }); }
+        catch (e) { throw wrapTransportError("get-checkpoint-manifest", e); }
+        if (result === null || result === undefined) return null;
+        if (!result.manifest || typeof result.etag !== "string" || !/^"[0-9a-f]{64}"$/.test(result.etag)) {
+          throw new PeerBackupError("peer checkpoint manifest endpoint returned a malformed result");
+        }
+        return { manifest: result.manifest, etag: result.etag };
+      },
+      async publishCheckpointManifest(manifest, expectedEtag = null) {
+        if (expectedEtag !== null && (typeof expectedEtag !== "string" || !/^"[0-9a-f]{64}"$/.test(expectedEtag))) {
+          throw new TypeError("peer manifest publication requires a strong ETag or null");
+        }
+        let result;
+        try {
+          result = await transport.publishCheckpointManifest({ manifest, expectedEtag }, { authorization });
+        } catch (e) { throw wrapTransportError("publish-checkpoint-manifest", e); }
+        if (!result || result.ok !== true || typeof result.etag !== "string" || !/^"[0-9a-f]{64}"$/.test(result.etag)) {
+          throw new PeerBackupError("peer checkpoint manifest publication was not confirmed");
+        }
+        return result;
+      },
+    } : {}),
+  };
+  return Object.freeze(store);
 }

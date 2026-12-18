@@ -32,7 +32,7 @@ Commands:
                                                     Encrypted checkpoint using the live Cloudflare D1 writer authority
   checkpoint-boot <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME] [--allow-bootstrap]
                                                     Keep valid local; otherwise require live D1 writer authority before restore
-  peer-node --dir PATH --token-env NAME [--port N] [--max-bytes N]
+  peer-node --dir PATH --token-env NAME [--d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME] [--port N] [--max-bytes N]
                                                     Authenticated peer object receiver (loopback; checkpoint server side)
   quota --used N --limit N                         Print quota threshold state as JSON
   serve --binary <path> --port N --origin-auth-token-env NAME [--ingress-port N] [--sha256 HEX] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--monitor-token-env NAME] [--daemon-env-passthrough A,B] [--checkpoint-ledger PATH --checkpoint-key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID --d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME [--checkpoint-every-ms N]]
@@ -277,14 +277,45 @@ async function main() {
     if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes <= 0)) {
       fail(3, { ok: false, reason: "peer-node requires --max-bytes positive integer" });
     }
+    const d1AccountEnv = argValue(args, "--d1-account-id-env");
+    const d1DatabaseEnv = argValue(args, "--d1-database-id-env");
+    const d1TokenEnv = argValue(args, "--d1-token-env");
+    const d1Flags = [d1AccountEnv, d1DatabaseEnv, d1TokenEnv];
+    const hasD1Flags = d1Flags.some((value) => value !== undefined);
+    if (hasD1Flags && d1Flags.some((value) => !value)) {
+      fail(3, { ok: false, reason: "peer-node authority verification requires all three D1 environment-name flags" });
+    }
+    let authorityVerifier;
+    if (hasD1Flags) {
+      const accountId = process.env[d1AccountEnv];
+      const databaseId = process.env[d1DatabaseEnv];
+      const apiToken = process.env[d1TokenEnv];
+      if (!accountId || !databaseId || !apiToken) {
+        fail(3, { ok: false, reason: "peer-node authority verification requires the named D1 environment variables to be set" });
+      }
+      let d1Ledger;
+      try { d1Ledger = new D1Ledger(createD1Adapter({ accountId, databaseId, apiToken })); }
+      catch (e) { fail(3, { ok: false, reason: redactSecrets(String(e?.message ?? e)) }); }
+      authorityVerifier = async ({ writerWorkerId, fencingEpoch }) => {
+        const authority = await d1Ledger.getWriterAuthority(Date.now());
+        return !!authority &&
+          authority.writerWorkerId === writerWorkerId &&
+          authority.fencingEpoch === fencingEpoch &&
+          authority.leaseExpiresAt > Date.now();
+      };
+    }
     let peer;
     try {
-      peer = createPeerNodeServer({ directory: dir, token, ...(maxBytes !== undefined ? { maxBytes } : {}) });
+      peer = createPeerNodeServer({
+        directory: dir, token,
+        ...(maxBytes !== undefined ? { maxBytes } : {}),
+        ...(authorityVerifier ? { authorityVerifier } : {}),
+      });
     } catch (e) {
       fail(3, { ok: false, reason: redactSecrets(String(e?.message ?? e)) });
     }
     const bound = await peer.listen({ port });
-    out({ ok: true, command: "peer-node", host: bound.host, port: bound.port, directory: dir });
+    out({ ok: true, command: "peer-node", host: bound.host, port: bound.port, directory: dir, authorityEnabled: !!authorityVerifier });
     let stopping = false;
     const stop = async () => {
       if (stopping) return;
