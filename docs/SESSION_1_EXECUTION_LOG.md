@@ -602,3 +602,13 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - First attempt failed because direct \`bun test\` is blocked by upstream's monorepo root test guard. Replaced with upstream's official \`bun turbo test --filter=@opencode/sdk\` and \`bun turbo verify:package --filter=@opencode/sdk\`.
 - Corrected code head \`2175e192112d2d11d43c0f2be595baf11f7f77ae\`: push run \`50308173170\` in progress; PR run \`50308179436\` pending when recorded. Pinned upstream checkout and frozen dependency install succeeded; SDK test and packed verification were still running.
 - No verified-only progress increase: remains **5.7% (2/35)** pending successful exact-head CI.
+
+
+### 2026-12-18 — Workerd SDK qualification passed
+
+- Exact head \`8781736f4cac36ccc5ec2823aa74cd8bfd33c71f\`: push run \`50308382055\` SUCCESS and PR run \`50308386953\` SUCCESS.
+- Both upstream SDK-filtered test jobs passed: 21 tests across 7 files and 40 tests across 6 files; packed SDK consumer/Miniflare dry-run printed \`packed SDK consumer OK\`.
+- Both repository test jobs passed 447/447, secret scan and zero-dependency gates passed, and ARM64 runtime smoke passed.
+- Wrangler used \`--dry-run\`; no Cloudflare deployment/resource writes. This does not test a live DO/D1, packed Effect Workerd + WorkspaceProvider, real Linux execution provider, or Android end-to-end.
+- Non-fatal Node engine/deprecation warnings were emitted during package verification; dependency review remains open.
+- PR #6 remains OPEN / DRAFT / UNMERGED. Strict verified-only progress remains **5.7% (2/35)**.
