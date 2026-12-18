@@ -46,6 +46,24 @@ export class CheckpointError extends Error {
 }
 
 /**
+ * Race a promise against an AbortSignal. If the signal aborts before the
+ * promise settles, the returned promise rejects with a checkpoint-timeout
+ * error. This prevents runCheckpoint from being stuck on a hanging store
+ * call after runBestEffortCheckpoint's budget has expired.
+ */
+function abortable(signal, promise) {
+  if (!signal) return promise;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      const rejectOnAbort = () => reject(new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout"));
+      signal.addEventListener("abort", rejectOnAbort, { once: true });
+      if (signal.aborted) rejectOnAbort();
+    }),
+  ]);
+}
+
+/**
  * Local ledger classification: "missing" | "valid" | "corrupt".
  * "valid" requires SQLite integrity_check == ok AND the tasks table to
  * exist (an empty/foreign SQLite file is not a coordinator ledger).
@@ -157,8 +175,11 @@ function parseManifest(raw) {
 export async function runCheckpoint({
   ledgerPath, store, key, now = Date.now(), snapshotId,
   writerWorkerId = "checkpoint", fencingEpoch = 0,
-  verifyWriterAuthority, requirePeerAuthority = false,
+  verifyWriterAuthority, requirePeerAuthority = false, signal,
 } = {}) {
+  if (signal?.aborted) {
+    throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+  }
   assertStore(store);
   if (typeof ledgerPath !== "string" || ledgerPath.length === 0) {
     throw new TypeError("runCheckpoint requires a ledgerPath");
@@ -175,6 +196,7 @@ export async function runCheckpoint({
     if (typeof verifyWriterAuthority !== "function") {
       throw new CheckpointError("peer-authority checkpoint requires an independent live D1 writer recheck", "fencing-authority-required");
     }
+    if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
     if (await verifyWriterAuthority() !== true) {
       throw new CheckpointError("writer authority changed before peer authority advancement", "writer-authority-changed");
     }
@@ -189,7 +211,8 @@ export async function runCheckpoint({
   let previousManifest = null;
   if (peerAuthorityApi) {
     let record;
-    try { record = await store.getCheckpointManifest(); }
+    if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+    try { record = await abortable(signal, store.getCheckpointManifest()); }
     catch (error) {
       const status = Number.isFinite(error?.status) ? error.status : null;
       const code = status === 401 ? "peer-unauthorized"
@@ -207,19 +230,22 @@ export async function runCheckpoint({
         throw new CheckpointError("existing peer checkpoint manifest is invalid; refusing to replace it", "manifest-existing-invalid");
       }
     } else {
-      const legacyRaw = await store.getObject(CHECKPOINT_MANIFEST_KEY);
+      if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+      const legacyRaw = await abortable(signal, store.getObject(CHECKPOINT_MANIFEST_KEY));
       previousManifest = parseManifest(legacyRaw);
       if (legacyRaw && !previousManifest) {
         throw new CheckpointError("legacy checkpoint manifest is invalid; refusing to replace it", "manifest-existing-invalid");
       }
     }
   } else {
-    const manifestHead = await store.headObject(CHECKPOINT_MANIFEST_KEY);
+    if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+    const manifestHead = await abortable(signal, store.headObject(CHECKPOINT_MANIFEST_KEY));
     expectedManifestEtag = manifestHead?.etag ?? null;
     if (manifestHead && (typeof expectedManifestEtag !== "string" || expectedManifestEtag.length === 0)) {
       throw new CheckpointError("existing checkpoint manifest has no strong version token", "manifest-cas-unavailable");
     }
-    previousManifest = manifestHead ? parseManifest(await store.getObject(CHECKPOINT_MANIFEST_KEY)) : null;
+    if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+    previousManifest = manifestHead ? parseManifest(await abortable(signal, store.getObject(CHECKPOINT_MANIFEST_KEY))) : null;
     if (manifestHead && !previousManifest) {
       throw new CheckpointError("existing checkpoint manifest is invalid; refusing to replace it", "manifest-existing-invalid");
     }
@@ -232,11 +258,13 @@ export async function runCheckpoint({
   }
 
   if (peerAuthorityApi) {
+    if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
     if (await verifyWriterAuthority() !== true) {
       throw new CheckpointError("writer authority changed before peer authority advancement", "writer-authority-changed");
     }
     try {
-      const advanced = await store.advanceAuthority({ writerWorkerId, fencingEpoch, now });
+      if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+      const advanced = await abortable(signal, store.advanceAuthority({ writerWorkerId, fencingEpoch, now }));
       if (!advanced || advanced.ok !== true ||
           advanced.authority?.writerWorkerId !== writerWorkerId ||
           advanced.authority?.fencingEpoch !== fencingEpoch) {
@@ -266,8 +294,10 @@ export async function runCheckpoint({
     });
     const storedManifest = { ...manifest, objectKey: payloadObjectKey };
     const payload = readFileSync(tmpPayload);
-    await store.putObject(payloadObjectKey, payload, { sha256: manifest.sha256 });
-    const storedPayload = await store.getObject(payloadObjectKey);
+    if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+    await abortable(signal, store.putObject(payloadObjectKey, payload, { sha256: manifest.sha256 }));
+    if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+    const storedPayload = await abortable(signal, store.getObject(payloadObjectKey));
     if (!storedPayload || storedPayload.length === 0) {
       throw new CheckpointError("checkpoint read-back returned no payload", "readback-missing");
     }
@@ -275,14 +305,18 @@ export async function runCheckpoint({
     if (verifyRestore(tmpVerify, key, manifest) !== true) {
       throw new CheckpointError("checkpoint read-back verification failed", "readback-verify-failed");
     }
-    if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority() !== true) {
-      throw new CheckpointError("writer authority changed before checkpoint publication", "writer-authority-changed");
+    if (typeof verifyWriterAuthority === "function") {
+      if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+      if (await verifyWriterAuthority() !== true) {
+        throw new CheckpointError("writer authority changed before checkpoint publication", "writer-authority-changed");
+      }
     }
 
     let cas;
     if (peerAuthorityApi) {
+      if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
       try {
-        cas = await store.publishCheckpointManifest(storedManifest, expectedManifestEtag);
+        cas = await abortable(signal, store.publishCheckpointManifest(storedManifest, expectedManifestEtag));
       } catch (error) {
         const status = Number.isFinite(error?.status) ? error.status : null;
         const code = status === 412 ? "manifest-cas-conflict"
@@ -294,11 +328,12 @@ export async function runCheckpoint({
         throw new CheckpointError("transactional peer checkpoint manifest publication failed", code);
       }
     } else {
-      cas = await store.compareAndSwapObject(
+      if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+      cas = await abortable(signal, store.compareAndSwapObject(
         CHECKPOINT_MANIFEST_KEY,
         Buffer.from(JSON.stringify(storedManifest), "utf8"),
         expectedManifestEtag,
-      );
+      ));
     }
     if (!cas || cas.ok !== true || typeof cas.etag !== "string" || cas.etag.length === 0) {
       throw new CheckpointError("checkpoint manifest changed concurrently; immutable payload left unreferenced", "manifest-cas-conflict");
@@ -307,14 +342,16 @@ export async function runCheckpoint({
     let storedManifestNow;
     let readBackEtag;
     if (peerAuthorityApi) {
-      const record = await store.getCheckpointManifest();
+      if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+      const record = await abortable(signal, store.getCheckpointManifest());
       storedManifestNow = record
         ? parseManifest(Buffer.from(JSON.stringify(record.manifest)))
         : null;
       readBackEtag = record?.etag ?? null;
     } else {
-      storedManifestNow = parseManifest(await store.getObject(CHECKPOINT_MANIFEST_KEY));
-      readBackEtag = (await store.headObject(CHECKPOINT_MANIFEST_KEY))?.etag ?? null;
+      if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
+      storedManifestNow = parseManifest(await abortable(signal, store.getObject(CHECKPOINT_MANIFEST_KEY)));
+      readBackEtag = (await abortable(signal, store.headObject(CHECKPOINT_MANIFEST_KEY)))?.etag ?? null;
     }
     if (!storedManifestNow || readBackEtag !== cas.etag) {
       throw new CheckpointError("checkpoint manifest changed after compare-and-swap", "manifest-cas-readback-mismatch");
@@ -500,25 +537,28 @@ export async function runBootRecovery({
  * must not hang or crash the exit sequence on a dead peer. Returns
  * { ok: true, sha256, size, readBackVerified } or { ok: false, reason }
  * where reason is a stable code (never raw error text, which could
- * embed paths). Callers must serialize invocations: the loser of the
- * race keeps running in the background, and checkpoint writes are
- * idempotent overwrites of the same keys.
+ * embed paths). Callers must serialize invocations: an aborted runCheckpoint
+ * stops at its next await, but underlying store calls that ignore the signal
+ * may continue as detached promises; checkpoint writes are idempotent
+ * overwrites of the same keys.
  */
-export async function runBestEffortCheckpoint({ ledgerPath, store, key, timeoutMs = 10_000, now, snapshotId, writerWorkerId = "checkpoint-auto", fencingEpoch = 0, verifyWriterAuthority, requirePeerAuthority = false } = {}) {
+export async function runBestEffortCheckpoint({ ledgerPath, store, key, timeoutMs = 10_000, now, snapshotId, writerWorkerId = "checkpoint-auto", fencingEpoch = 0, verifyWriterAuthority, requirePeerAuthority = false, signal } = {}) {
   const budget = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.floor(timeoutMs) : 10_000;
+  const controller = new AbortController();
+  const abortSignal = signal ?? controller.signal;
   let timer = null;
   try {
     const timeout = new Promise((_, reject) => {
-      timer = setTimeout(
-        () => reject(new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout")),
-        budget,
-      );
-      timer.unref?.();
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout"));
+      }, budget);
     });
-    const manifest = await Promise.race([
-      runCheckpoint({ ledgerPath, store, key, now, snapshotId, writerWorkerId, fencingEpoch, verifyWriterAuthority, requirePeerAuthority }),
-      timeout,
-    ]);
+    const runCheckpointPromise = runCheckpoint({ ledgerPath, store, key, now, snapshotId, writerWorkerId, fencingEpoch, verifyWriterAuthority, requirePeerAuthority, signal: abortSignal });
+    // Swallow rejection from the loser of the race so an aborted runCheckpoint
+    // never surfaces as an unhandled rejection once the race has settled.
+    runCheckpointPromise.catch(() => {});
+    const manifest = await Promise.race([runCheckpointPromise, timeout]);
     return { ok: true, sha256: manifest.sha256, size: manifest.size, readBackVerified: manifest.readBackVerified === true };
   } catch (e) {
     const code = e && typeof e.code === "string" && e.code ? e.code : "checkpoint-failed";
