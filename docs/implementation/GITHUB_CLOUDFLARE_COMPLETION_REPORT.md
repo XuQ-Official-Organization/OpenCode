@@ -322,3 +322,14 @@ Upstream v2.6.4 ServerWorkerd explicitly disables local execution-plane features
 The Effect Workerd SDK accepts WorkspaceDriver providers; its adapter restricts host identity to public-key/sign operations and refuses seed access. Upstream Bun tests exercise Effect Workerd with an in-memory WorkspaceDriver, while the packed Miniflare/Wrangler package verifier exercises the Promise Workerd path. A packed Effect Workerd + WorkspaceProvider Miniflare test is still required.
 
 Next qualification: isolated Workerd host test package (dependency-scoped, leaving coordinator zero-dependency), deterministic provider, Miniflare/Workerd + nodejs_compat, DO auth/API, workspace create/provision/connect, filesystem and spawn semantics, alarm suspension, and WebSocket lifecycle. Then integrate a real remote compute provider. No dependency or Cloudflare resource was added.
+
+
+## 22. Pinned upstream Workerd qualification workflow prepared — 2026-12-18
+
+- Added \`.github/workflows/workerd-sdk-qualification.yml\` at commit \`378e58fb81b0700ca6604c9af87df50c5abdeb87\`.
+- The workflow pins upstream OpenCode v2.6.4 release commit \`a448ad5c1c124f63b3395a2099a9f19269282247\`, verifies the SHA, installs from upstream's frozen Bun lockfile, runs upstream Effect Workerd + WorkspaceDriver tests, then runs upstream packed SDK consumer verification using Wrangler/Miniflare and \`nodejs_compat\`.
+- Coordinator dependency policy remains unchanged: zero dependencies; SDK dependencies are not added to this repository.
+- GitHub reports the workflow as active, but no push or pull_request run was returned for this commit at verification time. Status is **PREPARED / NOT YET VERIFIED**.
+- Coverage distinction: Effect Workerd + WorkspaceDriver is tested from upstream source under Bun; upstream packed consumer verification currently exercises the Promise Workerd path. Packed Effect Workerd + WorkspaceProvider runtime coverage remains open.
+- Upstream v2.6.4 tag is an immutable GitHub release at the exact commit above. npm latest remains SDK 2.6.3 at this checkpoint; no npm SDK 2.6.4 artifact is claimed.
+- No Cloudflare Worker/DO/D1 resource, settings, secret, route, DNS, staging write, paid service, external provider, merge, or deployment was changed or activated.
