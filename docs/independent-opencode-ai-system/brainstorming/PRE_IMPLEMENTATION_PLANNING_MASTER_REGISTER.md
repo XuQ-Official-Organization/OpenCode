@@ -573,3 +573,27 @@ Close the P12 critical gaps without coding: build the requirement-to-journey/com
 
 ### Next action
 Continue P12 closure by defining the canonical contract/diagram inventory and exact traceability schema; then reconcile data model, ADRs, numeric capacity/quota/SLI/SLO/RPO/RTO, and the remaining owner decision register. Keep all unresolved values explicit; do not invent thresholds or ask redundant questions.
+
+
+## 11. Session log — P12 canonical contracts and diagrams inventory (2026-12-19)
+
+### Work completed
+- Re-read P1 requirements, all 19 product journeys, OpenCode Android/server compatibility research, IOAIS route-gap map, P5 memory, P9 infrastructure, P10 testing, P12 synthesis and 90-row requirement crosswalk.
+- Created `P12_CANONICAL_CONTRACT_AND_DIAGRAM_INVENTORY.md` and fetched it back; exact content verification passed.
+- Catalogued 35 contract families spanning client/server pinning, pairing/auth, identity, sessions, messages, session-task mapping, prompt admission, task/DAG, SSE/events, resync, tools, permissions, forms, model/provider catalogs, gateway, quota eligibility, attachments, blobs, PTY, MCP, memory, knowledge, egress, relational persistence, migrations, audit/evidence, backup/restore, secrets/config, observability, release, owner approvals, notifications, degraded errors, resource budgets and deletion/retention.
+- Catalogued 20 architecture diagrams/views, including system context, deployment alternatives/target, trust boundaries, data flow/egress, request/reconnect/approval sequences, workforce, provider routing, ERD, state machines, environment separation, disaster recovery, release/rollback, degraded modes, traceability, memory and attachment lifecycles.
+- Added a strict rule not to invent route paths, event names, payload fields or protocol guarantees. Exact extraction must use the exact pinned Android/OpenCode release and current IOAIS source in a later read-only audit.
+- Recorded the exact client/server pin and route/event extraction procedure, contract governance requirements, exit checklist and adaptive discovery triggers.
+
+### Current limitations
+- The exact installed Android package/build/channel and matching OpenCode server schema remain unknown. Do not infer them from a version string.
+- The route/event family inventory is intentionally conceptual until the pinned official schema is captured; experimental attachment, PTY, permission and MCP surfaces require explicit version checks.
+- The 35 contract families and 20 diagram views are planning inventories, not completed schemas, tested diagrams or implementation evidence.
+- Canonical relational schema/ERD, numeric resource limits, data retention/residency policy and selected deployment topology remain open.
+
+### Explicit non-actions
+- No source code, tests, migrations, database, original session, app, server, credentials, provider, MCP, staging or production resource changed.
+- No provider account was connected; no live inference, PR merge or deployment occurred.
+
+### Next action
+Continue P12 closure with a logical canonical data dictionary and lifecycle/deletion matrix derived from P4/P5/P8/P9. Keep it storage-neutral until the topology and no-card feasibility are proven. Then reconcile ADRs, owner-only decisions, resource/capacity budgets and numeric SLI/SLO/RPO/RTO assumptions. Do not start the read-only implementation adaptation audit until the target blueprint is stable enough to classify existing assets against it.
