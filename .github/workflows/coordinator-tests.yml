@@ -117,3 +117,5 @@ jobs:
       - name: Run upstream packed SDK consumer / Miniflare Workerd verification
         working-directory: upstream
         run: bun turbo verify:package --filter=@opencode/sdk
+      - name: Verify native D1 adapter against Workerd/Miniflare (local database only)
+        run: node packages/remote-coordinator/bin/verify-workerd-d1.mjs
