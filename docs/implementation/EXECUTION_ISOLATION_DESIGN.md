@@ -109,16 +109,44 @@ Sources:
 - **G5 — recovery:** test provider outage, workspace recreation, fencing, concurrent requests, DO restart/hibernate, snapshot restore, and cross-provider failover.
 - **G6 — staging/security:** independent security review, staging approval, rollback and recovery rehearsal, then explicit owner production approval.
 
-## 6. Cloudflare Durable Objects — free-tier constraints to verify
+## 6. Cloudflare Durable Objects — current free-tier qualification (official docs checked 2026-12-18)
 
-Cloudflare documentation currently lists Durable Objects as available on Workers Free, with SQLite-backed storage, 100 Durable Object classes per account, 5 GB total SQLite-backed DO storage on Free, and a 30-second default CPU allowance per DO request (configurable up to 5 minutes subject to platform limits). Workers Free has a 100,000-request daily limit. Confirm the exact effective limits and account billing controls before adoption; no paid plan or automatic upgrade is allowed.
+**Finding:** SQLite-backed Durable Objects remain a viable *candidate* for the stateful OpenCode session/control-plane host, but not for Linux shell execution. The remote WorkspaceProvider is still mandatory for shell, filesystem, native tools, and workspace isolation.
 
-References:
-- https://developers.cloudflare.com/durable-objects/platform/limits/
-- https://developers.cloudflare.com/workers/platform/limits/
-- https://developers.cloudflare.com/workers/platform/pricing/
+### 6.1 Limits that matter
 
-R2 is not part of this candidate and remains excluded.
+- SQLite-backed Durable Objects are available on Workers Free; Free does not support creating new key-value-backed DO namespaces.
+- Free allowance: 100 Durable Object classes/account; 5 GB total SQLite-backed DO storage/account.
+- Free DO allowance: 100,000 DO requests/day and 13,000 GB-s/day of duration. Requests include HTTP, RPC sessions, WebSocket messages, and alarms; incoming WebSocket messages use a 20:1 billing ratio for request billing (not for analytics).
+- DO-specific limits page says 30 seconds CPU per incoming request/WebSocket message, with the available CPU window reset by each new incoming network request/message. It warns that more than 30 seconds of CPU between incoming network events increases eviction/reset risk. This DO-specific limit is distinct from the general Workers Free HTTP Worker limit of 10 ms CPU/invocation; do not apply the general Worker figure to the DO runtime itself.
+- General Workers Free limits still matter for the public ingress Worker: 100,000 requests/day, 10 ms CPU per invocation, 128 MB memory, 50 subrequests/request, and 6 simultaneous outgoing connections/request.
+- DOs are single-threaded per object. The documented soft limit is 1,000 requests/second per object; a busy single object can overload even if the account allowance remains.
+- The DO limits page contains a per-object SQLite storage inconsistency: its summary table says 10 GB/object, while its FAQ text says the Free per-object limit is 1 GB. The 5 GB/account cap is explicit. Until Cloudflare clarifies the per-object discrepancy, design and tests must conservatively cap any individual object below 1 GB and must not rely on the 10 GB figure.
+- HTTP-triggered Worker/DO request wall time can remain open while the client stays connected, but runtime updates, disconnects, crashes, and resource pressure can interrupt it. Durable task state must be checkpointed; do not use an open socket as the only task durability mechanism.
+- DOs with active, non-hibernatable WebSockets accrue duration usage. Use the WebSocket Hibernation API where compatible, and persist all essential state outside in-memory objects so hibernation/restarts are safe.
+
+### 6.2 Design consequences
+
+1. Put lightweight routing, host validation, and private-origin authentication in the ingress Worker; keep this code within the 10 ms Free CPU budget.
+2. Evaluate OpenCode's Workerd SDK entrypoint inside a SQLite-backed Durable Object for session protocol/state, bounded orchestration, and WebSocket lifecycle.
+3. Run shell/file/native execution only through an isolated remote workspace provider. A DO is not a Linux VM and does not remove the need for an independent compute provider.
+4. Use durable DO storage for compact session/control metadata only. Large workspace files, model artifacts, and backups belong on independently qualified persistent workspace/storage providers (R2 remains excluded).
+5. Budget and enforce daily DO request/duration and storage quotas. On exhaustion, fail closed with a clear retry/recovery state; never auto-upgrade or silently activate paid billing.
+6. Test reconnect, hibernation, runtime update, DO eviction, storage-full behavior, WebSocket streaming, and workspace fencing before adoption.
+
+### 6.3 Current decision
+
+**Keep Workerd + SQLite Durable Objects as the preferred Cloudflare session-host candidate for qualification, not as an adopted production architecture.** It is a better fit than using a Free Worker as a long-lived CPU-heavy daemon because DO has its own stateful storage, WebSocket lifecycle, and 30-second per-network-event CPU window. It still cannot provide shell execution, durable general-purpose Linux disk, guaranteed uptime, or unlimited free usage.
+
+Render Free remains a comparison/test-only option, not a permanent host. No Cloudflare namespace, Worker, D1 database, or external workspace has been created or changed.
+
+Official references (reviewed 2026-12-18):
+- DO limits: https://developers.cloudflare.com/durable-objects/platform/limits/
+- Workers limits: https://developers.cloudflare.com/workers/platform/limits/
+- Workers/DO pricing and free allowances: https://developers.cloudflare.com/workers/platform/pricing/
+- DO storage/product selection: https://developers.cloudflare.com/workers/platform/storage-options/
+
+R2 remains excluded by the user's no-card constraint.
 
 ## 7. Decision
 
