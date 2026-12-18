@@ -451,3 +451,12 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Updated `EXECUTION_ISOLATION_DESIGN.md`: Workerd + SQLite DO is preferred Cloudflare session/control-plane candidate for qualification only. It does not supply Linux shell or general-purpose workspace disk; remote isolated WorkspaceProviders remain required. Added explicit hibernation, reconnect, duration budget, storage-full, runtime-update, Android protocol, and fail-closed qualification requirements.
 - Verified previous docs commits `022fe3e` and `b72e61b`: exact-head push run `50300381258` and PR run `50300389056` both SUCCESS on `b72e61b099ee7e4561479be5895e4b96b213e6af`.
 - No Cloudflare resource, database, secret, Worker, tunnel, or external provider was created or modified. PR #6 remains draft/unmerged. Progress estimate remains provisional ~65% combined; research/docs alone do not increase completion.
+
+
+### 2026-12-18 — OpenCode v2.6.4 Workerd SDK source audit
+
+- Inspected upstream tag `v2.6.4` source files for SDK package metadata, Workerd entrypoint, WorkspaceProvider, WorkspaceDriver, EnvironmentDriver, and Workerd profile.
+- Confirmed source-level API: SDK package metadata declares 2.6.4/MIT and exports `./workerd/effect`; `OpenCodeWorkerd.create` accepts `workspaceProviders` and exposes HTTP fetch, WebSocket lifecycle callbacks, and idle workspace alarm handling. The handler serves API/event routes behind password/CORS checks and machine-link WebSocket upgrades.
+- Confirmed provider contract: idempotent create by workspace ID, connect, suspend, destroy; environment backend supports remote process and filesystem primitives. Host signing capability remains privileged/trusted; seed is not exposed but signer must not cross trust boundary.
+- G0 source API review is verified at source level. Published npm artifact availability/integrity, full dependency closure, SBOM/license audit, and reproducible build remain unverified. No SDK dependency added, no build/deploy, no external provider activation.
+- Android official app pairing, WebSocket streaming/reconnect, and actual workspace isolation remain G4/G2 unverified gates.
