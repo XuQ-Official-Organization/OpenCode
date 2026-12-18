@@ -184,8 +184,8 @@
 | Artifact | Purpose | Evidence |
 |---|---|---|
 | `bin/staging-rehearsal.mjs` | One-command local verification battery: full suite (excl. self-test) + CLI scenario checks (init-db → backup → restore, quota CRITICAL, serve preflight refusal exit 2) | `verdict: PASS`, 6/6 checks pass (verified 2026-12-16) |
-| `npm test` | 444 tests, 0 fail (GitHub Actions Node 24, `node:sqlite`, exact head `39bf4671049cf8447b93951fd2a54b325189bab4`) | `pass 444 / fail 0`; push run `50288969656` + PR run `50288978704` SUCCESS (2026-12-18) |
-| CI .github/workflows/coordinator-tests.yml | Syntax-check Worker + sources + tests; bounded ingress/Worker regression diagnostics; zero-dependency gate; tracked-file secret scan; migration validation; full coordinator test run | Exact head `8caa31a5985201dd71e7d07e8d416d89e5b46a8c`: push run `50288365917` and PR run `50288372515` both SUCCESS; 444/444 tests pass. Every new head still requires fresh CI. |
+| `npm test` | 444 tests, 0 fail (GitHub Actions Node 24, `node:sqlite`, exact head `34d3c4bd6370fc71a65fb0488abe3df0953b00c8`) | `pass 444 / fail 0`; push run `50289345764` + PR run `50289353417` SUCCESS (2026-12-18) |
+| CI .github/workflows/coordinator-tests.yml | Syntax-check Worker + sources + tests; bounded ingress/Worker regression diagnostics; zero-dependency gate; tracked-file secret scan; migration validation; full coordinator test run | Exact head `34d3c4bd6370fc71a65fb0488abe3df0953b00c8`: push run `50289345764` and PR run `50289353417` both SUCCESS; 444/444 tests pass. Every new head still requires fresh CI. |
 | `test/migration.test.mjs` | D1 migration file matches `SCHEMA_STATEMENTS` column-for-column; full approval flow on migration-only DB | Passes standalone |
 | `test/worker-config.test.mjs` | wrangler.toml↔Worker env-read consistency: all `env.*` declared, secrets never [vars], gated bindings commented, protected names absent, target-account pin, .invalid origin placeholder | Passes |
 
