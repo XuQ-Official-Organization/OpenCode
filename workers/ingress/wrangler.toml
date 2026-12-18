@@ -23,7 +23,9 @@ ORIGIN_HEALTH_PATH = "/healthz"
 # Upstream fetch timeout in milliseconds; bounds the fetch until response
 # headers arrive (worker defaults: healthz 5s, proxy 30s), then streaming continues.
 UPSTREAM_TIMEOUT_MS = "15000"
-# Optional comma-separated incoming-Host allow-list (empty = any configured host).
+# Required for public deployment: non-empty comma-separated exact hostnames.
+# An explicit empty or malformed value fails closed (403); omission is
+# reserved for local development only. Replace this placeholder at G3/G6.
 ALLOWED_HOSTS = ""
 # Body size cap (default 1 MiB)
 MAX_BODY_BYTES = "1048576"
