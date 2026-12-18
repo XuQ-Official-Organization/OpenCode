@@ -64,8 +64,10 @@ function positiveNumber(value, fallback) {
 
 // Origin/host policy: the Worker is only ever reached on its configured public
 // hostnames. ORIGIN_URL must be HTTPS (TLS to the tunnel endpoint) unless it
-// points at loopback (local development only). When ALLOWED_HOSTS is set
-// (comma-separated), the incoming Host must match one entry.
+// points at loopback (local development only). If ALLOWED_HOSTS is present,
+// it must be a non-empty comma-separated list of plain hostnames; malformed
+// entries and explicit empty values fail closed. Omission is allowed only
+// for local development and must not be used for a public deployment.
 function originPolicyViolation(request, env) {
   if (env.ORIGIN_URL) {
     let parsed;
@@ -75,10 +77,15 @@ function originPolicyViolation(request, env) {
     if (parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== "/") return "origin_invalid_config";
     if (parsed.protocol !== "https:" && !isLoopback) return "origin_not_https";
   }
-  if (env.ALLOWED_HOSTS) {
-    const allowed = env.ALLOWED_HOSTS.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-    const host = (request.headers.get("host") ?? new URL(request.url).host).toLowerCase();
-    if (allowed.length > 0 && !allowed.includes(host)) return "host_not_allowed";
+  if (Object.prototype.hasOwnProperty.call(env, "ALLOWED_HOSTS")) {
+    if (typeof env.ALLOWED_HOSTS !== "string") return "host_allowlist_invalid_config";
+    const entries = env.ALLOWED_HOSTS.split(",").map((s) => s.trim().toLowerCase());
+    if (entries.length === 0 || entries.some((host) =>
+      !host || host.length > 253 ||
+      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/.test(host)
+    )) return "host_allowlist_invalid_config";
+    const host = new URL(request.url).hostname.toLowerCase();
+    if (!entries.includes(host)) return "host_not_allowed";
   }
   return null;
 }
