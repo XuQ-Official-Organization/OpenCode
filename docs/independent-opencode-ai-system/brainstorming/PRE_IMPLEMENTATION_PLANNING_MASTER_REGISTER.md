@@ -1,0 +1,188 @@
+# Session 2 — Pre-Implementation Planning Master Register
+
+**As of:** 2026-12-19  
+**Current phase:** Architecture discovery and design — implementation not authorized.  
+**Canonical branch:** docs/session2-ultimate-vision-brainstorm  
+**Baseline implementation (read-only reference):** feat/independent-ai-system-v11 at bc5c4ea444c5dcb4d847fd24d648134a754cb853  
+**Original Session 2 ID:** ses_d8516462bffeEZXbrG60TLA0vT (history continuity only; do not resume without approved recovery plan).
+
+## 1. Phase exit rule
+
+No actual coding begins until all mandatory planning artifacts are complete, internally consistent, reviewed for security and zero-cost feasibility, mapped to the existing implementation, and explicitly approved by the owner.
+
+## 2. Master planning checklist
+
+Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; [!] blocked or owner decision needed. A checked planning item does not mean implementation is complete.
+
+### A. Vision and product definition
+- [x] Record personal ChatGPT-/Claude-like product goal.
+- [x] Record existing OpenCode Android app as preferred frontend.
+- [x] Record backend-first product boundary; no replacement app required.
+- [x] Record personal-use audience (owner only).
+- [x] Record zero mandatory cost, no-card, no-credit, no-billing policy.
+- [x] Record 50 questionnaire answers and 1,000+ logical workforce ambition.
+- [ ] Define complete user journeys and expected assistant experience.
+- [ ] Define functional and non-functional requirements.
+- [ ] Define explicit out-of-scope and infeasible items without silently omitting desired capabilities.
+
+### B. Current-state and continuity
+- [x] Record original Session 2 identity and read-only recovery findings from owner-supplied report.
+- [x] Record current remote implementation baseline and known WIP gap.
+- [ ] Independently refresh GitHub implementation inventory and PR state.
+- [ ] Map all existing modules, code, migrations, tests, APIs, evidence and docs.
+- [ ] Produce retain/refactor/replace/defer/retire mapping.
+- [!] Original live session workspace is missing; do not resume or mutate until separate owner-approved recovery plan.
+- [ ] Define a safe isolated design/research worktree strategy.
+
+### C. Product and OpenCode protocol
+- [ ] Verify current OpenCode Android client/server compatibility and supported features.
+- [ ] Define streaming, reconnect, cancellation, attachments, tool interactions and long-running task UX.
+- [ ] Define session continuity and context-window management.
+- [ ] Define what cannot be represented in the installed client and safe backend workarounds.
+
+### D. Intelligence and reasoning
+- [ ] Compare single-model, routed-model, ensemble, planner/executor/verifier and hybrid approaches.
+- [ ] Design task classification and capability selection.
+- [ ] Design context assembly, retrieval and source grounding.
+- [ ] Design uncertainty, contradiction and refusal handling.
+- [ ] Design answer synthesis and user-facing evidence summaries.
+- [ ] Define when multi-agent reasoning is justified by measured gains.
+- [ ] Define efficiency constraints to protect free quotas.
+
+### E. Workforce and orchestration
+- [ ] Define stable role taxonomy and dynamic agent instances.
+- [ ] Define executive/supervisor/security/verifier responsibilities and separation of duties.
+- [ ] Define 1,000+ logical agents vs bounded physical concurrency.
+- [ ] Design lifecycle, identity, leases, fencing, budgets, cancellation and retries.
+- [ ] Design distributed orchestration and conflict resolution.
+- [ ] Design task DAG, resumability, dead-letter and recovery semantics.
+- [ ] Define workload/resource scheduling under free provider quotas.
+
+### F. Memory, knowledge and learning
+- [ ] Define memory types and boundaries.
+- [ ] Define provenance, trust, freshness and contradiction handling.
+- [ ] Define retrieval, context compression and relevance scoring.
+- [ ] Define inspect/correct/export/delete/retention controls.
+- [ ] Define knowledge ingestion and source verification.
+- [ ] Define safe learning from verified outcomes and user feedback.
+- [ ] Define secret exclusion and memory poisoning defense.
+
+### G. Models, providers and zero-cost ecosystem
+- [x] Establish strict provider qualification policy.
+- [x] Complete initial official-source screening for Groq, Gemini, OpenRouter, Cloudflare Workers AI, Hugging Face, Cerebras and GitHub Models.
+- [ ] Verify no-card eligibility and exact terms for each candidate in owner's account/region (owner action may be required).
+- [ ] Research additional providers and local/open-weight model options.
+- [ ] Compare model capabilities, context, modalities, tool calling, streaming and structured output.
+- [ ] Define provider adapter contract and conformance tests.
+- [ ] Define quota ledger, safety reserve and reset tracking.
+- [ ] Define router, fallback, circuit breakers and graceful degradation.
+- [ ] Define data policy and provider trust tiers.
+- [ ] Define provider requalification cadence and retirement process.
+- [!] No provider connection, key entry or live inference testing without explicit owner approval.
+
+### H. Tools, skills, integrations and MCP
+- [ ] Define tool registry, schemas, versioning and trust levels.
+- [ ] Define skill discovery, generation, evaluation and distribution lifecycle.
+- [ ] Define open-source ecosystem evaluation criteria (license, maintenance, CVEs, privacy, provenance, compatibility, resources).
+- [ ] Define tool sandbox, permission broker, egress control and audit.
+- [ ] Define MCP discovery, registry, approval, isolation and execution lifecycle.
+- [!] External MCP execution remains disabled without explicit owner approval.
+
+### I. Autonomy, security and governance
+- [ ] Define risk-based autonomy tiers.
+- [ ] Define approval matrix and human override.
+- [ ] Define independent security veto and emergency stop.
+- [ ] Threat-model prompt injection, tool compromise, credential theft, data exfiltration, privilege escalation and agent collusion.
+- [ ] Define secret management, encryption, redaction and data classification.
+- [ ] Define audit integrity, provenance and tamper/replay defenses.
+- [ ] Define destructive-action safeguards and rollback.
+
+### J. Infrastructure, data and operations
+- [ ] Compare local-first, cloud-first and hybrid/federated topologies.
+- [ ] Verify free/no-card compute and storage assumptions.
+- [ ] Define database schema, migrations, backups and restore.
+- [ ] Define observability, health, alerts and privacy-preserving logs.
+- [ ] Define server availability expectations and free-tier sleep/degradation.
+- [ ] Define disaster recovery and provider portability.
+- [ ] Define resource budgets and bounded concurrency.
+
+### K. Testing, evaluation and competitive evidence
+- [ ] Define deterministic unit/integration/contract/security tests.
+- [ ] Define benchmark categories and task datasets.
+- [ ] Define fair comparison conditions and reference model versions.
+- [ ] Define blind/held-out tests, repeated trials and confidence reporting.
+- [ ] Define system-vs-model attribution and failure analysis.
+- [ ] Define regression, safety and memory quality suites.
+- [ ] Define claim thresholds; no universal superiority claim without evidence.
+- [!] Paid reference-model tests remain blocked unless separately and explicitly authorized; strict $0 baseline remains.
+
+### L. Architecture synthesis and release planning
+- [ ] Compare at least three architecture alternatives.
+- [ ] Produce component map, data flows, trust boundaries and sequence diagrams.
+- [ ] Produce API contracts, event schemas and database design.
+- [ ] Produce ADRs and decision register.
+- [ ] Produce dependency graph and implementation sequencing.
+- [ ] Produce phase-by-phase acceptance criteria.
+- [ ] Map frontend, backend, database, integrations, security, testing, staging and deployment.
+- [ ] Produce risk register, rollback plan and release gates.
+- [ ] Owner approves final architecture.
+- [ ] Owner separately authorizes implementation scope and branch.
+
+## 3. Workstream status
+
+| Workstream | Status | Evidence / next action |
+|---|---|---|
+| Vision and owner answers | Documented | ULTIMATE_VISION_AND_OWNER_ANSWERS.md |
+| Deep architecture plan | Documented | DEEP_ARCHITECTURE_DISCOVERY_PLAN.md |
+| Conversation continuity | Documented | CONVERSATION_DOCUMENTATION_PROTOCOL.md |
+| Free AI ecosystem | Initial screening documented | FREE_AI_ECOSYSTEM_INITIAL_RESEARCH.md; deepen account/terms/privacy review |
+| Current implementation audit | Partial historical evidence | Independently refresh remote branch and map modules |
+| OpenCode client/server UX | Not started | Protocol and client compatibility research |
+| Reasoning architecture | Not started | Alternatives and trade-off study |
+| Workforce/orchestration | Not started | Role/lifecycle/concurrency design |
+| Memory/learning | Not started | Data model and lifecycle design |
+| Tools/MCP | Not started | Trust/sandbox/permission model |
+| Security/governance | Not started | Threat model and approval matrix |
+| Infrastructure/DR | Not started | No-card feasibility and recovery design |
+| Benchmarks | Not started | Fair, reproducible evaluation protocol |
+| Architecture synthesis | Not started | Depends on workstreams above |
+
+## 4. Session log — 2026-12-19
+
+### Owner input
+- Reaffirmed that the real target is a personal ChatGPT-/Claude-like experience resembling paid-plan capabilities, with no mandatory payment.
+- Prefers the existing OpenCode Android Play Store app; backend is the customization target; no separate native app is required.
+- Wants all planning, missing requirements and architecture completed before coding.
+- Wants every substantive conversation captured in repository docs to prevent context loss.
+- Confirmed personal use only; wants 1,000+ logical workforce capability.
+- Reaffirmed strict free-tier eligibility: sign-up/sign-in only; no payment card, credits, billing or subscription.
+
+### Work performed
+- Created separate planning branch docs/session2-ultimate-vision-brainstorm.
+- Added/verified ultimate vision and owner answers document.
+- Added/verified deep architecture discovery plan.
+- Researched initial free AI ecosystem using official provider sources.
+- Added initial provider research register.
+- Added conversation-to-documentation continuity protocol.
+- Added this master pre-implementation planning register.
+
+### Current provider screening snapshot
+- GroqCloud: candidate; account no-card/terms/privacy verification pending.
+- Gemini API: conditional; free tier is eligibility-dependent.
+- OpenRouter free models: conditional; no-purchase baseline only.
+- Cloudflare Workers AI: conditional; model/account-specific restrictions and separate infrastructure coupling.
+- Hugging Face Inference Providers: excluded as required runtime under current official free-credit evidence.
+- Cerebras Inference: excluded under strict policy because current offer is promotional credit.
+- GitHub Models: excluded; officially retired July 30, 2026.
+
+### Explicitly not done
+- No implementation code changes.
+- No migrations or database changes.
+- No original session resume/unarchive/repair.
+- No provider account connection or inference test.
+- No credentials inspected or modified.
+- No MCP execution.
+- No PR merge, staging write or deployment.
+
+### Next action
+Continue W0 current-state inventory and W1 OpenCode client/server compatibility research, then deepen provider privacy/terms and no-card eligibility. Update this register and the session log after each substantive work session.
