@@ -5,7 +5,7 @@
 - **Session 1 — Permanent 24/7 Customized OpenCode App Server — is the only active project session.**
 - ChatGPT is the current technical lead and execution coordinator for Session 1, responsible for architecture decisions, repository inspection, implementation planning, code changes, test evidence, provider research, documentation reconciliation, and release-readiness tracking.
 - The user remains the project owner and final approval authority for gated actions.
-- **Sessions 2 and 3 are PAUSED** until the user explicitly reactivates them. Do not research, code, review, merge, deploy, or otherwise advance those sessions while paused.
+- **Session 2 remains PAUSED. Session 3 has achieved its temporary-access outcome:** the user reports that the OpenCode Android App is now successfully using an Instabox.gg-hosted server. Treat Session 3 as operationally successful for the immediate temporary access objective, with ongoing work limited to documenting/maintaining that temporary arrangement and any user-requested troubleshooting. Do not mistake this for Session 1 completion or a permanent hosting decision. Do not resume Session 2 unless the user explicitly reactivates it.
 - Keep all work isolated to Session 1's designated branch and artifacts. Do not modify the Session 2 branch/PR or Session 3-only temporary infrastructure as part of Session 1.
 
 ### Response-to-document continuity requirement
@@ -331,3 +331,13 @@ The agent should do the research and technical preparation autonomously, then as
 - **Defer owner-only steps and external-provider onboarding/activation until the end**, after the implementation and verification work that can be completed by ChatGPT. Identify each remaining owner-only action precisely and ask the user to perform it only when it genuinely requires the user's personal account authority, identity, acceptance of terms, billing choice, or a credential that must remain private. Never request secrets in chat.
 - The word "Continue" is not blanket approval. Existing explicit-approval requirements remain in force for PR merges, staging writes, production database/settings/secrets changes, production deployment, paid services/AI, account creation or terms acceptance, external MCP execution, destructive/irreversible operations, and any other gated action.
 - Keep Sessions 2 and 3 paused until the user explicitly reactivates them. This protocol applies only to Session 1 in `XuQ-Official-Organization/OpenCode` on `feat/remote-coordinator`.
+
+
+## Session 3 temporary access outcome — Instabox.gg (user-reported 2026-12-19)
+
+- **Outcome: SUCCESSFUL for the immediate temporary-access objective.** The user explicitly reported that the OpenCode Android App has been moved to and is currently using an Instabox.gg-hosted server.
+- **Evidence level: USER-REPORTED / operationally confirmed by the user.** ChatGPT has not independently inspected the Instabox.gg account, server configuration, uptime, persistence, security posture, resource limits, or billing terms. Do not upgrade this evidence level or claim those properties are verified.
+- **Role: TEMPORARY ONLY.** Instabox.gg is the current temporary OpenCode server access arrangement for Session 3. It does not replace or redefine Session 1's permanent 24/7 Customized OpenCode App Server.
+- **Session 1 remains the active engineering priority** and retains its complete scope, acceptance criteria, and no-scope-reduction rule. Session 2 remains paused unless explicitly reactivated by the user.
+- Do not infer that Session 3 is a permanent-host qualification, production approval, guaranteed-24/7 service, or proof of persistent storage, backup/recovery, or security acceptance.
+- Future verification, if needed, should be read-only first and cover the actual server endpoint/provider identity, access security, runtime compatibility, uptime/sleep behavior, persistence/restart behavior, quotas/expiry, and any billing/card requirements. Do not change provider settings, provision resources, or incur charges without the user's explicit approval.
