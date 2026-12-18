@@ -442,3 +442,12 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Provisional engineering estimate: GitHub ~80%, Cloudflare ~35%, combined ~65%. This is a planning estimate, not verified acceptance or production readiness; a weighted evidence checklist must supersede it.
 - Next work: complete a source-backed Workerd-vs-Render architecture decision, including Worker CPU/DO limits, persistent workspace-provider requirements, Android HTTP/WebSocket compatibility, free/no-card provider qualification, and fail-closed isolation. Do not provision resources or add dependencies before the design is reviewed.
 - No merge, deployment, staging/production write, protected-resource modification, paid activation, or external-provider activation occurred.
+
+
+### 2026-12-18 — Workerd/Durable Objects qualification
+
+- Rechecked official Cloudflare docs. SQLite-backed Durable Objects are Free-eligible; allowance is 100 classes/account, 5 GB total SQLite storage/account, 100,000 DO requests/day, and 13,000 GB-s/day duration. DO-specific CPU window is 30 seconds per incoming network event (reset on incoming HTTP/WebSocket messages); general Workers Free ingress remains 10 ms CPU/request, 128 MB memory, 50 subrequests/request, and 6 simultaneous outbound connections.
+- Official DO limits page has a per-object storage inconsistency (summary table says 10 GB/object; FAQ says 1 GB/object on Free). Use conservative <1 GB/object until clarified; 5 GB/account is explicit.
+- Updated `EXECUTION_ISOLATION_DESIGN.md`: Workerd + SQLite DO is preferred Cloudflare session/control-plane candidate for qualification only. It does not supply Linux shell or general-purpose workspace disk; remote isolated WorkspaceProviders remain required. Added explicit hibernation, reconnect, duration budget, storage-full, runtime-update, Android protocol, and fail-closed qualification requirements.
+- Verified previous docs commits `022fe3e` and `b72e61b`: exact-head push run `50300381258` and PR run `50300389056` both SUCCESS on `b72e61b099ee7e4561479be5895e4b96b213e6af`.
+- No Cloudflare resource, database, secret, Worker, tunnel, or external provider was created or modified. PR #6 remains draft/unmerged. Progress estimate remains provisional ~65% combined; research/docs alone do not increase completion.
