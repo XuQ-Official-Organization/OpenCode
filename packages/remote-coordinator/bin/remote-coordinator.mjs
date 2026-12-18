@@ -146,13 +146,11 @@ async function main() {
     return;
   }
 
-  // Authenticated peer-node store for checkpoint commands, built from
-  // operator-named env vars (values never printed). Peer HTTP contract:
-  // PUT/GET/HEAD {origin}/objects/{url-encoded-namespaced-key} with an
-  // Authorization header; 404 on GET/HEAD means "absent". The server
-  // side is implemented in adapters/peer-node-server.mjs (`peer-node`
-  // subcommand below); running it on a qualified G3 node is the gated
-  // deployment step — see docs/implementation/RENDER_FREE_DEPLOYMENT.md.
+  // Authenticated peer-node store for checkpoint commands. Payloads use
+  // /objects/*; writer authority and the latest manifest use dedicated
+  // authenticated control endpoints backed by the peer's transactional
+  // SQLite control DB. The peer-node server must be started with D1
+  // authority-verification env flags before checkpoint activation is allowed.
   function checkpointPeerStore() {
     const urlEnv = argValue(args, "--peer-url-env");
     const tokenEnv = argValue(args, "--peer-token-env");
@@ -213,6 +211,7 @@ async function main() {
             current.fencingEpoch === authority.fencingEpoch &&
             current.leaseExpiresAt > Date.now();
         },
+        requirePeerAuthority: true,
       });
       out({
         ok: true, command: cmd, sha256: m.sha256, size: m.size, takenAt: m.takenAt,
@@ -220,42 +219,40 @@ async function main() {
         readBackVerified: m.readBackVerified,
       });
     } else {
-      const localState = probeLocalLedger(dbPath);
-      let authority = null;
-      if (localState !== "valid") {
-        let manifestHead;
-        let legacyPayloadHead;
-        try {
-          manifestHead = await store.headObject(CHECKPOINT_MANIFEST_KEY);
-          legacyPayloadHead = manifestHead ? null : await store.headObject(CHECKPOINT_PAYLOAD_KEY);
-        } catch {
-          fail(2, { ok: false, reason: "checkpoint store HEAD inspection failed; boot recovery refused" });
-        }
-        // HEAD avoids downloading checkpoint bytes twice. The recovery
-        // routine fetches and validates the manifest/payload exactly once.
-        if (manifestHead || legacyPayloadHead) authority = await checkpointWriterAuthority();
-      }
+      // A boot is not complete merely because a prior checkpoint can be
+      // restored. Reconcile the current D1 writer with peer authority, then
+      // publish a fresh checkpoint at that epoch before the daemon starts.
+      const authority = await checkpointWriterAuthority();
+      const verifyWriterAuthority = async () => {
+        const current = await checkpointWriterAuthority();
+        return current.writerWorkerId === authority.writerWorkerId &&
+          current.fencingEpoch === authority.fencingEpoch &&
+          current.leaseExpiresAt > Date.now();
+      };
       const r = await runBootRecovery({
         ledgerPath: dbPath, store, key,
         allowBootstrap: args.includes("--allow-bootstrap"),
-        ...(authority ? {
-          expectedWriterWorkerId: authority.writerWorkerId,
-          expectedFencingEpoch: authority.fencingEpoch,
-          verifyWriterAuthority: async () => {
-            const current = await checkpointWriterAuthority();
-            return current.writerWorkerId === authority.writerWorkerId &&
-              current.fencingEpoch === authority.fencingEpoch &&
-              current.leaseExpiresAt > Date.now();
-          },
-        } : {}),
+        expectedWriterWorkerId: authority.writerWorkerId,
+        expectedFencingEpoch: authority.fencingEpoch,
+        verifyWriterAuthority,
+        requirePeerAuthority: true,
+      });
+      const checkpoint = await runCheckpoint({
+        ledgerPath: dbPath, store, key,
+        writerWorkerId: authority.writerWorkerId,
+        fencingEpoch: authority.fencingEpoch,
+        verifyWriterAuthority,
+        requirePeerAuthority: true,
       });
       out({
         ok: true, command: cmd, action: r.action, sha256: r.sha256 ?? null,
-        snapshotId: r.snapshotId ?? null, writerWorkerId: r.writerWorkerId ?? null,
-        fencingEpoch: r.fencingEpoch ?? null, quarantined: !!r.quarantinedPath,
+        snapshotId: r.snapshotId ?? null, writerWorkerId: authority.writerWorkerId,
+        fencingEpoch: authority.fencingEpoch, quarantined: !!r.quarantinedPath,
+        manifestSource: r.manifestSource ?? null,
+        checkpointSnapshotId: checkpoint.snapshotId,
+        checkpointReadBackVerified: checkpoint.readBackVerified,
       });
-    }
-    return;
+    }    return;
   }
 
   if (cmd === "peer-node") {
@@ -520,6 +517,7 @@ async function main() {
               current.fencingEpoch === authority.fencingEpoch &&
               current.leaseExpiresAt > Date.now();
           },
+          requirePeerAuthority: true,
         });
         out({
           ok: r.ok, command: "checkpoint-auto", trigger,
