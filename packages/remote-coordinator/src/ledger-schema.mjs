@@ -5,7 +5,7 @@ export const SENSITIVE_OPERATIONS = new Set([
   "prod_data_change", "secret_change", "paid_ai_enable", "external_mcp_enable",
 ]);
 
-const SCHEMA = `
+export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS workers (
   worker_id TEXT PRIMARY KEY,
   provider_id TEXT NOT NULL,
