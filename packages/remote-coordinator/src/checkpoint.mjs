@@ -188,7 +188,13 @@ export async function runCheckpoint({
   if (peerAuthorityApi) {
     let record;
     try { record = await store.getCheckpointManifest(); }
-    catch { throw new CheckpointError("peer checkpoint manifest read failed", "manifest-read-failed"); }
+    catch (error) {
+      const status = Number.isFinite(error?.status) ? error.status : null;
+      const code = status === 401 ? "peer-unauthorized"
+        : status === 503 ? "peer-authority-unavailable"
+        : "manifest-read-failed";
+      throw new CheckpointError("peer checkpoint manifest read failed", code);
+    }
     if (record) {
       expectedManifestEtag = record.etag;
       previousManifest = parseManifest(Buffer.from(JSON.stringify(record.manifest)));

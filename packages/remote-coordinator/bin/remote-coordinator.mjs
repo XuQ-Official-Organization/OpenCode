@@ -252,7 +252,8 @@ async function main() {
         checkpointSnapshotId: checkpoint.snapshotId,
         checkpointReadBackVerified: checkpoint.readBackVerified,
       });
-    }    return;
+    }
+    return;
   }
 
   if (cmd === "peer-node") {

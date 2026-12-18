@@ -180,7 +180,7 @@ test("malformed percent-encoding in key -> 400", async (t) => {
 });
 
 test("checkpoint roundtrip through real HTTP peer transport (spin-down simulation)", async (t) => {
-  const { base } = await startServer(t);
+  const { base } = await startServer(t, { authorityVerifier: async () => true });
   const work = mkdtempSync(join(tmpdir(), "coord-peer-ckpt-"));
   t.after(() => rmSync(work, { recursive: true, force: true }));
   const dbPath = join(work, "ledger.db");
@@ -198,7 +198,10 @@ test("checkpoint roundtrip through real HTTP peer transport (spin-down simulatio
   const beforeLedger = new Ledger(dbPath);
   const before = beforeLedger.getTask("net-t1");
   beforeLedger.close();
-  const manifest = await runCheckpoint({ ledgerPath: dbPath, store, key: KEY, now: T });
+  const manifest = await runCheckpoint({
+    ledgerPath: dbPath, store, key: KEY, now: T,
+    verifyWriterAuthority: async () => true, requirePeerAuthority: true,
+  });
   assert.equal(manifest.readBackVerified, true);
   // Simulate spin-down: local filesystem lost entirely.
   rmSync(dbPath, { force: true });
@@ -207,7 +210,7 @@ test("checkpoint roundtrip through real HTTP peer transport (spin-down simulatio
   const boot = await runBootRecovery({
     ledgerPath: dbPath, store, key: KEY,
     expectedWriterWorkerId: "checkpoint", expectedFencingEpoch: 0,
-    verifyWriterAuthority: async () => true,
+    verifyWriterAuthority: async () => true, requirePeerAuthority: true,
   });
   assert.equal(boot.action, "restore-checkpoint");
   const restored = new Ledger(dbPath);
@@ -219,7 +222,7 @@ test("checkpoint roundtrip through real HTTP peer transport (spin-down simulatio
 });
 
 test("wrong-token client store fails checkpoint-take (401 surfaces, nothing stored)", async (t) => {
-  const { base, obj } = await startServer(t);
+  const { base, obj } = await startServer(t, { authorityVerifier: async () => true });
   const work = mkdtempSync(join(tmpdir(), "coord-peer-ckpt-"));
   t.after(() => rmSync(work, { recursive: true, force: true }));
   const dbPath = join(work, "ledger.db");
@@ -235,8 +238,11 @@ test("wrong-token client store fails checkpoint-take (401 surfaces, nothing stor
     transport: createHttpPeerTransport({ baseUrl: base }),
   });
   await assert.rejects(
-    () => runCheckpoint({ ledgerPath: dbPath, store: badStore, key: KEY, now: T }),
-    (e) => String(e?.status ?? e?.message ?? e).includes("401") || /401/.test(String(e?.message ?? "")),
+    () => runCheckpoint({
+      ledgerPath: dbPath, store: badStore, key: KEY, now: T,
+      verifyWriterAuthority: async () => true, requirePeerAuthority: true,
+    }),
+    (e) => e?.code === "peer-unauthorized",
   );
   const probe = await fetch(obj("peer/peer-node-1/checkpoints/latest.enc.json"), { headers: AUTH });
   assert.equal(probe.status, 404);
