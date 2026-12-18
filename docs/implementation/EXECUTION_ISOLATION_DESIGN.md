@@ -308,3 +308,20 @@ Upstream source references:
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/workspace/provider.ts
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/test/workerd.test.ts
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/script/verify-package.ts
+
+
+### 2.12 Pinned upstream Workerd qualification workflow prepared — 2026-12-18
+
+A dedicated, isolated CI workflow was added at \`.github/workflows/workerd-sdk-qualification.yml\`. It keeps all SDK dependencies outside \`packages/remote-coordinator\` and does not add or install any dependency into this project. It checks out upstream OpenCode v2.6.4 at exact immutable release commit \`a448ad5c1c124f63b3395a2099a9f19269282247\`, verifies the checked-out SHA, installs using the upstream frozen Bun lockfile, runs upstream \`packages/sdk/test/workerd.test.ts\` (including Effect Workerd + WorkspaceDriver create/provision/attach/destroy, auth/CORS and WebSocket contract coverage), and runs upstream \`@opencode/sdk\` packed-package verification (Wrangler/Miniflare consumer with \`nodejs_compat\`).
+
+**Important scope boundary:** upstream's current packed consumer verifier tests the Promise Workerd entrypoint; the Effect Workerd + WorkspaceDriver contract tests execute from upstream source under Bun. This workflow does not yet prove a *packed Effect Workerd + WorkspaceProvider* bundle in Miniflare. It also does not yet prove real Linux shell execution, filesystem isolation, a production Durable Object, or a real external compute provider. Those remain open qualification items.
+
+The workflow was registered as active by GitHub, but no run was returned for commit \`378e58fb81b0700ca6604c9af87df50c5abdeb87\` at the time of this note. Therefore it is **PREPARED / NOT YET CI-VERIFIED**; do not mark it complete until push and PR runs on the exact head succeed and their job logs confirm both upstream test commands passed.
+
+Release-source correction: upstream GitHub tag \`v2.6.4\` resolves to immutable release commit \`a448ad5c1c124f63b3395a2099a9f19269282247\` (published 2026-12-18). The npm registry still lists \`@opencode/sdk@2.6.3\` as latest at this checkpoint; do not claim a published SDK 2.6.4 artifact. The source qualification uses the exact upstream monorepo release tag, not the npm 2.6.3 tarball.
+
+Sources:
+- https://github.com/anomalyco/opencode/commit/a448ad5c1c124f63b3395a2099a9f19269282247
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/test/workerd.test.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/script/verify-package.ts
+- https://www.npmjs.com/package/@opencode/sdk?activeTab=versions
