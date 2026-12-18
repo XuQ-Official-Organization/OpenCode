@@ -150,3 +150,12 @@ Status: **evaluated / cost-disqualified**. No subscription, SDK dependency, Cont
 - Direct D1 binding queries without Sessions API remain primary-routed. The current native binding adapter does not use Sessions API/read replication. If that changes, authority/fencing reads must begin with withSession("first-primary") and preserve session consistency.
 - **Still unverified:** D1Ledger's changes() SQL function dependency inside batches. The docs reviewed confirm SQLite compatibility and ordered batches, but not the exact connection-local behavior relied upon. L2 SQLite-double tests do not establish L3 Cloudflare behavior. A disposable approved staging D1 test is required; never use protected existing databases.
 - No database was created, migrated, or written during this review. G3 remains open.
+
+## Latest exact-head verification — 2026-12-18
+
+- Branch head and PR #6 head: `b6a96b3126f3ae1fb1d700af4100ff69b2a7024e`.
+- Push run `50304345125` and PR run `50304348801`: both SUCCESS on the exact head.
+- Both test jobs: **447 passed / 0 failed**. Both ARM64 OpenCode v2.6.4 runtime smoke jobs: SUCCESS.
+- The 447 tests include the recursive Workerd source import-graph audit and its literal dynamic-import / builtin-subpath parser regression cases. This is not a Workerd bundle or actual Cloudflare runtime test.
+- PR #6 remains open, draft, and unmerged. No Cloudflare writes, staging operations, paid activation, or production deployment.
+- **End-to-end production release fully verified: 0%.** Do not treat local tests, source review, CI, documentation, or prepared deployment plans as completion of real-provider, Android, staging, security, owner approval, production, or post-deployment gates.

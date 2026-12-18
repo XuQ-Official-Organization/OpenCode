@@ -272,3 +272,12 @@ Official references:
 - https://developers.cloudflare.com/d1/sql-api/foreign-keys/
 - https://developers.cloudflare.com/d1/worker-api/return-object/
 - https://developers.cloudflare.com/d1/best-practices/read-replication/
+
+## 17. Latest exact-head CI confirmation — 2026-12-18
+
+- Exact branch / PR #6 head: `b6a96b3126f3ae1fb1d700af4100ff69b2a7024e`.
+- Push workflow `50304345125`: SUCCESS. PR workflow `50304348801`: SUCCESS.
+- Both workflows: test job **447 passed / 0 failed**; ARM64 OpenCode v2.6.4 runtime smoke SUCCESS.
+- The commit contains documentation-only D1 qualification clarifications; the code under test is the same previously verified source tree. CI was nevertheless rerun and passed on this exact commit.
+- PR #6 remains OPEN / DRAFT / UNMERGED.
+- Strict percentage rule: end-to-end production release is **0% fully verified** until all release gates (real Workerd/DO, D1, isolated remote compute, Android, staging, security review, owner approval, production and post-deployment checks) pass. CI success is real repository evidence, not production completion.

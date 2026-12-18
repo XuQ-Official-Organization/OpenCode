@@ -539,3 +539,12 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Confirmed current direct native-binding adapter does not call withSession() and does not enable read replication. Cloudflare documents that without Sessions API queries continue on the primary. If read replication is introduced, authority/fencing reads must start with first-primary and preserve sequential consistency.
 - Identified a still-open integration risk: D1Ledger uses SQLite changes() within batch follow-up SQL to gate audit rows. Docs reviewed do not explicitly guarantee the exact connection-local semantics; local SQLite double is insufficient. Added a required disposable staging D1 acceptance test matrix (successful/rejected CAS, same-timestamp replay, rollback, audit parity). Protected existing account databases must not be used.
 - No Cloudflare writes or staging operations were performed.
+
+### 2026-12-18 — Exact-head CI complete after D1 contract documentation
+
+- Verified exact branch head `b6a96b3126f3ae1fb1d700af4100ff69b2a7024e`.
+- Push run `50304345125` and PR run `50304348801` both SUCCESS.
+- Each test job reports **447 pass / 0 fail**; each ARM64 OpenCode v2.6.4 runtime smoke passed.
+- PR #6 is still OPEN / DRAFT / UNMERGED.
+- The D1 consistency addendum records confirmed D1 ordered transactional batch behavior, default FK enforcement, primary-only routing without Sessions API, and the unresolved real-D1 validation of changes() semantics.
+- Production-release progress remains **0% fully verified**; CI and local source/test evidence do not close real runtime/provider, Android, staging, independent security, owner approval, production, or post-deployment requirements.
