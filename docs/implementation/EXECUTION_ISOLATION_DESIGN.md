@@ -198,3 +198,17 @@ Verification: exact branch head `d18b8ba44d88a64951778a955f2192e1b6241c95`; push
 A follow-up review of the audit test itself found that its initial implementation rejected computed dynamic imports but did not actually add literal `import("...")` targets to the traversal, despite the earlier comment. The parser has now been corrected to traverse plain-string dynamic imports, fail closed on unsupported dynamic-import argument syntax, and recognize bare Node built-in subpaths such as `assert/strict` and `timers/promises`. Two focused regression tests cover those parser behaviors. The canonical test path is `packages/remote-coordinator/test/workerd-import-graph.test.mjs`.
 
 This correction narrows the earlier claim: the prior successful CI verified recursive static imports/exports only. Literal dynamic-import closure and builtin-subpath coverage become verified only after the new head's CI passes. Even after that, this remains a source-level dependency audit, not a Workerd bundle or runtime test.
+
+### 2.6 Cloudflare Sandbox / Containers evaluation — technically relevant, cost-disqualified
+
+Cloudflare's current Sandboxes 1.0 runs isolated Linux containers controlled by a Durable Object. The security documentation describes VM isolation between sandboxes, while all processes within one sandbox share its filesystem, process visibility, and localhost network. If ever adopted, the isolation unit must be one sandbox per workspace—not multiple mutually untrusted workspaces inside one sandbox.
+
+**Cost gate:** Cloudflare documents Sandboxes as available on the Workers Paid plan. Containers list no CPU, memory, or disk allowance on Workers Free; the Workers Paid plan starts at $5/month and includes 375 vCPU-minutes, 25 GiB-hours of memory, and 200 GB-hours of disk per month, with additional usage billed. The smallest listed `lite` container (1/16 vCPU, 256 MiB RAM, 2 GB disk) running continuously for a 30-day month would use approximately 2,700 vCPU-minutes, 180 GiB-hours, and 1,440 GB-hours. This is far above the included resource allotments and excludes network egress and other product usage. Free-beta snapshots do not make container execution free.
+
+**Decision:** Cloudflare Sandboxes are a technically relevant isolation candidate, but are **disqualified from the required zero-cost/no-card release path**. Do not enable Workers Paid, add the Sandbox SDK, create a Container/DO, or incur charges. Revisit only if the owner explicitly changes the no-paid constraint. The current architecture still needs independently qualified no-card remote compute providers for shell/filesystem execution; Workers/SQLite Durable Objects remain a session/control-plane candidate, not a Linux compute substitute.
+
+References (checked 2026-12-18):
+- https://developers.cloudflare.com/sandbox/
+- https://developers.cloudflare.com/sandbox/concepts/security/
+- https://developers.cloudflare.com/containers/platform/pricing/
+- https://developers.cloudflare.com/workers/platform/pricing/

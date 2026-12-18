@@ -137,3 +137,9 @@ The earlier 445/445 result remains valid for the code that ran, but it must not 
 - Workerd import audit now includes literal dynamic imports, fails closed on non-literal/computed imports, and detects Node builtin subpaths. It verifies source dependency closure only; no Workerd bundle or deployed runtime is claimed.
 - Cloudflare read-only inventory: two existing protected Workers, two existing protected D1 databases, zero tunnels, zero zones. No Session-1 resources were created and no Cloudflare writes occurred.
 - **End-to-end production release fully verified: 0%.** All partially implemented or local/CI-only work remains incomplete against the full production acceptance checklist until real-provider, Android, staging, security, production, and post-deployment gates pass.
+
+## 2026-12-18 compute-provider qualification addendum — Cloudflare Sandboxes
+
+Cloudflare Sandboxes 1.0 was evaluated as a possible isolated Linux workspace provider. It has VM isolation between sandboxes, but every process within one sandbox shares the same filesystem/process/network namespace; the workspace isolation unit would have to be one sandbox per workspace. It is **not eligible** for the required zero-cost/no-card path: Sandboxes require Workers Paid, Containers have no Free CPU/memory/disk allowance, and the $5/month Workers Paid allotments are far below continuous 24/7 use of even the smallest `lite` container. See `EXECUTION_ISOLATION_DESIGN.md` §2.6 for the usage calculation and official references.
+
+Status: **evaluated / cost-disqualified**. No subscription, SDK dependency, Container, Durable Object, or Cloudflare resource was activated. WS-04 remains PARTIAL/BLOCKED pending independently qualified no-card remote compute providers.

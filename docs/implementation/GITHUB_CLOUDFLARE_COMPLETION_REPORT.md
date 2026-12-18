@@ -243,3 +243,17 @@ The earlier 445/445 CI result on `d18b8ba` and documentation head `a9b6ad8` prov
 - Cloudflare connector identity remains `elianssotero11@gmail.com`; this is member access and was not switched.
 - PR #6 remains OPEN / DRAFT / UNMERGED. No staging write, merge, production deploy, external-provider activation, or paid service.
 - **Verified-release percentage:** 0% of the end-to-end production release is fully verified. Repository tests and CI are verified, but the full acceptance scope remains blocked by real Workerd/Durable Object runtime, real D1, isolated external workspace providers, Android pairing/reconnect, staging/security review, owner approval, production deployment, and post-deployment verification. This percentage intentionally does not count partial implementation or local-only evidence as completed release scope.
+
+## 15. Cloudflare Sandbox / Containers candidate — evaluated, excluded from $0 path
+
+Cloudflare Sandboxes 1.0 is a technically relevant isolated Linux workspace candidate, with separate VM isolation between sandboxes. Processes within one sandbox share files, processes, and localhost networking, so one sandbox per workspace would be required for isolation.
+
+It is not eligible for the current required release path: Cloudflare marks Sandboxes as Workers Paid-only; Containers have no CPU/memory/disk allowance on Workers Free. Workers Paid starts at $5/month and includes 375 vCPU-minutes, 25 GiB-hours memory, and 200 GB-hours disk monthly, with overage charges. A continuously running 30-day `lite` container (1/16 vCPU, 256 MiB, 2 GB) would use about 2,700 vCPU-minutes, 180 GiB-hours, and 1,440 GB-hours before network egress or other billing. Snapshot beta pricing is free, but does not remove the paid container requirement.
+
+**Decision:** disqualify Cloudflare Sandboxes/Containers from the mandatory no-paid/no-card architecture. No paid plan was activated, no SDK dependency added, and no Container/DO created. Do not treat this candidate as satisfying the remote workspace requirement. The no-card external compute-provider qualification remains open.
+
+References:
+- https://developers.cloudflare.com/sandbox/
+- https://developers.cloudflare.com/sandbox/concepts/security/
+- https://developers.cloudflare.com/containers/platform/pricing/
+- https://developers.cloudflare.com/workers/platform/pricing/
