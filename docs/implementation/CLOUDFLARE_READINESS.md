@@ -45,13 +45,13 @@
 | Health contract | Worker `GET /livez` = Worker liveness only. Worker `GET /healthz` probes Node ingress readiness with the private origin token. Node `GET /livez` is public process liveness; Node `GET /healthz` requires origin auth and probes the daemon with its daemon-only Basic credential. Worker health routes are rate-limit-exempt. |
 | Auth enforcement | Worker injects the private `ORIGIN_AUTH_TOKEN` header on every proxied request. Node ingress validates and strips it, then preserves the client's OpenCode `Authorization` and `Cookie` for the daemon. OpenCode itself enforces Basic/pairing and paired-session tokens. The Worker does not replace client auth with the private origin token. |
 | Body cap | 1 MiB (`MAX_BODY_BYTES`); oversize declared bodies refused immediately; streamed bodies counted with crossing-chunk withheld, never a complete oversize body delivered; never-ending source cancelled at cap |
-| Upstream | Origin = authenticated local ingress on the compute node reached via tunnel (`ORIGIN_URL` placeholder `https://origin.example.invalid` until G3); origin MUST be HTTPS/WSS non-loopback hostname for real deployment; non-HTTPS origin, URL userinfo, query, fragment, or path components are rejected before proxying |
+| Upstream | Origin = authenticated Node ingress on the compute node, reached through its HTTPS Render service URL or an HTTPS tunnel hostname (`ORIGIN_URL` placeholder `https://origin.example.invalid` until G3); this is origin-only, not the Android public endpoint. Origin MUST be HTTPS/WSS and non-loopback; non-HTTPS origin, URL userinfo, query, fragment, or path components are rejected before proxying |
 | WebSocket | Upgrade only after auth; raw TCP pipe to upstream; connect phase timeout-bounded |
 | Rate limiting | `EDGE_RATE_LIMITER` binding when configured (distributed edge enforcement per client IP); isolate-local Map fallback bounded (max 4096 IPs, oldest evicted) — best-effort backstop, never distributed protection |
 | Permissions needed | Cloudflare: Workers write (deploy script), secrets write (`wrangler secret put`), D1 binding write, (optional) ratelimits binding write |
 | Expected result | Worker serves authenticated proxy + health endpoints; `wrangler` deploy succeeds; wrangler.toml consistency guard (`test/worker-config.test.mjs`) passes: every `env.*` read declared, secrets never in `[vars]`, gated bindings commented, protected names absent |
 | Rollback | Redeploy the previous Worker version via `wrangler rollback` / deployments list; unbind DNS record if applied |
-| Security impact | Defense in depth: origin ingress enforces its own auth too. `ALLOWED_HOSTS` optional allow-list. `UPSTREAM_TIMEOUT_MS` bounds header fetch (502 on stall, streaming continues after). `NO_TLS_VERIFY: false` (TLS verified to origin). |
+| Security impact | Defense in depth: Node ingress enforces private origin auth and OpenCode enforces client Basic/pairing auth. Public deployment requires a non-empty exact `ALLOWED_HOSTS` allow-list; empty/malformed values fail closed (403), omission is local-development-only. `UPSTREAM_TIMEOUT_MS` bounds header fetch (502 on stall, streaming continues after). `NO_TLS_VERIFY: false` (TLS verified to origin). |
 
 ---
 
@@ -59,15 +59,15 @@
 
 | Var | Value (staging placeholder) | Notes |
 |---|---|---|
-| `ORIGIN_URL` | `https://origin.example.invalid` | .invalid placeholder until G3; real value = tunnel HTTPS hostname (never raw IP); non-HTTPS refused |
-| `ORIGIN_HEALTH_PATH` | /api/info | Upstream daemon health path probed by /healthz |
+| `ORIGIN_URL` | `https://origin.example.invalid` | .invalid placeholder until G3; real value = Render service HTTPS URL or tunnel HTTPS hostname (never raw IP); this is the protected origin, not the app endpoint |
+| `ORIGIN_HEALTH_PATH` | `/healthz` | Worker probes Node ingress readiness; Node `/healthz` then probes daemon `/api/info` with daemon Basic auth |
 | `UPSTREAM_TIMEOUT_MS` | `15000` | Header-fetch timeout; streaming continues after |
-| `ALLOWED_HOSTS` | `""` | Optional incoming-Host allow-list; empty = any configured host |
+| `ALLOWED_HOSTS` | `""` | Placeholder only: public deployment must set a non-empty comma-separated exact list of public Worker hostnames; empty/malformed fails closed (403); omission is local-development-only |
 | `MAX_BODY_BYTES` | `1048576` | 1 MiB body cap |
 | `RATE_LIMIT_MAX` | `120` | Per-isolate fallback max req/min |
 | Permissions needed | Cloudflare: vars write on the Worker environment |
 | Rollback | Edit vars via `wrangler var put` / dashboard; redeploy previous version if needed |
-| Security impact | `ORIGIN_URL` non-HTTPS → Worker rejects proxy (403). Secrets never in [vars] (enforced by `worker-config.test.mjs`). |
+| Security impact | `ORIGIN_URL` non-HTTPS → Worker rejects proxy (403). The Worker is the public endpoint; it injects `x-origin-auth` and preserves client OpenCode Basic auth. The Render/tunnel hostname is origin-only. Secrets never in [vars] (enforced by `worker-config.test.mjs`). |
 
 ---
 
@@ -138,7 +138,7 @@
 | DNS record | Proxied CNAME: `<hostname>` → `<tunnelId>.cfargotunnel.com`, TTL auto |
 | DNS plan | `buildDnsPlan({hostname, tunnelId})` — pure generator; creating/applying the record is G3 live write with explicit approval |
 | Rollback | Delete exact DNS record (name+type+content) — never touch unrelated zone records |
-| Security impact | Tunnel hostname is NOT authentication. Worker-to-Node origin authentication uses `ORIGIN_AUTH_TOKEN`; OpenCode client Basic/pairing/session auth is preserved and enforced by the daemon. TLS terminates at Cloudflare edge; Node ingress-to-daemon remains loopback-only. |
+| Security impact | Tunnel hostname is NOT authentication. Cloudflare Worker is the public endpoint and injects `ORIGIN_AUTH_TOKEN` to the origin; Node validates/strips it and preserves the client's OpenCode Basic/pairing/session authorization for the daemon. The Android app uses Basic username `opencode` plus `OPENCODE_SERVER_PASSWORD`; it never receives the origin token. TLS terminates at Cloudflare edge; Node ingress-to-daemon remains loopback-only. |
 
 ---
 

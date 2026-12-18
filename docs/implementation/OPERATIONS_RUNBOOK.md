@@ -115,11 +115,16 @@ G3 operator action; nothing is registered today.
   file permissions are not a sandbox boundary. Production remains blocked
   until the daemon/tool execution identity is isolated from coordinator
   credentials and host secrets.
-- Node ingress authenticates the client Bearer/Basic credential, then
-  replaces it with the daemon-only Basic header for both HTTP and WebSocket
-  upgrades. The client credential is never forwarded to the daemon. The
-  Android app must use the client-facing ingress Basic credential (or the
-  ingress Bearer token), not the internal daemon password.
+- The Cloudflare Worker is the public endpoint; Render/tunnel is an
+  origin-only endpoint. Worker injects private `x-origin-auth` from
+  `ORIGIN_AUTH_TOKEN`; Node ingress validates and strips it. Node ingress
+  preserves the client's OpenCode `Authorization` header, which the daemon
+  itself verifies. The Android app therefore uses OpenCode HTTP Basic auth
+  with username `opencode` and the `OPENCODE_SERVER_PASSWORD` value.
+  `COORD_INGRESS_TOKEN` / `ORIGIN_AUTH_TOKEN` is Worker-to-origin only and
+  must never be entered in the app. The current design does not implement a
+  separate ingress Bearer/client-token translation layer. Direct Render
+  origin access without the private origin header returns 401.
 - Health chain: Cloudflare Worker's `ORIGIN_HEALTH_PATH=/healthz`
   probes Node ingress readiness; Node ingress `/healthz` probes daemon
   `/api/info` with the daemon-only Basic header. The monitor and supervisor

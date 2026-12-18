@@ -1,4 +1,7 @@
 # Render Blueprint - Session 1 coordinator on a Free web service.
+# IMPORTANT: Render is the origin-only endpoint, not the Android app's public URL.
+# Put the Cloudflare Worker in front; it injects x-origin-auth from ORIGIN_AUTH_TOKEN.
+# The Worker must use the same value as COORD_INGRESS_TOKEN and preserve client Basic auth.
 #
 # NOT APPLIED. Creating/applying this blueprint in Render is an external
 # write that requires the account owner's explicit authorization; nothing

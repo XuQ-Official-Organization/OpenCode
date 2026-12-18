@@ -36,10 +36,20 @@ Official Render Free facts that drive the design:
    - neither → refuse (exit ≠ 0, service does not start). The blueprint
      deliberately does **not** pass `--allow-bootstrap`.
 2. `serve --binary ./.runtime/opencode-bin …` — supervisor preflight
-   (pinned OpenCode 2.6.4), daemon on loopback :4096 behind the
-   authenticated ingress bound to Render's `$PORT`. TLS terminates at
-   Render's edge; in-app authentication is unchanged (ingress Bearer
-   token + dedicated daemon password).
+   (pinned OpenCode 2.6.4), daemon on loopback :4096 behind Node ingress
+   bound to Render's `$PORT`. **Render is the origin, not the public
+   Android endpoint.** Node ingress requires the private `x-origin-auth`
+   header; the Cloudflare Worker is the public front door and injects that
+   header from its `ORIGIN_AUTH_TOKEN` secret (same value as Render's
+   `COORD_INGRESS_TOKEN`). Set Worker `ORIGIN_URL` to the Render HTTPS
+   service URL, `ORIGIN_HEALTH_PATH=/healthz`, and a non-empty exact
+   `ALLOWED_HOSTS` list containing the public Worker hostname(s). The Worker
+   strips caller-supplied origin auth, injects the private token, and
+   preserves the client's OpenCode `Authorization` header. The Android app
+   connects to the Worker URL and uses OpenCode Basic auth username
+   `opencode` with `OPENCODE_SERVER_PASSWORD`; never put
+   `COORD_INGRESS_TOKEN` in the app. Render TLS protects the Worker-to-origin
+   hop; Cloudflare terminates public client TLS.
 
 **First deploy:** a brand-new filesystem has no ledger and no checkpoint,
 so step 1 refuses by design unless an explicit one-time bootstrap is
