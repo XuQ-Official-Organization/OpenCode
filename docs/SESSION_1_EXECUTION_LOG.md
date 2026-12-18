@@ -429,3 +429,16 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Reviewed the upstream workspace provider identity boundary: provider-driver code runs in the host and receives a restricted signer interface (public key + sign operation), not the raw seed. The signing operation is still privileged; provider-driver code must be trusted and the remote workspace must not receive the signer capability.
 - The research design now records the host-side signer trust boundary, the session/workspace assignment caveat, and the npm SDK 2.6.3 vs upstream v2.6.4 version-parity check.
 - Candidate remains research only. No dependency, runtime, provider, Worker, Durable Object, or deployment change was made.
+
+
+### 2026-12-18 — exact-head GitHub + Cloudflare audit and progress estimate
+
+- Rechecked current PR #6 metadata: OPEN / DRAFT / UNMERGED, head `72f00734731ce58181030f80ca4f1c22c1ea383a`, base `main`.
+- Verified exact-head push CI run `50297696585` and PR CI run `50297704287`: both COMPLETED / SUCCESS on the exact branch head. The PR's evidence summary records 444/444 tests plus native Linux x64 and ARM64 OpenCode v2.6.4 runtime smoke checks.
+- Reconfirmed Cloudflare connector identity `elianssotero11@gmail.com` and target Auxqent account ID `70b7e76c34c4b61ce0a861be747ddb43`.
+- Read-only inventory: 2 protected Workers (`auxqent-ai-office`, `auxqent-ai-studio`), 2 protected D1 databases (`auxqent-ai-office-preview-db`, `xuq-nexus-db`), 0 zones, 0 tunnels, 0 Durable Object namespaces, 0 KV namespaces. No Session-1 resources exist. No Cloudflare writes were made.
+- Confirmed the same-OS-identity shell/tool exposure remains a production blocker. Workerd/embedded SDK + remote WorkspaceProvider remains a research candidate only; no adoption or code change.
+- Confirmed Render Free is not a persistent 24/7 host: 15-minute idle spin-down and ephemeral local filesystem.
+- Provisional engineering estimate: GitHub ~80%, Cloudflare ~35%, combined ~65%. This is a planning estimate, not verified acceptance or production readiness; a weighted evidence checklist must supersede it.
+- Next work: complete a source-backed Workerd-vs-Render architecture decision, including Worker CPU/DO limits, persistent workspace-provider requirements, Android HTTP/WebSocket compatibility, free/no-card provider qualification, and fail-closed isolation. Do not provision resources or add dependencies before the design is reviewed.
+- No merge, deployment, staging/production write, protected-resource modification, paid activation, or external-provider activation occurred.
