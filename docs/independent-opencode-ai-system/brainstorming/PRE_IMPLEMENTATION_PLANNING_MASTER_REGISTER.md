@@ -372,3 +372,25 @@ Proceed to P3 — intelligence and reasoning target-state architecture: compare 
 - P1 journey and initial requirement catalogs documented.
 - P3 target-state reasoning architecture documented as a proposal; owner approval and P10 validation remain pending.
 - P4 workforce/orchestration design remains next.
+
+
+## 10. Session log — P4 workforce and orchestration architecture (2026-12-19)
+
+### Durable deliverable created
+- Added `P4_WORKFORCE_AND_ORCHESTRATION_ARCHITECTURE.md` and fetched it back from GitHub for verification.
+- Defined 1,000+ logical profiles as versioned role data, distinct from bounded runtime worker instances.
+- Designed workforce taxonomy, identity layers, profile qualification/lifecycle and separation of duties.
+- Defined versioned task DAG/node contracts, queue classes, scheduler inputs, resource locks and backpressure.
+- Specified leases, fencing generations, stale-worker prevention, idempotency and required race/failure tests.
+- Defined bounded concurrency, retry/dead-letter, checkpoints/resume, shared-workspace conflict control, supervisor, independent verifier, security veto, cancellation and emergency stop.
+- Mapped owner-facing progress to the existing OpenCode Android client direction and P1 requirement IDs.
+
+### Verification and scope
+- GitHub fetch-back confirmed the P4 document and principal sections.
+- Documentation-only change on the planning branch. No implementation source, tests, migrations, databases, server, app, provider, credentials, MCP, staging or production resource changed.
+- No worker swarm or external execution was started.
+
+### Planning status
+- P1 requirements catalog, P3 reasoning architecture and P4 workforce/orchestration architecture are documented as planning proposals.
+- Owner approval, exact client contract, resource measurements and later test evidence remain pending.
+- P5 memory and knowledge architecture is next.
