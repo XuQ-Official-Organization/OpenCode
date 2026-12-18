@@ -12,11 +12,12 @@
 - PR #6 remains OPEN / DRAFT / UNMERGED. No settings, branch protection, ruleset, secret, or production resource was modified.
 
 
-## Workerd SDK release parity — 2026-12-18
+## Workerd SDK release parity — corrected 2026-12-18
 
-- Checked npm registry listing: latest published `@opencode/sdk` is `2.6.3`; upstream GitHub tag `v2.6.4` declares package version `2.6.4`. Therefore a published SDK 2.6.4 package is not currently available.
-- Do not add `@opencode/sdk@2.6.4` as a dependency. Qualification must either wait for a matching published release or build from the exact upstream monorepo tag. The package uses `workspace:*` dependencies, so a source build must validate the complete package closure, build toolchain, SBOM/licenses, immutable artifacts, and reproducibility.
-- Updated `EXECUTION_ISOLATION_DESIGN.md` with the release-parity blocker. No dependency or code was added.
+- npm currently publishes `@opencode/sdk@2.6.3`; upstream tag `v2.6.4` declares package version 2.6.4, not yet published.
+- Follow-up source comparison found the exact `packages/sdk/src/effect/workerd.ts` blob SHA `e6a1f786e50008111ce91bd06eb6be45e2914cc2` is identical in upstream v2.6.3 and v2.6.4. `packages/core/src/workspace/provider.ts` and `packages/sdk/src/internal/workerd.ts` are also identical. The published 2.6.3 SDK therefore already includes the needed Workerd/workspace-provider API.
+- A contained SDK 2.6.3 qualification prototype is possible without waiting for a 2.6.4 npm release. Compatibility with the project's v2.6.4 server runtime is still unverified and must be tested. Exact 2.6.4 package parity would require a reviewed monorepo source build.
+- No dependency or code was added; no deployment or external provider activation occurred.
 
 
 ## Upstream Workerd SDK source verification — 2026-12-18

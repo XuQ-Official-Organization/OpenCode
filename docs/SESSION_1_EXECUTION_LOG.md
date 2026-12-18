@@ -484,3 +484,10 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - D1 Free constraints recorded in `CLOUDFLARE_READINESS.md`: 10 databases/account, 500 MB each, 5 GB total, 5M rows read/day, 100k rows written/day, 50 queries/Worker invocation, 30s query duration; each database is single-threaded/backed by one DO.
 - Static adapter review: current D1 adapter uses REST query/batch; D1Ledger uses single-statement CAS and batches for atomic mutation+audit. Official D1 docs confirm batch is one all-or-nothing SQLite transaction and transaction-control statements are rejected. Local tests remain L2 SQLite transport-double evidence only; real D1 REST, migration/trigger, changes() semantics, concurrency, quota and rollback tests remain G3-gated.
 - Existing D1 resources remain protected. No Cloudflare resources, settings, DNS, secrets, or staging/production data were modified.
+
+
+### 2026-12-18 — Workerd SDK package parity correction
+
+- Follow-up upstream tag comparison corrected the earlier conclusion: although npm latest is `@opencode/sdk@2.6.3` and v2.6.4 is not yet published, the Workerd Effect entrypoint blob is identical across v2.6.3 and v2.6.4 (SHA `e6a1f786e50008111ce91bd06eb6be45e2914cc2`). WorkspaceProvider and Workerd profile blobs are also identical.
+- The published 2.6.3 SDK can therefore support a contained Workerd API qualification prototype. Compatibility with the project's v2.6.4 runtime remains unverified; test it before adoption. Exact 2.6.4 source build is only needed if strict version parity is required.
+- Updated the design and completion report to remove the implication that no usable published Workerd SDK exists. No dependencies or runtime code were added.
