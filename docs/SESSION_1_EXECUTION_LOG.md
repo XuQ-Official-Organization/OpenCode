@@ -353,3 +353,11 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - ARM64 archive digest pinned: `14416c34a8b777a9f4f1631eb17b6c4d075c0c7b9a715d45eb7782217437af19`. Native ARM64 job downloaded and verified the archive, started the actual v2.6.4 managed service, validated Basic auth and `/api/info`, confirmed mode-0600 registration, and verified graceful shutdown.
 - Exact implementation head `b28829c020d9c3667c6fe558e85e0c513e141a2c`: push run `50291557607` and PR run `50291567885` both **SUCCESS**. Both x64 and ARM64 runtime smoke jobs passed; full coordinator suite **444 passed, 0 failed**.
 - The official runtime is now CI-qualified on both supported Linux architectures. This is still not a persistent external host, Render deployment, real Android pairing, staging, or production verification.
+
+
+### GitHub repository security-settings visibility audit — 2026-12-18
+
+- Read-only `GET /repos/XuQ-Official-Organization/OpenCode/branches/main/protection` returned HTTP 403 `Resource not accessible by integration`; the connector cannot verify main-branch protection settings.
+- Read-only repository rulesets endpoint returned an empty list. Repository metadata did not expose the `security_and_analysis` object. Do not infer from these responses that branch protection, secret scanning, or other repository security features are disabled or enabled; mark them UNKNOWN.
+- Owner dashboard verification of main-branch protection, required status checks, review requirements, secret scanning, push protection, and security settings remains required before production approval. No repository setting or protection rule was changed.
+- Current implementation head `b5e90a056acdb45ee35af32b7a5c06daf77f2de9` has push run `50291842967` and PR run `50291849997` both **SUCCESS**; 444/444 tests plus native OpenCode v2.6.4 x64 and ARM64 runtime smokes passed.
