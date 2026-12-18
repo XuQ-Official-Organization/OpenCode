@@ -239,3 +239,25 @@ Preserve the existing Android app and current IOAIS deterministic core. Prefer a
 
 ### Next action
 Continue W1 by preparing a route-level gap map from existing IOAIS server code to the pinned OpenCode protocol. First refresh exact implementation branch head and inspect `src/server.mjs` and its tests read-only; do not alter implementation. Exact owner app/server version capture remains a later necessary input, not a reason to interrupt planning now.
+
+
+## 7. Session log — IOAIS server route gap mapping (2026-12-19)
+
+### Source inspection
+- Read `packages/independent-ai-system/src/server.mjs` (blob `4eb74ebfe9e8ea90e13dd5d6cfeb4d381d2c8095`), `src/index.mjs`, `src/adapter.mjs`, `src/external-adapter.mjs`, `test/phase-s3.test.mjs` and `test/phase-ops.test.mjs` on the implementation branch.
+- Existing IOAIS server route families include local UI, identity, health, metrics, roles/agents, tasks, approvals, vetoes, evidence, recovery/degraded mode, providers, memory, knowledge, benchmarks, gaps, technologies, audit and checkpoints.
+- The server is loopback-only by construction and explicitly says it is not a public deployment or native Android app. Mutations use IOAIS token principals; role authority is server-derived. Existing security controls are valuable and must be preserved.
+- The inspected route inventory does not include OpenCode `/api/info`, pairing, session/message, `/api/event`, permission/form, blob/media or PTY contracts. IOAIS session/task records are not equivalent to OpenCode sessions/messages.
+- Existing tests verify IOAIS role isolation, anti-forgery, approvals, provider fail-closed behavior and supervisor backoff; they do not prove OpenCode protocol compatibility.
+
+### Planning conclusion
+- Preserve `src/server.mjs` and the deterministic control plane. Do not expose the loopback-only API publicly or relax its auth boundary.
+- Evaluate three integration options: (A) native OpenCode plugin/provider extension, (B) separate OpenCode-compatible façade, (C) hybrid extension + narrow façade. Hybrid is a candidate only, not a final decision.
+- A separate versioned bridge may be required for OpenCode session/message IDs, durable task mapping, SSE event projection, permission/form mapping, provider/model catalog and attachments.
+
+### Explicit non-actions
+- No code, tests, migrations, databases, app source, server config, credentials, session state, PR state, staging or production resource changed.
+- Tests were inspected but not run.
+
+### Next action
+Inspect official OpenCode plugin/provider extension APIs and the complete existing IOAIS data contracts; compare A/B/C feature coverage and operational risk. Then complete the compatibility decision matrix. Exact app/server release pinning remains a required owner/build verification gate.
