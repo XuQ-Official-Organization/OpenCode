@@ -143,3 +143,10 @@ The earlier 445/445 result remains valid for the code that ran, but it must not 
 Cloudflare Sandboxes 1.0 was evaluated as a possible isolated Linux workspace provider. It has VM isolation between sandboxes, but every process within one sandbox shares the same filesystem/process/network namespace; the workspace isolation unit would have to be one sandbox per workspace. It is **not eligible** for the required zero-cost/no-card path: Sandboxes require Workers Paid, Containers have no Free CPU/memory/disk allowance, and the $5/month Workers Paid allotments are far below continuous 24/7 use of even the smallest `lite` container. See `EXECUTION_ISOLATION_DESIGN.md` §2.6 for the usage calculation and official references.
 
 Status: **evaluated / cost-disqualified**. No subscription, SDK dependency, Container, Durable Object, or Cloudflare resource was activated. WS-04 remains PARTIAL/BLOCKED pending independently qualified no-card remote compute providers.
+
+## D1 qualification addendum — 2026-12-18
+
+- Official docs confirm D1 batch() is ordered and transactional with full rollback on failure; foreign keys are enforced by default.
+- Direct D1 binding queries without Sessions API remain primary-routed. The current native binding adapter does not use Sessions API/read replication. If that changes, authority/fencing reads must begin with withSession("first-primary") and preserve session consistency.
+- **Still unverified:** D1Ledger's changes() SQL function dependency inside batches. The docs reviewed confirm SQLite compatibility and ordered batches, but not the exact connection-local behavior relied upon. L2 SQLite-double tests do not establish L3 Cloudflare behavior. A disposable approved staging D1 test is required; never use protected existing databases.
+- No database was created, migrated, or written during this review. G3 remains open.

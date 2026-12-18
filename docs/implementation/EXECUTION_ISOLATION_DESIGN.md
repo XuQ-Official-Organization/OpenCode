@@ -212,3 +212,21 @@ References (checked 2026-12-18):
 - https://developers.cloudflare.com/sandbox/concepts/security/
 - https://developers.cloudflare.com/containers/platform/pricing/
 - https://developers.cloudflare.com/workers/platform/pricing/
+
+### 2.7 D1 consistency and atomicity review — official API contract (2026-12-18)
+
+The Cloudflare D1 documentation confirms:
+
+- D1Database.batch() executes prepared statements in order in one SQLite transaction; if any statement fails or commit fails, all changes in that batch are rolled back.
+- D1 enforces foreign keys by default, equivalent to SQLite PRAGMA foreign_keys=ON for every transaction. The explicit EXISTS guard in D1 writer promotion remains useful defense-in-depth and preserves fail-closed behavior.
+- Without the D1 Sessions API, queries continue to execute on the primary database. The current native binding adapter intentionally uses binding.prepare() and binding.batch() directly and does not enable Sessions/read replication; this avoids stale replica reads for fencing/authority checks under the current topology.
+- If read replication or withSession() is ever introduced, fencing-sensitive read flows must start with withSession("first-primary") and preserve session consistency/bookmarks as appropriate. Do not switch to unconstrained replica reads for authority decisions.
+
+**Remaining D1 qualification risk:** D1Ledger uses SQLite's changes() SQL function in several batch follow-up statements to make audit rows conditional on the immediately preceding CAS. Cloudflare's published docs confirm ordered transactional batch execution and SQLite SQL compatibility, but the documentation review did not find an explicit guarantee for the exact connection-local changes() behavior relied upon here. The local SQLite transport double cannot prove the Cloudflare implementation. Keep this item unverified until a dedicated, disposable, approved staging D1 test exercises successful CAS, zero-row CAS, same-timestamp replay, rollback-on-failure, and audit parity. Do not use either protected existing account database for this test.
+
+Official references reviewed 2026-12-18:
+- https://developers.cloudflare.com/d1/worker-api/d1-database/
+- https://developers.cloudflare.com/d1/sql-api/sql-statements/
+- https://developers.cloudflare.com/d1/sql-api/foreign-keys/
+- https://developers.cloudflare.com/d1/worker-api/return-object/
+- https://developers.cloudflare.com/d1/best-practices/read-replication/

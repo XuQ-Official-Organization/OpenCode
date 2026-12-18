@@ -257,3 +257,18 @@ References:
 - https://developers.cloudflare.com/sandbox/concepts/security/
 - https://developers.cloudflare.com/containers/platform/pricing/
 - https://developers.cloudflare.com/workers/platform/pricing/
+
+## 16. D1 consistency / atomicity documentation review — 2026-12-18
+
+Cloudflare's official D1 documentation confirms that batch() executes statements in order in a single SQLite transaction and rolls back all batch changes if any statement fails or the commit fails. D1 foreign-key enforcement is on by default for every query/transaction. It also confirms that, without Sessions API, queries continue to run on the primary database.
+
+The current native D1 binding adapter uses direct prepare() / batch() and does not enable read replication or create D1 sessions. This preserves primary-only query routing for the present topology. If Sessions API or read replication is introduced later, fencing/authority reads must use withSession("first-primary") and preserve sequential consistency; never use unconstrained replica reads for fencing decisions.
+
+**Open qualification item:** D1Ledger uses SQLite changes() within ordered batches to conditionally create audit records after guarded CAS updates. Official docs establish ordered transactional batches and SQLite compatibility but the reviewed docs do not explicitly guarantee the precise changes() behavior relied on by the implementation. The local SQLite double cannot close this gap. Verify it against a disposable, approved staging D1 database with CAS success/rejection, same-timestamp replay, rollback, and audit parity cases. Do not run these writes against either protected existing database. G3 remains open.
+
+Official references:
+- https://developers.cloudflare.com/d1/worker-api/d1-database/
+- https://developers.cloudflare.com/d1/sql-api/sql-statements/
+- https://developers.cloudflare.com/d1/sql-api/foreign-keys/
+- https://developers.cloudflare.com/d1/worker-api/return-object/
+- https://developers.cloudflare.com/d1/best-practices/read-replication/

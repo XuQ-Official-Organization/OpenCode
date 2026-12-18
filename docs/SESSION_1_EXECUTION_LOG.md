@@ -532,3 +532,10 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Verified pricing: Sandboxes are Workers Paid-only; Containers list no Free CPU/memory/disk allowance. Workers Paid starts at $5/month and includes 375 vCPU-minutes, 25 GiB-hours memory, and 200 GB-hours disk. The smallest `lite` container continuously active for 30 days (1/16 vCPU, 256 MiB, 2 GB) would consume ~2,700 vCPU-minutes, 180 GiB-hours, and 1,440 GB-hours, before egress and other charges.
 - Decision: Cloudflare Sandboxes/Containers are technically relevant but disqualified from the required $0/no-card path. No Workers Paid activation, dependency addition, Container/DO creation, or Cloudflare write. The external no-card compute-provider requirement remains open.
 - References: Cloudflare Sandbox overview, Sandbox security model, Containers pricing, Workers pricing (linked in the isolation design and completion report).
+
+### 2026-12-18 — D1 atomicity, foreign-key, and primary-routing contract review
+
+- Reviewed official Cloudflare D1 docs: batch() statements execute sequentially in one SQLite transaction and all changes roll back if any statement/commit fails; foreign keys are enforced by default.
+- Confirmed current direct native-binding adapter does not call withSession() and does not enable read replication. Cloudflare documents that without Sessions API queries continue on the primary. If read replication is introduced, authority/fencing reads must start with first-primary and preserve sequential consistency.
+- Identified a still-open integration risk: D1Ledger uses SQLite changes() within batch follow-up SQL to gate audit rows. Docs reviewed do not explicitly guarantee the exact connection-local semantics; local SQLite double is insufficient. Added a required disposable staging D1 acceptance test matrix (successful/rejected CAS, same-timestamp replay, rollback, audit parity). Protected existing account databases must not be used.
+- No Cloudflare writes or staging operations were performed.
