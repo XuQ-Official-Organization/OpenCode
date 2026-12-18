@@ -322,3 +322,31 @@ P1 is in progress. The journeys are a broad first draft; they still need require
 
 ### Next action
 Continue P1 by converting journeys into a structured functional/non-functional requirements catalog and traceability scheme. Then design P3 intelligence/reasoning and P4 workforce/orchestration at target-state level. Do not alter existing implementation until the complete blueprint and later adaptation plan are approved.
+
+
+## 8. Session log — P1 requirements and traceability catalog (2026-12-19)
+
+### Owner direction reaffirmed
+- Continue the complete Session 2 plan until all planned architecture, security, operations, testing and release-planning workstreams are complete.
+- Every substantive response/deliverable must be preserved in canonical repository documentation; do not leave durable progress only in chat or reduce it to informal notes.
+- Planning remains the current authorization. Existing implementation adjustments and coding remain deferred until the full plan and Complete Master Prompt are complete and the owner separately approves implementation.
+
+### Durable deliverable created
+- Added `P1_REQUIREMENTS_CATALOG_AND_TRACEABILITY.md`.
+- Converted journeys J01–J19 into an initial functional requirements catalog with stable IDs across connection, sessions, reasoning, workforce, memory, files, providers, tools/MCP, autonomy, operations and release.
+- Added non-functional requirements for security, privacy, reliability, cost, compatibility, performance, usability, maintainability, evidence and disaster recovery.
+- Added journey-to-requirement traceability matrix, risk/owner/provider/blocker classification, open decision gates and a future evidence-register schema.
+- Explicitly distinguished documented requirements from implemented or verified capabilities.
+
+### Verification and scope
+- The file was created on `docs/session2-ultimate-vision-brainstorm` and fetched back from GitHub for content verification.
+- No implementation branch, PR #7, main, database, app, server, provider account, credential, staging or production resource was changed.
+- No tests were run because this was a documentation-only planning deliverable.
+
+### Planning status
+- P1 now has both the 19-journey catalog and an initial testable requirements/traceability catalog.
+- Detailed mapping from each requirement to final architecture components, API/event/data contracts, test IDs and evidence remains open until P3–P12 designs are complete.
+- Owner decisions remain explicitly gated; no unresolved detail has been silently guessed.
+
+### Next action
+Proceed to P3 — intelligence and reasoning target-state architecture: compare execution strategies, define classification/planning/execution/verification/synthesis, context and retrieval, evidence and uncertainty, routing interaction, budget controls and measurable acceptance. Keep the design independent of existing code; current implementation remains read-only reference material.
