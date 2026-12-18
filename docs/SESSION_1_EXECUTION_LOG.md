@@ -361,3 +361,11 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Read-only repository rulesets endpoint returned an empty list. Repository metadata did not expose the `security_and_analysis` object. Do not infer from these responses that branch protection, secret scanning, or other repository security features are disabled or enabled; mark them UNKNOWN.
 - Owner dashboard verification of main-branch protection, required status checks, review requirements, secret scanning, push protection, and security settings remains required before production approval. No repository setting or protection rule was changed.
 - Current implementation head `b5e90a056acdb45ee35af32b7a5c06daf77f2de9` has push run `50291842967` and PR run `50291849997` both **SUCCESS**; 444/444 tests plus native OpenCode v2.6.4 x64 and ARM64 runtime smokes passed.
+
+
+### GitHub security-policy and owner-control preparation — 2026-12-18
+
+- Added a repository-level `SECURITY.md` defining pre-production status, private vulnerability disclosure expectations, credential handling, and explicit production safety boundaries. It does not invent a contact address or claim private vulnerability reporting is enabled.
+- Repository tree inspection found no existing `SECURITY.md`, `CODEOWNERS`, or Dependabot configuration. No CODEOWNERS file was invented because no verified owner/team slug is available; dependency automation is not useful for the current zero-dependency package.
+- The main-branch protection API remains inaccessible to the connector (403); repository rulesets endpoint returned an empty list. Main branch protection, required status checks, review rules, secret scanning/push protection, and private vulnerability reporting remain owner-dashboard verification items.
+- No repository settings, branch protection, rulesets, access controls, secrets, or production settings were changed.

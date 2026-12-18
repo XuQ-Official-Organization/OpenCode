@@ -247,3 +247,18 @@ disabled-legacy parameter only — see `NO_R2_STORAGE_AND_BACKUP.md`).
 ## 7. Promoting evidence levels
 L2 (local tests) -> L3 (this runbook §0 + composed stack) -> L4 (real staging
 per §4 + AN-01 device) -> L5 (post-deploy verification). Never skip.
+
+## 7. GitHub repository security controls — owner verification required
+
+The connected GitHub integration could not read main-branch protection (API 403). The repository rulesets endpoint returned an empty list, and repository metadata did not expose the `security_and_analysis` settings. Treat all unobserved controls as **UNKNOWN**, not disabled or enabled.
+
+Before production approval, the repository owner should verify in GitHub settings:
+
+1. Protect `main` against direct pushes, force pushes, and deletion.
+2. Require pull requests and at least one independent owner review; dismiss stale approvals when new commits change reviewed code.
+3. Require the relevant CI checks, including `test` and `runtime-arm64`, before merge; require conversation resolution.
+4. Verify secret scanning and push protection availability/enabled state, plus private vulnerability reporting.
+5. Add a `CODEOWNERS` file only after confirming the exact GitHub username or team slug responsible for this repository.
+6. Keep draft PR #6 unmerged until independent security review, staging, and the explicit production approval gate are complete.
+
+These are owner-dashboard checks only. No repository settings or branch protection were changed by this workflow.
