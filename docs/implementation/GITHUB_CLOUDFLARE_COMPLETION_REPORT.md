@@ -333,3 +333,13 @@ Next qualification: isolated Workerd host test package (dependency-scoped, leavi
 - Coverage distinction: Effect Workerd + WorkspaceDriver is tested from upstream source under Bun; upstream packed consumer verification currently exercises the Promise Workerd path. Packed Effect Workerd + WorkspaceProvider runtime coverage remains open.
 - Upstream v2.6.4 tag is an immutable GitHub release at the exact commit above. npm latest remains SDK 2.6.3 at this checkpoint; no npm SDK 2.6.4 artifact is claimed.
 - No Cloudflare Worker/DO/D1 resource, settings, secret, route, DNS, staging write, paid service, external provider, merge, or deployment was changed or activated.
+
+
+## 23. Workerd qualification workflow correction and rerun — 2026-12-18
+
+- The standalone workflow file \`.github/workflows/workerd-sdk-qualification.yml\` has been removed to avoid a duplicate workflow. The qualification job is integrated into the existing \`.github/workflows/coordinator-tests.yml\`.
+- First attempt failed as expected evidence: direct \`bun test packages/sdk/test/workerd.test.ts\` is rejected by upstream Bun test config (\`do-not-run-tests-from-root\`). This was a harness invocation error, not an SDK test failure.
+- Corrected to upstream's official monorepo commands: \`bun turbo test --filter=@opencode/sdk\` and \`bun turbo verify:package --filter=@opencode/sdk\`.
+- Corrected workflow commit: \`2175e192112d2d11d43c0f2be595baf11f7f77ae\`. Push run \`50308173170\` was in progress at the time of this note; PR run \`50308179436\` was pending. The qualification job had reached upstream SDK test execution after a successful pinned checkout and frozen dependency installation; final verdict not yet available.
+- Do not count the qualification workstream complete until both push and PR runs pass, including the packed SDK/Miniflare verification step. The job is not yet evidence of packed Effect Workerd + WorkspaceProvider coverage.
+- No Cloudflare writes, staging, paid services, external providers, merge or deployment.
