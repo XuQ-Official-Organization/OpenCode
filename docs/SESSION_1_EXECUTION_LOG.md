@@ -476,3 +476,11 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - CI workflow is least-privilege (`contents: read`), checkout credentials are not persisted, Actions are SHA-pinned, and zero-dependency + custom tracked-file secret-scan gates are present. Custom scan is supplemental, not equivalent to GitHub native secret scanning/push protection.
 - Recorded owner-only governance checklist in completion report: visibility decision, main protection/ruleset, required checks/reviews, force-push/deletion rules, CODEOWNERS ownership, native secret scanning/push protection, Dependabot, private vulnerability reporting. No changes made; owner identity/team not assumed.
 - PR #6 remains open/draft/unmerged. No GitHub settings were changed.
+
+
+### 2026-12-18 — Cloudflare hostname and D1 free-tier audit
+
+- Read-only account inventory: 0 zones and 0 tunnels. Prepared Worker config has `workers_dev=false`, no route/custom domain, and placeholder origin. No public Worker hostname is configured. G3 requires owner choice: workers.dev subdomain or domain/zone route; no purchase, DNS, or config changes made.
+- D1 Free constraints recorded in `CLOUDFLARE_READINESS.md`: 10 databases/account, 500 MB each, 5 GB total, 5M rows read/day, 100k rows written/day, 50 queries/Worker invocation, 30s query duration; each database is single-threaded/backed by one DO.
+- Static adapter review: current D1 adapter uses REST query/batch; D1Ledger uses single-statement CAS and batches for atomic mutation+audit. Official D1 docs confirm batch is one all-or-nothing SQLite transaction and transaction-control statements are rejected. Local tests remain L2 SQLite transport-double evidence only; real D1 REST, migration/trigger, changes() semantics, concurrency, quota and rollback tests remain G3-gated.
+- Existing D1 resources remain protected. No Cloudflare resources, settings, DNS, secrets, or staging/production data were modified.
