@@ -184,8 +184,8 @@
 | Artifact | Purpose | Evidence |
 |---|---|---|
 | `bin/staging-rehearsal.mjs` | One-command local verification battery: full suite (excl. self-test) + CLI scenario checks (init-db → backup → restore, quota CRITICAL, serve preflight refusal exit 2) | `verdict: PASS`, 6/6 checks pass (verified 2026-12-16) |
-| `npm test` | 444 tests, 0 fail (GitHub Actions Node 24, `node:sqlite`, exact head `34d3c4bd6370fc71a65fb0488abe3df0953b00c8`) | `pass 444 / fail 0`; push run `50289345764` + PR run `50289353417` SUCCESS (2026-12-18) |
-| CI .github/workflows/coordinator-tests.yml | Syntax-check Worker + sources + tests; bounded ingress/Worker regression diagnostics; zero-dependency gate; tracked-file secret scan; migration validation; full coordinator test run | Exact head `34d3c4bd6370fc71a65fb0488abe3df0953b00c8`: push run `50289345764` and PR run `50289353417` both SUCCESS; 444/444 tests pass. Every new head still requires fresh CI. |
+| `npm test` | 444 tests, 0 fail (GitHub Actions Node 24, `node:sqlite`, exact implementation head `6ba1c209c1b25b56647c1445e0407fbcd8ce3e90`) | `pass 444 / fail 0`; push run `50290840575` + PR run `50290845628` SUCCESS (2026-12-18) |
+| CI .github/workflows/coordinator-tests.yml | Syntax-check Worker + sources + tests; immutable OpenCode v2.6.4 Linux x64 archive checksum and real managed-service smoke; bounded ingress/Worker diagnostics; zero-dependency gate; tracked-file secret scan; migration validation; full coordinator test run | Exact implementation head `6ba1c209c1b25b56647c1445e0407fbcd8ce3e90`: push run `50290840575` and PR run `50290845628` both SUCCESS; 444/444 tests pass. Every new head still requires fresh CI. |
 | `test/migration.test.mjs` | D1 migration file matches `SCHEMA_STATEMENTS` column-for-column; full approval flow on migration-only DB | Passes standalone |
 | `test/worker-config.test.mjs` | wrangler.toml↔Worker env-read consistency: all `env.*` declared, secrets never [vars], gated bindings commented, protected names absent, target-account pin, .invalid origin placeholder | Passes |
 

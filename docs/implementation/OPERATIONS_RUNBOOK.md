@@ -10,7 +10,7 @@ Commands marked **[GATED]** require the corresponding gate approval first
 cd packages/remote-coordinator
 node bin/staging-rehearsal.mjs          # full suite + CLI scenario checks (L3-local)
 node bin/staging-rehearsal.mjs --skip-sync   # scenario checks only
-npm test                                 # 371 unit/integration tests (canonical count: gap matrix)
+npm test                                 # 444 unit/integration tests (canonical count: gap matrix)
 ```
 
 ## 1. Ledger CLI (node-local or staging)
@@ -52,7 +52,7 @@ Free-tier hosts that spin down and wipe local disk (see
 `RENDER_FREE_DEPLOYMENT.md`): durability comes from peer checkpoints,
 not the local filesystem.
 
-- `checkpoint-take <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID`
+- `checkpoint-take <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID --d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME`
   snapshots → encrypts → stores on the peer → read-back verifies.
   Refuses missing/corrupt locals; a failed read-back is never "taken".
 - `checkpoint-boot <dbPath> …` (runs before `serve` in render.yaml):

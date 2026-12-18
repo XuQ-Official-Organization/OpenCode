@@ -83,7 +83,7 @@ enabled permanently.
   with an `Authorization` header; 404 on GET/HEAD means absent. Both ends
   are now implemented: client transport `createHttpPeerTransport`
   (`src/adapters/peer-node-server.mjs`, also used by the CLI) and the
-  receiver `createPeerNodeServer` / CLI `peer-node --dir … --token-env …`
+  receiver `createPeerNodeServer` / CLI `peer-node --dir … --peer-token-env …`
   (loopback-only bind, constant-time auth, key-traversal refusal, bounded
   atomic PUT). Verified over real loopback HTTP incl. a full
   checkpoint→spin-down-loss→boot-restore roundtrip (L3-local transport);

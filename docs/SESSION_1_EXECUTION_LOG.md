@@ -335,3 +335,13 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Push run `50289345764` and PR run `50289353417` both completed **SUCCESS**. Full coordinator suite: **444 passed, 0 failed**. Syntax checks, bounded ingress/Worker diagnostics, zero-dependency gate, tracked-file secret scan, and D1 migration validation passed.
 - Cloudflare membership review remains read-only: connector account membership and broad privileges are documented; no resource/settings/secret/database changes were made. The existing AI Office D1 remains protected.
 - These CI results are local/repository validation only. They do not close the real Linux daemon, real D1, live peer, external provider, Android device, staging, security review, or production gates.
+
+
+### OpenCode v2.6.4 runtime pin and real-daemon CI qualification — 2026-12-18
+
+- Reviewed official upstream release `anomalyco/opencode v2.6.4` (published 2026-12-18). Compared managed-service contracts against v2.5.1: `serve --service`, `service.json` hostname/port/password schema, Basic auth user `opencode`, service registration format/0600 mode, and `GET /api/info` remain compatible in the reviewed upstream source.
+- Added a no-secrets/no-deploy GitHub Actions runtime smoke. It downloads the immutable official Linux x64 archive, verifies SHA-256 `df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170`, starts the real `opencode serve --service` daemon on loopback, checks authenticated `/api/info` and unauthenticated HTTP 401, validates the service registration file is mode 0600, and confirms graceful shutdown/removal of registration.
+- Smoke test passed on CI. The supervisor pin, test fixtures, Render blueprint and runbook now target v2.6.4. Render x64 build uses the same official archive digest; the official Linux ARM64 archive digest is recorded in the deployment guide but ARM64 runtime smoke remains pending.
+- Exact implementation head `6ba1c209c1b25b56647c1445e0407fbcd8ce3e90`: push run `50290840575` and PR run `50290845628` both **SUCCESS**; full coordinator suite **444 passed, 0 failed**. Runtime smoke, syntax, bounded ingress diagnostics, zero-dependency gate, tracked-file secret scan, and migration validation all passed.
+- Runtime status is now **PARTIAL / CI-verified**, not production-ready: no persistent external host, actual Android app pairing, real peer/D1 staging, same-UID process isolation, independent security review, or production deployment has been verified.
+- No Render blueprint was applied; no external provider account, Cloudflare resource, staging, secret, tunnel, DNS, billing, or production setting was changed.
