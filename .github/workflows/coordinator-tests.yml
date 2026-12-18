@@ -36,7 +36,7 @@ jobs:
       - name: Syntax-check Worker, coordinator sources, and tests
         run: |
           node --check workers/ingress/src/index.js
-          for f in packages/remote-coordinator/src/*.mjs packages/remote-coordinator/src/adapters/*.mjs packages/remote-coordinator/bin/*.mjs packages/remote-coordinator/test/*.mjs packages/remote-coordinator/test/helpers/*.mjs; do
+          for f in packages/remote-coordinator/src/*.mjs packages/remote-coordinator/src/adapters/*.mjs packages/remote-coordinator/bin/*.mjs packages/remote-coordinator/test/*.test.mjs packages/remote-coordinator/test/helpers/*.mjs; do
             [ -f "$f" ] && node --check "$f"
           done
       - name: Zero-dependency gate (strict-$0 supply chain; any dependency addition requires explicit review)
@@ -53,6 +53,9 @@ jobs:
       - name: Migration validation (D1 migration file must match canonical SCHEMA_STATEMENTS)
         working-directory: packages/remote-coordinator
         run: node --test test/migration.test.mjs
+      - name: Isolate first post-adapter test file (bounded diagnostic)
+        working-directory: packages/remote-coordinator
+        run: timeout --signal=TERM --kill-after=5s 45s node --test test/audit-fixes.test.mjs
       - name: Run coordinator unit tests (no deploy, no secrets)
         working-directory: packages/remote-coordinator
         run: npm test
