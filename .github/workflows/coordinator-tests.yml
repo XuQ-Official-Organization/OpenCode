@@ -53,9 +53,13 @@ jobs:
       - name: Migration validation (D1 migration file must match canonical SCHEMA_STATEMENTS)
         working-directory: packages/remote-coordinator
         run: node --test test/migration.test.mjs
-      - name: Isolate first post-adapter test file (bounded diagnostic)
+      - name: Isolate ingress-related test files (bounded diagnostics)
         working-directory: packages/remote-coordinator
-        run: timeout --signal=TERM --kill-after=5s 45s node --test test/audit-fixes.test.mjs
+        run: |
+          for file in test/audit-fixes.test.mjs test/hardening.test.mjs test/ingress.test.mjs test/monitor-integration.test.mjs test/stack.test.mjs test/tls-restore.test.mjs; do
+            echo "=== bounded diagnostic: $file ==="
+            timeout --signal=TERM --kill-after=5s 45s node --test "$file"
+          done
       - name: Run coordinator unit tests (no deploy, no secrets)
         working-directory: packages/remote-coordinator
         run: npm test

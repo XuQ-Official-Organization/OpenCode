@@ -48,10 +48,11 @@ async function startStub() {
 
 test("TLS ingress: https terminates at ingress, auth still enforced, plain HTTP to TLS port fails", async () => {
   const up = await startStub();
-  const { key, cert } = selfSignedPair();
-  const ing = createIngressServer({ upstreamPort: up.port, originAuthToken: ORIGIN_AUTH_TOKEN, daemonAuthHeader: DAEMON_AUTH_HEADER, tls: { key, cert }, rateLimit: { max: 50, windowMs: 60_000 } });
-  const port = await ing.listen(0);
+  let ing;
   try {
+    const { key, cert } = selfSignedPair();
+    ing = createIngressServer({ upstreamPort: up.port, originAuthToken: ORIGIN_AUTH_TOKEN, daemonAuthHeader: DAEMON_AUTH_HEADER, tls: { key, cert }, rateLimit: { max: 50, windowMs: 60_000 } });
+    const port = await ing.listen(0);
     const unauth = await rawRequest(httpsRequest, port, "/api/info", { "x-origin-auth": ORIGIN_AUTH_TOKEN });
     assert.equal(unauth.status, 401);
 
@@ -64,7 +65,7 @@ test("TLS ingress: https terminates at ingress, auth still enforced, plain HTTP 
 
     await assert.rejects(() => rawRequest(httpRequest, port, "/healthz"));
   } finally {
-    await ing.close();
+    if (ing) await ing.close();
     up.server.closeAllConnections?.();
     await new Promise((resolve) => up.server.close(resolve));
   }

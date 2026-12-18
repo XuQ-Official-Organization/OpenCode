@@ -51,12 +51,13 @@ test("ingress: oversized bodies refused with 413 before proxying (declared + str
   let upstreamHits = 0;
   const up = createServer((req, res) => { upstreamHits++; res.writeHead(200); res.end("{}"); });
   await new Promise((r) => up.listen(0, "127.0.0.1", r));
-  const ing = createIngressServer({
-    upstreamPort: up.address().port, originAuthToken: ORIGIN_AUTH_TOKEN, daemonAuthHeader: DAEMON_AUTH_HEADER, maxBodyBytes: 1024,
-    rateLimit: { max: 100, windowMs: 60_000 },
-  });
-  const port = await ing.listen(0);
+  let ing;
   try {
+    ing = createIngressServer({
+      upstreamPort: up.address().port, originAuthToken: ORIGIN_AUTH_TOKEN, daemonAuthHeader: DAEMON_AUTH_HEADER, maxBodyBytes: 1024,
+      rateLimit: { max: 100, windowMs: 60_000 },
+    });
+    const port = await ing.listen(0);
     const big = Buffer.alloc(4096, "x");
     const r1 = await fetch(`http://127.0.0.1:${port}/api/x`, {
       method: "POST", headers: { "x-origin-auth": ORIGIN_AUTH_TOKEN, Authorization: "Bearer tok", "Content-Type": "application/octet-stream" }, body: big,
@@ -70,7 +71,7 @@ test("ingress: oversized bodies refused with 413 before proxying (declared + str
     assert.equal(small.status, 200);
     assert.equal(upstreamHits, 1);
   } finally {
-    await ing.close();
+    if (ing) await ing.close();
     up.closeAllConnections?.();
     await new Promise((resolve) => up.close(resolve));
   }
