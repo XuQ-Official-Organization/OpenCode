@@ -594,3 +594,11 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Source tag v2.6.4 resolves to immutable commit \`a448ad5c1c124f63b3395a2099a9f19269282247\`; npm latest SDK remains 2.6.3. No SDK dependency was added to the coordinator.
 - No Cloudflare writes, staging activity, paid activation, external provider activation, merge or deployment.
 - Strict verified-only progress remains **5.7% (2/35)**; this workflow is not complete until exact-head push and PR CI both pass.
+
+
+### 2026-12-18 — Workerd qualification workflow correction
+
+- Removed the standalone workflow to avoid duplicate execution; integrated its qualification job into existing \`.github/workflows/coordinator-tests.yml\`.
+- First attempt failed because direct \`bun test\` is blocked by upstream's monorepo root test guard. Replaced with upstream's official \`bun turbo test --filter=@opencode/sdk\` and \`bun turbo verify:package --filter=@opencode/sdk\`.
+- Corrected code head \`2175e192112d2d11d43c0f2be595baf11f7f77ae\`: push run \`50308173170\` in progress; PR run \`50308179436\` pending when recorded. Pinned upstream checkout and frozen dependency install succeeded; SDK test and packed verification were still running.
+- No verified-only progress increase: remains **5.7% (2/35)** pending successful exact-head CI.
