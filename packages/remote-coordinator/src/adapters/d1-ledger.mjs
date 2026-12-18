@@ -12,7 +12,7 @@
 // changes===1 checks in code). The session SQLite DB is NEVER stored in
 // D1 — single-writer invariant from the architecture is preserved.
 
-import { SCHEMA_STATEMENTS, SENSITIVE_OPERATIONS } from "../ledger.mjs";
+import { SCHEMA_STATEMENTS, SENSITIVE_OPERATIONS } from "../ledger-schema.mjs";
 
 export class D1Ledger {
   constructor(d1) {
