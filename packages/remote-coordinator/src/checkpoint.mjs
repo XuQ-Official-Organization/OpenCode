@@ -176,16 +176,6 @@ export async function runCheckpoint({
     if (await verifyWriterAuthority() !== true) {
       throw new CheckpointError("writer authority changed before peer authority advancement", "writer-authority-changed");
     }
-    try {
-      const advanced = await store.advanceAuthority({ writerWorkerId, fencingEpoch, now });
-      if (!advanced || advanced.ok !== true ||
-          advanced.authority?.writerWorkerId !== writerWorkerId ||
-          advanced.authority?.fencingEpoch !== fencingEpoch) {
-        throw new Error("peer authority advancement was not confirmed");
-      }
-    } catch {
-      throw new CheckpointError("peer authority advancement failed; writer activation is refused", "peer-authority-advance-failed");
-    }
   } else if (typeof store.headObject !== "function" || typeof store.compareAndSwapObject !== "function") {
     throw new CheckpointError("checkpoint store lacks atomic manifest compare-and-swap", "manifest-cas-unavailable");
   }
@@ -208,6 +198,12 @@ export async function runCheckpoint({
       if (!previousManifest) {
         throw new CheckpointError("existing peer checkpoint manifest is invalid; refusing to replace it", "manifest-existing-invalid");
       }
+    } else {
+      const legacyRaw = await store.getObject(CHECKPOINT_MANIFEST_KEY);
+      previousManifest = parseManifest(legacyRaw);
+      if (legacyRaw && !previousManifest) {
+        throw new CheckpointError("legacy checkpoint manifest is invalid; refusing to replace it", "manifest-existing-invalid");
+      }
     }
   } else {
     const manifestHead = await store.headObject(CHECKPOINT_MANIFEST_KEY);
@@ -225,6 +221,28 @@ export async function runCheckpoint({
     (fencingEpoch === previousManifest.fencingEpoch && writerWorkerId !== previousManifest.writerWorkerId)
   )) {
     throw new CheckpointError("checkpoint writer is older than or conflicts with the published fencing authority", "manifest-stale-writer");
+  }
+
+  if (peerAuthorityApi) {
+    if (await verifyWriterAuthority() !== true) {
+      throw new CheckpointError("writer authority changed before peer authority advancement", "writer-authority-changed");
+    }
+    try {
+      const advanced = await store.advanceAuthority({ writerWorkerId, fencingEpoch, now });
+      if (!advanced || advanced.ok !== true ||
+          advanced.authority?.writerWorkerId !== writerWorkerId ||
+          advanced.authority?.fencingEpoch !== fencingEpoch) {
+        throw new Error("peer authority advancement was not confirmed");
+      }
+    } catch (error) {
+      const status = Number.isFinite(error?.status) ? error.status : null;
+      const code = status === 401 ? "peer-unauthorized"
+        : status === 403 ? "peer-authority-rejected"
+        : status === 503 ? "peer-authority-unavailable"
+        : status === 409 ? "peer-authority-conflict"
+        : "peer-authority-advance-failed";
+      throw new CheckpointError("peer authority advancement failed; writer activation is refused", code);
+    }
   }
 
   const resolvedSnapshotId = snapshotId ?? `checkpoint-${now}-${randomUUID()}`;
@@ -257,8 +275,15 @@ export async function runCheckpoint({
     if (peerAuthorityApi) {
       try {
         cas = await store.publishCheckpointManifest(storedManifest, expectedManifestEtag);
-      } catch {
-        throw new CheckpointError("transactional peer checkpoint manifest publication failed", "manifest-cas-conflict");
+      } catch (error) {
+        const status = Number.isFinite(error?.status) ? error.status : null;
+        const code = status === 412 ? "manifest-cas-conflict"
+          : status === 401 ? "peer-unauthorized"
+          : status === 403 ? "writer-authority-changed"
+          : status === 503 ? "peer-authority-unavailable"
+          : status === 409 ? "peer-authority-conflict"
+          : "manifest-publish-failed";
+        throw new CheckpointError("transactional peer checkpoint manifest publication failed", code);
       }
     } else {
       cas = await store.compareAndSwapObject(
