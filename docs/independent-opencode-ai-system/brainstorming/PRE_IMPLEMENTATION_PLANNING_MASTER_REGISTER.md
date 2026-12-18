@@ -553,3 +553,23 @@ Proceed to P12 complete architecture synthesis. Reconcile P0–P11, trace requir
 
 ### Next action
 Close the P12 critical gaps without coding: build the requirement-to-journey/component/contract/control/test/evidence/release-gate crosswalk; finalize the contract and diagram inventory; reconcile all assumptions, ADRs, owner questions and blocked items; then perform the separate read-only adaptation audit only after the target blueprint is stable. The Complete Master Prompt remains blocked until the blueprint and adaptation plan are complete and owner-approved.
+
+
+## 10. Session log — P12 requirement crosswalk (2026-12-19)
+
+### Work completed
+- Parsed the current P1 requirements catalog and created `P12_REQUIREMENT_TO_ARCHITECTURE_EVIDENCE_CROSSWALK.md`.
+- Mapped all 69 functional requirements and all 21 non-functional requirements (90 total) to target components, architecture source documents, principal controls, required verification evidence and P11 release gates.
+- Fetched the crosswalk back after creation and after adding the NFR section; verified all 90 source requirement IDs are present.
+- Preserved P1 acceptance criteria as authoritative; the crosswalk does not claim implementation or test execution.
+
+### Important limitation
+- The mapping is at requirement-family/component level. Exact endpoint, event, field, schema, concrete test-case ID and evidence artifact identifiers still need to be refined as contracts and the exact OpenCode client/server build are pinned.
+- The existence of 90 mapped rows is not proof that all requirements are fully designed, implemented or verified.
+
+### Explicit non-actions
+- No source code, tests, migrations, database, original session, app, server, credentials, provider, MCP, staging or production resource changed.
+- No PR merge, provider connection/live inference or deployment occurred.
+
+### Next action
+Continue P12 closure by defining the canonical contract/diagram inventory and exact traceability schema; then reconcile data model, ADRs, numeric capacity/quota/SLI/SLO/RPO/RTO, and the remaining owner decision register. Keep all unresolved values explicit; do not invent thresholds or ask redundant questions.
