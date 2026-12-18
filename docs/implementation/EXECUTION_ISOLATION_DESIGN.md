@@ -51,6 +51,29 @@ Source:
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/machine/identity.ts
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/workspace/driver.ts
 
+### 2.1 Exact upstream SDK API audit — verified against tag v2.6.4 (2026-12-18)
+
+The upstream GitHub source at tag `v2.6.4` was inspected directly:
+
+- `packages/sdk/package.json` declares version `2.6.4` and exports both `./workerd` and `./workerd/effect`; package license is MIT.
+- `packages/sdk/src/effect/workerd.ts` exports `OpenCodeWorkerd.create`. Its `CreateOptions` explicitly accepts `workspaceProviders`, plugins, instances, and Workerd profile options. Its returned interface exposes the OpenCode SDK plus `fetch(request)`, WebSocket message/close/error handlers, and an `alarm` effect for suspending idle workspaces.
+- The Workerd fetch handler serves `/api/*` and `/api/event` behind the configured password and cross-site/CORS checks, and handles machine-link WebSocket upgrades. This is strong source-level compatibility evidence for the standard HTTP/event/WebSocket protocol, but it is not proof that the official Android app pairs and reconnects correctly; G4 remains mandatory.
+- `packages/core/src/workspace/provider.ts` defines the provider contract: idempotent create by stable `workspaceID`, connect, suspendForIdle, and destroy. Its contract explicitly requires adopting an existing resource after crashes/races rather than duplicating it.
+- `packages/core/src/environment/driver.ts` defines remote process spawning and filesystem primitives (read/write/stat/list/remove/move/mkdir/append), allowing the shell and file operations to run in a remote target environment.
+- `packages/core/src/workspace/driver.ts` adapts drivers to providers and intentionally withholds the raw identity seed. It still exposes a signing capability; the signer remains trusted host-side code and must never be forwarded to an untrusted workspace.
+- `packages/sdk/src/internal/workerd.ts` confirms the Workerd profile wraps `ServerWorkerd` routes and handler, and the SDK's Workerd entrypoint is not simply the ordinary CLI `opencode serve --service` process.
+
+Pinned upstream files:
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/package.json
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/effect/workerd.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/effect/opencode.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/workspace/provider.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/workspace/driver.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/environment/driver.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/internal/workerd.ts
+
+**G0 status:** upstream source API and tag/package metadata are source-verified. The published npm artifact's availability, integrity, transitive dependency closure, license/SBOM, and reproducible build remain unverified. Do not assume the v2.6.4 npm package is already published merely because the source tag declares that version; check the registry and pin an immutable artifact or build from the exact tag before adoption.
+
 ## 3. Candidate topology
 
 ```text
