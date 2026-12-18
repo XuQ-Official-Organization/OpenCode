@@ -410,3 +410,13 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - The SDK Promise facade omits workspaceProviders from its public CreateOptions, while the Effect facade exposes it. npm's current package listing showed SDK 2.6.3 while GitHub source tag v2.6.4 exists; exact package parity and dependency graph need verification.
 - Added docs/implementation/EXECUTION_ISOLATION_DESIGN.md as a research-only candidate with security properties and G0–G6 qualification gates. No pivot or implementation was authorized.
 - Cloudflare Durable Objects are available on Workers Free with documented limits (SQLite storage, request/CPU quotas); the candidate remains subject to exact account quota/billing verification and all existing zero-paid gates.
+
+
+### Exact-head verification and Workerd workspace isolation research — 2026-12-18
+
+- Exact branch head: `320470e7cb3bb04ac54446c34e92d4a35510e1c4`.
+- Push run `50297067101` and PR run `50297074897` both **SUCCESS**. Full coordinator suite: **444 passed, 0 failed**; native OpenCode v2.6.4 Linux x64 and ARM64 runtime smoke jobs both passed.
+- Runtime smoke verifies checksum-pinned upstream release archive, managed `serve --service` startup, Basic authentication, `/api/info`, private service registration, and graceful shutdown on both architectures.
+- Added a research-only execution-isolation design. The upstream Effect SDK supports WorkspaceProviders and Workerd Durable Object hosts; remote workspace drivers can provide separate process/file execution. This requires a custom embedded/Workerd host, not a flag on the official CLI.
+- Confirmed a session-binding caveat: Location.Ref accepts workspaceID and session.create forwards location, but workspace create/attach/provision are in-process SDK methods. Android default flow and automatic server-side workspace assignment remain unverified; this is an explicit compatibility gate.
+- Candidate is not adopted. No SDK dependency added, no upstream source modified, no Worker/DO created, no provider provisioned, and no Render blueprint applied.

@@ -68,6 +68,16 @@ The Cloudflare Durable Object would host the OpenCode request/session runtime an
 
 This is a candidate topology, not a verified implementation. Cloudflare Workers/DO limits, model-provider network access, WebSocket behavior, workspace provisioning, storage durability, and Android compatibility all require tests.
 
+### Session-to-workspace binding caveat
+
+The v2.6.4 Session schema's Location.Ref accepts an optional workspaceID, and the HTTP session.create handler forwards the supplied location. However, workspace create/attach/provision are exposed by the in-process SDK; this review did not find a standard HTTP workspace-management route. The embedded host may therefore need to provision/attach the workspace internally and inject its workspaceID into session creation. Whether the Android app's normal flow sends or preserves workspaceID is **unverified** and is an explicit G4 compatibility test.
+
+Sources:
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/schema/src/location.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/schema/src/session.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/server/src/handlers/session.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/internal/effect.ts
+
 ## 4. Required security properties
 
 1. Shell commands execute on a remote workspace identity distinct from the OpenCode host identity.
