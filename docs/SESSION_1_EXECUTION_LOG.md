@@ -2,7 +2,7 @@
 
 This is the canonical concise handoff record for Session 1. Update it at the end of every substantive ChatGPT Session 1 response/work cycle, as defined in `docs/PROJECT_SEPARATION_AND_SESSION_CHARTER.md`.
 
-## Current control state — 2026-12-17
+## Current control state — 2026-12-18
 
 - **Active:** Session 1 — Permanent 24/7 Customized OpenCode App Server.
 - **Technical lead:** ChatGPT (current execution lead); user retains project ownership and gated-action approval authority.
@@ -30,23 +30,23 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 |---|---|---|
 | Session leadership and separation | VERIFIED (documented) | Charter commit `2ca68a7`; Sessions 2/3 explicitly paused |
 | Per-response continuity rule | VERIFIED (documented) | Charter protocol + this canonical log |
-| Provider test syntax correction | IMPLEMENTED-BUT-UNVERIFIED | Commit `c9d7195`; require fresh CI syntax/test results |
-| Full coordinator CI | BLOCKED / UNVERIFIED | Prior run failed at syntax check; recheck latest workflow |
-| Federation safety and durable fencing | NOT YET RE-AUDITED | Inspect current implementation and add adversarial tests |
+| Ingress/Worker auth test-contract reconciliation | VERIFIED (CI) | Legacy ingress constructor/env fixtures were migrated to the private `ORIGIN_AUTH_TOKEN` contract; bounded ingress/Worker diagnostics pass on exact head `58c445f`; full CI passes 435/435 tests |
+| Full coordinator CI | VERIFIED (exact head) | Commit `58c445f9ade6e3cb278f78da3780fe856e6dcda2`; push run `50269456494` and PR run `50269463909` both SUCCESS; 435/435 tests passed; syntax, zero-dependency, secret scan, migration validation, and bounded ingress diagnostics passed |
+| Federation safety and durable fencing | PARTIAL / PRODUCTION BLOCKED | Async D1 ledger compatibility and provider-to-enrolled-worker mapping are implemented; a durable peer SQLite authority store exists, but it is not yet wired through peer HTTP/transport and checkpoint manifest publication. D1-to-peer activation is not a cross-system atomic transaction |
 | Provider capability/evidence validation | NOT YET RE-AUDITED | Inspect registry/catalog/compute qualification paths |
-| Checkpoint durability and restore | NOT YET RE-AUDITED | Verify acknowledgement, integrity, read-back, and recovery semantics |
-| Monitoring and quota separation | NOT YET RE-AUDITED | Verify timer cleanup, health/quota state independence, alert wiring |
-| End-to-end runtime integration | NOT YET VERIFIED | Prove app-server, coordinator, ingress, storage, auth, and recovery composition |
+| Checkpoint durability and restore | PARTIAL | Encrypted payload read-back, integrity checks, manifest CAS, and live restore authority checks exist; transactional peer authority + latest-manifest publication still needs HTTP/transport integration and cross-process race tests |
+| Monitoring and quota separation | VERIFIED (unit/CI) | Single-flight monitor ticks, independent health/quota/circuit state, and alert wiring are covered by the 435-test suite; live provider probe evidence remains absent |
+| End-to-end runtime integration | PARTIAL (L2 local only) | Composed local stack, ingress, backup/restore, and auth paths are tested; real provider, live Cloudflare, staging, and Android-client integration remain unverified |
 | Free provider qualification | RESEARCH BASELINE ONLY | Re-verify first-party terms and actual account eligibility |
 | Staging and production | NOT IMPLEMENTED / APPROVAL-GATED | No writes or deployment without explicit user approval |
 
 ## Immediate next actions
 
-1. Read the latest branch head and fetch workflow runs for that exact SHA; inspect every failed/skipped step.
-2. If the syntax correction passes, proceed through the full test suite and migration, secret-scan, and zero-dependency gates; record exact results.
-3. Reconcile stale CI/test claims in `docs/implementation/IMPLEMENTATION_GAP_MATRIX.md` and related completion reports against current workflow evidence.
-4. Continue the Session 1 code audit in safety order: durable ledger/epoch fencing and failover; provider record validation and capability evidence; checkpoint durability; health/quota/circuit separation; monitor timer lifecycle; runtime integration.
-5. Work only on `feat/remote-coordinator`; preserve all approval boundaries.
+1. Integrate the existing durable peer SQLite authority store into authenticated peer HTTP endpoints and extend the HTTP transport / peer-store adapter with authority and transactional checkpoint-manifest operations.
+2. Wire `runCheckpoint` and `runBootRecovery` to the dedicated transactional peer manifest API; fail closed when the transport lacks atomic authority-bound publication.
+3. Add cross-process, stale-writer, peer-restart, crash-window, and simultaneous-manifest-publication tests. Keep D1 lease acquisition and peer watermark advancement explicitly modeled as a cross-system activation protocol, not an atomic distributed transaction.
+4. Reconcile any further documentation claims only against exact-head CI and code evidence; continue read-only GitHub/Cloudflare inventory checks without modifying protected resources.
+5. Continue only on `feat/remote-coordinator`. Keep PR #6 open/draft and preserve all merge, staging, production, paid-service, and external-provider approval gates.
 
 ## Evidence discipline
 
@@ -264,3 +264,15 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 
 - Updated the dead-peer timeout fixture to satisfy the newly strengthened checkpoint-store interface (`headObject` plus atomic `compareAndSwapObject`). Its payload upload remains intentionally stalled, so the test continues to prove the bounded timeout path rather than failing early on a missing CAS capability.
 - This fixture correction is committed separately and triggers a fresh exact-head CI run. The previous run on `36053fe` is superseded.
+
+
+### CI hang diagnosis, ingress/Worker contract reconciliation, and full-suite verification — 2026-12-18
+
+- Root cause of the prior 10-minute CI stall was isolated from completed GitHub job logs: `audit-fixes.test.mjs` used the retired `authToken` / `basicPassword` / `basicUsername` constructor options. The current ingress requires `originAuthToken` and `daemonAuthHeader`; construction threw after an upstream test server had started but before its cleanup `try/finally` began, leaving an open listener that held the Node test process.
+- Migrated the ingress tests to the current two-layer auth model: Worker-to-Node private origin token is injected/validated/stripped; client Basic/Bearer Authorization is preserved for daemon-side validation. Updated `audit-fixes`, `hardening`, `ingress`, `monitor-integration`, `stack`, and `tls-restore` tests, including current monitor endpoint behavior and awaited server cleanup. Bounded per-file diagnostics now run before the full suite.
+- Migrated Worker regression fixtures from retired `INGRESS_TOKEN` assumptions to `ORIGIN_AUTH_TOKEN`; updated assertions to test origin-token injection and client Authorization pass-through. Updated CLI fixtures to use `--origin-auth-token-env` with a 32+ character secret. Worker secret inventory now identifies only the Worker-side `ORIGIN_AUTH_TOKEN`; daemon Basic/session credentials remain compute-node-only.
+- Corrected four subsequent full-suite fixture issues: manifest tampering now intercepts the actual `compareAndSwapObject` publication path; HTTP peer recovery supplies the required independent live writer-authority recheck; Worker config tests no longer misclassify daemon-only secrets as Worker secrets; rate-limit tests use a unique client IP to avoid module-level limiter state leakage.
+- Exact verified branch head: `58c445f9ade6e3cb278f78da3780fe856e6dcda2`. GitHub Actions push run `50269456494` and PR run `50269463909` both completed **SUCCESS**. Full coordinator suite: **435 passed, 0 failed**. Syntax check, zero-dependency gate, tracked-file secret scan, D1 migration validation, and bounded ingress/Worker diagnostics also passed.
+- This CI result verifies unit/integration test behavior on the exact branch head only. It does not establish live Cloudflare D1, Worker, tunnel, DNS, external peer, staging, production, or Android-client integration.
+- Current code limitation remains: `peer-authority.mjs` already provides durable SQLite authority and transactional manifest primitives, but `peer-node-server.mjs`, HTTP transport, peer-store adapter, and checkpoint/recovery path are not yet wired to use them as one authority-bound transaction. Cross-system D1 lease acquisition plus peer watermark advancement is a protocol with failure windows, not a single atomic transaction. This remains a production multi-writer safety blocker.
+- No merge, staging write, Cloudflare resource write, secret/binding change, Worker deployment, DNS/tunnel activation, paid service, external-provider activation, or production operation was performed.

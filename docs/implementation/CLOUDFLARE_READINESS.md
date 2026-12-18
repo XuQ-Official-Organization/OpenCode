@@ -179,13 +179,13 @@
 
 ---
 
-## Staging test automation (local, pre-G3)
+## Automated test evidence (pre-G3; local doubles only unless explicitly stated)
 
 | Artifact | Purpose | Evidence |
 |---|---|---|
 | `bin/staging-rehearsal.mjs` | One-command local verification battery: full suite (excl. self-test) + CLI scenario checks (init-db → backup → restore, quota CRITICAL, serve preflight refusal exit 2) | `verdict: PASS`, 6/6 checks pass (verified 2026-12-16) |
-| `npm test` | 371 tests, 0 fail (local Node 24, `node:sqlite`) | `pass 306 / fail 0` (verified) |
-| CI .github/workflows/coordinator-tests.yml | Syntax-check Worker + sources + tests, zero-dependency gate, secret scan, migration validation, full test run | Both `test` runs success on every head (verified via GitHub API) |
+| `npm test` | 435 tests, 0 fail (GitHub Actions Node 24, `node:sqlite`, exact head `58c445f9ade6e3cb278f78da3780fe856e6dcda2`) | `pass 435 / fail 0`; push run `50269456494` + PR run `50269463909` SUCCESS (2026-12-18) |
+| CI .github/workflows/coordinator-tests.yml | Syntax-check Worker + sources + tests; bounded ingress/Worker regression diagnostics; zero-dependency gate; tracked-file secret scan; migration validation; full coordinator test run | Exact head `58c445f9ade6e3cb278f78da3780fe856e6dcda2`: push run `50269456494` and PR run `50269463909` both SUCCESS; 435/435 tests pass. Every new head still requires fresh CI. |
 | `test/migration.test.mjs` | D1 migration file matches `SCHEMA_STATEMENTS` column-for-column; full approval flow on migration-only DB | Passes standalone |
 | `test/worker-config.test.mjs` | wrangler.toml↔Worker env-read consistency: all `env.*` declared, secrets never [vars], gated bindings commented, protected names absent, target-account pin, .invalid origin placeholder | Passes |
 
