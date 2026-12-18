@@ -35,7 +35,7 @@ function declaredVars() {
   return vars;
 }
 
-const SECRET_NAMES = ["ORIGIN_AUTH_TOKEN", "INGRESS_TOKEN", "OPENCODE_BASIC_PASSWORD", "OPENCODE_BASIC_USERNAME"];
+const SECRET_NAMES = ["ORIGIN_AUTH_TOKEN"];
 const BINDING_NAMES = ["EDGE_RATE_LIMITER"];
 
 test("worker env reads are all declared in wrangler.toml ([vars] or documented secrets)", () => {

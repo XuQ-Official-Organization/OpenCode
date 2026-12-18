@@ -45,7 +45,7 @@ test("worker: client Basic/session Authorization passes through while private or
   const res = await handleRequest(
     new Request("https://ing.example/api/info", { headers: {
       authorization: clientAuth, "x-origin-auth": "attacker-supplied",
-      "x-client-ip": "spoofed", "cf-connecting-ip": "203.0.113.7",
+      "x-client-ip": "spoofed", "cf-connecting-ip": "198.51.100.254",
     } }),
     { ORIGIN_AUTH_TOKEN: ORIGIN_TOKEN, ORIGIN_URL: "https://origin.internal" },
     recordingFetch,

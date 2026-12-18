@@ -195,14 +195,20 @@ test("checkpoint roundtrip through real HTTP peer transport (spin-down simulatio
     authHeader: AUTH.authorization,
     transport: createHttpPeerTransport({ baseUrl: base }),
   });
-  const before = new Ledger(dbPath).getTask("net-t1");
+  const beforeLedger = new Ledger(dbPath);
+  const before = beforeLedger.getTask("net-t1");
+  beforeLedger.close();
   const manifest = await runCheckpoint({ ledgerPath: dbPath, store, key: KEY, now: T });
   assert.equal(manifest.readBackVerified, true);
   // Simulate spin-down: local filesystem lost entirely.
   rmSync(dbPath, { force: true });
   rmSync(`${dbPath}-wal`, { force: true });
   rmSync(`${dbPath}-shm`, { force: true });
-  const boot = await runBootRecovery({ ledgerPath: dbPath, store, key: KEY });
+  const boot = await runBootRecovery({
+    ledgerPath: dbPath, store, key: KEY,
+    expectedWriterWorkerId: "checkpoint", expectedFencingEpoch: 0,
+    verifyWriterAuthority: async () => true,
+  });
   assert.equal(boot.action, "restore-checkpoint");
   const restored = new Ledger(dbPath);
   const task = restored.getTask("net-t1");

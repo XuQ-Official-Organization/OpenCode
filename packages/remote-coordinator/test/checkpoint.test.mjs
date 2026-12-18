@@ -302,15 +302,15 @@ test("checkpoint manifest read-back rejects changed fencing metadata", async (t)
   const path = tmpLedger(t);
   seedLedger(path);
   const store = new MemoryStore();
-  const originalPut = store.putObject.bind(store);
-  store.putObject = async (key, bytes, meta) => {
+  const originalCas = store.compareAndSwapObject.bind(store);
+  store.compareAndSwapObject = async (key, bytes, expectedEtag) => {
     let value = Buffer.from(bytes);
     if (key === CHECKPOINT_MANIFEST_KEY) {
       const parsed = JSON.parse(value.toString("utf8"));
       parsed.fencingEpoch = 99;
       value = Buffer.from(JSON.stringify(parsed));
     }
-    return originalPut(key, value, meta);
+    return originalCas(key, value, expectedEtag);
   };
   await assert.rejects(
     runCheckpoint({ ledgerPath: path, store, key: KEY, now: T, writerWorkerId: "worker-a", fencingEpoch: 4 }),
