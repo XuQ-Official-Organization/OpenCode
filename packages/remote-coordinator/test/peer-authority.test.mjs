@@ -38,17 +38,17 @@ test("rejects epoch regression and same-epoch writer substitution", (t) => {
 test("manifest publication is authority-bound and CAS-serialized in the same SQLite transaction", (t) => {
   const { databasePath } = fixture(t);
   const store = new PeerAuthorityStore({ databasePath });
-  const manifest = { snapshotId: "s1", writerWorkerId: "worker-a", fencingEpoch: 1, sha256: "a".repeat(64) };
+  const manifest = { snapshotId: "s1", writerWorkerId: "worker-a", fencingEpoch: 1, sha256: "a".repeat(64), size: 1, takenAt: 1, objectKey: "checkpoints/snapshots/s1.enc.json" };
   assert.throws(() => store.publishManifest({ manifest }),
     (e) => e instanceof PeerAuthorityError && e.code === "authority-missing");
   store.advanceAuthority({ writerWorkerId: "worker-a", fencingEpoch: 1 });
   const first = store.publishManifest({ manifest, expectedEtag: null });
   assert.equal(first.ok, true);
   assert.deepEqual(JSON.parse(store.getManifest().body.toString()), manifest);
-  assert.throws(() => store.publishManifest({ manifest: { ...manifest, snapshotId: "s2" }, expectedEtag: null }),
+  assert.throws(() => store.publishManifest({ manifest: { ...manifest, snapshotId: "s2", objectKey: "checkpoints/snapshots/s2.enc.json" }, expectedEtag: null }),
     (e) => e instanceof PeerAuthorityError && e.code === "manifest-cas-conflict");
   assert.throws(() => store.publishManifest({
-    manifest: { ...manifest, writerWorkerId: "worker-old", fencingEpoch: 0 },
+    manifest: { ...manifest, snapshotId: "old", objectKey: "checkpoints/snapshots/old.enc.json", writerWorkerId: "worker-old", fencingEpoch: 0 },
     expectedEtag: first.etag,
   }), (e) => e instanceof PeerAuthorityError && e.code === "authority-mismatch");
   store.close();
@@ -59,12 +59,12 @@ test("advancing authority fences a stale publisher even with the current manifes
   const store = new PeerAuthorityStore({ databasePath });
   store.advanceAuthority({ writerWorkerId: "worker-a", fencingEpoch: 9 });
   const first = store.publishManifest({
-    manifest: { snapshotId: "s9", writerWorkerId: "worker-a", fencingEpoch: 9 },
+    manifest: { snapshotId: "s9", writerWorkerId: "worker-a", fencingEpoch: 9, sha256: "9".repeat(64), size: 9, takenAt: 9, objectKey: "checkpoints/snapshots/s9.enc.json" },
     expectedEtag: null,
   });
   store.advanceAuthority({ writerWorkerId: "worker-b", fencingEpoch: 10 });
   assert.throws(() => store.publishManifest({
-    manifest: { snapshotId: "stale", writerWorkerId: "worker-a", fencingEpoch: 9 },
+    manifest: { snapshotId: "stale", writerWorkerId: "worker-a", fencingEpoch: 9, sha256: "a".repeat(64), size: 1, takenAt: 10, objectKey: "checkpoints/snapshots/stale.enc.json" },
     expectedEtag: first.etag,
   }), (e) => e instanceof PeerAuthorityError && e.code === "authority-mismatch");
   store.close();
@@ -75,7 +75,7 @@ test("authority watermark and manifest survive store restart", (t) => {
   let store = new PeerAuthorityStore({ databasePath });
   store.advanceAuthority({ writerWorkerId: "worker-a", fencingEpoch: 12, now: 99 });
   const published = store.publishManifest({
-    manifest: { snapshotId: "durable", writerWorkerId: "worker-a", fencingEpoch: 12 },
+    manifest: { snapshotId: "durable", writerWorkerId: "worker-a", fencingEpoch: 12, sha256: "d".repeat(64), size: 12, takenAt: 99, objectKey: "checkpoints/snapshots/durable.enc.json" },
     expectedEtag: null,
   });
   store.close();
