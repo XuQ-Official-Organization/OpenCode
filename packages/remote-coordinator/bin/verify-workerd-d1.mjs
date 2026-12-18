@@ -120,7 +120,6 @@ export default {
     modules: true,
     compatibilityDate: "2026-12-15",
     d1Databases: { DB: "opencode-d1-ledger-qualification" },
-    enableDevRegistry: false,
   });
 
   try {
