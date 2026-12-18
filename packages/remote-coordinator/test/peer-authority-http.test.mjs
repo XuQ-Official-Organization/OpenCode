@@ -101,9 +101,11 @@ test("authenticated peer HTTP authority and manifest endpoints persist across se
 test("peer authority endpoint fails closed when independent D1 verifier rejects or is unavailable", async (t) => {
   const root = tempRoot(t);
   let current = { writerWorkerId: "writer-b", fencingEpoch: 5 };
-  const { peer, baseUrl } = await openPeer(root, async ({ writerWorkerId, fencingEpoch }) =>
-    writerWorkerId === current.writerWorkerId && fencingEpoch === current.fencingEpoch
-  );
+  let unavailable = false;
+  const { peer, baseUrl } = await openPeer(root, async ({ writerWorkerId, fencingEpoch }) => {
+    if (unavailable) throw new Error("D1 unavailable");
+    return writerWorkerId === current.writerWorkerId && fencingEpoch === current.fencingEpoch;
+  });
   t.after(() => peer.close());
   const store = makeStore(baseUrl);
 
@@ -115,6 +117,7 @@ test("peer authority endpoint fails closed when independent D1 verifier rejects 
 
   await store.advanceAuthority({ writerWorkerId: "writer-b", fencingEpoch: 5 });
   current = { writerWorkerId: "writer-c", fencingEpoch: 6 };
+  unavailable = true;
   await assert.rejects(
     store.advanceAuthority({ writerWorkerId: "writer-c", fencingEpoch: 6 }),
     (error) => error instanceof PeerBackupError && error.status === 503,
