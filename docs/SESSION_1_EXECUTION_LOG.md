@@ -289,3 +289,13 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Evidence is repository/CI and loopback-local only. It does not prove a live remote peer, real Cloudflare D1 concurrency, real D1 verifier credentials, external compute node, Worker deployment, tunnel/DNS, Android pairing, staging, or production operation. The peer authority verifier currently uses the D1 REST adapter in the peer process; real D1 provider behavior and credentials remain G3-gated.
 - Cloudflare inventory remains read-only. The existing `auxqent-ai-office-preview-db` remains protected and must not be repurposed; D1 Studio previously confirmed 52 tables despite list metadata reporting zero. No Cloudflare writes were made.
 - PR #6 remains open and draft. No merge, staging write, Cloudflare resource write, secret/binding change, Worker deployment, DNS/tunnel activation, paid service, external-provider activation, or production operation was performed.
+
+
+### GitHub PR and Cloudflare read-only inventory revalidation — 2026-12-18
+
+- Revalidated Cloudflare connector identity: `elianssotero11@gmail.com`; target Auxqent account `70b7e76c34c4b61ce0a861be747ddb43` remains visible in the account list. No connector identity switch was made.
+- Revalidated the target account's Worker inventory: only the two protected existing scripts `auxqent-ai-office` and `auxqent-ai-studio`. D1 list still shows only the two protected databases `auxqent-ai-office-preview-db` and `xuq-nexus-db`; list metadata still reports `num_tables: 0`, while read-only D1 Studio again reports **52 tables** in the AI Office preview DB. D1 Studio reports `rowsWritten: 0`. Preserve both existing Workers and both databases; create no Session-1 resources until the required owner approval.
+- GitHub PR #6 was re-read and remains `open`, `draft: true`, `merged: false`, with head `64b9f19a3aa4f6ecaa83b3c448b3a33389c4b538`. Its description was refreshed to reflect the verified scope, exact 442-test CI evidence, and remaining live-integration/release blockers. No review has been submitted and no merge action was taken.
+- GitHub repository rulesets endpoint returned an empty list. Classic branch-protection read returned HTTP 403 `Resource not accessible by integration`; branch-protection state is therefore **UNKNOWN**, not assumed disabled. No branch settings were changed.
+- Exact current head `64b9f19a3aa4f6ecaa83b3c448b3a33389c4b538`: push run `50287310127` and PR run `50287318454` both **SUCCESS**, full suite **442/442**.
+- No Cloudflare write, Worker edit/deployment, D1 mutation, secret/binding change, DNS/tunnel operation, external provider activation, staging write, production operation, or PR merge was performed.
