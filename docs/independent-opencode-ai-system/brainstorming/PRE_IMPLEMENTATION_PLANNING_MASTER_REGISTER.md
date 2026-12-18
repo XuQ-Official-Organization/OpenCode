@@ -437,3 +437,24 @@ Proceed to P3 — intelligence and reasoning target-state architecture: compare 
 - P1, P3, P4, P5 and P6 deliverables are documented as proposals.
 - Provider eligibility remains conditional/blocked until owner-stage verification and approval.
 - P7 tools, skills, integrations and ecosystem intelligence is next.
+
+
+## 13. Session log — P7 tools, skills, integrations and ecosystem architecture (2026-12-19)
+
+### Durable deliverable created
+- Added `P7_TOOLS_SKILLS_INTEGRATIONS_AND_ECOSYSTEM_ARCHITECTURE.md` and fetched it back from GitHub.
+- Separated skills, executable tools, connectors, MCP servers, workflows, permission grants and evidence artifacts.
+- Defined action-level tool manifests, least-privilege authorization, exact-argument approval tokens, execution isolation, network egress controls and independent verification.
+- Documented OpenCode V2 plugin integration as an extension layer, not a security boundary; recorded compatibility and hook limitations.
+- Kept external MCP execution disabled by default with per-server qualification and owner approval gates.
+- Defined connector read/write separation, skill lifecycle, continuous open-source/free-service discovery, license/security/privacy/cost/compatibility evaluation, supply-chain controls and prompt-injection defenses.
+- Mapped tool/MCP/skill/integration/security requirements to future evidence.
+
+### Verification and scope
+- GitHub fetch-back confirmed all seven principal P7 sections and the full document.
+- Documentation-only change on planning branch. No plugin, MCP server, connector credential, external tool action, account mutation, staging write or production action occurred.
+
+### Planning status
+- P1, P3–P7 deliverables are documented as target-state proposals.
+- External MCP remains disabled; tool execution, sandbox proof and Android client conformance remain future verification gates.
+- P8 security, privacy and governance architecture is next.
