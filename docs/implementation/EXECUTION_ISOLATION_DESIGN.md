@@ -325,3 +325,10 @@ Sources:
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/test/workerd.test.ts
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/script/verify-package.ts
 - https://www.npmjs.com/package/@opencode/sdk?activeTab=versions
+
+
+### 2.13 Qualification workflow integration correction — 2026-12-18
+
+The standalone \`.github/workflows/workerd-sdk-qualification.yml\` file mentioned in §2.12 was removed after GitHub did not schedule its first branch-only workflow as expected and it would have duplicated work. The qualification job is now integrated into the existing \`.github/workflows/coordinator-tests.yml\`, which is already active on the repository's default branch. This is the canonical workflow location; do not recreate the standalone file.
+
+The first integration attempt used direct \`bun test packages/sdk/test/workerd.test.ts\`, which failed because the upstream monorepo's Bun test configuration intentionally blocks direct root test invocation (\`do-not-run-tests-from-root\`). The job was corrected to use the upstream repository's own official Turbo entrypoints: \`bun turbo test --filter=@opencode/sdk\` and \`bun turbo verify:package --filter=@opencode/sdk\`. The corrected commands are now running in GitHub Actions; mark qualification complete only after both exact-head push and PR jobs pass.
