@@ -48,7 +48,7 @@ services:
       --d1-account-id-env COORD_D1_ACCOUNT_ID --d1-database-id-env COORD_D1_DATABASE_ID
       --d1-token-env COORD_D1_API_TOKEN &&
       node bin/remote-coordinator.mjs serve --binary ./.runtime/opencode-bin
-      --token-env COORD_INGRESS_TOKEN --ingress-port ${PORT:-8080}
+      --origin-auth-token-env COORD_INGRESS_TOKEN --ingress-port ${PORT:-8080}
       --daemon-password-env OPENCODE_SERVER_PASSWORD
       --checkpoint-ledger .state/ledger.db --checkpoint-key-env COORD_CHECKPOINT_KEY_B64
       --peer-url-env COORD_PEER_URL --peer-token-env COORD_PEER_TOKEN

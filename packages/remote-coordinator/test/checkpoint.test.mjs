@@ -383,6 +383,7 @@ test("render.yaml blueprint stays free-plan, checkpoint-first, pinned binary", (
   assert.match(yaml, /autoDeploy:\s*false/);
   assert.match(yaml, /healthCheckPath:\s*\/livez/);
   assert.ok(yaml.includes("checkpoint-boot"), "start must run boot recovery before serve");
+  assert.ok(yaml.includes("--origin-auth-token-env COORD_INGRESS_TOKEN"), "Render must use the canonical ingress-token flag");
   assert.ok(yaml.includes("opencode-linux-x64.tar.gz"), "build must fetch the pinned linux-x64 asset");
   assert.ok(yaml.includes("df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170"), "build must pin the v2.6.4 sha256");
   assert.ok(!/plan:\s*(starter|standard|pro|professional)/.test(yaml), "blueprint must not drift to a paid plan");

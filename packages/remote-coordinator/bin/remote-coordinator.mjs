@@ -364,7 +364,7 @@ async function main() {
       }
     }
     // Dedicated daemon password: generated if no explicit source is named,
-    // never printed and never placed in the child environment. OpenCode v2.5.1
+    // never printed and never placed in the child environment. OpenCode v2.6.4
     // --service reads it from service.json; ingress receives a separate
     // daemon-only Basic header. Coordinator ingress/basic secrets are never
     // substituted for it.
@@ -423,7 +423,7 @@ async function main() {
     let daemonEnv;
     try {
       daemonEnv = buildDaemonEnv(process.env, daemonPassthrough, { daemonPassword });
-      // OpenCode v2.5.1 --service reads config.password from service.json.
+      // OpenCode v2.6.4 --service reads config.password from service.json.
       // Store the password with mode 0600; never place it in OPENCODE_PASSWORD,
       // which would be inherited by shell/tool processes launched by the agent.
       writeDaemonServiceConfig({ env: daemonEnv, password: daemonPassword, hostname: plan.hostname, port: plan.port });
