@@ -56,15 +56,27 @@ not the local filesystem.
   snapshots → encrypts → stores on the peer → read-back verifies.
   Refuses missing/corrupt locals; a failed read-back is never "taken".
 - `checkpoint-boot <dbPath> …` (runs before `serve` in render.yaml):
-  valid local kept; missing/corrupt restored from the last verified
-  checkpoint (corrupt file quarantined `<db>.corrupt-<ts>`, preserved);
-  partial/tampered checkpoint or no checkpoint → boot refuses.
-  `--allow-bootstrap` starts empty and is for first deploy only.
+  validates the peer authority watermark against the current D1 writer;
+  a valid local ledger is kept, or a missing/corrupt ledger is restored
+  from the last verified checkpoint (corrupt file quarantined
+  `<db>.corrupt-<ts>`, preserved). It then advances peer authority and
+  publishes/read-back-verifies a fresh checkpoint at the current D1 writer
+  epoch before boot reports success. A peer watermark ahead of or conflicting
+  with D1, an unavailable verifier, or a tampered checkpoint blocks boot.
+  `--allow-bootstrap` starts empty only when no prior checkpoint exists and
+  remains a first-deploy-only operation; it still requires the live D1/peer
+  authority protocol.
 - Peer receiver (run on the peer node, loopback bind behind
-  tunnel/ingress): `peer-node --dir <object-root> --token-env NAME [--port N] [--max-bytes N]`
-  — constant-time Bearer auth, traversal-refusing keys, bounded atomic PUT;
-  token never printed. The checkpoint client transport and this receiver
-  share `src/adapters/peer-node-server.mjs`.
+  tunnel/ingress): `peer-node --dir <object-root> --peer-token-env NAME --d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME [--port N] [--max-bytes N]`
+  — constant-time Bearer auth, traversal-refusing keys, bounded atomic PUT,
+  and authenticated authority/manifest control endpoints. All three D1
+  environment-name flags and their private values are required to enable
+  authority verification; without them the control API returns 503 and
+  production checkpoint operations fail closed. The object root must be
+  owner-only (0700); the SQLite control DB and new objects are owner-only
+  (0600). Owner-only file modes do not protect against another process
+  running under the same OS UID; use a dedicated OS identity/container.
+  Token values are never printed.
 - Automatic triggers: `serve --checkpoint-ledger … --checkpoint-every-ms N`
   checkpoints on interval (serialized, 10 s bound) and on SIGINT/SIGTERM
   shutdown; failures are logged as codes, never blocking exit. Without

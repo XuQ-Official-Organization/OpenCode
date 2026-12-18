@@ -299,3 +299,14 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - GitHub repository rulesets endpoint returned an empty list. Classic branch-protection read returned HTTP 403 `Resource not accessible by integration`; branch-protection state is therefore **UNKNOWN**, not assumed disabled. No branch settings were changed.
 - Exact current head `64b9f19a3aa4f6ecaa83b3c448b3a33389c4b538`: push run `50287310127` and PR run `50287318454` both **SUCCESS**, full suite **442/442**.
 - No Cloudflare write, Worker edit/deployment, D1 mutation, secret/binding change, DNS/tunnel operation, external provider activation, staging write, production operation, or PR merge was performed.
+
+
+### Node 24 CI modernization and private peer-storage hardening — 2026-12-18
+
+- Replaced the old Node 20 GitHub Actions pins with reviewed full-SHA pins for `actions/checkout v7.0.1` (`3d3c42e5aac5ba805825da76410c181273ba90b1`) and `actions/setup-node v7.2.0` (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`). Both action metadata files declare the Node 24 runtime. The successful run logs contain no Node.js 20 deprecation warning.
+- Hardened peer storage permissions: peer root directories must be owner-only (0700); the SQLite control database and existing WAL/SHM sidecars are set to owner-only (0600); nested object directories are created 0700 and new object temp files 0600 before atomic rename.
+- Added tests for refusal of a group/world-accessible root and owner-only database/object permissions. The first CI run exposed only a test expectation mismatch (new object creation correctly returns HTTP 201); corrected the assertion to 201.
+- Exact verified branch head: `8caa31a5985201dd71e7d07e8d416d89e5b46a8c`. GitHub Actions push run `50288365917` and PR run `50288372515` both completed **SUCCESS**. Full coordinator suite: **444 passed, 0 failed**. Syntax checks, zero-dependency gate, tracked-file secret scan, D1 migration validation, and bounded ingress diagnostics also passed.
+- Owner-only filesystem modes protect against other OS users but do **not** isolate processes sharing the same UID. Dedicated OS identity/container/tool-execution isolation remains a production security blocker; do not treat the permission change as a substitute.
+- Updated the operations runbook to require the peer server's D1 authority-verifier environment flags for production checkpoint operations and to describe the takeover/restore/fresh-checkpoint boot sequence. PR #6 title/body now identify Session 1 and reflect the current evidence; it remains open and draft.
+- No merge, staging write, Cloudflare resource write, secret/binding change, Worker deployment, DNS/tunnel activation, paid service, external-provider activation, or production operation was performed.
