@@ -5,16 +5,17 @@
 import assert from "node:assert/strict";
 import { cp, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const temporary = await mkdtemp(join(tmpdir(), "opencode-d1-workerd-"));
 const tools = join(temporary, "tools");
 const worker = join(temporary, "worker");
-const miniflareVersion = "5.20261216.0";
+const miniflareVersion = "4.20260730.0";
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { encoding: "utf8", stdio: "pipe", ...options });
@@ -111,7 +112,8 @@ export default {
 \`);
 
   const require = createRequire(join(tools, "package.json"));
-  const { Miniflare } = require("miniflare");
+  const miniflareEntry = require.resolve("miniflare");
+  const { Miniflare } = await import(pathToFileURL(miniflareEntry).href);
   const mf = new Miniflare({
     name: "opencode-d1-ledger-qualification",
     scriptPath: join(worker, "worker.mjs"),
