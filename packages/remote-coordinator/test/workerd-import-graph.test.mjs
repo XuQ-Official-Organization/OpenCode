@@ -29,10 +29,10 @@ function dependencyClosure(entries) {
     assert.ok(absolute.startsWith(SRC + "/"), `dependency escapes src: ${file}`);
     assert.ok(existsSync(absolute), `missing dependency: ${file}`);
     const source = readFileSync(absolute, "utf8");
-    if (/\\bimport\\s*\\(\\s*(?!["'])/.test(source)) {
+    if (/\bimport\s*\(\s*(?!["'])/.test(source)) {
       violations.push(`${file}: computed dynamic import cannot be qualified`);
     }
-    const re = /(?:\\bimport\\s*(?:[^"'()]*?\\s+from\\s*)?|\\bexport\\s+[^"'()]*?\\s+from\\s*)["']([^"']+)["']/g;
+    const re = /(?:\bimport\s*(?:[^"'()]*?\s+from\s*)?|\bexport\s+[^"'()]*?\s+from\s*)["']([^"']+)["']/g;
     for (const match of source.matchAll(re)) {
       const specifier = match[1];
       if (specifier.startsWith("node:") || BUILTINS.has(specifier)) {
