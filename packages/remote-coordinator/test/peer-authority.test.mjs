@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawn } from "node:child_process";
 import { PeerAuthorityStore, PeerAuthorityError } from "../src/adapters/peer-authority.mjs";
 
 const T = 1_700_000_900_000;
