@@ -102,7 +102,7 @@ test("launch plan: pinned version, loopback only, non-loopback refused", () => {
   assert.equal(buildLaunchPlan({ binaryPath: "/x", hostname: "0.0.0.0" }).ok, false);
   assert.equal(buildLaunchPlan({ binaryPath: "/x", port: 99999 }).ok, false);
   assert.equal(buildLaunchPlan({}).ok, false);
-  assert.equal(PINNED_OPENCODE_VERSION, "2.5.1");
+  assert.equal(PINNED_OPENCODE_VERSION, "2.6.4");
 });
 
 test("preflight: missing binary / wrong version refused; match passes", () => {
@@ -113,12 +113,12 @@ test("preflight: missing binary / wrong version refused; match passes", () => {
   const good = preflight(plan, { binaryExists: () => true, runVersion: () => `opencode ${PINNED_OPENCODE_VERSION}` });
   assert.equal(good.ok, true);
   // Substring look-alikes are not the pinned version: a leading digit makes
-  // "12.5.1" a different release, and "2.5.10" is not "2.5.1".
-  for (const lookalike of ["opencode 12.5.1", "opencode 2.5.10", "opencode 2.5.1.4"]) {
+  // "12.6.4" a different release, and "2.6.40" is not "2.6.4".
+  for (const lookalike of ["opencode 12.6.4", "opencode 2.6.40", "opencode 2.6.4.4"]) {
     const rejected = preflight(plan, { binaryExists: () => true, runVersion: () => lookalike });
     assert.equal(rejected.reason, "version-mismatch", lookalike);
   }
-  assert.equal(preflight(plan, { binaryExists: () => true, runVersion: () => "opencode v2.5.1\n" }).ok, true);
+  assert.equal(preflight(plan, { binaryExists: () => true, runVersion: () => "opencode v2.6.4\n" }).ok, true);
   const boom = preflight(plan, { binaryExists: () => true, runVersion: () => { throw new Error("exec failed"); } });
   assert.equal(boom.reason, "version-probe-failed");
 });

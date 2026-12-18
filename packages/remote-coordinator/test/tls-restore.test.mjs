@@ -92,7 +92,7 @@ test("supervisor restoreSnapshot: verified restore writes session DB; guards ref
     const sup = createSupervisor({
       plan,
       spawnImpl: () => { runningChild = { pid: 777, on() {}, kill() {} }; return runningChild; },
-      preflightImpl: () => ({ ok: true, reported: "opencode 2.5.1" }),
+      preflightImpl: () => ({ ok: true, reported: "opencode 2.6.4" }),
       healthProbe: async () => ({ ok: true, status: 200 }),
     });
 

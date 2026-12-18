@@ -137,13 +137,13 @@ test("preflight refuses missing checksum / mismatch when expectedSha256 pinned",
   const body = randomBytes(32);
   writeFileSync(bin, body);
   const plan = buildLaunchPlan({ binaryPath: bin, expectedSha256: "0".repeat(64) });
-  const bad = preflight(plan, { binaryExists: () => true, runVersion: () => "opencode 2.5.1" });
+  const bad = preflight(plan, { binaryExists: () => true, runVersion: () => "opencode 2.6.4" });
   assert.equal(bad.ok, false);
   assert.equal(bad.reason, "checksum-mismatch");
   // correct hash passes
   const { createHash } = await import("node:crypto");
   const goodHash = createHash("sha256").update(body).digest("hex");
   const plan2 = buildLaunchPlan({ binaryPath: bin, expectedSha256: goodHash });
-  const good = preflight(plan2, { binaryExists: () => true, runVersion: () => "opencode 2.5.1" });
+  const good = preflight(plan2, { binaryExists: () => true, runVersion: () => "opencode 2.6.4" });
   assert.equal(good.ok, true);
 });

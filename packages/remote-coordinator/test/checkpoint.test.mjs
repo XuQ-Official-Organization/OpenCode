@@ -384,7 +384,7 @@ test("render.yaml blueprint stays free-plan, checkpoint-first, pinned binary", (
   assert.match(yaml, /healthCheckPath:\s*\/livez/);
   assert.ok(yaml.includes("checkpoint-boot"), "start must run boot recovery before serve");
   assert.ok(yaml.includes("opencode-linux-x64.tar.gz"), "build must fetch the pinned linux-x64 asset");
-  assert.ok(yaml.includes("44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def"), "build must pin the v2.5.1 sha256");
+  assert.ok(yaml.includes("df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170"), "build must pin the v2.6.4 sha256");
   assert.ok(!/plan:\s*(starter|standard|pro|professional)/.test(yaml), "blueprint must not drift to a paid plan");
   assert.ok(yaml.includes("sync: false"), "secrets must be dashboard-supplied, never inline values");
 });

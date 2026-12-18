@@ -202,7 +202,7 @@ test("wiring: supervisor preflight gates daemon launch; readiness observed via i
   const sup = createSupervisor({
     plan,
     spawnImpl: () => child,
-    preflightImpl: () => ({ ok: true, reported: "opencode 2.5.1" }),
+    preflightImpl: () => ({ ok: true, reported: "opencode 2.6.4" }),
     healthProbe: async () => ({ ok: true, status: 200 }),
   });
   const started = sup.start();
