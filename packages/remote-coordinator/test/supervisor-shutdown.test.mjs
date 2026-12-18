@@ -15,7 +15,7 @@ import { encryptBytes, sha256Hex } from "../src/backup.mjs";
 // and the single-writer invariant depend on truthful state).
 
 const plan = buildLaunchPlan({ binaryPath: "/opt/opencode", port: 4096 });
-const okPreflight = () => ({ ok: true, reported: "opencode 2.5.1" });
+const okPreflight = () => ({ ok: true, reported: "opencode 2.6.4" });
 const okProbe = async () => ({ ok: true, status: 200 });
 
 function coopChild(pid = 5050) {
@@ -106,7 +106,7 @@ test("supervisor env: explicit env map replaces inheritance in spawn opts; undef
 test("launch: explicit env reaches spawn opts; undefined omits env; malformed env throws before spawn", () => {
   const calls = [];
   const fakeSpawn = (binary, argv, opts) => { calls.push({ binary, argv, opts }); return { pid: 6000 }; };
-  const ok = { ok: true, reported: "opencode 2.5.1" };
+  const ok = { ok: true, reported: "opencode 2.6.4" };
   launch(plan, ok, { spawn: fakeSpawn }, { env: { PATH: "/usr/bin:/bin" } });
   assert.deepEqual(calls[0].opts.env, { PATH: "/usr/bin:/bin" });
   assert.deepEqual(calls[0].opts.stdio, ["ignore", "pipe", "pipe"]); // never inherit: child output is piped through redaction

@@ -36,7 +36,7 @@ test("supervisor: refuses start when preflight fails; starts/stops/health/crash 
   const sup = createSupervisor({
     plan,
     spawnImpl: () => child,
-    preflightImpl: () => ({ ok: true, reported: "opencode 2.5.1" }),
+    preflightImpl: () => ({ ok: true, reported: "opencode 2.6.4" }),
     healthProbe: async () => ({ ok: true, status: 200 }),
   });
   assert.deepEqual(await sup.health(), { healthy: false, reason: "state:STOPPED" });
@@ -59,7 +59,7 @@ test("supervisor: refuses start when preflight fails; starts/stops/health/crash 
   const child2 = fakeChild(4243);
   const sup2 = createSupervisor({
     plan, spawnImpl: () => child2,
-    preflightImpl: () => ({ ok: true, reported: "opencode 2.5.1" }),
+    preflightImpl: () => ({ ok: true, reported: "opencode 2.6.4" }),
     healthProbe: async () => { throw new Error("connect ECONNREFUSED"); },
     shutdownGraceMs: 100,
   });

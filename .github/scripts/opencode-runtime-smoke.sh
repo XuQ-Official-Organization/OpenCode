@@ -2,7 +2,7 @@
 set -euo pipefail
 set +x
 
-# Candidate compatibility gate for the upstream OpenCode Linux x64 release.
+# Pinned runtime compatibility gate for the upstream OpenCode Linux x64 release.
 # This downloads one immutable official release asset, verifies its published
 # SHA-256, and runs a local throwaway managed service with no credentials.
 # It does not deploy, write external resources, or expose the runner to secrets.

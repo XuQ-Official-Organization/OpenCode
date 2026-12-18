@@ -13,7 +13,7 @@ import { StringDecoder } from "node:string_decoder";
 import { decryptBytes, sha256Hex } from "./backup.mjs";
 import { redactSecrets } from "./redact.mjs";
 
-export const PINNED_OPENCODE_VERSION = "2.5.1"; // official release 2026-12-09 (research baseline)
+export const PINNED_OPENCODE_VERSION = "2.6.4"; // official release 2026-12-18; x64/arm64 archive digests pinned in render.yaml
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
 export function buildLaunchPlan({ binaryPath, version = PINNED_OPENCODE_VERSION, port = 4096, hostname = "127.0.0.1", service = true, expectedSha256 = null } = {}) {
@@ -41,7 +41,7 @@ export function preflight(plan, { binaryExists = existsSync, runVersion } = {}) 
     return { ok: false, reason: "version-probe-failed", detail: redactSecrets(String(e?.message ?? e)) };
   }
   // Match the pinned version as a standalone version token, not as a
-  // substring: "12.5.1" and "2.5.10" must not satisfy an expected "2.5.1".
+  // substring: "12.6.4" and "2.6.40" must not satisfy an expected "2.6.4".
   const escapedVersion = String(plan.version).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const versionPattern = new RegExp(`(?<![0-9.])v?${escapedVersion}(?![0-9]|\\.[0-9])`);
   if (!versionPattern.test(reported)) {
@@ -92,7 +92,7 @@ export const DAEMON_PASSWORD_ENV_NAME = "OPENCODE_PASSWORD";
 
 /**
  * Persist the dedicated daemon password in OpenCode v2's private service.json.
- * The v2.5.1 managed-service mode reads config.password (not OPENCODE_PASSWORD)
+ * The v2.6.4 managed-service mode reads config.password (not OPENCODE_PASSWORD)
  * and does not place that password in the environment inherited by shell/tools.
  * Existing remote-tunnel and env entries are deliberately removed: networking
  * belongs to the separately authenticated ingress, and coordinator secrets

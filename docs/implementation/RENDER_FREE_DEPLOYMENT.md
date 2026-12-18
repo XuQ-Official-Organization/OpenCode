@@ -36,7 +36,7 @@ Official Render Free facts that drive the design:
    - neither → refuse (exit ≠ 0, service does not start). The blueprint
      deliberately does **not** pass `--allow-bootstrap`.
 2. `serve --binary ./.runtime/opencode-bin …` — supervisor preflight
-   (pinned OpenCode 2.5.1), daemon on loopback :4096 behind the
+   (pinned OpenCode 2.6.4), daemon on loopback :4096 behind the
    authenticated ingress bound to Render's `$PORT`. TLS terminates at
    Render's edge; in-app authentication is unchanged (ingress Bearer
    token + dedicated daemon password).
@@ -95,10 +95,10 @@ enabled permanently.
   `healthCheckPath: /livez` (liveness only — readiness stays on
   `/healthz`, which probes the daemon).
 - **buildCommand:** asserts `x86_64`, downloads the pinned
-  `opencode-linux-x64.tar.gz` (v2.5.1, immutable release 2026-12-09),
-  verifies sha256 `44fb9fb3…a64291def` via the release API digest,
+  `opencode-linux-x64.tar.gz` (v2.6.4, immutable release 2026-12-18),
+  verifies sha256 `df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170` via the release API digest,
   unpacks and installs `.runtime/opencode-bin`. (For non-Render hosts,
-  `opencode-linux-arm64.tar.gz` sha256 `6afc1b95…373372` exists.)
+  `opencode-linux-arm64.tar.gz` sha256 `14416c34a8b777a9f4f1631eb17b6c4d075c0c7b9a715d45eb7782217437af19` exists.)
   Assumes the Render native build image provides curl/tar/coreutils —
   unverified until G3.
 - **startCommand:** `checkpoint-boot … && serve … --ingress-port ${PORT:-8080}`.

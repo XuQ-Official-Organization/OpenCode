@@ -107,7 +107,7 @@ G3 operator action; nothing is registered today.
   buffering whole payloads, WebSocket upgrade bytes are preserved) or
   Cloudflare Worker (`workers/ingress`) in front of a tunnel
   origin.
-- OpenCode v2.5.1 managed-service auth: supervisor writes the daemon's
+- OpenCode v2.6.4 managed-service auth: supervisor writes the daemon's
   Basic password to the channel-specific `service.json` with mode 0600;
   it does **not** inject `OPENCODE_PASSWORD` into the child environment.
   Upstream OpenCode also records the password in its service-registration
@@ -124,12 +124,12 @@ G3 operator action; nothing is registered today.
   probes Node ingress readiness; Node ingress `/healthz` probes daemon
   `/api/info` with the daemon-only Basic header. The monitor and supervisor
   probes use the same daemon header.
-- Upstream v2.5.1 source contracts: `server-process.ts` reads
+- Upstream v2.6.4 source contracts: `server-process.ts` reads
   `service.json` in `--service` mode and `service-registration.ts` persists
   registration credentials:
-  https://github.com/anomalyco/opencode/blob/v2.5.1/packages/cli/src/server-process.ts
-  https://github.com/anomalyco/opencode/blob/v2.5.1/packages/cli/src/services/service-config.ts
-  https://github.com/anomalyco/opencode/blob/v2.5.1/packages/cli/src/services/service-registration.ts
+  https://github.com/anomalyco/opencode/blob/v2.6.4/packages/cli/src/server-process.ts
+  https://github.com/anomalyco/opencode/blob/v2.6.4/packages/cli/src/services/service-config.ts
+  https://github.com/anomalyco/opencode/blob/v2.6.4/packages/cli/src/services/service-registration.ts
 - Tunnel: generate config with `buildCloudflaredConfig` (loopback origin
   enforced); user runs `cloudflared tunnel route dns` (their account). Tunnel
   hostname is **not** authentication — Worker/ingress bearer still required.

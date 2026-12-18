@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
         with:
           node-version: "24"
-      - name: Official OpenCode v2.6.4 Linux runtime compatibility smoke (candidate; no secrets/deploy)
+      - name: Pinned OpenCode v2.6.4 Linux runtime integration smoke (no secrets/deploy)
         run: bash .github/scripts/opencode-runtime-smoke.sh
       - name: Syntax-check Worker, coordinator sources, and tests
         run: |
