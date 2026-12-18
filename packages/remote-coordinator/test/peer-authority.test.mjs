@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PeerAuthorityStore, PeerAuthorityError } from "../src/adapters/peer-authority.mjs";
 
+const T = 1_700_000_900_000;
+
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "peer-authority-"));
   const databasePath = join(dir, "authority.sqlite");
