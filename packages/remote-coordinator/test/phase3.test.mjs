@@ -309,7 +309,7 @@ test("CLI: init-db + backup + restore roundtrip with env-supplied key", () => {
 });
 
 test("CLI: serve refuses launch with missing/Android binary (preflight fail-closed, exit 2)", () => {
-  const r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--token-env", "COORD_TOKEN"], {
+  const r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--origin-auth-token-env", "COORD_TOKEN"], {
     COORD_TOKEN: randomBytes(32).toString("base64"),
   });
   assert.equal(r.status, 2);
@@ -320,16 +320,16 @@ test("CLI: serve refuses launch with missing/Android binary (preflight fail-clos
 });
 
 test("CLI: serve validates ingress/TLS config before preflight; quota input validated", () => {
-  const env = { COORD_TOKEN: "test-token" };
-  let r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--token-env", "COORD_TOKEN", "--tls-key", "/tmp/key.pem"], env);
+  const env = { COORD_TOKEN: "phase3-origin-auth-token-0123456789-ABCDEFGH" };
+  let r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--origin-auth-token-env", "COORD_TOKEN", "--tls-key", "/tmp/key.pem"], env);
   assert.equal(r.status, 3);
   assert.match(r.stdout, /tls-key and --tls-cert together/);
-  r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--token-env", "COORD_TOKEN", "--ingress-port", "70000"], env);
+  r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--origin-auth-token-env", "COORD_TOKEN", "--ingress-port", "70000"], env);
   assert.equal(r.status, 3);
   assert.match(r.stdout, /ingress-port/);
   // Dedicated daemon-password env named but unset: config refusal (exit 3)
   // before preflight/spawn; the value is never required via argv/inheritance.
-  r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--token-env", "COORD_TOKEN", "--daemon-password-env", "COORD_DAEMON_PW_UNSET"], env);
+  r = runCli(["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--origin-auth-token-env", "COORD_TOKEN", "--daemon-password-env", "COORD_DAEMON_PW_UNSET"], env);
   assert.equal(r.status, 3);
   assert.match(r.stdout, /daemon-password-env/);
   r = runCli(["quota", "--used", "-1", "--limit", "100"]);
@@ -391,8 +391,8 @@ test("CLI: --key-env requires canonical base64 32-byte key; lenient spellings re
 test("CLI: serve validates TLS files (readable + parseable PEM) before preflight; exit 3 config refusal", () => {
   const dir = mkdtempSync(join(tmpdir(), "cli-tls-"));
   try {
-    const env = { COORD_TOKEN: "test-token" };
-    const serveArgs = (key, cert) => ["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--token-env", "COORD_TOKEN", "--tls-key", key, "--tls-cert", cert];
+    const env = { COORD_TOKEN: "phase3-origin-auth-token-0123456789-ABCDEFGH" };
+    const serveArgs = (key, cert) => ["serve", "--binary", "/nonexistent/opencode", "--port", "4096", "--origin-auth-token-env", "COORD_TOKEN", "--tls-key", key, "--tls-cert", cert];
     // Garbage PEM content: config refusal (exit 3) BEFORE preflight — the
     // nonexistent binary would otherwise produce exit 2. File content is
     // never echoed to stdout.
