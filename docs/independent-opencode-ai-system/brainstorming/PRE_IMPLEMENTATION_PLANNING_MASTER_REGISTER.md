@@ -118,14 +118,14 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 
 ### L. Architecture synthesis and release planning
 - [ ] Compare at least three architecture alternatives.
-- [ ] Produce component map, data flows, trust boundaries and sequence diagrams.
-- [ ] Produce API contracts, event schemas and database design.
-- [ ] Produce ADRs and decision register.
-- [ ] Produce dependency graph and implementation sequencing.
+- [x] Produce initial component map, data-flow/request lifecycle, trust-boundary synthesis and dependency diagram (P12 draft; detailed diagrams remain open).
+- [ ] Finalize versioned API contracts, event schemas and canonical database design.
+- [x] Create provisional architecture decision register and alternatives comparison (P12); owner approval and full ADR reconciliation remain open.
+- [x] Produce initial workstream dependency graph and critical path (P12; detailed module-level sequencing remains open).
 - [ ] Produce phase-by-phase acceptance criteria.
 - [x] Define release readiness, environment separation, artifact provenance, approval gates, rollback, operations, incident response and post-deployment verification (P11 documented; execution remains future-gated).
 - [ ] Map frontend, backend, database, integrations, security, testing, staging and deployment.
-- [ ] Produce risk register, rollback plan and release gates.
+- [x] Produce initial consolidated risk/blocker register and release gate synthesis (P12; evidence-based closure remains open).
 - [ ] Owner approves final architecture.
 - [ ] Owner separately authorizes implementation scope and branch.
 
@@ -141,15 +141,15 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 | Free AI ecosystem | Initial screening documented | FREE_AI_ECOSYSTEM_INITIAL_RESEARCH.md; deepen account/terms/privacy review |
 | Current implementation audit | Initial read-only audit documented | CURRENT_IMPLEMENTATION_AUDIT.md; exact head SHA/CI refresh and 23×19 traceability still open |
 | OpenCode client/server UX | Research documented; exact installed pair unverified | OPENCODE_CLIENT_SERVER_COMPATIBILITY.md; next pin exact app/server versions and schema |
-| Reasoning architecture | Not started | Alternatives and trade-off study |
-| Workforce/orchestration | Not started | Role/lifecycle/concurrency design |
-| Memory/learning | Not started | Data model and lifecycle design |
+| Reasoning architecture | Documented proposal | P3_INTELLIGENCE_AND_REASONING_ARCHITECTURE.md; owner approval, crosswalk and empirical validation pending |
+| Workforce/orchestration | Documented proposal | P4_WORKFORCE_AND_ORCHESTRATION_ARCHITECTURE.md; capacity model and empirical validation pending |
+| Memory/learning | Documented proposal | P5_MEMORY_AND_KNOWLEDGE_ARCHITECTURE.md; retention/residency decisions and implementation validation pending |
 | Tools/MCP | Not started | Trust/sandbox/permission model |
 | Security/governance | Not started | Threat model and approval matrix |
 | Infrastructure/DR | Not started | No-card feasibility and recovery design |
 | Benchmarks | Documented | P10 testing/evaluation architecture; execution remains future-gated |
 | Production readiness/release | Documented | P11 production readiness and release architecture; no staging/production action authorized |
-| Architecture synthesis | Not started | Depends on workstreams above |
+| Architecture synthesis | In progress — not exited | P12_COMPLETE_ARCHITECTURE_SYNTHESIS_AND_BLUEPRINT_GAP_REGISTER.md; critical gaps and owner approval remain |
 
 ## 4. Session log — 2026-12-19
 
@@ -535,3 +535,21 @@ Proceed to P11 production readiness and release architecture, with explicit owne
 
 ### Next action
 Proceed to P12 complete architecture synthesis. Reconcile P0–P11, trace requirements to journeys/components/contracts/security/tests/evidence/release gates, compare architecture alternatives, identify contradictions and missing decisions, and record any justified additional questions. Do not begin adaptation or coding until the full synthesis and owner approval are complete.
+
+
+## 9. Session log — P12 architecture synthesis and gap audit (2026-12-19)
+
+### Work completed
+- Re-fetched and reviewed the canonical P0–P11 planning artifacts, including P1 journeys/requirements, P2 OpenCode compatibility and route-gap research, P3 reasoning, P4 workforce, P5 memory, P6 provider gateway, P7 tools/integrations, P8 security, P9 infrastructure, P10 testing and P11 release architecture.
+- Added `P12_COMPLETE_ARCHITECTURE_SYNTHESIS_AND_BLUEPRINT_GAP_REGISTER.md` and fetched it back; exact content verification passed.
+- Compared infrastructure alternatives (local-first, cloud-first single host, hybrid/federated), OpenCode integration alternatives (plugin-only, façade, hybrid), and reasoning/execution strategies. Hybrid deterministic control plane + provider-neutral gateway + bounded workers is the leading direction, not yet a final owner-approved implementation decision.
+- Added logical component map, canonical request lifecycle, critical contracts/invariants, workstream dependency graph, cross-document consistency review, provisional ADR register, initial risk/blocker register and adaptive discovery topics DQ-01 through DQ-14.
+- Identified stale master-register rows that incorrectly showed P3/P4/P5 as not started despite existing verified planning documents; updating them to “documented proposal” while retaining pending approval and validation status.
+- P12 explicitly remains IN PROGRESS / NOT EXITED. Missing items include full requirement-to-contract/test/evidence traceability, exact OpenCode build pin, canonical data model, numeric capacity/quota/SLO/RPO/RTO, full ADR and owner-decision reconciliation, and later read-only implementation adaptation audit.
+
+### Explicit non-actions
+- No implementation source, tests, migrations, database, original session, app, server, credentials, provider accounts, MCP, staging or production resource changed.
+- No PR merge, provider connection/live inference, staging write or deployment occurred.
+
+### Next action
+Close the P12 critical gaps without coding: build the requirement-to-journey/component/contract/control/test/evidence/release-gate crosswalk; finalize the contract and diagram inventory; reconcile all assumptions, ADRs, owner questions and blocked items; then perform the separate read-only adaptation audit only after the target blueprint is stable. The Complete Master Prompt remains blocked until the blueprint and adaptation plan are complete and owner-approved.
