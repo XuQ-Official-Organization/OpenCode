@@ -166,3 +166,15 @@ Status: **evaluated / cost-disqualified**. No subscription, SDK dependency, Cont
 - Published `@opencode/sdk@2.6.3` is MIT and lists seven runtime dependencies (six OpenCode packages + Effect). The source build externalizes packages; upstream package verification uses a packed Worker consumer with nodejs_compat and Miniflare.
 - No SDK dependency was added. G0 remains PARTIAL until tarball integrity, pinned dependency closure, licenses/advisories, SBOM, reproducible build, bundle/runtime qualification pass. Keep dependency isolated from zero-dependency coordinator.
 - Source references and detailed decision: `EXECUTION_ISOLATION_DESIGN.md` §2.8.
+
+## Strict verified-only progress metric — 2026-12-18
+
+The progress percentage counts only top-level workstreams that are fully VERIFIED against their stated acceptance criteria. PARTIAL, UNVERIFIED, BLOCKED, NOT IMPLEMENTED, FAILED, and PREPARED ONLY all count as zero; no partial credit is awarded for code existence, documentation, local mocks, or CI alone unless the whole workstream itself is marked VERIFIED.
+
+The canonical checklist heading specifies **35 workstreams**, but this file currently enumerates only **31 numbered rows**. The four missing mappings are not assumed complete or removed from the denominator; they remain unverified and must be recovered from the canonical source.
+
+At exact head `7daf721694db69cbc68f15bc9190f559d97b667f`, the only top-level rows marked fully VERIFIED are:
+- #24 CI
+- #25 Local integration tests
+
+Strict verified-only progress: **2 / 35 = 5.7%**. All other 33 workstreams (including the four currently unmapped) receive zero credit until individually completed and evidenced. This is a checklist-completion metric, not a claim that the production service is deployed. Production deployment and post-deployment verification remain unperformed.

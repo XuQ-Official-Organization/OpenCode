@@ -555,3 +555,10 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Confirmed `workspaceProviders` is exposed by `@opencode/sdk/workerd/effect`, not the Promise `@opencode/sdk/workerd` entrypoint. Use Effect Workerd for the intended isolated remote WorkspaceProvider path.
 - Published SDK 2.6.3 is MIT but brings seven runtime dependencies (six OpenCode packages plus Effect). Upstream verification uses a packed Worker consumer and nodejs_compat/Miniflare.
 - No dependency installed or added; G0 remains PARTIAL pending full artifact and supply-chain review plus Workerd runtime qualification.
+
+### 2026-12-18 — Strict verified-only progress calculation
+
+- User clarified that progress percentage must count only 100%-verified workstreams. No partial credit for PARTIAL, UNVERIFIED, BLOCKED, NOT IMPLEMENTED, FAILED, or PREPARED ONLY.
+- The canonical checklist declares 35 workstreams but the current matrix enumerates only 31; the four unmapped requirements remain in the denominator and count as unverified.
+- Only top-level rows #24 (CI) and #25 (local integration tests) are fully VERIFIED. Exact head `7daf721694db69cbc68f15bc9190f559d97b667f`: push run `50304906853` and PR run `50304915768` both SUCCESS; both test jobs 447 passed / 0 failed; both ARM64 runtime smoke jobs passed.
+- Verified-only progress = **2/35 = 5.7%**. This is not production deployment status; no staging or production release has occurred.
