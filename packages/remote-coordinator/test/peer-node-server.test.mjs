@@ -327,7 +327,7 @@ test("peer storage refuses a shared root and creates owner-only control and obje
     headers: AUTH,
     body: "private-state",
   });
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 201);
   assert.equal(statSync(join(dir, "private")).mode & 0o777, 0o700);
   assert.equal(statSync(join(dir, "private", "state.bin")).mode & 0o777, 0o600);
 });
