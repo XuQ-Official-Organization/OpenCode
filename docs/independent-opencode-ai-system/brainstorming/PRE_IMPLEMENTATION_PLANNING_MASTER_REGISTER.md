@@ -123,6 +123,7 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 - [ ] Produce ADRs and decision register.
 - [ ] Produce dependency graph and implementation sequencing.
 - [ ] Produce phase-by-phase acceptance criteria.
+- [x] Define release readiness, environment separation, artifact provenance, approval gates, rollback, operations, incident response and post-deployment verification (P11 documented; execution remains future-gated).
 - [ ] Map frontend, backend, database, integrations, security, testing, staging and deployment.
 - [ ] Produce risk register, rollback plan and release gates.
 - [ ] Owner approves final architecture.
@@ -146,7 +147,8 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 | Tools/MCP | Not started | Trust/sandbox/permission model |
 | Security/governance | Not started | Threat model and approval matrix |
 | Infrastructure/DR | Not started | No-card feasibility and recovery design |
-| Benchmarks | Not started | Fair, reproducible evaluation protocol |
+| Benchmarks | Documented | P10 testing/evaluation architecture; execution remains future-gated |
+| Production readiness/release | Documented | P11 production readiness and release architecture; no staging/production action authorized |
 | Architecture synthesis | Not started | Depends on workstreams above |
 
 ## 4. Session log — 2026-12-19
@@ -513,3 +515,23 @@ Proceed to P10 testing, evaluation and quality architecture, including determini
 
 ### Next action
 Proceed to P11 production readiness and release architecture, with explicit owner approval gates, release/rollback/post-release verification and honest blocked-state handling.
+
+
+## 8. Session log — P11 release architecture and adaptive discovery (2026-12-19)
+
+### Owner clarification
+- The original 50 questions are not a fixed or exhaustive limit. Additional requirements and questions must be added when discovery shows a material omission or useful improvement.
+- New questions must be justified by scope, architecture, security/privacy, reliability, cost/eligibility, user experience, irreversible behavior or owner-only approval impact. Do not ask redundant questions or force a fixed count.
+
+### Work completed
+- Added `P11_PRODUCTION_READINESS_AND_RELEASE_ARCHITECTURE.md` covering environment isolation, reproducible builds, artifact provenance/SBOM/signatures, release candidate dossier, readiness gates, staging approval, deployment, migrations, rollback, emergency stop, monitoring/SLOs, incident response, maintenance, post-deployment verification and owner-only actions.
+- Explicitly kept all staging writes, external provider connections, MCP execution, production changes and deployment behind separate explicit owner approvals.
+- Added adaptive discovery/question policy: continuously identify gaps, add requirement IDs and decision questions only when material, preserve assumptions visibly, and re-open decisions only on material new evidence.
+- Used NIST DevSecOps, OWASP DevSecOps and CISA safe deployment guidance as design references; these are not certification claims.
+
+### Explicit non-actions
+- No implementation code, migrations, database, credentials, provider accounts, MCP, staging or production resources changed.
+- No PR merge, deployment, external inference or original Session 2 recovery performed.
+
+### Next action
+Proceed to P12 complete architecture synthesis. Reconcile P0–P11, trace requirements to journeys/components/contracts/security/tests/evidence/release gates, compare architecture alternatives, identify contradictions and missing decisions, and record any justified additional questions. Do not begin adaptation or coding until the full synthesis and owner approval are complete.
