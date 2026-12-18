@@ -15,8 +15,8 @@ workers_dev = false
 
 # ===== Environment variables (placeholders — fill at G3/G6) =====
 [vars]
-# Origin = authenticated ingress on the compute node (reached via tunnel).
-# Must be HTTPS/WSS tunnel hostname (not raw IP) for real deployment.
+# Origin = authenticated Node ingress on the compute node (Render HTTPS URL
+# or HTTPS tunnel hostname, not raw IP). This is origin-only; the Worker is public.
 ORIGIN_URL = "https://origin.example.invalid"
 # Health endpoint path on the upstream origin (default /api/info)
 ORIGIN_HEALTH_PATH = "/healthz"

@@ -63,8 +63,8 @@ function positiveNumber(value, fallback) {
 }
 
 // Origin/host policy: the Worker is only ever reached on its configured public
-// hostnames. ORIGIN_URL must be HTTPS (TLS to the tunnel endpoint) unless it
-// points at loopback (local development only). If ALLOWED_HOSTS is present,
+// hostnames. ORIGIN_URL must be HTTPS (TLS to a Render or tunnel endpoint)
+// unless it points at loopback (local development only). If ALLOWED_HOSTS is present,
 // it must be a non-empty comma-separated list of plain hostnames; malformed
 // entries and explicit empty values fail closed. Omission is allowed only
 // for local development and must not be used for a public deployment.
