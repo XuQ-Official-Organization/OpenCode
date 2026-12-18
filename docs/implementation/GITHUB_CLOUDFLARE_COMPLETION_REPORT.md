@@ -1,5 +1,17 @@
 # GitHub + Cloudflare Completion Report (Phase 5)
 
+## GitHub governance and security settings audit — 2026-12-18 (read-only)
+
+- Repository visibility is **PUBLIC**; default branch is `main`.
+- GitHub branch metadata reports `main.protected = false`. Repository rulesets API returned an empty list. Together these verify no visible branch protection/ruleset currently guards `main`.
+- CODEOWNERS was not found at repository root or `.github/CODEOWNERS`; the recursive branch tree contains no CODEOWNERS path.
+- Repository settings currently allow squash, merge-commit, and rebase merges; auto-merge is disabled; automatic branch deletion on merge is disabled.
+- The branch-protection detail endpoint returned 403 `Resource not accessible by integration`; the branch metadata and empty rulesets are the available independent read-only evidence. No attempt was made to change settings.
+- CI workflow `.github/workflows/coordinator-tests.yml` uses minimal `contents: read`, checkout with `persist-credentials: false`, SHA-pinned Actions, zero-dependency enforcement, and a dependency-free tracked-file secret scan. The custom scanner is supplemental and is not equivalent to GitHub native secret scanning or push protection.
+- **Owner-only actions to defer:** decide intended repository visibility; enable branch protection/ruleset on `main` (PR required, required CI checks, no force push/deletion, admin bypass policy); decide merge strategy; define actual CODEOWNERS identities; verify GitHub native secret scanning, push protection, Dependabot alerts/security updates, and private vulnerability reporting. No identity/team was invented.
+- PR #6 remains OPEN / DRAFT / UNMERGED. No settings, branch protection, ruleset, secret, or production resource was modified.
+
+
 ## Workerd SDK release parity — 2026-12-18
 
 - Checked npm registry listing: latest published `@opencode/sdk` is `2.6.3`; upstream GitHub tag `v2.6.4` declares package version `2.6.4`. Therefore a published SDK 2.6.4 package is not currently available.
