@@ -494,3 +494,22 @@ Proceed to P9 infrastructure, data and operations architecture; preserve all sec
 
 ### Next action
 Proceed to P10 testing, evaluation and quality architecture, including deterministic system tests and fair model/system benchmarking under the strict no-paid-reference rule.
+
+
+## 8. Session log — P10 testing/evaluation/quality architecture (2026-12-19)
+
+### Work completed — planning documentation only
+- Created `P10_TESTING_EVALUATION_AND_QUALITY_ARCHITECTURE.md` and fetched it back from the planning branch.
+- Defined layered static/unit/component/contract/integration/E2E/non-functional/AI/release test strategy and requirement-to-evidence traceability.
+- Covered all 19 product journeys, OpenCode protocol compatibility, control-plane/data invariants, provider adapter conformance, security/privacy, performance, resilience/chaos, recovery, memory and multi-agent value.
+- Defined fair baseline-vs-IOAIS comparisons, system/model attribution, free-only default, uncertainty reporting, held-out tasks and narrow competitive claims.
+- Explicitly blocked paid reference-model inference absent separate owner approval; no claim of superiority, compliance or production readiness is authorized by test design alone.
+- Referenced OWASP ASVS 5.0.0 and NIST AI RMF / Generative AI Profile as guidance, not certification.
+- Defined quality gates Q0–Q9 and evidence metadata; all gates require actual execution and inspection before being marked passed.
+
+### Verification and boundaries
+- GitHub fetch-back confirmed the P10 document exists on the planning branch and includes the principal test, benchmark, acceptance and decision sections.
+- Documentation-only change. No code/tests were run, no implementation or database changed, no credentials/provider connections, staging writes, production actions, MCP execution, PR merge or deployment.
+
+### Next action
+Proceed to P11 production readiness and release architecture, with explicit owner approval gates, release/rollback/post-release verification and honest blocked-state handling.
