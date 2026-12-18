@@ -56,7 +56,7 @@ jobs:
       - name: Isolate ingress-related test files (bounded diagnostics)
         working-directory: packages/remote-coordinator
         run: |
-          for file in test/audit-fixes.test.mjs test/hardening.test.mjs test/ingress.test.mjs test/monitor-integration.test.mjs test/stack.test.mjs test/tls-restore.test.mjs; do
+          for file in test/audit-fixes.test.mjs test/hardening.test.mjs test/ingress.test.mjs test/monitor-integration.test.mjs test/phase3.test.mjs test/stack.test.mjs test/tls-restore.test.mjs; do
             echo "=== bounded diagnostic: $file ==="
             timeout --signal=TERM --kill-after=5s 45s node --test "$file"
           done

@@ -12,13 +12,18 @@ import { backupToR2, restoreFromR2 } from "../src/adapters/backup-remote.mjs";
 import { Ledger } from "../src/ledger.mjs";
 
 const BIN = join(dirname(fileURLToPath(import.meta.url)), "..", "bin", "remote-coordinator.mjs");
+const TEST_ORIGIN_AUTH_TOKEN = "phase3-origin-auth-token-0123456789-ABCDEFGH";
 const runCli = (args, env = {}) => spawnSync(process.execPath, [BIN, ...args], { encoding: "utf8", env: { ...process.env, ...env } });
 
 // ---------- Cloudflare Worker (Phase B1 code; tests use injected fetch) ----------
-test("worker: /healthz probes real upstream; missing/wrong auth 401; authorized proxied with security headers", async () => {
-  const env = { INGRESS_TOKEN: "worker-token", ORIGIN_URL: "https://origin.internal" };
+test("worker: health probes upstream; private origin auth is injected and client auth is preserved", async () => {
+  const env = { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal" };
+  const calls = [];
   const fakeFetch = async (url, init) => {
     assert.match(String(url), /^https:\/\/origin\.internal\/api\/info/);
+    const headers = new Headers(init.headers);
+    calls.push({ authorization: headers.get("authorization"), originAuth: headers.get("x-origin-auth") });
+    assert.equal(headers.get("x-origin-auth"), TEST_ORIGIN_AUTH_TOKEN);
     return new Response(JSON.stringify({ from: "origin", method: init.method }), { status: 200, headers: { "content-type": "application/json" } });
   };
   // Audit 7.1: health reflects actual upstream, not "worker handler is running".
@@ -34,40 +39,44 @@ test("worker: /healthz probes real upstream; missing/wrong auth 401; authorized 
   assert.equal((await live.json()).liveness, true);
 
   const noauth = await handleRequest(new Request("https://ing.example/api/info"), env, fakeFetch);
-  assert.equal(noauth.status, 401);
+  assert.equal(noauth.status, 200);
+  assert.equal(calls.at(-1).authorization, null);
+  assert.equal(calls.at(-1).originAuth, TEST_ORIGIN_AUTH_TOKEN);
 
   const wrong = await handleRequest(new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer nope" } }), env, fakeFetch);
-  assert.equal(wrong.status, 401);
+  assert.equal(wrong.status, 200);
+  assert.equal(calls.at(-1).authorization, "Bearer nope");
 
   const ok = await handleRequest(new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer worker-token" } }), env, fakeFetch);
   assert.equal(ok.status, 200);
+  assert.equal(calls.at(-1).authorization, "Bearer worker-token");
   assert.equal(ok.headers.get("strict-transport-security")?.includes("max-age"), true);
   assert.equal(ok.headers.get("x-content-type-options"), "nosniff");
   assert.deepEqual(await ok.json(), { from: "origin", method: "GET" });
 });
 
 test("worker: healthz degraded on unhealthy/unreachable/missing origin; data routes fail closed", async () => {
-  const badUp = await handleRequest(new Request("https://ing.example/healthz"), { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal" }, async () => new Response("no", { status: 503 }));
+  const badUp = await handleRequest(new Request("https://ing.example/healthz"), { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal" }, async () => new Response("no", { status: 503 }));
   assert.equal(badUp.status, 502);
   assert.equal((await badUp.json()).status, "degraded");
 
-  const down = await handleRequest(new Request("https://ing.example/healthz"), { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal" }, async () => { throw new Error("connect failed"); });
+  const down = await handleRequest(new Request("https://ing.example/healthz"), { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal" }, async () => { throw new Error("connect failed"); });
   assert.equal(down.status, 502);
   assert.equal((await down.json()).reason, "upstream_unreachable");
 
-  const noOriginHealth = await handleRequest(new Request("https://ing.example/healthz"), { INGRESS_TOKEN: "t" }, async () => new Response("x"));
+  const noOriginHealth = await handleRequest(new Request("https://ing.example/healthz"), { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN }, async () => new Response("x"));
   assert.equal(noOriginHealth.status, 503);
 
   const noOrigin = await handleRequest(
     new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer t" } }),
-    { INGRESS_TOKEN: "t" },
+    { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN },
     async () => new Response("x"),
   );
   assert.equal(noOrigin.status, 500);
 
   const downRoute = await handleRequest(
     new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer t" } }),
-    { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal" },
+    { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal" },
     async () => { throw new Error("connect failed"); },
   );
   assert.equal(downRoute.status, 502);
@@ -78,7 +87,7 @@ test("worker: healthz degraded on unhealthy/unreachable/missing origin; data rou
   let upstreamHits = 0;
   const big = await handleRequest(
     new Request("https://ing.example/api/info", { method: "POST", headers: { Authorization: "Bearer t" }, body: "x".repeat(2000) }),
-    { INGRESS_TOKEN: "t", ORIGIN_URL: "https://origin.internal", MAX_BODY_BYTES: "100" },
+    { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal", MAX_BODY_BYTES: "100" },
     async (url, init) => {
       upstreamHits++;
       const reader = init.body.getReader();
@@ -110,15 +119,15 @@ test("worker: edge rate-limit binding enforced when configured; binding error fa
   const okFetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
   // Binding denies → 429 before auth/upstream.
   let upstreamCalls = 0;
-  const denied = await handleRequest(req("203.0.113.1"), { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal", EDGE_RATE_LIMITER: { limit: async () => ({ success: false }) } }, async (...a) => { upstreamCalls++; return okFetch(...a); });
+  const denied = await handleRequest(req("203.0.113.1"), { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal", EDGE_RATE_LIMITER: { limit: async () => ({ success: false }) } }, async (...a) => { upstreamCalls++; return okFetch(...a); });
   assert.equal(denied.status, 429);
   assert.equal(upstreamCalls, 0);
   // Binding allows → proxied normally.
-  const allowed = await handleRequest(req("203.0.113.2"), { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal", EDGE_RATE_LIMITER: { limit: async () => ({ success: true }) } }, okFetch);
+  const allowed = await handleRequest(req("203.0.113.2"), { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal", EDGE_RATE_LIMITER: { limit: async () => ({ success: true }) } }, okFetch);
   assert.equal(allowed.status, 200);
   // Binding throws → bounded isolate fallback (max 1): first passes, second 429, never fail-open.
   const throwing = { limit: async () => { throw new Error("binding down"); } };
-  const env = { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal", EDGE_RATE_LIMITER: throwing, RATE_LIMIT_MAX: "1" };
+  const env = { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal", EDGE_RATE_LIMITER: throwing, RATE_LIMIT_MAX: "1" };
   assert.equal((await handleRequest(req("203.0.113.3"), env, okFetch)).status, 200);
   assert.equal((await handleRequest(req("203.0.113.3"), env, okFetch)).status, 429);
 });
@@ -127,7 +136,7 @@ test("worker: malformed edge verdict fails closed; binding without limit() falls
   let upstreamCalls = 0;
   const countingFetch = async () => { upstreamCalls++; return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } }); };
   const okFetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
-  const envBase = { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal" };
+  const envBase = { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal" };
   const req = (ip, authed = true) => new Request("https://ing.example/api/info", {
     headers: { ...(authed ? { Authorization: "Bearer tok" } : {}), "cf-connecting-ip": ip },
   });
@@ -150,7 +159,7 @@ test("worker: malformed edge verdict fails closed; binding without limit() falls
 
 test("worker: isolate limiter memory bounded — oldest tracked key evicted beyond cap (§5.2)", async () => {
   const okFetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
-  const env = { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal", RATE_LIMIT_MAX: "1" };
+  const env = { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal", RATE_LIMIT_MAX: "1" };
   const ipFor = (k) => `203.0.${(k >> 8) & 255}.${k & 255}`;
   const req = (k) => new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer tok", "cf-connecting-ip": ipFor(k) } });
   assert.equal((await handleRequest(req(0), env, okFetch)).status, 200);
@@ -171,7 +180,7 @@ test("worker: client cancellation before upstream headers aborts the pending fet
     sawAbortSignal = Boolean(init.signal);
     init.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
   });
-  const env = { INGRESS_TOKEN: "tok", ORIGIN_URL: "https://origin.internal" };
+  const env = { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal" };
   const req = new Request("https://ing.example/api/info", { headers: { Authorization: "Bearer tok" }, signal: client.signal });
   const pending = handleRequest(req, env, hangingFetch);
   client.abort();
