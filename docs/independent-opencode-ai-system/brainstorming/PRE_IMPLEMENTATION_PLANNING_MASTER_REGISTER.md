@@ -597,3 +597,26 @@ Continue P12 closure by defining the canonical contract/diagram inventory and ex
 
 ### Next action
 Continue P12 closure with a logical canonical data dictionary and lifecycle/deletion matrix derived from P4/P5/P8/P9. Keep it storage-neutral until the topology and no-card feasibility are proven. Then reconcile ADRs, owner-only decisions, resource/capacity budgets and numeric SLI/SLO/RPO/RTO assumptions. Do not start the read-only implementation adaptation audit until the target blueprint is stable enough to classify existing assets against it.
+
+
+## 12. Session log — P12 logical data dictionary and lifecycle matrix (2026-12-19)
+
+### Work completed
+- Re-read the relevant P4 task graph/lease/resource budget contract, P5 canonical memory record and retention/deletion rules, P8 approval object/data-classification matrix, and P9 persistence/migration/backup invariants.
+- Created `P12_LOGICAL_DATA_DICTIONARY_AND_LIFECYCLE_MATRIX.md` and fetched it back; exact content verification passed.
+- Defined storage-neutral logical entities across identity, device, role/policy, project, OpenCode session/message/parts, session-task mapping, task graph/node/run/queue/lease/checkpoint, agent profile/worker, approval/veto, provider/quota, tool/skill/MCP, memory/provenance/knowledge/index, attachment/derivative, evidence/audit, migration, backup/restore, incident/release/deployment.
+- Added data-class propagation rules for D0–D4; lifecycle treatment for creation, use, retention, correction, deletion and backup/restore; a deterministic deletion workflow; and storage-neutral integrity/migration constraints.
+- Added 14 additive decision topics DD-01 through DD-14 covering retention, residency, personal/confidential data egress, audit holds, backup capacity, device count, purge vs backup expiry, attachment limits, PTY, multimodal requirements, notification egress, key custody and private repository classification.
+
+### Current limitations
+- No database product, SQL schema, column types, indexes, key-management service, retention duration or residency region was selected or fabricated.
+- This is a logical dictionary and lifecycle design, not a finalized ERD, migration, implementation schema or deletion proof.
+- Retention, data egress, backup capacity, owner device policy and high-risk PTY scope remain open decisions.
+- The next technical step is cross-document reconciliation and conversion into a canonical ERD/state/contract spec only after exact OpenCode build and deployment constraints are known.
+
+### Explicit non-actions
+- No source code, tests, migrations, database, original session, app, server, credentials, provider, MCP, staging or production resource changed.
+- No provider connection/live inference, PR merge or deployment occurred.
+
+### Next action
+Build a reconciled ADR/assumption/owner-decision register and quantify the workforce/provider/storage resource model using explicit formulas and scenario ranges, not invented guaranteed limits. Numeric SLI/SLO/RPO/RTO targets remain TBD until an actual no-card topology can be measured. Then perform a consistency audit across P0–P12 before declaring the target blueprint stable.
