@@ -612,3 +612,14 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Wrangler used \`--dry-run\`; no Cloudflare deployment/resource writes. This does not test a live DO/D1, packed Effect Workerd + WorkspaceProvider, real Linux execution provider, or Android end-to-end.
 - Non-fatal Node engine/deprecation warnings were emitted during package verification; dependency review remains open.
 - PR #6 remains OPEN / DRAFT / UNMERGED. Strict verified-only progress remains **5.7% (2/35)**.
+
+
+### 2026-12-18 — Workerd upstream qualification passed
+
+- Exact head \`cfc28176fa973a80f9fff6452819986e00ebb101\`: push run \`50310064856\` SUCCESS and PR run \`50310073469\` SUCCESS.
+- Each run's SDK test output recorded 21 pass / 0 fail and 40 pass / 0 fail. Packed SDK consumer completed with \`packed SDK consumer OK\`.
+- Wrangler/Miniflare Workerd dry-run succeeded; 20,922.37 KiB total bundle / 4,660.08 KiB gzip; SQLite DO binding recognized. No deployment occurred.
+- Existing coordinator tests and ARM64 runtime smoke passed in both events.
+- Scope remains limited: packed Effect Workerd + WorkspaceProvider consumer, real remote Linux shell/filesystem, real Cloudflare DO/D1 integration and external provider are not verified.
+- Whole-project strict progress stays **5.7% (2/35)**; do not count this isolated subtask as a complete workstream.
+- PR #6 stays open/draft/unmerged; no Cloudflare changes, staging writes, paid services, or external provider activation.
