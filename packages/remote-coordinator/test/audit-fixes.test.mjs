@@ -71,14 +71,41 @@ test("ingress preserves official-client Basic/Bearer auth and rejects missing pr
   }
 });
 
-test("worker accepts Basic auth (pairing compat) and enforces 1MiB body cap", async () => {
-  const env = { OPENCODE_BASIC_PASSWORD: "p", OPENCODE_BASIC_USERNAME: "u", ORIGIN_URL: "https://origin.internal" };
-  const fakeFetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
+test("worker forwards client Basic auth and replaces spoofed private origin auth", async () => {
+  const env = {
+    ORIGIN_URL: "https://origin.internal",
+    ORIGIN_AUTH_TOKEN: "worker-origin-auth-token-0123456789-ABCDEFGH",
+  };
   const basic = "Basic " + btoa("u:p");
-  const ok = await handleRequest(new Request("https://ing.example/api/info", { headers: { Authorization: basic } }), env, fakeFetch);
+  const seen = [];
+  const fakeFetch = async (_url, init) => {
+    const headers = new Headers(init.headers);
+    const authorization = headers.get("authorization");
+    seen.push({
+      authorization,
+      originAuth: headers.get("x-origin-auth"),
+    });
+    const accepted = authorization === basic;
+    return new Response(JSON.stringify({ ok: accepted }), {
+      status: accepted ? 200 : 401,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  const ok = await handleRequest(new Request("https://ing.example/api/info", {
+    headers: { Authorization: basic, "x-origin-auth": "caller-spoofed-value" },
+  }), env, fakeFetch);
   assert.equal(ok.status, 200);
-  const bad = await handleRequest(new Request("https://ing.example/api/info", { headers: { Authorization: "Basic " + btoa("u:wrong") } }), env, fakeFetch);
+  assert.deepEqual(seen[0], {
+    authorization: basic,
+    originAuth: env.ORIGIN_AUTH_TOKEN,
+  });
+
+  const bad = await handleRequest(new Request("https://ing.example/api/info", {
+    headers: { Authorization: "Basic " + btoa("u:wrong") },
+  }), env, fakeFetch);
   assert.equal(bad.status, 401);
+  assert.equal(seen[1].authorization, "Basic " + btoa("u:wrong"));
+  assert.equal(seen[1].originAuth, env.ORIGIN_AUTH_TOKEN);
 });
 
 test("tunnel config refuses direct daemon target (auth bypass) and defaults to ingress port", () => {
