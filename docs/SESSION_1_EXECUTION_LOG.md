@@ -467,3 +467,12 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Checked npm registry: latest published `@opencode/sdk` is 2.6.3, while upstream tag v2.6.4 source declares package version 2.6.4. No published 2.6.4 package is currently listed.
 - Updated G0 gate: do not depend on `@opencode/sdk@2.6.4`; wait for a matching release or build from exact upstream monorepo tag. The SDK package's `workspace:*` dependencies require full monorepo closure/toolchain qualification, SBOM/license review, immutable artifact integrity, and reproducible build.
 - No SDK dependency added, no code build or deploy, no provider activation.
+
+
+### 2026-12-18 — GitHub governance read-only audit
+
+- Repository is public; default branch `main`; branch metadata reports `protected=false`; rulesets API returns an empty list; no CODEOWNERS file found at root or `.github/CODEOWNERS`.
+- Merge methods squash, merge commit, and rebase are enabled; auto-merge disabled; delete-branch-on-merge disabled. Branch protection detail endpoint itself returned integration 403, so do not claim more than the branch metadata + rulesets evidence.
+- CI workflow is least-privilege (`contents: read`), checkout credentials are not persisted, Actions are SHA-pinned, and zero-dependency + custom tracked-file secret-scan gates are present. Custom scan is supplemental, not equivalent to GitHub native secret scanning/push protection.
+- Recorded owner-only governance checklist in completion report: visibility decision, main protection/ruleset, required checks/reviews, force-push/deletion rules, CODEOWNERS ownership, native secret scanning/push protection, Dependabot, private vulnerability reporting. No changes made; owner identity/team not assumed.
+- PR #6 remains open/draft/unmerged. No GitHub settings were changed.
