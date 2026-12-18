@@ -28,9 +28,9 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 ### B. Current-state and continuity
 - [x] Record original Session 2 identity and read-only recovery findings from owner-supplied report.
 - [x] Record current remote implementation baseline and known WIP gap.
-- [ ] Independently refresh GitHub implementation inventory and PR state.
-- [ ] Map all existing modules, code, migrations, tests, APIs, evidence and docs.
-- [ ] Produce retain/refactor/replace/defer/retire mapping.
+- [x] Independently refresh GitHub implementation inventory and PR state (read-only; exact head SHA/CI refresh remains open).
+- [x] Map the 23-module catalog, package, nine migrations, source/test/UI assets, evidence and core docs at planning level.
+- [x] Produce preservation-first retain/refine/defer/hold mapping; no deletions proposed.
 - [!] Original live session workspace is missing; do not resume or mutate until separate owner-approved recovery plan.
 - [ ] Define a safe isolated design/research worktree strategy.
 
@@ -136,7 +136,7 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 | Deep architecture plan | Documented | DEEP_ARCHITECTURE_DISCOVERY_PLAN.md |
 | Conversation continuity | Documented | CONVERSATION_DOCUMENTATION_PROTOCOL.md |
 | Free AI ecosystem | Initial screening documented | FREE_AI_ECOSYSTEM_INITIAL_RESEARCH.md; deepen account/terms/privacy review |
-| Current implementation audit | Partial historical evidence | Independently refresh remote branch and map modules |
+| Current implementation audit | Initial read-only audit documented | CURRENT_IMPLEMENTATION_AUDIT.md; exact head SHA/CI refresh and 23×19 traceability still open |
 | OpenCode client/server UX | Not started | Protocol and client compatibility research |
 | Reasoning architecture | Not started | Alternatives and trade-off study |
 | Workforce/orchestration | Not started | Role/lifecycle/concurrency design |
@@ -186,3 +186,30 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 
 ### Next action
 Continue W0 current-state inventory and W1 OpenCode client/server compatibility research, then deepen provider privacy/terms and no-card eligibility. Update this register and the session log after each substantive work session.
+
+
+## 5. Session log — implementation audit continuation (2026-12-19)
+
+### Owner clarification
+- Explicitly reaffirmed **PLAN ONLY**.
+- Existing implementation must not be discarded. Preserve and reuse anything useful; selectively refine only where evidence identifies a gap. No deletion or wholesale rewrite is authorized.
+
+### Read-only findings
+- Confirmed planning branch exists.
+- Compared `feat/independent-ai-system-v11` with `main`: 16 commits ahead, 0 behind; base SHA `cd26849907670521ec74a25874d1d40e0fd9cfe9`.
+- Confirmed PR #7 is open; search metadata reported `draft:false`. This is a state observation only, not merge approval.
+- Inspected 23-module catalog, implementation matrix, master checklist, roadmap, blockers, testing/acceptance, security/governance, package manifest and signed release evidence.
+- The 2026-12-16 evidence artifact reports 100/100 tests, migrations 1–9, five Tier-A runs, integrity OK and explicitly limits its claims to local deterministic/Tier-A evidence.
+- Identified documentation/evidence drift: older matrix references 82 tests while later evidence reports 100; Module 22 status differs between catalog and audit matrix; checklist is not yet a fully populated 23×19 acceptance matrix; Module 21 is a loopback web console, not a native Android app.
+
+### Preservation disposition
+- Existing identity/RBAC, task engine, workforce, reasoning, provider router, independence registry, adapters, memory/knowledge, security/egress, evidence/verifier, audit/observability, checkpoint/recovery, CIE, benchmark harness, database/migrations, UI and docs are retained as reuse/refinement candidates.
+- No existing asset is marked for deletion.
+- Original Session 2 history/WIP remains HOLD; no resume, unarchive, DB restore or workspace mutation.
+
+### Explicit non-actions
+- No implementation code, migration, database, session, server, settings, credentials or secrets changed.
+- No PR update, merge, deployment, provider connection/inference, staging write or MCP execution.
+
+### Next action
+W1 official OpenCode Android/mobile client and server protocol compatibility research, strictly read-only. Produce the compatibility matrix and backend-only UX requirements before proposing any implementation changes.
