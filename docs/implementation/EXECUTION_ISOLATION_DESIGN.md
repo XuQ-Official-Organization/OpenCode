@@ -291,3 +291,20 @@ Advisories/issues reviewed:
 - https://github.com/anomalyco/opencode/security/advisories/GHSA-c83v-7274-4vgp
 - https://github.com/anomalyco/opencode/security/advisories/GHSA-vxw4-wv6m-9hhh
 - https://github.com/anomalyco/opencode/issues/67251
+
+### 2.11 Workerd Durable Object is control-plane, not the remote execution plane — 2026-12-18
+
+The upstream v2.6.4 Workerd profile explicitly replaces or disables local execution services: bare locations use a typed no-execution-plane spawner; NPM installs are unsupported; local filesystem, PTY, VCS, worktree and process features route through Environment/EnvironmentHost and degrade or fail when no remote workspace is attached. The Workerd profile uses Durable Object SQLite, disables background idle polling, sets workspace keep-warm to zero, and schedules suspension through Durable Object alarms.
+
+Therefore Cloudflare Durable Objects can host the OpenCode session/control plane, durable state, API/WebSocket ingress and coordination, but **cannot replace the remote Linux workspace compute provider**. Production shell/process/filesystem operations must be backed by an independently qualified remote WorkspaceDriver.
+
+The Effect Workerd SDK accepts `workspaceProviders: Record<string, WorkspaceDriver.Interface>`. `WorkspaceDriver.toProvider` narrows host identity to public key + signing capability; the seed accessor explicitly fails, so the private identity seed is not handed to a workspace provider. Upstream `packages/sdk/test/workerd.test.ts` exercises Effect Workerd with a WorkspaceDriver provider using an in-memory file driver, but that test runs in Bun with a Durable Object storage fixture. Upstream `verify-package.ts` runs a packed Worker through Miniflare/Wrangler for the Promise entrypoint; it does not instantiate the Effect Workerd entrypoint with a WorkspaceProvider in the packed Miniflare consumer.
+
+**Required next qualification:** create an isolated, dependency-scoped Workerd host test (keep the coordinator package zero-dependency) using `@opencode/sdk/workerd/effect`, `WorkspaceDriver.make`, and a deterministic test provider. Run the packed Worker in Miniflare/Workerd with `nodejs_compat`; verify DO initialization, authenticated API, workspace create/provision/connect, filesystem operations, process-spawn fail-closed behavior for the memory test driver, alarm-driven suspension, and WebSocket lifecycle. Then replace the test driver with the real remote compute adapter and qualify it against an approved staging provider. No SDK dependency or Cloudflare resource has been added/created yet.
+
+Upstream source references:
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/server/src/workerd.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/workspace/driver.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/workspace/provider.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/test/workerd.test.ts
+- https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/script/verify-package.ts

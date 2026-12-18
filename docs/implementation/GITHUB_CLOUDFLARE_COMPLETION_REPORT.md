@@ -314,3 +314,11 @@ Screened public OpenCode advisories and exact dependency versions. The V2 adviso
 The SDK dependency manifest uses `cross-spawn@7.1.2` via `@opencode/util@2.6.3` (the public issue concerned older vulnerable 7.0.6, fixed in 7.1.1) and pins `@effect/platform-node-shared@4.1.0` in `@opencode/core@2.6.3` (the documented multiple-Effect runtime resolution fix). All seven direct dependency package metadata records show MIT license, signature, and provenance metadata. However, core alone has 38 direct dependencies and util has 12; full transitive audit is not complete.
 
 No reviewed advisory version range directly disqualifies v2.6.4 / SDK 2.6.3, but the dependency tree is **not** security-cleared. Full transitive audit, Effect singleton packed-install verification, and actual Workerd bundle/runtime remain open. No SDK package was installed or added.
+
+## 21. Workerd control-plane / remote compute separation — 2026-12-18
+
+Upstream v2.6.4 ServerWorkerd explicitly disables local execution-plane features and uses a typed no-execution-plane process spawner for bare locations. It uses DO SQLite, zero keep-warm, and DO alarms for idle suspension. A Durable Object therefore hosts the session/control plane and WebSocket/API coordination; it is **not** the Linux shell/process/filesystem compute provider.
+
+The Effect Workerd SDK accepts WorkspaceDriver providers; its adapter restricts host identity to public-key/sign operations and refuses seed access. Upstream Bun tests exercise Effect Workerd with an in-memory WorkspaceDriver, while the packed Miniflare/Wrangler package verifier exercises the Promise Workerd path. A packed Effect Workerd + WorkspaceProvider Miniflare test is still required.
+
+Next qualification: isolated Workerd host test package (dependency-scoped, leaving coordinator zero-dependency), deterministic provider, Miniflare/Workerd + nodejs_compat, DO auth/API, workspace create/provision/connect, filesystem and spawn semantics, alarm suspension, and WebSocket lifecycle. Then integrate a real remote compute provider. No dependency or Cloudflare resource was added.

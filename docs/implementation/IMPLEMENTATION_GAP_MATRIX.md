@@ -192,3 +192,10 @@ Strict verified-only progress: **2 / 35 = 5.7%**. All other 33 workstreams (incl
 - Other reviewed advisories GHSA-632h-h47v-g4x4, GHSA-c83v-7274-4vgp, GHSA-vxw4-wv6m-9hhh concern legacy v1 package ranges.
 - Published SDK 2.6.3 uses `cross-spawn@7.1.2` (older public issue was 7.0.6, fixed 7.1.1) and pins `@effect/platform-node-shared@4.1.0` in core, addressing the documented duplicate-Effect install issue.
 - All seven direct package metadata records report MIT license plus npm signature/provenance. But core has 38 direct dependencies and util 12; full transitive scan, packed install/Effect singleton, and Workerd runtime qualification remain open. No dependency added.
+
+## Workerd execution-plane boundary — 2026-12-18
+
+- Upstream Workerd profile replaces/disables local process execution, PTY, NPM installs and bare-location execution. It uses DO SQLite and alarm-driven idle suspension with keepWarm=0.
+- Workerd DO = OpenCode control plane/API/session coordination, **not** remote Linux compute. A qualified remote WorkspaceDriver is mandatory for shell/process/filesystem operations.
+- Effect Workerd supports WorkspaceDriver providers with restricted host identity (public key + sign; seed access fails). Upstream Bun test covers a memory provider; upstream packed Miniflare verifier covers Promise Workerd only. Packed Effect Workerd + WorkspaceProvider Miniflare verification remains an open gate.
+- Next: isolated Workerd host test package, no change to zero-dependency coordinator; test auth, workspace lifecycle, file operations, spawn fail-closed, alarm and WebSocket behavior before real provider integration.

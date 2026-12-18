@@ -576,3 +576,10 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Published SDK 2.6.3 dependency manifest uses cross-spawn 7.1.2 (above the older 7.0.6 advisory range) and pins @effect/platform-node-shared 4.1.0, addressing the documented duplicate Effect runtime issue.
 - All seven direct dependency registry records report MIT and signature/provenance metadata. The transitive dependency surface is still large (core has 38 direct dependencies, util 12); full transitive security/license review and packed Workerd runtime tests remain open.
 - No dependency installed or added.
+
+### 2026-12-18 — Workerd execution-plane boundary clarified
+
+- Reviewed upstream v2.6.4 ServerWorkerd and WorkspaceDriver source/tests. Workerd profile disables local execution and requires a WorkspaceDriver for remote process/filesystem capabilities; DO provides control plane, API, session state, WebSockets and alarm-based idle suspension, not Linux compute.
+- Effect Workerd exposes workspaceProviders. WorkspaceDriver adapter limits host identity to public key/sign and refuses seed access.
+- Upstream Bun test covers Effect Workerd with an in-memory provider; upstream packed Miniflare/Wrangler verifier exercises the Promise Workerd path, not the Effect Workerd + WorkspaceProvider combination.
+- Next qualification is an isolated packed Effect Workerd test Worker in Miniflare with nodejs_compat, leaving the coordinator zero-dependency. No package installed, Cloudflare resource created, or external provider activated.
