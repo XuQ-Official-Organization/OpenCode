@@ -191,3 +191,10 @@ A static import audit found that `D1Ledger` imported `SCHEMA_STATEMENTS` and `SE
 The coordinator repository now includes `test/workerd-import-graph.test.mjs`, which recursively follows relative static ESM imports and re-exports from the Worker-facing D1 Ledger entry and checks the transitive source closure. It fails closed on Node built-ins (including `node:` imports), computed dynamic imports, and unresolved external packages; it also asserts that `ledger-schema.mjs` is included and the Node SQLite `ledger.mjs` is excluded.
 
 Verification: exact branch head `d18b8ba44d88a64951778a955f2192e1b6241c95`; push run `50302190246` and PR run `50302197304` both SUCCESS; push test job reported 445 passed / 0 failed. This is a static source-graph regression check. It is **not** a Workerd bundle execution, Durable Object deployment, real D1 binding test, or proof of full runtime compatibility. G0/G1/G3/G4 and staging gates remain open as applicable.
+
+
+### 2.5 Import-audit parser coverage correction — 2026-12-18
+
+A follow-up review of the audit test itself found that its initial implementation rejected computed dynamic imports but did not actually add literal `import("...")` targets to the traversal, despite the earlier comment. The parser has now been corrected to traverse plain-string dynamic imports, fail closed on unsupported dynamic-import argument syntax, and recognize bare Node built-in subpaths such as `assert/strict` and `timers/promises`. Two focused regression tests cover those parser behaviors. The canonical test path is `packages/remote-coordinator/test/workerd-import-graph.test.mjs`.
+
+This correction narrows the earlier claim: the prior successful CI verified recursive static imports/exports only. Literal dynamic-import closure and builtin-subpath coverage become verified only after the new head's CI passes. Even after that, this remains a source-level dependency audit, not a Workerd bundle or runtime test.

@@ -508,3 +508,10 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - The recursive import audit verifies the D1 Ledger dependency closure does not pull in Node built-ins or Node SQLite ledger code, and that runtime-neutral `ledger-schema.mjs` is in the closure. This is static source-graph evidence, not a complete Workerd bundle/runtime test.
 - PR #6 remains OPEN / DRAFT / UNMERGED. No Cloudflare writes, staging writes, Worker deployment, production changes, or external-provider activation occurred.
 - Progress reporting rule clarified: the percentage is **verified completion only**. Drafted, implemented-but-untested, CI-pending, assumed, owner-dependent, staging-pending, or production-pending work is not counted as complete. No percentage increase is justified by this CI result alone because the external runtime, real D1, Android, isolation, provider, and release gates remain open.
+
+
+### 2026-12-18 — Import-audit parser self-review and correction
+
+- After the 445/445 CI success on `d18b8ba` and docs-only `a9b6ad8`, manually reviewed the new dependency-graph test and found a coverage gap: plain-string dynamic imports were not added to the traversal, although computed imports were rejected. Bare Node builtin subpaths also needed explicit recognition.
+- Corrected `packages/remote-coordinator/test/workerd-import-graph.test.mjs`: traverse literal dynamic imports, fail closed on non-literal arguments, classify Node builtin subpaths, and add two focused parser regression tests.
+- This is a test-quality correction, not evidence of Workerd runtime qualification. Await exact-head CI before counting the correction as verified.

@@ -123,3 +123,9 @@ Consolidated external onboarding: `EXTERNAL_ONBOARDING.md`.
 | 31 | Cloudflare per-resource readiness | PREPARED ONLY (zero resources created) — `docs/implementation/CLOUDFLARE_READINESS.md`: exact resource, config, permissions, expected result, rollback, security impact for D1 `oc-ledger-staging`, Worker `opencode-ingress-staging`, vars/secrets, optional/unneeded native D1 binding `DB` (current Node coordinator uses D1 REST API; ingress Worker does not access DB), (optional/disabled) R2 `BACKUPS`, `EDGE_RATE_LIMITER` ratelimit binding + zone ruleset, cloudflared tunnel + DNS CNAME, OpenTunnel relay, observability; all writes G3/G6-gated, target-account pinned, protected names refused | G3/G6 explicit approval |
 
 Source-of-truth reconciliation: see `docs/implementation/ARCHITECTURE_RECONCILIATION_AND_INTEGRATION_PLAN.md`.
+
+## Verification addendum — 2026-12-18 (import-audit parser self-review)
+
+The initial Workerd import-graph test passed CI with 445 tests, but a manual review found its parser did not traverse plain-string dynamic imports and did not classify every bare builtin subpath. The test was corrected to cover literal dynamic imports, fail closed on unsupported argument syntax, recognize builtin subpaths, and add two parser regression tests. Canonical test file: `packages/remote-coordinator/test/workerd-import-graph.test.mjs`.
+
+The earlier 445/445 result remains valid for the code that ran, but it must not be described as verifying literal dynamic-import traversal. The correction is unverified until the new exact-head CI completes successfully. Overall production-release completion remains unverified; local/CI evidence does not close real D1, Workerd runtime, Android, external provider, isolation, staging, or production gates.

@@ -227,3 +227,10 @@ No provider should be assumed best; research all suitable providers (ordinary fr
 - The new recursive static import-graph test validates the D1 Ledger's transitive source dependency closure, rejects Node built-ins / Node SQLite inclusion, and requires the runtime-neutral schema module. This strengthens static Workerd compatibility evidence only; it does not establish an actual Workerd bundle, deployed Durable Object, or live D1 integration.
 - PR #6 remains open, draft, and unmerged. No Cloudflare resource/database/settings/secret writes, staging writes, Worker deployment, external-provider activation, or production operation occurred.
 - **Progress metric policy:** completion percentage means fully verified completion only. Planned, drafted, implemented-but-untested, CI-pending, assumed, owner-dependent, staging-pending, and production-pending items remain incomplete. The 445-test CI result does not close G0–G6, real D1, Android, provider, security-review, or release gates and therefore does not by itself justify an overall percentage increase.
+
+
+## 13. Import-audit parser coverage correction — 2026-12-18
+
+A code review found that the first version of `workerd-import-graph.test.mjs` rejected computed dynamic imports but omitted plain-string dynamic import targets from traversal. It also matched bare built-ins but not all builtin subpaths. The test now explicitly traverses literal dynamic imports, fails closed on non-literal forms, recognizes builtin subpaths, and includes two parser regression tests. Its canonical path is `packages/remote-coordinator/test/workerd-import-graph.test.mjs`.
+
+The earlier 445/445 CI result on `d18b8ba` and documentation head `a9b6ad8` proves only the original static import/export traversal. The corrected coverage must be reported as verified only if CI passes on the new code head. No Workerd bundle/runtime, real D1, staging, or deployment claim is implied.
