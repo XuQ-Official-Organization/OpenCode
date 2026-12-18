@@ -113,7 +113,7 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Run upstream Effect Workerd + WorkspaceDriver contract tests
         working-directory: upstream
-        run: bun test packages/sdk/test/workerd.test.ts
+        run: bun turbo test --filter=@opencode/sdk
       - name: Run upstream packed SDK consumer / Miniflare Workerd verification
         working-directory: upstream
-        run: bun run --filter @opencode/sdk verify:package
+        run: bun turbo verify:package --filter=@opencode/sdk
