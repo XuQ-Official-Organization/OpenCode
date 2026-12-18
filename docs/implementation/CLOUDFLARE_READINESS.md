@@ -208,3 +208,29 @@
 | —   | PR #6 merge | PR merge/draft→ready | explicit approval |
 
 **No Cloudflare write, no D1 change, no Worker deploy, no secret injection, no webhook registration, no tunnel/DNS activation, no production deploy, no PR merge is authorized by this work. Everything above is prepared-and-gated.**
+
+## Additional Cloudflare blockers and Free-plan qualification — 2026-12-18 (read-only)
+
+### Public Worker hostname blocker
+
+- Live account inventory contains **0 zones** and **0 tunnels**.
+- Prepared `workers/ingress/wrangler.toml` currently has `workers_dev = false`, no configured routes/custom domain, and placeholder origin `https://origin.example.invalid`.
+- Therefore no public hostname is currently configured for this Worker. Before G3, the owner must choose either (a) explicitly enable/use the Worker `workers.dev` subdomain (if account eligibility/subdomain setup permits), or (b) attach a suitable domain/zone and configure a route/custom domain. Do not assume a zone exists; do not purchase a domain or change `workers_dev` without a separate reviewed decision and approval. Public deployment also requires a real non-empty `ALLOWED_HOSTS` list.
+- No zone, tunnel, DNS record, Worker route, or custom domain was created or modified.
+
+### D1 Free-tier constraints and adapter review
+
+Official D1 documentation checked 2026-12-18:
+
+- Free: maximum 10 databases/account; 500 MB/database; 5 GB total account storage; 5 million rows read/day; 100,000 rows written/day; 50 queries per Worker invocation; 30-second maximum SQL query duration.
+- Each individual D1 database is single-threaded and backed by one Durable Object. The coordination ledger must remain compact, indexed, and write-efficient; D1 is not the OpenCode session database or workspace file store.
+- D1 `batch()` runs statements in order in one SQLite transaction and commits all together; any statement/commit failure rolls back the batch. D1 rejects explicit transaction-control statements. The current D1 adapter's batch contract and ledger's single-statement CAS approach align with the documented model at source level.
+- Current local D1 tests use a SQLite-backed transport double (L2), not a real Cloudflare database. Real D1 REST behavior, `changes()` within a batch, migration/trigger compatibility, concurrency, quota exhaustion, and rollback remain G3-gated L3 tests. Do not mark D1 integration complete before that evidence exists.
+- Current account inventory lists two D1 databases; the two existing databases remain protected and untouched. No Session-1 D1 database has been created.
+
+Official references:
+- https://developers.cloudflare.com/d1/platform/limits/
+- https://developers.cloudflare.com/d1/platform/pricing/
+- https://developers.cloudflare.com/d1/sql-api/sql-statements/
+- https://developers.cloudflare.com/d1/worker-api/d1-database/
+
