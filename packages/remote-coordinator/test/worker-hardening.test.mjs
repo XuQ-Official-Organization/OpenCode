@@ -53,7 +53,7 @@ test("worker: client Basic/session Authorization passes through while private or
   assert.equal(res.status, 200);
   assert.equal(seen.headers.get("authorization"), clientAuth);
   assert.equal(seen.headers.get("x-origin-auth"), ORIGIN_TOKEN);
-  assert.equal(seen.headers.get("x-client-ip"), "203.0.113.7");
+  assert.equal(seen.headers.get("x-client-ip"), "198.51.100.254");
 });
 
 test("worker: non-HTTPS (non-loopback) origin rejected with 403 before proxying", async () => {
