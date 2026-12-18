@@ -498,3 +498,13 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Found a runtime-boundary issue: D1Ledger imported shared constants from `ledger.mjs`, which statically imports `node:sqlite`. Extracted schema + shared operation policy to runtime-neutral `ledger-schema.mjs`; SQLite Ledger imports/re-exports constants, D1Ledger imports neutral module.
 - Added static dependency-boundary regression test `test/workerd-import-graph.test.mjs`.
 - Commit `ce5f25acd50d4ec9324792dcae400be71175c793`; CI for exact head pending at time of documentation update. No runtime bundle/deployment or real D1 test performed.
+
+### 2026-12-18 — Transitive Workerd import audit CI verification
+
+- Rechecked branch head and Actions after the previous pending state. Exact head: `d18b8ba44d88a64951778a955f2192e1b6241c95`.
+- Push workflow run `50302190246` and PR workflow run `50302197304` both completed SUCCESS on that exact SHA.
+- Push test job `155158763727`: 445 passed, 0 failed. The test job includes the recursive Workerd static import-graph regression test, syntax checks, strict zero-dependency gate, tracked-file secret scan, D1 migration/schema consistency validation, and coordinator test suite.
+- Native OpenCode v2.6.4 ARM64 runtime smoke passed in both push and PR workflows; the push run also passed the x64 runtime smoke. These are GitHub runner checks, not Android-device or deployed-service verification.
+- The recursive import audit verifies the D1 Ledger dependency closure does not pull in Node built-ins or Node SQLite ledger code, and that runtime-neutral `ledger-schema.mjs` is in the closure. This is static source-graph evidence, not a complete Workerd bundle/runtime test.
+- PR #6 remains OPEN / DRAFT / UNMERGED. No Cloudflare writes, staging writes, Worker deployment, production changes, or external-provider activation occurred.
+- Progress reporting rule clarified: the percentage is **verified completion only**. Drafted, implemented-but-untested, CI-pending, assumed, owner-dependent, staging-pending, or production-pending work is not counted as complete. No percentage increase is justified by this CI result alone because the external runtime, real D1, Android, isolation, provider, and release gates remain open.

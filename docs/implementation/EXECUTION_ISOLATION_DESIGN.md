@@ -185,3 +185,9 @@ A follow-up comparison of upstream tags `v2.6.3` and `v2.6.4` found that the exa
 ### 2.3 Workerd import-graph correction — 2026-12-18
 
 A static import audit found that `D1Ledger` imported `SCHEMA_STATEMENTS` and `SENSITIVE_OPERATIONS` from `ledger.mjs`, which statically imports Node's `node:sqlite`. That would unnecessarily pull a Node-only module into a Workerd bundle. The dependency was corrected by extracting the schema and shared operation policy into runtime-neutral `ledger-schema.mjs`; the Node SQLite ledger imports/re-exports those constants, while D1Ledger imports the neutral module directly. Added `workerd-import-graph.test.mjs` to guard this dependency boundary. This is a source-level correction, not proof of a successful Workerd bundle or deployment; the full SDK/runtime bundle and runtime integration remain qualification gates.
+
+### 2.4 Recursive Workerd source import-graph audit — CI verified (2026-12-18)
+
+The coordinator repository now includes `test/workerd-import-graph.test.mjs`, which recursively follows relative static ESM imports and re-exports from the Worker-facing D1 Ledger entry and checks the transitive source closure. It fails closed on Node built-ins (including `node:` imports), computed dynamic imports, and unresolved external packages; it also asserts that `ledger-schema.mjs` is included and the Node SQLite `ledger.mjs` is excluded.
+
+Verification: exact branch head `d18b8ba44d88a64951778a955f2192e1b6241c95`; push run `50302190246` and PR run `50302197304` both SUCCESS; push test job reported 445 passed / 0 failed. This is a static source-graph regression check. It is **not** a Workerd bundle execution, Durable Object deployment, real D1 binding test, or proof of full runtime compatibility. G0/G1/G3/G4 and staging gates remain open as applicable.
