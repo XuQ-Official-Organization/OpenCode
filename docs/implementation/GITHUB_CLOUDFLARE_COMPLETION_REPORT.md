@@ -1,5 +1,14 @@
 # GitHub + Cloudflare Completion Report (Phase 5)
 
+## Upstream Workerd SDK source verification — 2026-12-18
+
+- Audited official OpenCode upstream tag `v2.6.4` directly. The SDK package metadata declares `2.6.4`, MIT, and exports `./workerd/effect`. `OpenCodeWorkerd.create` accepts `workspaceProviders` and returns HTTP fetch, WebSocket lifecycle callbacks, and idle-workspace alarm handling.
+- Workerd fetch serves OpenCode API/event routes behind password/CORS checks and handles machine-link WebSocket upgrades. This is source-level protocol evidence only; Android app pairing, stream, and reconnect remain unverified.
+- Upstream WorkspaceProvider contract requires idempotent resource creation by stable workspace ID, connect, suspend, and destroy; EnvironmentDriver exposes remote process and filesystem operations. The host signer is a privileged capability and remains trusted code.
+- Exact upstream source links and G0 package-artifact/SBOM/reproducibility gates are recorded in `EXECUTION_ISOLATION_DESIGN.md`.
+- G0 source API review is PARTIAL/VERIFIED at source level; published npm artifact, dependency closure, immutable artifact integrity, SBOM, and reproducible build remain outstanding. No dependency was added and no runtime was built or deployed.
+
+
 ## Workerd qualification update — 2026-12-18
 
 - Official Cloudflare documentation was rechecked. SQLite-backed Durable Objects are available on Workers Free: 100 classes/account, 5 GB total SQLite-backed storage/account, 100,000 DO requests/day, and 13,000 GB-s/day duration allowance. DO-specific CPU allowance is 30 seconds per incoming network event (reset by incoming HTTP/WebSocket messages); this differs from the general Workers Free HTTP Worker limit of 10 ms. The ingress Worker remains subject to the 10 ms Free CPU limit.
