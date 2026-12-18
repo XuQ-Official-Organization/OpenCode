@@ -117,7 +117,7 @@ export default {
     name: "opencode-d1-ledger-qualification",
     scriptPath: join(worker, "worker.mjs"),
     modules: true,
-    compatibilityDate: "2026-12-15",
+    compatibilityDate: "2026-08-06",
     d1Databases: { DB: "opencode-d1-ledger-qualification" },
   });
 
