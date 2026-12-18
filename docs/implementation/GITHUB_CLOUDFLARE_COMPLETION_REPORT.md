@@ -296,3 +296,13 @@ Sources:
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/workerd.ts
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/effect/workerd.ts
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/script/verify-package.ts
+
+## 19. Published Workerd SDK artifact integrity/provenance — 2026-12-18
+
+For `@opencode/sdk@2.6.3`, npm registry metadata reports MIT license, 77 files, 97,597-byte unpacked size, and tarball integrity `sha512-g8hh2DDm5qoJfligg8erYaUBdYXPXebOYbX8Ywf1h743M/x5Oig6MwnjR0nI0jB2UQhC6JR42V/GSVJAeeiZfw==`. The SLSA provenance attestation subject digest was decoded and matched exactly against npm `dist.integrity`.
+
+Provenance identifies source commit `8ab0a0bf705d6f956fe0c81061e9b3a2279f19f4` on upstream `dev`, workflow `.github/workflows/release.yml`, GitHub-hosted Actions runner, invocation run `50134825669`. Upstream tag `v2.6.3` (`af61279cc079a90a911258eea4d20790a4ad2ac7`) is one release commit after that source commit; the Effect Workerd source blob is unchanged. npm metadata also carries a Sigstore signature and SLSA provenance.
+
+Published runtime dependency versions: `@opencode/client@2.6.3`, `@opencode/core@2.6.3`, `@opencode/plugin@2.6.3`, `@opencode/schema@2.6.3`, `@opencode/server@2.6.3`, `@opencode/util@2.6.3`, `effect@4.1.0`. Export `./workerd/effect` resolves to `dist/effect/workerd.js`.
+
+This verifies registry integrity metadata and digest agreement with the SLSA subject; it does **not** mean the Sigstore bundle was independently cryptographically validated or that the build was reproduced. Transitive dependency closure, advisories/licenses, SBOM, Workerd bundle, nodejs_compat, and v2.6.4 runtime compatibility remain open. No dependency was installed or added.

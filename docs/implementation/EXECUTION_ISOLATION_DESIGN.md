@@ -250,3 +250,24 @@ Sources reviewed 2026-12-18:
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/workerd.ts
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/effect/workerd.ts
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/script/verify-package.ts
+
+### 2.9 Published SDK 2.6.3 artifact integrity and provenance — metadata verified (2026-12-18)
+
+The exact npm registry metadata and npm attestations were inspected for `@opencode/sdk@2.6.3`:
+
+- Package: MIT; 77 files; unpacked size 97,597 bytes.
+- Tarball: `https://registry.npmjs.org/@opencode/sdk/-/sdk-2.6.3.tgz`.
+- npm `dist.integrity`: `sha512-g8hh2DDm5qoJfligg8erYaUBdYXPXebOYbX8Ywf1h743M/x5Oig6MwnjR0nI0jB2UQhC6JR42V/GSVJAeeiZfw==`.
+- The SLSA provenance attestation's subject SHA-512 was decoded and compared to the npm `dist.integrity`; the values match exactly.
+- The provenance identifies source repository `anomalyco/opencode`, source commit `8ab0a0bf705d6f956fe0c81061e9b3a2279f19f4` on `refs/heads/dev`, workflow `.github/workflows/release.yml`, and GitHub-hosted Actions runner (run `50134825669`). The upstream `v2.6.3` tag commit `af61279cc079a90a911258eea4d20790a4ad2ac7` is one release commit after that source commit; the relevant Effect Workerd source blob is identical. npm metadata also includes a Sigstore signature and SLSA provenance.
+- Exact runtime dependencies in the published manifest: `@opencode/client@2.6.3`, `@opencode/core@2.6.3`, `@opencode/plugin@2.6.3`, `@opencode/schema@2.6.3`, `@opencode/server@2.6.3`, `@opencode/util@2.6.3`, and `effect@4.1.0`. The `./workerd/effect` export resolves to `dist/effect/workerd.js`.
+
+**What this verifies:** registry artifact identity metadata and that the SLSA subject digest matches the npm tarball integrity; provenance metadata ties the package to the upstream GitHub release workflow/source commit.
+
+**What remains open:** this review did not independently cryptographically validate the Sigstore bundle or reproduce the tarball build; transitive dependency closure, advisory/license scan, SBOM, packed Worker build, nodejs_compat, and runtime compatibility with the project's OpenCode v2.6.4 remain unverified. No SDK dependency was installed or added. Keep the package isolated from the strict-zero-dependency coordinator until those checks pass.
+
+Sources:
+- https://registry.npmjs.org/@opencode%2Fsdk/2.6.3
+- https://registry.npmjs.org/-/npm/v1/attestations/%40opencode%2Fsdk@2.6.3
+- https://github.com/anomalyco/opencode/commit/8ab0a0bf705d6f956fe0c81061e9b3a2279f19f4
+- https://github.com/anomalyco/opencode/commit/af61279cc079a90a911258eea4d20790a4ad2ac7

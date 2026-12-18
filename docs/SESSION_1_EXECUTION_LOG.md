@@ -562,3 +562,10 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - The canonical checklist declares 35 workstreams but the current matrix enumerates only 31; the four unmapped requirements remain in the denominator and count as unverified.
 - Only top-level rows #24 (CI) and #25 (local integration tests) are fully VERIFIED. Exact head `7daf721694db69cbc68f15bc9190f559d97b667f`: push run `50304906853` and PR run `50304915768` both SUCCESS; both test jobs 447 passed / 0 failed; both ARM64 runtime smoke jobs passed.
 - Verified-only progress = **2/35 = 5.7%**. This is not production deployment status; no staging or production release has occurred.
+
+### 2026-12-18 — npm SDK artifact integrity and provenance inspected
+
+- Inspected exact registry metadata for `@opencode/sdk@2.6.3`: MIT, 77 files, 97,597-byte unpacked size, tarball SHA-512 integrity captured in the isolation design.
+- Retrieved npm attestations and decoded SLSA provenance. Its subject SHA-512 matches the npm dist.integrity exactly. Provenance points to upstream commit `8ab0a0bf705d6f956fe0c81061e9b3a2279f19f4`, dev branch, `.github/workflows/release.yml`, GitHub-hosted runner; the v2.6.3 tag is one release commit later.
+- Exact dependencies recorded: six `@opencode/*@2.6.3` packages plus `effect@4.1.0`; Effect Workerd export is `dist/effect/workerd.js`.
+- This verifies digest agreement and provenance metadata only; signature verification, reproducible build, transitive dependency/advisory/license scan, SBOM, packed Workerd bundle, nodejs_compat and v2.6.4 compatibility remain open. No package was installed or added.

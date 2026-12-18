@@ -178,3 +178,10 @@ At exact head `7daf721694db69cbc68f15bc9190f559d97b667f`, the only top-level row
 - #25 Local integration tests
 
 Strict verified-only progress: **2 / 35 = 5.7%**. All other 33 workstreams (including the four currently unmapped) receive zero credit until individually completed and evidenced. This is a checklist-completion metric, not a claim that the production service is deployed. Production deployment and post-deployment verification remain unperformed.
+
+## SDK artifact supply-chain evidence — 2026-12-18
+
+- npm `@opencode/sdk@2.6.3`: MIT; 77 files; 97,597-byte unpacked size; published tarball integrity `sha512-g8hh2DDm5qoJfligg8erYaUBdYXPXebOYbX8Ywf1h743M/x5Oig6MwnjR0nI0jB2UQhC6JR42V/GSVJAeeiZfw==`.
+- Decoded SLSA provenance subject SHA-512 exactly matches npm dist.integrity. Provenance names upstream source commit `8ab0a0bf705d6f956fe0c81061e9b3a2279f19f4`, dev branch, release workflow, and GitHub-hosted runner; upstream v2.6.3 tag is one release commit later.
+- Exact runtime dependencies: six `@opencode/*@2.6.3` packages plus `effect@4.1.0`; Workerd Effect export is `dist/effect/workerd.js`.
+- **Verified:** published artifact metadata and SLSA subject digest agreement. **Not yet verified:** cryptographic Sigstore bundle validation, reproducible build, transitive dependency/advisory/license scan, SBOM, packed Workerd bundle/nodejs_compat, or compatibility with OpenCode v2.6.4 runtime. No dependency added; G0 remains PARTIAL.
