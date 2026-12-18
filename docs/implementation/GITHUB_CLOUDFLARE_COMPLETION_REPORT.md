@@ -1,5 +1,14 @@
 # GitHub + Cloudflare Completion Report (Phase 5)
 
+## Workerd D1 import-graph hardening — 2026-12-18
+
+- Static review found D1Ledger importing shared constants from `ledger.mjs`, which statically imports Node `node:sqlite`. This would contaminate the Workerd dependency graph.
+- Corrected by extracting schema and shared operation policy into runtime-neutral `packages/remote-coordinator/src/ledger-schema.mjs`. Node SQLite Ledger imports/re-exports the shared constants; D1Ledger imports the neutral module directly.
+- Added `test/workerd-import-graph.test.mjs` to guard that D1Ledger's direct shared-schema edge is runtime-neutral and does not import Node built-ins.
+- Commit: `ce5f25acd50d4ec9324792dcae400be71175c793`. Latest CI for this commit is pending; no successful result is claimed yet.
+- This is static import-graph hardening only. Full transitive Workerd bundle, SDK/runtime compatibility, real D1 binding, Android protocol, and workspace isolation remain unverified. No Cloudflare resource or external provider was provisioned.
+
+
 ## GitHub governance and security settings audit — 2026-12-18 (read-only)
 
 - Repository visibility is **PUBLIC**; default branch is `main`.
