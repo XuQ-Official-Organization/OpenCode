@@ -318,3 +318,12 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - This resolves the earlier uncertainty about whether the connector identity had only basic member access: the API reports broad administrator capability. It does **not** establish which person is the primary account owner, and it does not grant approval for staging, production, billing, secrets, deployment, DNS, tunnel, or other gated writes.
 - The connector identity was not switched. All account membership, Worker, D1, and D1 Studio calls were read-only. The two existing Workers and two existing D1 databases remain protected; D1 Studio again confirmed 52 tables in the AI Office preview DB with zero rows written.
 - PR #6 remains open/draft/unmerged. Current code head `8caa31a5985201dd71e7d07e8d416d89e5b46a8c` has push run `50288365917` and PR run `50288372515` both **SUCCESS**, with 444/444 tests passing. The later documentation-only head is verified separately in the next CI run.
+
+
+### Cloudflare member privilege detail and latest CI refresh — 2026-12-18
+
+- Re-read the exact Cloudflare account membership detail endpoint for target account `70b7e76c34c4b61ce0a861be747ddb43`. Both `auxqent@gmail.com` and `elianssotero11@gmail.com` are accepted members. The connector member's 2FA flag is enabled.
+- The connector member's assigned permission groups include `Super Administrator - All Privileges`, `Developer Platform Admin`, `Developer Platform Editor`, `Workers Admin`, `D1 Admin`, `Cloudflare Tunnel: Admin`, and `API Token Provisioning`. This is broad account-wide authority, not a narrow read-only role. We must continue to enforce the user's explicit approval gates; possession of permission is not permission to act.
+- The member record does not establish which person is the primary account owner. No account membership or role change was made; connector identity was not switched.
+- Latest verified code head before this documentation update: `39bf4671049cf8447b93951fd2a54b325189bab4`. Push run `50288969656` and PR run `50288978704` both **SUCCESS**; the commit only records Cloudflare account-membership permissions. Full coordinator suite remains **444 passed, 0 failed** from the verified CI suite.
+- Existing Workers and D1 databases remain protected; the AI Office preview database remains untouched. No Cloudflare write, secret operation, deployment, tunnel/DNS action, billing action, staging write, or production operation was performed.
