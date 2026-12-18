@@ -12,28 +12,62 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 
 const T = 1_700_000_900_000;
+const TEST_ORIGIN_AUTH = "origin-auth-token-0123456789-ABCDEFGH";
+const TEST_CLIENT_BASIC = "Basic " + Buffer.from("opencode:secret-pass").toString("base64");
+const TEST_DAEMON_BASIC = "Basic " + Buffer.from("opencode:daemon-password").toString("base64");
 
-test("ingress accepts official-client Basic auth (pairing compat) and rejects wrong/missing", async () => {
-  const up = createServer((req, res) => { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: true })); });
-  await new Promise((r) => up.listen(0, "127.0.0.1", r));
-  const ing = createIngressServer({ upstreamPort: up.address().port, authToken: "bearer-tok", basicPassword: "secret-pass", basicUsername: "opencode" });
-  const port = await ing.listen(0);
+test("ingress preserves official-client Basic/Bearer auth and rejects missing private origin auth", async () => {
+  let upstreamCalls = 0;
+  const up = createServer((req, res) => {
+    upstreamCalls++;
+    const authorization = req.headers.authorization ?? null;
+    const accepted = authorization === TEST_CLIENT_BASIC || authorization === "Bearer bearer-tok";
+    res.writeHead(accepted ? 200 : 401, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: accepted, authorization, originAuth: req.headers["x-origin-auth"] ?? null }));
+  });
+  await new Promise((resolve, reject) => {
+    up.once("error", reject);
+    up.listen(0, "127.0.0.1", resolve);
+  });
+
+  let ing;
   try {
-    const basic = "Basic " + Buffer.from("opencode:secret-pass").toString("base64");
-    const ok = await fetch(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: basic } });
-    assert.equal(ok.status, 200);
-    const badUser = await fetch(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Basic " + Buffer.from("x:secret-pass").toString("base64") } });
+    ing = createIngressServer({
+      upstreamPort: up.address().port,
+      originAuthToken: TEST_ORIGIN_AUTH,
+      daemonAuthHeader: TEST_DAEMON_BASIC,
+    });
+    const port = await ing.listen(0);
+    const base = `http://127.0.0.1:${port}/api/info`;
+    const withOrigin = (authorization) => ({
+      headers: {
+        "x-origin-auth": TEST_ORIGIN_AUTH,
+        ...(authorization ? { Authorization: authorization } : {}),
+      },
+    });
+
+    const basic = await fetch(base, withOrigin(TEST_CLIENT_BASIC));
+    assert.equal(basic.status, 200);
+    assert.equal((await basic.json()).authorization, TEST_CLIENT_BASIC);
+
+    const badUser = await fetch(base, withOrigin("Basic " + Buffer.from("x:secret-pass").toString("base64")));
     assert.equal(badUser.status, 401);
-    const badPass = await fetch(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Basic " + Buffer.from("opencode:nope").toString("base64") } });
+
+    const badPass = await fetch(base, withOrigin("Basic " + Buffer.from("opencode:nope").toString("base64")));
     assert.equal(badPass.status, 401);
-    const bearerStillWorks = await fetch(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: "Bearer bearer-tok" } });
+
+    const bearerStillWorks = await fetch(base, withOrigin("Bearer bearer-tok"));
     assert.equal(bearerStillWorks.status, 200);
-    const none = await fetch(`http://127.0.0.1:${port}/api/info`);
+    assert.equal((await bearerStillWorks.json()).authorization, "Bearer bearer-tok");
+
+    const callsBeforeMissingOrigin = upstreamCalls;
+    const none = await fetch(base);
     assert.equal(none.status, 401);
+    assert.equal(upstreamCalls, callsBeforeMissingOrigin, "requests without private origin auth must not reach upstream");
   } finally {
-    await ing.close();
+    if (ing) await ing.close();
     up.closeAllConnections?.();
-    up.close();
+    await new Promise((resolve) => up.close(resolve));
   }
 });
 
@@ -50,7 +84,7 @@ test("worker accepts Basic auth (pairing compat) and enforces 1MiB body cap", as
 test("tunnel config refuses direct daemon target (auth bypass) and defaults to ingress port", () => {
   const def = buildCloudflaredConfig({ hostname: "oc.example.com" });
   assert.equal(def.ok, true);
-  assert.match(def.yaml, /127\.0\.0\.1:8080/);
+  assert.match(def.yaml, /127.0.0.1:8080/);
   const bad = buildCloudflaredConfig({ hostname: "oc.example.com", originUrl: "http://127.0.0.1:4096" });
   assert.equal(bad.ok, false);
 });
