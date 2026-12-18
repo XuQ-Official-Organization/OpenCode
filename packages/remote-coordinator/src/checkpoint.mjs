@@ -111,10 +111,6 @@ function assertPeerAndD1Authority(peerAuthority, manifest, {
   expectedWriterWorkerId, expectedFencingEpoch, manifestSource,
 } = {}) {
   if (!manifest || typeof manifest !== "object") return;
-  if (manifest.fencingEpoch > expectedFencingEpoch ||
-      (manifest.fencingEpoch === expectedFencingEpoch && manifest.writerWorkerId !== expectedWriterWorkerId)) {
-    throw new CheckpointError("checkpoint manifest is newer than or conflicts with the current D1 writer", "checkpoint-d1-authority-mismatch");
-  }
   if (peerAuthority) {
     if (peerAuthority.fencingEpoch > expectedFencingEpoch ||
         (peerAuthority.fencingEpoch === expectedFencingEpoch && peerAuthority.writerWorkerId !== expectedWriterWorkerId)) {
@@ -126,6 +122,10 @@ function assertPeerAndD1Authority(peerAuthority, manifest, {
     }
   } else if (manifestSource === "peer-control") {
     throw new CheckpointError("peer manifest exists without its durable authority watermark", "peer-authority-missing");
+  }
+  if (manifest.fencingEpoch > expectedFencingEpoch ||
+      (manifest.fencingEpoch === expectedFencingEpoch && manifest.writerWorkerId !== expectedWriterWorkerId)) {
+    throw new CheckpointError("checkpoint manifest is newer than or conflicts with the current D1 writer", "checkpoint-d1-authority-mismatch");
   }
 }
 
