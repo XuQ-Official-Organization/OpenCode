@@ -17,7 +17,7 @@ const runCli = (args, env = {}) => spawnSync(process.execPath, [BIN, ...args], {
 
 // ---------- Cloudflare Worker (Phase B1 code; tests use injected fetch) ----------
 test("worker: health probes upstream; private origin auth is injected and client auth is preserved", async () => {
-  const env = { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal" };
+  const env = { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal", ORIGIN_HEALTH_PATH: "/api/info" };
   const calls = [];
   const fakeFetch = async (url, init) => {
     assert.match(String(url), /^https:\/\/origin\.internal\/api\/info/);
@@ -55,7 +55,7 @@ test("worker: health probes upstream; private origin auth is injected and client
   assert.deepEqual(await ok.json(), { from: "origin", method: "GET" });
 });
 
-test("worker: healthz degraded on unhealthy/unreachable/missing origin; data routes fail closed", async () => {
+test("worker: healthz degrades on upstream failures/missing origin; data routes fail closed without origin", async () => {
   const badUp = await handleRequest(new Request("https://ing.example/healthz"), { ORIGIN_AUTH_TOKEN: TEST_ORIGIN_AUTH_TOKEN, ORIGIN_URL: "https://origin.internal" }, async () => new Response("no", { status: 503 }));
   assert.equal(badUp.status, 502);
   assert.equal((await badUp.json()).status, "degraded");
