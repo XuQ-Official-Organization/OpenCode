@@ -72,7 +72,7 @@ Pinned upstream files:
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/core/src/environment/driver.ts
 - https://github.com/anomalyco/opencode/blob/v2.6.4/packages/sdk/src/internal/workerd.ts
 
-**G0 status:** upstream source API and tag/package metadata are source-verified. The published npm artifact's availability, integrity, transitive dependency closure, license/SBOM, and reproducible build remain unverified. Do not assume the v2.6.4 npm package is already published merely because the source tag declares that version; check the registry and pin an immutable artifact or build from the exact tag before adoption.
+**G0 status:** upstream source API and tag/package metadata are source-verified. The npm registry was checked on 2026-12-18 and currently lists `@opencode/sdk@2.6.3` as latest, while upstream tag `v2.6.4` declares package version `2.6.4`. Therefore the v2.6.4 package is **not currently available as a published npm release**. Do not install or assume `@opencode/sdk@2.6.4` exists. The viable route is a reviewed source build from the exact upstream `v2.6.4` monorepo tag, or waiting for the matching immutable npm release. The SDK package uses `workspace:*` dependencies on other OpenCode packages, so a source build must qualify the complete monorepo dependency closure and build toolchain—not just copy the SDK folder. Published artifact integrity, complete dependency closure, license/SBOM, reproducible build, and runtime bundle compatibility remain outstanding.
 
 ## 3. Candidate topology
 
