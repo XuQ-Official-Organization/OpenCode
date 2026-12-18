@@ -24,6 +24,39 @@ test("Worker rejects unsafe origin URL configuration before any upstream request
   }
 });
 
+test("Worker fails closed when ALLOWED_HOSTS is explicitly empty or malformed", async () => {
+  const base = {
+    ORIGIN_URL: "https://origin.example.com",
+    ORIGIN_AUTH_TOKEN: ORIGIN_TOKEN,
+  };
+  for (const ALLOWED_HOSTS of ["", "   ", ", ,", "edge.example.com,", "https://edge.example.com", "*.example.com", "edge.example.com/path"]) {
+    let calls = 0;
+    const response = await handleRequest(
+      new Request("https://edge.example.com/api/info"),
+      { ...base, ALLOWED_HOSTS },
+      async () => { calls++; return new Response("unexpected"); },
+    );
+    assert.equal(response.status, 403, JSON.stringify(ALLOWED_HOSTS));
+    assert.equal((await response.json()).error, "host_allowlist_invalid_config", JSON.stringify(ALLOWED_HOSTS));
+    assert.equal(calls, 0, "invalid allow-list must never reach origin");
+  }
+});
+
+test("Worker permits only exact hostname entries when allow-list is configured", async () => {
+  let calls = 0;
+  const response = await handleRequest(
+    new Request("https://edge.example.com/api/info"),
+    {
+      ORIGIN_URL: "https://origin.example.com",
+      ORIGIN_AUTH_TOKEN: ORIGIN_TOKEN,
+      ALLOWED_HOSTS: "edge.example.com, api.example.com",
+    },
+    async () => { calls++; return new Response("ok"); },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(calls, 1);
+});
+
 test("Worker applies host allow-list to health and proxy routes", async () => {
   let calls = 0;
   const env = {
