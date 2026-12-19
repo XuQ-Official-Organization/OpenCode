@@ -401,3 +401,26 @@ Two additional canonical artifacts now extend this synthesis:
 
 ### P12 remains open
 The architecture synthesis still requires exact OpenCode client/server pinning, full route/event contract extraction, final ERD and state-machine diagrams, P0–P11 traceability reconciliation, evidence-backed topology comparison, risk/decision closure and a final consistency audit. No blueprint exit is claimed.
+
+
+## 18. P0–P12 cross-document consistency audit (2026-12-19)
+
+Canonical audit: [P0_P12_CROSS_DOCUMENT_CONSISTENCY_AUDIT_2026-12-19.md](P0_P12_CROSS_DOCUMENT_CONSISTENCY_AUDIT_2026-12-19.md).
+
+### Verified integrity
+- P1 contains 90 unique requirement IDs (69 functional + 21 non-functional); P12 crosswalk contains exactly 90 rows with zero missing or extra IDs.
+- All 19 journey IDs J01–J19 appear in P1 and the P12 crosswalk.
+- P12 inventories 35 contract families C-001..C-035 and 20 architecture-view slots D-001..D-020. These are inventories only; not finalized schemas or completed diagrams.
+- P12 data dictionary contains 38 logical entity definitions, 14 lifecycle domains and 14 DD owner-decision topics.
+- P10 defines Q0–Q9; P11 defines G1–G7.
+
+### Critical remaining gap
+P10 and the P12 crosswalk do not yet assign stable executable test-case IDs or evidence artifact IDs to every requirement. The requirement crosswalk also lacks exact C-ID references. Therefore the ID-level requirement coverage is complete, but requirement-to-contract-to-test-to-evidence traceability is not complete.
+
+### Status reconciliation
+The Master Planning Register checklist and workstream status table were updated to distinguish documented target-state designs from implementation, empirical verification, unresolved owner decisions and release. P3–P11 design artifacts exist; this does not mean those systems are implemented or verified. The exact Android build/server schema, physical ERD, detailed diagrams, no-card host/provider qualification, measured capacity and numeric SLO/RPO/RTO remain open.
+
+### Blueprint verdict
+**P0–P12 consistency audit: PARTIAL — NOT EXITED.** No missing requirement IDs were detected, but the blueprint is not yet implementation-ready. The next blocking planning deliverable is a 90-requirement-to-contract mapping plus stable test/evidence catalog, followed by actual architecture diagrams and a final reconciliation pass.
+
+No coding, adaptation, staging, provider onboarding, external execution, merge or deployment is authorized by this audit.
