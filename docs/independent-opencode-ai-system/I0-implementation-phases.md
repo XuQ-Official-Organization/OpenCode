@@ -152,6 +152,19 @@ Target harness unchanged: 268/270 passed, 0 failed, 2 owner-gated blocked.
   wired together, not isolated modules.
 - Tests: +1 golden path — npm test 147/147; target harness unchanged 268/270.
 
+## v1.1 strengthening (round 9: session portability)
+
+- `src/v1-portability.mjs` — encrypted session export/import bundles:
+  `exportSessionBundle` (AES-256-GCM, secret-scanned payload — export REFUSES
+  secret-shaped content, digest manifest, per-table counts, live state never
+  mutated), `verifySessionBundle` (wrong-key/tamper/truncation/schema rejection),
+  `importSessionBundle` (idempotent INSERT OR REPLACE — re-import converges
+  without duplicates; blocked imports leave target untouched).
+- Complements the DR module: DR covers full-store backup/restore; portability
+  covers session-scoped movement between stores.
+- Tests: `test/v1-portability.test.mjs` (5) — npm test 152/152; target harness
+  unchanged 268/270 (0 failed, 2 owner-gated blocked).
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.
