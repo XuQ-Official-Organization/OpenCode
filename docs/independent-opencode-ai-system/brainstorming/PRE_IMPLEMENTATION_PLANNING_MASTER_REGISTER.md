@@ -21,9 +21,9 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 - [x] Record personal-use audience (owner only).
 - [x] Record zero mandatory cost, no-card, no-credit, no-billing policy.
 - [x] Record 50 questionnaire answers and 1,000+ logical workforce ambition.
-- [~] Draft complete product journeys and expected assistant experience; detailed requirement IDs/contracts/security/tests still pending.
-- [ ] Define complete functional and non-functional requirements.
-- [ ] Define explicit out-of-scope and infeasible items without silently omitting desired capabilities.
+- [x] Define 19 product journeys and expected assistant experience (P1); exact executable test/evidence mapping remains open.
+- [x] Define 90 unique functional/non-functional requirements (P1); P12 crosswalk contains all 90 IDs with no omissions.
+- [~] Maintain explicit blocked/conditional capabilities and feasibility boundaries; final owner-approved scope closure remains open.
 
 ### B. Current-state and continuity
 - [x] Record original Session 2 identity and read-only recovery findings from owner-supplied report.
@@ -41,90 +41,90 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 - [~] Confirm exact installed app build/server pair and experimental route compatibility; owner-side version capture and pinned contract diff remain required.
 
 ### D. Intelligence and reasoning
-- [ ] Compare single-model, routed-model, ensemble, planner/executor/verifier and hybrid approaches.
-- [ ] Design task classification and capability selection.
-- [ ] Design context assembly, retrieval and source grounding.
-- [ ] Design uncertainty, contradiction and refusal handling.
-- [ ] Design answer synthesis and user-facing evidence summaries.
-- [ ] Define when multi-agent reasoning is justified by measured gains.
-- [ ] Define efficiency constraints to protect free quotas.
+- [x] Compare single-model, routed-model, ensemble, planner/executor/verifier and hybrid approaches (P3 design; empirical comparison pending).
+- [x] Design task classification and capability selection (P3; test thresholds pending).
+- [x] Design context assembly, retrieval and source grounding (P3/P5; empirical validation pending).
+- [x] Design uncertainty, contradiction and refusal handling (P3; adversarial evaluation pending).
+- [x] Design answer synthesis and user-facing evidence summaries (P3; client acceptance pending).
+- [x] Define evaluation method for when multi-agent reasoning is justified (P3/P10; measurements pending).
+- [x] Define per-task budgets and efficiency constraints to protect free quotas (P3/P6/P12; runtime limits unmeasured).
 
 ### E. Workforce and orchestration
-- [ ] Define stable role taxonomy and dynamic agent instances.
-- [ ] Define executive/supervisor/security/verifier responsibilities and separation of duties.
-- [ ] Define 1,000+ logical agents vs bounded physical concurrency.
-- [ ] Design lifecycle, identity, leases, fencing, budgets, cancellation and retries.
-- [ ] Design distributed orchestration and conflict resolution.
-- [ ] Design task DAG, resumability, dead-letter and recovery semantics.
-- [ ] Define workload/resource scheduling under free provider quotas.
+- [x] Define stable role taxonomy and dynamic agent instances (P4).
+- [x] Define supervisor/security/verifier responsibilities and separation of duties (P4/P8).
+- [x] Define 1,000+ logical profiles vs bounded physical concurrency (P4/P12; runtime cap measurement pending).
+- [x] Design lifecycle, identity, leases, fencing, budgets, cancellation and retries (P4).
+- [x] Design orchestration, workspace collision controls and conflict resolution (P4).
+- [x] Design task DAG, resumability, dead-letter and recovery semantics (P4/P9).
+- [x] Define workload/resource scheduling and formula-based capacity model under free quotas (P4/P6/P12; empirical tests pending).
 
 ### F. Memory, knowledge and learning
-- [ ] Define memory types and boundaries.
-- [ ] Define provenance, trust, freshness and contradiction handling.
-- [ ] Define retrieval, context compression and relevance scoring.
-- [ ] Define inspect/correct/export/delete/retention controls.
-- [ ] Define knowledge ingestion and source verification.
-- [ ] Define safe learning from verified outcomes and user feedback.
-- [ ] Define secret exclusion and memory poisoning defense.
+- [x] Define memory types and boundaries (P5).
+- [x] Define provenance, trust, freshness and contradiction handling (P5).
+- [x] Define retrieval, context compression and relevance scoring (P3/P5).
+- [x] Define inspect/correct/export/delete and lifecycle controls (P5/P12; retention durations remain owner-pending).
+- [x] Define knowledge ingestion and source verification (P5/P7).
+- [x] Define safe learning from verified outcomes and user feedback (P5).
+- [x] Define secret exclusion and memory poisoning defense (P5/P8).
 
 ### G. Models, providers and zero-cost ecosystem
 - [x] Establish strict provider qualification policy.
 - [x] Complete initial official-source screening for Groq, Gemini, OpenRouter, Cloudflare Workers AI, Hugging Face, Cerebras and GitHub Models.
-- [ ] Verify no-card eligibility and exact terms for each candidate in owner's account/region (owner action may be required).
+- [!] Verify no-card eligibility and exact terms for each candidate in owner's account/region (owner-only action; deferred until late onboarding).
 - [ ] Research additional providers and local/open-weight model options.
-- [ ] Compare model capabilities, context, modalities, tool calling, streaming and structured output.
-- [ ] Define provider adapter contract and conformance tests.
-- [ ] Define quota ledger, safety reserve and reset tracking.
-- [ ] Define router, fallback, circuit breakers and graceful degradation.
-- [ ] Define data policy and provider trust tiers.
-- [ ] Define provider requalification cadence and retirement process.
+- [x] Define model capability registry and compare context, modalities, tool calling, streaming and structured output (P6; account entitlements remain unverified).
+- [x] Define provider adapter contract and conformance test design (P6/P10; execution pending).
+- [x] Define quota ledger, safety reserve and reset tracking (P6/P12; actual account limits pending).
+- [x] Define router, fallback, circuit breakers and graceful degradation (P6).
+- [x] Define data policy and provider trust tiers (P6/P8).
+- [x] Define provider requalification cadence and retirement process (P6).
 - [!] No provider connection, key entry or live inference testing without explicit owner approval.
 
 ### H. Tools, skills, integrations and MCP
-- [ ] Define tool registry, schemas, versioning and trust levels.
-- [ ] Define skill discovery, generation, evaluation and distribution lifecycle.
-- [ ] Define open-source ecosystem evaluation criteria (license, maintenance, CVEs, privacy, provenance, compatibility, resources).
-- [ ] Define tool sandbox, permission broker, egress control and audit.
-- [ ] Define MCP discovery, registry, approval, isolation and execution lifecycle.
+- [x] Define tool registry, schemas, versioning and trust levels (P7).
+- [x] Define skill discovery, generation, evaluation and distribution lifecycle (P7).
+- [x] Define open-source ecosystem evaluation criteria (license, maintenance, security, privacy, provenance, compatibility, cost and value) (P7).
+- [x] Define tool sandbox, permission broker, egress control and audit (P7/P8).
+- [x] Define MCP discovery, registry, approval, isolation and execution lifecycle; execution remains disabled (P7/P8).
 - [!] External MCP execution remains disabled without explicit owner approval.
 
 ### I. Autonomy, security and governance
-- [ ] Define risk-based autonomy tiers.
-- [ ] Define approval matrix and human override.
-- [ ] Define independent security veto and emergency stop.
-- [ ] Threat-model prompt injection, tool compromise, credential theft, data exfiltration, privilege escalation and agent collusion.
-- [ ] Define secret management, encryption, redaction and data classification.
-- [ ] Define audit integrity, provenance and tamper/replay defenses.
-- [ ] Define destructive-action safeguards and rollback.
+- [x] Define risk-based autonomy tiers (P8).
+- [x] Define approval matrix and human override (P7/P8).
+- [x] Define independent security veto and emergency stop (P4/P8/P11).
+- [x] Threat-model prompt injection, tool compromise, credential theft, data exfiltration, privilege escalation and agent collusion (P8).
+- [x] Define secret management, encryption, redaction and data classification (P8/P12; key custody and residency remain open).
+- [x] Define audit integrity, provenance and tamper/replay defenses (P8/P10).
+- [x] Define destructive-action safeguards and rollback (P8/P11).
 
 ### J. Infrastructure, data and operations
-- [ ] Compare local-first, cloud-first and hybrid/federated topologies.
-- [ ] Verify free/no-card compute and storage assumptions.
-- [ ] Define database schema, migrations, backups and restore.
-- [ ] Define observability, health, alerts and privacy-preserving logs.
-- [ ] Define server availability expectations and free-tier sleep/degradation.
-- [ ] Define disaster recovery and provider portability.
-- [ ] Define resource budgets and bounded concurrency.
+- [x] Compare local-first, cloud-first and hybrid/federated topologies (P9; final topology not selected).
+- [!] Verify free/no-card compute and storage assumptions in owner's account/region (owner-stage evidence; no provider/host selected).
+- [~] Define storage-neutral logical data dictionary, lifecycle, migration and backup/restore architecture (P9/P12); physical schema/ERD remains open.
+- [x] Define observability, health, alerts and privacy-preserving logs (P9/P11).
+- [x] Define availability indicators and truthful free-tier sleep/degraded-mode behavior (P9/P11); numeric SLOs remain unmeasured.
+- [x] Define disaster recovery and provider portability architecture (P9/P11); recovery drills remain pending.
+- [x] Define resource budgets and bounded concurrency model (P4/P9/P12); production limits remain unmeasured.
 
 ### K. Testing, evaluation and competitive evidence
-- [ ] Define deterministic unit/integration/contract/security tests.
-- [ ] Define benchmark categories and task datasets.
-- [ ] Define fair comparison conditions and reference model versions.
-- [ ] Define blind/held-out tests, repeated trials and confidence reporting.
-- [ ] Define system-vs-model attribution and failure analysis.
-- [ ] Define regression, safety and memory quality suites.
-- [ ] Define claim thresholds; no universal superiority claim without evidence.
+- [x] Define deterministic unit/integration/contract/security test strategy (P10); stable per-test IDs and execution remain open.
+- [x] Define benchmark categories and task dataset protocol (P10); corpus creation/execution pending.
+- [x] Define fair comparison conditions and reference-model policy (P10); paid reference inference remains blocked.
+- [x] Define blind/held-out tests, repeated trials and confidence reporting (P10).
+- [x] Define system-vs-model attribution and failure analysis (P10).
+- [x] Define regression, safety and memory quality suites (P10).
+- [x] Define bounded claim policy; no universal superiority claim without evidence (P10).
 - [!] Paid reference-model tests remain blocked unless separately and explicitly authorized; strict $0 baseline remains.
 
 ### L. Architecture synthesis and release planning
-- [ ] Compare at least three architecture alternatives.
+- [x] Compare local-first, cloud-first and hybrid/federated infrastructure and three OpenCode integration options (P2/P9).
 - [x] Produce initial component map, data-flow/request lifecycle, trust-boundary synthesis and dependency diagram (P12 draft; detailed diagrams remain open).
 - [ ] Finalize versioned API contracts, event schemas and canonical database design.
 - [x] Create provisional architecture decision register and alternatives comparison (P12); owner approval and full ADR reconciliation remain open.
 - [x] Produce initial workstream dependency graph and critical path (P12; detailed module-level sequencing remains open).
-- [ ] Produce phase-by-phase acceptance criteria.
+- [x] Define Q0–Q9 quality gates and G1–G7 release gates (P10/P11); detailed implementation phase evidence remains future-gated.
 - [x] Define release readiness, environment separation, artifact provenance, approval gates, rollback, operations, incident response and post-deployment verification (P11 documented; execution remains future-gated).
-- [ ] Map frontend, backend, database, integrations, security, testing, staging and deployment.
+- [~] Maintain high-level requirement/component/release mapping; exact module × contract × test × evidence matrix remains open (P12 audit AUD-002..010).
 - [x] Produce initial consolidated risk/blocker register and release gate synthesis (P12; evidence-based closure remains open).
 - [ ] Owner approves final architecture.
 - [ ] Owner separately authorizes implementation scope and branch.
@@ -133,23 +133,24 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 
 | Workstream | Status | Evidence / next action |
 |---|---|---|
-| Vision and owner answers | Documented | ULTIMATE_VISION_AND_OWNER_ANSWERS.md |
-| Ultimate end-to-end sequence | Draft documented | ULTIMATE_END_TO_END_PLAN.md; owner approval still pending |
-| Product journeys | First comprehensive draft | P1_COMPLETE_PRODUCT_JOURNEYS.md; map to requirement IDs/contracts/acceptance evidence |
+| Vision and owner answers | Documented baseline | ULTIMATE_VISION_AND_OWNER_ANSWERS.md; owner approval of final architecture remains pending |
+| Ultimate end-to-end sequence | Documented plan | ULTIMATE_END_TO_END_PLAN.md; final blueprint and owner approval still pending |
+| Product journeys and requirements | Documented; ID coverage verified | P1 journeys + 90 requirements; all 90 IDs mapped in P12; exact test/evidence IDs remain open |
 | Deep architecture plan | Documented | DEEP_ARCHITECTURE_DISCOVERY_PLAN.md |
 | Conversation continuity | Documented | CONVERSATION_DOCUMENTATION_PROTOCOL.md |
-| Free AI ecosystem | Initial screening documented | FREE_AI_ECOSYSTEM_INITIAL_RESEARCH.md; deepen account/terms/privacy review |
-| Current implementation audit | Initial read-only audit documented | CURRENT_IMPLEMENTATION_AUDIT.md; exact head SHA/CI refresh and 23×19 traceability still open |
-| OpenCode client/server UX | Research documented; exact installed pair unverified | OPENCODE_CLIENT_SERVER_COMPATIBILITY.md; next pin exact app/server versions and schema |
-| Reasoning architecture | Documented proposal | P3_INTELLIGENCE_AND_REASONING_ARCHITECTURE.md; owner approval, crosswalk and empirical validation pending |
-| Workforce/orchestration | Documented proposal | P4_WORKFORCE_AND_ORCHESTRATION_ARCHITECTURE.md; capacity model and empirical validation pending |
-| Memory/learning | Documented proposal | P5_MEMORY_AND_KNOWLEDGE_ARCHITECTURE.md; retention/residency decisions and implementation validation pending |
-| Tools/MCP | Not started | Trust/sandbox/permission model |
-| Security/governance | Not started | Threat model and approval matrix |
-| Infrastructure/DR | Not started | No-card feasibility and recovery design |
-| Benchmarks | Documented | P10 testing/evaluation architecture; execution remains future-gated |
-| Production readiness/release | Documented | P11 production readiness and release architecture; no staging/production action authorized |
-| Architecture synthesis | In progress — not exited | P12_COMPLETE_ARCHITECTURE_SYNTHESIS_AND_BLUEPRINT_GAP_REGISTER.md; critical gaps and owner approval remain |
+| Free AI ecosystem | Initial screening + gateway qualification framework documented | P6 + initial research; account/region/no-card/privacy requalification remains owner-stage |
+| Current implementation audit | Initial read-only snapshot | CURRENT_IMPLEMENTATION_AUDIT.md; refresh branch/CI and complete 23-module adaptation matrix later |
+| OpenCode client/server UX | Research and route-gap map documented; exact pair unverified | P2 compatibility docs; owner-side build pin and exact schema conformance remain blocked |
+| Reasoning architecture | Target-state design documented | P3; empirical quality and resource validation pending |
+| Workforce/orchestration | Target-state design and capacity model documented | P4 + P12 capacity model; measured concurrency/load tests pending |
+| Memory/learning | Target-state design documented | P5 + P12 data lifecycle; retention/residency owner decisions and implementation validation pending |
+| Models/providers/gateway | Target-state design documented | P6; no provider approved/connected and no live inference |
+| Tools/skills/integrations/MCP | Target-state design documented | P7; external MCP execution remains disabled |
+| Security/governance | Target-state design documented | P8; security verification and unresolved policy decisions remain open |
+| Infrastructure/DR | Target-state design documented; topology not selected | P9; no-card account/region, backup/restore and SLO/RPO/RTO evidence pending |
+| Benchmarks/testing | Test and evaluation architecture documented | P10; stable test IDs, fixtures and execution evidence remain open |
+| Production readiness/release | Release architecture documented | P11; no staging/production action authorized |
+| Architecture synthesis and consistency audit | In progress — NOT EXITED | P12 synthesis + cross-document audit; exact contract/test/evidence links, diagrams, physical schema and owner decisions remain open |
 
 ## 4. Session log — 2026-12-19
 
@@ -643,3 +644,36 @@ Build a reconciled ADR/assumption/owner-decision register and quantify the workf
 
 ### Next action
 Run a P0–P12 consistency and traceability audit: check requirements, journeys, contracts, data dictionary, ADRs, capacity model, security, testing and release gates for orphan requirements, contradictions, stale assumptions and missing acceptance evidence. Add only evidence-justified questions. Then determine whether the remaining blueprint gaps can be closed from public/versioned evidence or require the owner's exact Android build/device-side details. Do not start implementation adaptation until the audit is complete and target design is stable.
+
+
+## 14. Session log — P0–P12 cross-document consistency audit (2026-12-19)
+
+### Audit result
+- Created and fetched back `P0_P12_CROSS_DOCUMENT_CONSISTENCY_AUDIT_2026-12-19.md`; verdict PARTIAL / NOT EXITED.
+- Verified 69 functional + 21 non-functional = 90 unique P1 requirement IDs; P12 crosswalk has exactly 90 rows, with zero missing or extra IDs.
+- Verified 19 journey IDs J01–J19 are present in P1 and P12 crosswalk.
+- Verified P12 inventory contains 35 contract families C-001..C-035 and 20 architecture-view slots D-001..D-020. These are inventories, not 35 finalized schemas or 20 completed diagrams.
+- Verified P12 logical dictionary contains 38 logical entity definitions and 14 lifecycle domains; it also records DD-01..DD-14 decision topics.
+- Verified P10 defines Q0..Q9 and P11 defines G1..G7.
+- Critical traceability gap: no stable test-case IDs were found in P10 or P12 crosswalk; no exact C-ID links or evidence artifact IDs are yet assigned per requirement. Broad verification descriptions do not count as executable evidence.
+- Confirmed exact Android package/build/server schema, topology, no-card account eligibility, provider quotas, numeric SLO/RPO/RTO and physical ERD remain unresolved.
+
+### Documentation correction
+- Reconciled the planning checklist and workstream status table to distinguish documented target-state design from implementation, empirical verification, owner decisions and production release.
+- P3–P11 are now recorded as design artifacts where documents exist; their implementation and test evidence remain pending. P2 exact client/server pin remains owner-dependent. Provider/host no-card account verification remains late owner-stage.
+
+### Corrective work sequence
+1. Map every requirement to exact C-IDs (or a documented new contract need).
+2. Create stable test-case IDs with positive/negative/boundary cases, fixtures, environments, expected outcomes and evidence IDs.
+3. Extend P12 crosswalk with exact contract/test/evidence references.
+4. Author and review actual architecture diagrams (not just inventory slots).
+5. Reconcile logical data dictionary with the contract inventory and later read-only implementation adaptation matrix.
+6. Resolve only design-blocking owner decisions; defer provider/device/production actions to their gated phases.
+7. Re-run full consistency audit before blueprint exit.
+
+### Explicit non-actions
+- No application source code, tests, migrations, database, original session, Android app, server, provider account, credentials, MCP, staging or production resource changed.
+- No live inference, PR merge or deployment occurred.
+
+### Next action
+Create the 90-requirement-to-contract mapping and stable test/evidence catalog. Keep exact Android build capture and external account verification as later owner-only dependencies. Do not begin implementation adaptation or coding until the blueprint exits and the owner approves it.
