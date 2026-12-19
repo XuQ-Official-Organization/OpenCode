@@ -677,3 +677,28 @@ Run a P0–P12 consistency and traceability audit: check requirements, journeys,
 
 ### Next action
 Create the 90-requirement-to-contract mapping and stable test/evidence catalog. Keep exact Android build capture and external account verification as later owner-only dependencies. Do not begin implementation adaptation or coding until the blueprint exits and the owner approves it.
+
+
+## 15. Session log — requirement-to-contract and test/evidence ID design (2026-12-19)
+
+### Work completed
+- Created `P12_REQUIREMENT_TO_CONTRACT_MAPPING_CANDIDATE.md`: all 90 P1 requirements have candidate associations to the 35 contract families. Every mapping remains provisional pending semantic review against the complete acceptance criteria.
+- Created `P10_P12_TEST_CASE_AND_EVIDENCE_ID_CATALOG.md`: all 90 requirements now have three stable planned test IDs each (positive, negative and boundary), totalling 270 planned test cases, plus 270 reserved evidence artifact IDs.
+- Updated P12 requirement crosswalk to link the candidate contract map and test/evidence catalog.
+- Updated P12 synthesis with the new traceability state and fetched it back for verification.
+- Updated the P0–P12 audit: AUD-001 planning status drift corrected; AUD-002..004 partially remediated but still open for semantic review, detailed test specifications and actual evidence generation.
+
+### Exact status distinctions
+- Requirement IDs: 90/90 mapped and verified.
+- Journey IDs: J01–J19 represented.
+- Candidate contract associations: 90/90 rows drafted, not yet individually reviewed/approved.
+- Test-case IDs: 270 assigned as design identifiers; none implemented or executed.
+- Evidence IDs: 270 reserved slots; no evidence artifacts generated.
+- No test pass, integration compatibility, security assurance or production readiness is claimed.
+
+### Explicit non-actions
+- No application source code, executable tests, migrations, database, original session, Android app, server, provider account, credentials, MCP, staging or production resource changed.
+- No live inference, PR merge or deployment occurred.
+
+### Next action
+Review candidate C-ID associations requirement-by-requirement against P1 acceptance statements. Refine test cases with explicit test layers, preconditions, synthetic fixture IDs, steps and expected assertions. Then author the actual architecture views in D-001..D-020 priority order. Keep exact Android build capture and provider/host account verification in their later owner-gated phases. Blueprint remains NOT EXITED; do not start implementation adaptation or coding.
