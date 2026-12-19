@@ -30,6 +30,28 @@ Independent OpenCode App AI System (IOAIS) baseline v1.0, implemented on branch
   `validateEvidenceArtifact` (from `src/v1-ops.mjs`) plus digest recomputation and
   secret-canary scans.
 
+## v1.1 strengthening (continuous-improvement round 1)
+
+New forward migration `0011_v1_strengthening.sql` (0001–0010 immutable) adds
+namespaced `ioais_v1_*` tables for three new capability modules:
+
+- `src/v1-cost-ledger.mjs` — auditable usage ledger with a HARD $0 guarantee:
+  schema `CHECK(cost_usd = 0)` (defense in depth) + module-level rejection of any
+  nonzero cost (`BILLING_PROHIBITED`); per-task/per-provider aggregation; tamper-auditing
+  `auditCostLedger`. Detail payloads are stored as hashes only (secret-safe).
+- `src/v1-abuse-guard.mjs` — sliding-window `rateLimit` per scope with cool-down,
+  `replayGuard` nonce-once semantics, `classifyAbuseInput` (injection/oversize/
+  probe signals), end-to-end `guardBridgeRequest`, audited abuse-event log.
+  Denial audit trail survives the deny throw (recorded post-tx).
+- `src/v1-self-improvement.mjs` — the continuous-strengthening loop: evidence-gated
+  gap registry → experiments (explicit boolean verdicts) → threshold gates →
+  adoption requiring passing + security-cleared experiment AND distinct owner
+  approval (self-approval refused) → apply/revert with audit; `verifyImprovementChain`
+  detects tampering. This is the machinery for honest, owner-gated continuous improvement.
+
+Tests: `test/v1-strengthening.test.mjs` — 14 tests, all passing (npm test 114/114).
+Target harness unchanged: 268/270 passed, 0 failed, 2 owner-gated blocked.
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.
