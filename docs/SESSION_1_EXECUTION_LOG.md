@@ -623,3 +623,13 @@ This is the canonical concise handoff record for Session 1. Update it at the end
 - Scope remains limited: packed Effect Workerd + WorkspaceProvider consumer, real remote Linux shell/filesystem, real Cloudflare DO/D1 integration and external provider are not verified.
 - Whole-project strict progress stays **5.7% (2/35)**; do not count this isolated subtask as a complete workstream.
 - PR #6 stays open/draft/unmerged; no Cloudflare changes, staging writes, paid services, or external provider activation.
+
+
+### 2026-12-19 — Federation replaceProvider writer-pointer defect fixed (commit 883ce61)
+
+- Deep inspection of `src/federation.mjs` (plus `ingress-server.mjs` and `scheduler.mjs`) found a real state-consistency defect: `replaceProvider` transferred the primary role to a replacement but never updated the module-level `writerProviderId`. A repro against the real module confirmed: after replacing the current writer with a new primary, `getWriter()` and `placeWorkload({kind:"server"})` still selected the decommissioned provider (`p1`) while `roles.primary` listed the new one (`p1r`).
+- Fix (fail-closed): `replaceProvider` now throws, before any mutation, when replacing the current session writer or when registering a new primary while a writer exists. The single-writer identity may only change through the durable fenced path (`promoteStandby` + `promotionProof`, ledger epoch CAS). Doc comment updated.
+- Regression tests added in `test/federation.test.mjs`: both refusal paths assert the throw and full state unchanged (old still writer, replacement not registered, roles intact, server placement still targets the existing writer). Existing standby/worker replacement test unaffected.
+- Verification: `test/federation.test.mjs` 38/38 pass, `test/federation-integration.test.mjs` 13/13 pass, full local suite 450 tests / 449 pass / 1 fail — the single failure is the pre-existing, test-only `peer-node-server.test.mjs` file-level cleanup race (unrelated; occurs with and without this change, production impact none). `node --check` passes.
+- Committed and pushed as `883ce61` to `origin/feat/remote-coordinator` (feature branch only; PR #6 still open/draft/unmerged, no merge, no deployments, no staging or production writes, no secret changes).
+- Remaining inspection notes (not defects, no action): CLI `serve` carries a redundant liveness `setInterval(() => {}, 1 << 30)` not cleared on shutdown (contained by the subsequent `process.exit`); `ingress-server.mjs` and `scheduler.mjs` review found no further issues (Worker correctly strips client-supplied `x-client-ip`/`x-origin-auth`; rate-limit key not spoofable).
