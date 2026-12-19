@@ -1,0 +1,91 @@
+# Cloudflare Worker ingress config — PREPARED ONLY (no resources exist).
+# Fill account_id / routes only at G3 (staging) / G6 (production) approval.
+# The D1 binding below is optional future Workers-runtime wiring; current ingress does not use it.
+# R2 is NOT required and must not be bound by default (owner cannot enable R2 without a card).
+# Target account: auxqent@gmail.com (ID 70b7e76c34c4b61ce0a861be747ddb43).
+# Worker injects ORIGIN_AUTH_TOKEN to authenticate Worker -> private Node ingress.
+# OpenCode client Authorization/Cookie pass through unchanged; the daemon owns
+# Basic pairing and paired-session authentication. The Worker does NOT accept
+# INGRESS_TOKEN or daemon Basic credentials as substitutes for origin auth.
+
+name = "opencode-ingress"
+main = "src/index.js"
+compatibility_date = "2026-12-15"
+workers_dev = false
+
+# ===== Environment variables (placeholders — fill at G3/G6) =====
+[vars]
+# Origin = authenticated Node ingress on the compute node (Render HTTPS URL
+# or HTTPS tunnel hostname, not raw IP). This is origin-only; the Worker is public.
+ORIGIN_URL = "https://origin.example.invalid"
+# Health endpoint path on the upstream origin (default /api/info)
+ORIGIN_HEALTH_PATH = "/healthz"
+# Upstream fetch timeout in milliseconds; bounds the fetch until response
+# headers arrive (worker defaults: healthz 5s, proxy 30s), then streaming continues.
+UPSTREAM_TIMEOUT_MS = "15000"
+# Required for public deployment: non-empty comma-separated exact hostnames.
+# An explicit empty or malformed value fails closed (403); omission is
+# reserved for local development only. Replace this placeholder at G3/G6.
+ALLOWED_HOSTS = ""
+# Body size cap (default 1 MiB)
+MAX_BODY_BYTES = "1048576"
+# Per-isolate fallback limiter max (only used when the EDGE_RATE_LIMITER
+# binding below is not configured; the binding is the enforcement layer)
+RATE_LIMIT_MAX = "120"
+
+# ===== Secrets (set via `wrangler secret put` at G3/G6; NEVER in git) =====
+#   ORIGIN_AUTH_TOKEN       — shared private Worker -> Node ingress secret (>=32 chars)
+#                              Node ingress validates and strips it before daemon proxy.
+# OpenCode daemon password/session credentials belong only in the compute node's
+# private secret store; they are never configured on this public proxy Worker.
+
+# ===== Optional future native D1 binding (NOT required by current ingress) =====
+# Current Node coordinator uses the D1 REST API adapter with a node-local secret token.
+# Do not attach DB to this proxy Worker unless the coordinator is intentionally moved into Workers.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "oc-ledger-staging"
+# database_id = "<uuid-from-create>"
+# preview_database_id = "<uuid-for-preview>"
+
+# ===== R2 Bucket binding — OPTIONAL/DISABLED, NOT REQUIRED =====
+# Do NOT uncomment/create by default. R2 is outside the required release
+# path (no payment card available); backups use encrypted node-local +
+# peer-node copies. Only under a separate explicit item-specific approval:
+# [[r2_buckets]]
+# binding = "BACKUPS"
+# bucket_name = "oc-backups-staging"
+# preview_bucket_name = "oc-backups-staging-preview"
+
+# ===== Edge rate limiting (§7 B7) — generate at G3/G6, deploy gated =====
+# Source of truth: buildRateLimitPlan({environment, namespaceId}) in
+# packages/remote-coordinator/src/tunnel-config.mjs. It emits (a) the
+# [[ratelimits]] binding below (uncomment with the caller-supplied,
+# account-verified-unique namespace_id / limit / period — the generator
+# has NO hardcoded namespace defaults) and (b) the
+# zone http_ratelimit ruleset (global per-IP + stricter auth + health exempt)
+# to apply via the API/dashboard once a zone exists. Until the binding is
+# configured the Worker uses a per-isolate fallback limiter — best-effort
+# only, never distributed protection.
+#
+# [[ratelimits]]
+# name = "EDGE_RATE_LIMITER"
+# namespace_id = "<caller-supplied, verified unique in account>"
+# [ratelimits.simple]
+# limit = 120
+# period = 60
+
+# ===== Custom Domain Route (requires Cloudflare zone + user approval) =====
+# [[routes]]
+# pattern = "oc.example.com/*"
+# zone_name = "example.com"
+
+# ===== Observability (enabled at G3) =====
+# [observability.logs]
+# enabled = true
+# head_sampling_rate = 0.1
+# invocation_logs = true
+
+# [observability.traces]
+# enabled = true
+# head_sampling_rate = 0.05

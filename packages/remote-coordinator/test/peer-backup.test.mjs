@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import { backupToPeer, restoreFromPeer } from "../src/adapters/backup-remote.mjs";
+
+function identity(id, suffix) {
+  return {
+    id, account: `account-${suffix}`, region: `region-${suffix}`,
+    hostId: `host-${suffix}`, networkPath: `network-${suffix}`,
+    storageSystem: `storage-${suffix}`, controlPlane: `control-${suffix}`,
+    upstreamDependencies: [`upstream-${suffix}`],
+  };
+}
+function makeDb(path, value) {
+  const db = new DatabaseSync(path);
+  db.exec("CREATE TABLE IF NOT EXISTS state (value TEXT NOT NULL)");
+  db.prepare("INSERT INTO state(value) VALUES (?)").run(value);
+  db.close();
+}
+function memoryPeer(peerId) {
+  const objects = new Map();
+  return {
+    authenticated: true, peerId,
+    async putObject(key, bytes) { objects.set(key, Buffer.from(bytes)); },
+    async headObject(key) { const b = objects.get(key); return b ? { size: b.length } : null; },
+    async getObject(key) { const b = objects.get(key); return b ? Buffer.from(b) : null; },
+    objects,
+  };
+}
+
+test("peer backup transfers ciphertext only, proves independent domains, and restores atomically", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opencode-peer-backup-"));
+  try {
+    const source = join(dir, "source.sqlite"), target = join(dir, "restored.sqlite");
+    makeDb(source, "session-state-secret");
+    const key = randomBytes(32), localNode = identity("node-local", "local"), peerNode = identity("node-peer", "peer"), peer = memoryPeer(peerNode.id);
+    const manifest = await backupToPeer({
+      sourceDbPath: source, workDir: join(dir, "backups"), key, peer, localNode, peerNode,
+      snapshotId: "snapshot-001", writerWorkerId: "worker-1", fencingEpoch: 7, now: 1000,
+    });
+    assert.equal(manifest.remoteVerified, false);
+    assert.equal(manifest.transportReadbackVerified, true);
+    assert.equal(manifest.peerId, peerNode.id);
+    assert.equal(existsSync(join(dir, "backups", "snapshot-001.peer.enc.json")), true);
+    const remote = peer.objects.get(manifest.objectKey);
+    assert.ok(remote);
+    assert.equal(remote.includes(Buffer.from("session-state-secret")), false);
+    const restored = await restoreFromPeer({ peer, localNode, peerNode, manifest, key, targetDbPath: target });
+    assert.equal(restored.restoreVerified, true);
+    const db = new DatabaseSync(target, { readOnly: true });
+    try { assert.equal(db.prepare("SELECT value FROM state").get().value, "session-state-secret"); }
+    finally { db.close(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("peer backup refuses missing authentication and shared failure domains before transfer", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opencode-peer-refuse-"));
+  try {
+    const source = join(dir, "source.sqlite"); makeDb(source, "safe");
+    const localNode = identity("node-a", "same"), sameDomain = identity("node-b", "same"), peer = memoryPeer(sameDomain.id);
+    let calls = 0;
+    const counted = { ...peer, async putObject(...args) { calls++; return peer.putObject(...args); } };
+    const args = {
+      sourceDbPath: source, workDir: join(dir, "backups"), key: randomBytes(32), peer: counted,
+      localNode, peerNode: sameDomain, snapshotId: "snapshot-002", writerWorkerId: "worker-1", fencingEpoch: 1, now: 1000,
+    };
+    await assert.rejects(() => backupToPeer(args), /failure domains are not proven independent/);
+    await assert.rejects(() => backupToPeer({ ...args, peer: { ...counted, authenticated: false, peerId: "node-c" }, peerNode: identity("node-c", "other") }), /authenticated transport/);
+    assert.equal(calls, 0);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("peer restore rejects tampered ciphertext and leaves destination absent", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opencode-peer-tamper-"));
+  try {
+    const source = join(dir, "source.sqlite"), target = join(dir, "restored.sqlite");
+    makeDb(source, "untampered");
+    const key = randomBytes(32), localNode = identity("node-local", "local"), peerNode = identity("node-peer", "peer"), peer = memoryPeer(peerNode.id);
+    const manifest = await backupToPeer({
+      sourceDbPath: source, workDir: join(dir, "backups"), key, peer, localNode, peerNode,
+      snapshotId: "snapshot-003", writerWorkerId: "worker-1", fencingEpoch: 2, now: 1000,
+    });
+    peer.objects.set(manifest.objectKey, Buffer.from('{"iv":"AA==","tag":"AA==","ciphertext":"AA=="}'));
+    await assert.rejects(() => restoreFromPeer({ peer, localNode, peerNode, manifest, key, targetDbPath: target }));
+    assert.equal(existsSync(target), false);
+    assert.equal(existsSync(`${target}.restore.tmp`), false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
