@@ -157,3 +157,13 @@ This document makes each functional and non-functional requirement traceable to 
 - `P12_COMPLETE_ARCHITECTURE_SYNTHESIS_AND_BLUEPRINT_GAP_REGISTER.md`
 
 **No implementation status is inferred.** This is a target-state planning map only.
+
+
+## 8. Stable contract/test/evidence mapping extensions (2026-12-19)
+
+The initial per-requirement candidate contract map and stable test/evidence design IDs are now maintained in dedicated canonical artifacts:
+
+- [P12_REQUIREMENT_TO_CONTRACT_MAPPING_CANDIDATE.md](P12_REQUIREMENT_TO_CONTRACT_MAPPING_CANDIDATE.md) — 90/90 requirement rows have candidate C-001..C-035 associations and reserved test/evidence IDs. Candidate contract associations require individual semantic review and are not yet approved exact dependencies.
+- [P10_P12_TEST_CASE_AND_EVIDENCE_ID_CATALOG.md](P10_P12_TEST_CASE_AND_EVIDENCE_ID_CATALOG.md) — 90/90 requirements have three stable planned test IDs (positive, negative, boundary) and three evidence artifact ID slots each (270 test IDs and 270 evidence IDs total). These are design identifiers and case intents only; no executable tests or evidence artifacts have been produced or run.
+
+**Current distinction:** Requirement ID coverage is verified; candidate contract association coverage is drafted; test/evidence IDs are assigned as design-only slots; detailed test steps/assertions/fixtures, contract review and executed evidence remain open. Do not mark requirements tested or passed from these identifiers alone.
