@@ -4,6 +4,7 @@
 import { v1Error, validateEnvelope, validateJsonSchema } from "./contracts.mjs";
 import { tx, appendAuditV1, seedOwnerPrincipal, hashJson } from "./v1-store.mjs";
 import { authenticateToken, assertNoTokenInUrl } from "./v1-auth.mjs";
+import { rateLimit, replayGuard, classifyAbuseInput } from "./v1-abuse-guard.mjs";
 
 export const CAPABILITY_META = {
   sessions: { required: true },
@@ -142,7 +143,7 @@ export function callHealth(db, { token, url, handshake, pinned = syntheticPinMan
 
 // Deterministic mock boundary: only the bridge surface exists; direct control
 // plane addresses are unreachable in the simulated test network.
-export function createMockBridgeBoundary({ db, pinned = syntheticPinManifest(), now = () => Date.now(), handler = null } = {}) {
+export function createMockBridgeBoundary({ db, pinned = syntheticPinManifest(), now = () => Date.now(), handler = null, guard = null, metrics = null } = {}) {
   const publicRoutes = new Map([
     ["POST /bridge/v1/handshake", (req) => ({ status: 200, body: checkHandshake(db, { request: req.body, pinned, now: now() }) })],
     ["GET /bridge/v1/health", (req) => {
@@ -156,10 +157,42 @@ export function createMockBridgeBoundary({ db, pinned = syntheticPinManifest(), 
       } catch (e) { return { status: 401, body: { status: "unauthorized" } }; }
     }],
   ]);
+  // Abuse guard (fail-closed): rate limit per route scope, optional replay
+  // protection when a nonce header is supplied, and input classification.
+  // Every denial is recorded in the abuse-event audit log.
+  function applyGuard(key, headers, body) {
+    const gnow = now();
+    try {
+      rateLimit(db, { scope: `bridge:${key}`, limit: guard.limit ?? 60, windowMs: guard.windowMs ?? 60_000, now: gnow, actor: "bridge-guard" });
+    } catch (e) {
+      if (metrics) metrics.increment("bridge.denials", { labels: { route: key, code: e.code ?? "INTERNAL" }, at: gnow });
+      return { status: 429, body: { status: "error", code: e.code ?? "RATE_LIMITED" } };
+    }
+    const nonce = headers?.["x-replay-nonce"];
+    if (nonce) {
+      try {
+        replayGuard(db, { scope: `bridge:${key}`, nonce: String(nonce), now: gnow, actor: "bridge-guard" });
+      } catch (e) {
+        if (metrics) metrics.increment("bridge.denials", { labels: { route: key, code: e.code ?? "INTERNAL" }, at: gnow });
+        return { status: 409, body: { status: "error", code: e.code ?? "REPLAY_DETECTED" } };
+      }
+    }
+    const cls = classifyAbuseInput(body ?? "");
+    if (cls.abuse && (cls.severity === "high" || cls.severity === "critical")) {
+      if (metrics) metrics.increment("bridge.denials", { labels: { route: key, code: "ABUSE_BLOCKED" }, at: gnow });
+      return { status: 400, body: { status: "error", code: "ABUSE_BLOCKED", signals: cls.signals } };
+    }
+    if (metrics) metrics.increment("bridge.requests", { labels: { route: key }, at: gnow });
+    return null;
+  }
   function bridgeRequest({ method = "GET", path, headers = {}, body, handshake } = {}) {
     const key = `${method} ${path}`;
     const fn = publicRoutes.get(key);
     if (!fn) return { status: 404, body: { status: "not_found" } };
+    if (guard) {
+      const denied = applyGuard(key, headers, body);
+      if (denied) return denied;
+    }
     try { return fn({ headers, body, handshake }); }
     catch (e) { return { status: e.code === "AUTHZ_DENIED" || e.code === "AUTH_REQUIRED" ? 401 : e.code === "UNSUPPORTED" || e.code === "UNSUPPORTED_VERSION" || e.code === "FEATURE_GATED" ? 400 : 500, body: { status: "error", code: e.code ?? "INTERNAL" } }; }
   }

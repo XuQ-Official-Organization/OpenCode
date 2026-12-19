@@ -52,6 +52,23 @@ namespaced `ioais_v1_*` tables for three new capability modules:
 Tests: `test/v1-strengthening.test.mjs` — 14 tests, all passing (npm test 114/114).
 Target harness unchanged: 268/270 passed, 0 failed, 2 owner-gated blocked.
 
+## v1.1 strengthening (rounds 2-3: observability + guarded bridge)
+
+- `src/v1-observability.mjs` — scoped in-memory counters/gauges/histograms for the
+  v1 runtime (series cap 5000, secret-safe redacted labels, fixed histogram edges).
+  Domain hooks: `recordEgressMetric`, `recordAbuseMetric`, `recordCostMetric`,
+  `recordTaskMetric`, `recordApprovalMetric`. `summarizeRuntime` produces an
+  auditable operational summary (appendAuditV1 when db supplied) — the measurable
+  evidence base for self-improvement cycles.
+- `src/v1-compat.mjs` — `createMockBridgeBoundary` now accepts optional `guard`
+  and `metrics`: fail-closed abuse guard on the bridge attack surface (rate limit
+  per route scope → 429, replay-nonce enforcement → 409, injection classification
+  → 400 ABUSE_BLOCKED), all denials recorded in the abuse-event audit log and
+  counted in bridge metrics. Unguarded boundaries keep exact prior behavior.
+- Tests: `test/v1-observability.test.mjs` (8) + bridge-guard integration (4) in
+  `test/v1-strengthening.test.mjs` — npm test 126/126; target harness unchanged
+  268/270 (0 failed, 2 owner-gated blocked).
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.
