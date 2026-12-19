@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-NFR-MNT-002-BND",
+  "test_case_ids": [
+    "TC-NFR-MNT-002-BND"
+  ],
+  "requirement_ids": [
+    "NFR-MNT-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.246Z",
+  "ended_at": "2026-12-19T13:15:12.246Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "889e1a34a811d70a7b75021dbe3cf3bf21ef7fa1e5145cd53c736c70e226ea57",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-DOC-MANIFEST",
+    "FX-EVIDENCE-VALID"
+  ],
+  "command_or_procedure": "Conflicting historical docs updated with superseded link rather than erased; traceability remains intact",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Conflicting historical docs updated with superseded link rather than erased; traceability remains intact",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "889e1a34a811d70a7b75021dbe3cf3bf21ef7fa1e5145cd53c736c70e226ea57",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.246Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

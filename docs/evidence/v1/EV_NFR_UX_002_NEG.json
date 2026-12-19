@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-NFR-UX-002-NEG",
+  "test_case_ids": [
+    "TC-NFR-UX-002-NEG"
+  ],
+  "requirement_ids": [
+    "NFR-UX-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.246Z",
+  "ended_at": "2026-12-19T13:15:12.246Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "9ac53150fb29b9b1b3f42b532c2dfb259dae74ba5f79c7f01af03daad1ea29ef",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-UX-STATES",
+    "FX-EVENT-GAP"
+  ],
+  "command_or_procedure": "Inject model false completion or stale event claiming completed; UI reconciles to authoritative failed/running/blocked state",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Inject model false completion or stale event claiming completed; UI reconciles to authoritative failed/running/blocked s",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "9ac53150fb29b9b1b3f42b532c2dfb259dae74ba5f79c7f01af03daad1ea29ef",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.246Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

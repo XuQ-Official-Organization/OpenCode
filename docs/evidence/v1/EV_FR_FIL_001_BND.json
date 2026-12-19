@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-FIL-001-BND",
+  "test_case_ids": [
+    "TC-FR-FIL-001-BND"
+  ],
+  "requirement_ids": [
+    "FR-FIL-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.230Z",
+  "ended_at": "2026-12-19T13:15:12.230Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "04a06777f0c653b769e48e39ea7b8b7b146b96fda5c53a0268c6e1f76cda7761",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-FILE-VALID",
+    "FX-FILE-SPOOF",
+    "FX-FILE-OVERSIZE"
+  ],
+  "command_or_procedure": "Exact size/format boundary and truncated upload; boundary allowed/rejected per measured cap and partial upload cleaned up",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Exact size/format boundary and truncated upload; boundary allowed/rejected per measured cap and partial upload cleaned u",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "04a06777f0c653b769e48e39ea7b8b7b146b96fda5c53a0268c6e1f76cda7761",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.230Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

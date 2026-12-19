@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-WRK-003-BND",
+  "test_case_ids": [
+    "TC-FR-WRK-003-BND"
+  ],
+  "requirement_ids": [
+    "FR-WRK-003"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.226Z",
+  "ended_at": "2026-12-19T13:15:12.226Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "cdb16429813ca719626607a7ba3bd0962e906e4073c2a77ffd44fd580acca27f",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-WORKER-SCOPED",
+    "FX-TASK-OTHER",
+    "FX-TOOL-SAFE"
+  ],
+  "command_or_procedure": "Revoke/expire worker mid-task; subsequent calls fail closed and cannot commit",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Revoke/expire worker mid-task; subsequent calls fail closed and cannot commit",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "cdb16429813ca719626607a7ba3bd0962e906e4073c2a77ffd44fd580acca27f",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.226Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

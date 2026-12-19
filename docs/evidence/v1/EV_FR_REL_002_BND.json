@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-REL-002-BND",
+  "test_case_ids": [
+    "TC-FR-REL-002-BND"
+  ],
+  "requirement_ids": [
+    "FR-REL-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.239Z",
+  "ended_at": "2026-12-19T13:15:12.239Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "6648eaa39ba681565e9518cc6d981f85db596fe324c2354685ba2fe31f269168",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-RELEASE-DOSSIER",
+    "FX-APPROVAL-VALID"
+  ],
+  "command_or_procedure": "Approval revoked before deployment; action stops and rollback/abort path leaves environment safe",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Approval revoked before deployment; action stops and rollback/abort path leaves environment safe",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "6648eaa39ba681565e9518cc6d981f85db596fe324c2354685ba2fe31f269168",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.239Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

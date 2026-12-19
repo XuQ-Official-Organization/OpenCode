@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-REL-001-BND",
+  "test_case_ids": [
+    "TC-FR-REL-001-BND"
+  ],
+  "requirement_ids": [
+    "FR-REL-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.239Z",
+  "ended_at": "2026-12-19T13:15:12.239Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "405ebf72a129618c79b956bb3dee88572d90fd6b05f6c6d28ab46967e5587c61",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-RELEASE-DOSSIER",
+    "FX-EVIDENCE-VALID"
+  ],
+  "command_or_procedure": "Duplicate/extra evidence or blocked requirement present; report accurately lists blocked status and does not count as verified",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Duplicate/extra evidence or blocked requirement present; report accurately lists blocked status and does not count as ve",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "405ebf72a129618c79b956bb3dee88572d90fd6b05f6c6d28ab46967e5587c61",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.239Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

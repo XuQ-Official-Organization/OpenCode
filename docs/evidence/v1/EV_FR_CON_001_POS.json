@@ -1,0 +1,55 @@
+{
+  "evidence_id": "EV-FR-CON-001-POS",
+  "test_case_ids": [
+    "TC-FR-CON-001-POS"
+  ],
+  "requirement_ids": [
+    "FR-CON-001"
+  ],
+  "status": "passed",
+  "started_at": "2026-12-19T13:15:12.217Z",
+  "ended_at": "2026-12-19T13:15:12.217Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "76700b3608b000e6c9907b7a033f89e201549c8015e210fdea5fbfaf71be41c1",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-AUTH-VALID",
+    "FX-COMPAT-VALID",
+    "FX-HEALTH"
+  ],
+  "command_or_procedure": "Pair synthetic owner client to pinned-contract mock and call authenticated health; handshake succeeds and health returns approved fields only",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "passed",
+      "passed": true
+    }
+  ],
+  "result": {
+    "summary": "Pair synthetic owner client to pinned-contract mock and call authenticated health; handshake succeeds and health returns"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "76700b3608b000e6c9907b7a033f89e201549c8015e210fdea5fbfaf71be41c1",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.217Z"
+  },
+  "limitations": []
+}

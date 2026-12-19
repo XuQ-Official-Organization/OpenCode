@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-NFR-COMP-002-NEG",
+  "test_case_ids": [
+    "TC-NFR-COMP-002-NEG"
+  ],
+  "requirement_ids": [
+    "NFR-COMP-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.244Z",
+  "ended_at": "2026-12-19T13:15:12.244Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "d1a9a6803199e6db16969f630007fa9be8d4a59e3de87078a875e218bab999c7",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-COMPAT-VALID",
+    "FX-EXPERIMENTAL-ROUTE",
+    "FX-UNSUPPORTED-ROUTE"
+  ],
+  "command_or_procedure": "Call experimental/unsupported route without flag or on unpinned schema; rejected/feature-gated, never assumed stable",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Call experimental/unsupported route without flag or on unpinned schema; rejected/feature-gated, never assumed stable",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "d1a9a6803199e6db16969f630007fa9be8d4a59e3de87078a875e218bab999c7",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.244Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

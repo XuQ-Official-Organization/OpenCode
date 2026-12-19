@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-PRV-001-BND",
+  "test_case_ids": [
+    "TC-FR-PRV-001-BND"
+  ],
+  "requirement_ids": [
+    "FR-PRV-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.231Z",
+  "ended_at": "2026-12-19T13:15:12.231Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "8795b4e2669e737326f8934d0712079c653ab28ce0546a0b203fdc55bc2aab9c",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-PROVIDER-ELIGIBLE-FREE",
+    "FX-PROVIDER-STALE",
+    "FX-QUAL-EVIDENCE"
+  ],
+  "command_or_procedure": "Clock crosses evidence expiry at request time; requalification required and no cached stale eligibility",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Clock crosses evidence expiry at request time; requalification required and no cached stale eligibility",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "8795b4e2669e737326f8934d0712079c653ab28ce0546a0b203fdc55bc2aab9c",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.231Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

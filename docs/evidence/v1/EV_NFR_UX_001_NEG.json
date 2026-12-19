@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-NFR-UX-001-NEG",
+  "test_case_ids": [
+    "TC-NFR-UX-001-NEG"
+  ],
+  "requirement_ids": [
+    "NFR-UX-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.245Z",
+  "ended_at": "2026-12-19T13:15:12.245Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "0770f87eb19ceec073bbab5fcf90a1ccd655afbb5b912840d9b07a25c9c1929d",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-DEVICE-CAPTURE",
+    "FX-UX-FLOWS"
+  ],
+  "command_or_procedure": "Try relying on unsupported native UI capability or web console substitute; marked unsupported in parity evidence, not claimed",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Try relying on unsupported native UI capability or web console substitute; marked unsupported in parity evidence, not cl",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "0770f87eb19ceec073bbab5fcf90a1ccd655afbb5b912840d9b07a25c9c1929d",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.245Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

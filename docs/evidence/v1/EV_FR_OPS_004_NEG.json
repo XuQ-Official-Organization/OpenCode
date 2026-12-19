@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-OPS-004-NEG",
+  "test_case_ids": [
+    "TC-FR-OPS-004-NEG"
+  ],
+  "requirement_ids": [
+    "FR-OPS-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.238Z",
+  "ended_at": "2026-12-19T13:15:12.238Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "3c1c757042140fbf03082b42aa54b7395c0031bbf2bb86e6e83821abde5987b6",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-DB-EMPTY",
+    "FX-DB-PRIOR",
+    "FX-COMPAT-INCOMPATIBLE"
+  ],
+  "command_or_procedure": "Apply incompatible client/server/adapter or tampered migration checksum; fail closed before serving traffic",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Apply incompatible client/server/adapter or tampered migration checksum; fail closed before serving traffic",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "3c1c757042140fbf03082b42aa54b7395c0031bbf2bb86e6e83821abde5987b6",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.238Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

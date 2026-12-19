@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-MEM-004-POS",
+  "test_case_ids": [
+    "TC-FR-MEM-004-POS"
+  ],
+  "requirement_ids": [
+    "FR-MEM-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.229Z",
+  "ended_at": "2026-12-19T13:15:12.229Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "c4551b3277af9c22ba7d07a14b7aaeb58efec73245ab758c8a6105257a341176",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-MEM-EPISODIC",
+    "FX-DELETE-RUN"
+  ],
+  "command_or_procedure": "Owner inspects/corrects/exports/deletes memory; active FTS/index/cache removed and access revoked immediately with completion evidence",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Owner inspects/corrects/exports/deletes memory; active FTS/index/cache removed and access revoked immediately with compl",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "c4551b3277af9c22ba7d07a14b7aaeb58efec73245ab758c8a6105257a341176",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.229Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

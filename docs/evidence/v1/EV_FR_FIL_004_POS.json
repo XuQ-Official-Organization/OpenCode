@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-FIL-004-POS",
+  "test_case_ids": [
+    "TC-FR-FIL-004-POS"
+  ],
+  "requirement_ids": [
+    "FR-FIL-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.231Z",
+  "ended_at": "2026-12-19T13:15:12.231Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "1147be56104ef0f533e362ca576da463786a1c5af81a66b0f14145b33fbb6390",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-FILE-VALID",
+    "FX-DERIVATIVE",
+    "FX-BACKUP-VALID"
+  ],
+  "command_or_procedure": "Delete attachment after extraction; original, extracted text, derivatives, caches and blob grants removed/invalidated and ledger entry created",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Delete attachment after extraction; original, extracted text, derivatives, caches and blob grants removed/invalidated an",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "1147be56104ef0f533e362ca576da463786a1c5af81a66b0f14145b33fbb6390",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.231Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

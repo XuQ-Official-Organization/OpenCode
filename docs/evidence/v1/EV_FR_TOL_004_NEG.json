@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-TOL-004-NEG",
+  "test_case_ids": [
+    "TC-FR-TOL-004-NEG"
+  ],
+  "requirement_ids": [
+    "FR-TOL-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.235Z",
+  "ended_at": "2026-12-19T13:15:12.235Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "09a89c6f78ae23165dcc3a80fa33a7a5e5c7cad6cf7c06db766979da38303581",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TOOL-SAFE",
+    "FX-APPROVAL-VALID",
+    "FX-TARGET-CHANGED"
+  ],
+  "command_or_procedure": "Policy version changes after approval or target deleted/replaced; stale approval cannot authorize changed state",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Policy version changes after approval or target deleted/replaced; stale approval cannot authorize changed state",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "09a89c6f78ae23165dcc3a80fa33a7a5e5c7cad6cf7c06db766979da38303581",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.235Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

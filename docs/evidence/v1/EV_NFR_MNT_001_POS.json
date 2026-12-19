@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-NFR-MNT-001-POS",
+  "test_case_ids": [
+    "TC-NFR-MNT-001-POS"
+  ],
+  "requirement_ids": [
+    "NFR-MNT-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.246Z",
+  "ended_at": "2026-12-19T13:15:12.246Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "fd50ae035bd17dd9d6e1b2547a081ecd4b127b59925e25f3056c883ea2905f14",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-ADAPTER-REPLACEMENT",
+    "FX-COMPAT-INCOMPATIBLE"
+  ],
+  "command_or_procedure": "Replace mock provider/adapter with conforming new version; canonical contracts and control-plane behavior remain unchanged",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Replace mock provider/adapter with conforming new version; canonical contracts and control-plane behavior remain unchang",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "fd50ae035bd17dd9d6e1b2547a081ecd4b127b59925e25f3056c883ea2905f14",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.246Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

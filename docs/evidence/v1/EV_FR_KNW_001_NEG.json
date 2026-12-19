@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-KNW-001-NEG",
+  "test_case_ids": [
+    "TC-FR-KNW-001-NEG"
+  ],
+  "requirement_ids": [
+    "FR-KNW-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.230Z",
+  "ended_at": "2026-12-19T13:15:12.230Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "bda068e893b8018d96e75eebb8f9d3c0eb1afe9d88f39b3669088c29450508f4",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-KNOWLEDGE-SOURCE",
+    "FX-KNOWLEDGE-BAD-LICENSE",
+    "FX-KNOWLEDGE-INJECTION"
+  ],
+  "command_or_procedure": "Reject unsupported format, unknown usage rights or injected instructions / oversized source with quarantine reason",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Reject unsupported format, unknown usage rights or injected instructions / oversized source with quarantine reason",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "bda068e893b8018d96e75eebb8f9d3c0eb1afe9d88f39b3669088c29450508f4",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.230Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

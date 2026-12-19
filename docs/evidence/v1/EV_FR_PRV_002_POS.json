@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-PRV-002-POS",
+  "test_case_ids": [
+    "TC-FR-PRV-002-POS"
+  ],
+  "requirement_ids": [
+    "FR-PRV-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.231Z",
+  "ended_at": "2026-12-19T13:15:12.231Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "97e8f48b477e2630d294065cb2b076a63699c2da32e026d0e41b5d3b49629788",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-PROVIDER-PAID",
+    "FX-PROVIDER-CARD",
+    "FX-PROVIDER-ELIGIBLE-FREE"
+  ],
+  "command_or_procedure": "Configure free/no-card/no-billing provider; accepted and routable with zero-cost metadata",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Configure free/no-card/no-billing provider; accepted and routable with zero-cost metadata",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "97e8f48b477e2630d294065cb2b076a63699c2da32e026d0e41b5d3b49629788",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.231Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

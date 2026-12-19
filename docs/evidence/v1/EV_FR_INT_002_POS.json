@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-INT-002-POS",
+  "test_case_ids": [
+    "TC-FR-INT-002-POS"
+  ],
+  "requirement_ids": [
+    "FR-INT-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.223Z",
+  "ended_at": "2026-12-19T13:15:12.223Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "28987b359e5ef5c42db6b2c6f1ab00f4ac43067e5549477da8340c195c9e678e",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-STRATEGY-CORPUS",
+    "FX-PROVIDER-ELIGIBLE-FREE"
+  ],
+  "command_or_procedure": "Compare simplest vs multi-agent strategy on fixture tasks; selector chooses simplest meeting quality target and rationale metadata shows rule",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Compare simplest vs multi-agent strategy on fixture tasks; selector chooses simplest meeting quality target and rational",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "28987b359e5ef5c42db6b2c6f1ab00f4ac43067e5549477da8340c195c9e678e",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.223Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

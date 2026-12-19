@@ -1,0 +1,59 @@
+{
+  "evidence_id": "EV-NFR-DR-001-POS",
+  "test_case_ids": [
+    "TC-NFR-DR-001-POS"
+  ],
+  "requirement_ids": [
+    "NFR-DR-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.247Z",
+  "ended_at": "2026-12-19T13:15:12.247Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "d9c22cecd2a7ffb60435c9f4bd4af08255e8cee9fe8a76209644996a02fb904b",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-BACKUP-VALID",
+    "FX-BACKUP-CORRUPT",
+    "FX-LEDGER-VALID",
+    "FX-KEY-MISSING"
+  ],
+  "command_or_procedure": "Restore valid backup into isolated environment with verified integrity, schema migration, access controls and deletion replay; live state untouched",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Restore valid backup into isolated environment with verified integrity, schema migration, access controls and deletion r",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "d9c22cecd2a7ffb60435c9f4bd4af08255e8cee9fe8a76209644996a02fb904b",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.247Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-ADM-001-POS",
+  "test_case_ids": [
+    "TC-FR-ADM-001-POS"
+  ],
+  "requirement_ids": [
+    "FR-ADM-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.237Z",
+  "ended_at": "2026-12-19T13:15:12.237Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "abf6419946f1d2ce1aa53342224fe7e63c59ab509535149baba42cc3f15bd163",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-OWNER",
+    "FX-DIAGNOSTICS",
+    "FX-SECRET-CANARY"
+  ],
+  "command_or_procedure": "Owner queries diagnostics for queues/tasks/workers/quotas/providers/approvals/backups; values match seeded state and contain no secrets",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Owner queries diagnostics for queues/tasks/workers/quotas/providers/approvals/backups; values match seeded state and con",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "abf6419946f1d2ce1aa53342224fe7e63c59ab509535149baba42cc3f15bd163",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.237Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

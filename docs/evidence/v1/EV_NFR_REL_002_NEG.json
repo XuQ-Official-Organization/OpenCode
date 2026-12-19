@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-NFR-REL-002-NEG",
+  "test_case_ids": [
+    "TC-NFR-REL-002-NEG"
+  ],
+  "requirement_ids": [
+    "NFR-REL-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.243Z",
+  "ended_at": "2026-12-19T13:15:12.243Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "14438101ab57660733d8a202bb1ccb1b3f1bc5e931193817cb7e9e79ce09571d",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-LOAD-BURST",
+    "FX-QUEUE-CAP",
+    "FX-RETRY-FAILURE"
+  ],
+  "command_or_procedure": "Attempt unbounded recursive delegation/retry or bypass queue cap; blocked by depth/budget/admission controls",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Attempt unbounded recursive delegation/retry or bypass queue cap; blocked by depth/budget/admission controls",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "14438101ab57660733d8a202bb1ccb1b3f1bc5e931193817cb7e9e79ce09571d",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.243Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

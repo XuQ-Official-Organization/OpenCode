@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-PRV-008-NEG",
+  "test_case_ids": [
+    "TC-FR-PRV-008-NEG"
+  ],
+  "requirement_ids": [
+    "FR-PRV-008"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.234Z",
+  "ended_at": "2026-12-19T13:15:12.234Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "be327c6c8f56ba59ccb757afd57708a2e360ac9cbe71b4c527bf875e672b19ec",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-QUAL-EVIDENCE",
+    "FX-PROVIDER-STALE"
+  ],
+  "command_or_procedure": "Leave terms/quota evidence beyond expiry or change terms digest; provider automatically suspended until reviewed",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Leave terms/quota evidence beyond expiry or change terms digest; provider automatically suspended until reviewed",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "be327c6c8f56ba59ccb757afd57708a2e360ac9cbe71b4c527bf875e672b19ec",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.234Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

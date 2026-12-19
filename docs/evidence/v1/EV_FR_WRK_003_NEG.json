@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-WRK-003-NEG",
+  "test_case_ids": [
+    "TC-FR-WRK-003-NEG"
+  ],
+  "requirement_ids": [
+    "FR-WRK-003"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.226Z",
+  "ended_at": "2026-12-19T13:15:12.226Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "ace94e0b025bf67da015c3d2e167c2e9b2869774c7bdacc5e8b7cfed11e0a297",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-WORKER-SCOPED",
+    "FX-TASK-OTHER",
+    "FX-TOOL-SAFE"
+  ],
+  "command_or_procedure": "Attempt cross-project memory read, tool outside allowlist, or owner-role escalation from worker; denied and audited",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Attempt cross-project memory read, tool outside allowlist, or owner-role escalation from worker; denied and audited",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "ace94e0b025bf67da015c3d2e167c2e9b2869774c7bdacc5e8b7cfed11e0a297",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.226Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-OPS-001-BND",
+  "test_case_ids": [
+    "TC-FR-OPS-001-BND"
+  ],
+  "requirement_ids": [
+    "FR-OPS-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.238Z",
+  "ended_at": "2026-12-19T13:15:12.238Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "dc092ce127482f7745a1128244acb6d6ec1eb4ecac879ef4c39ff1fe9d97eace",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-HEALTH-DEGRADED",
+    "FX-PROVIDER-QUOTA",
+    "FX-STORAGE-FULL"
+  ],
+  "command_or_procedure": "Dependency recovers after outage; readiness transitions from degraded to ok only after verification check passes",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Dependency recovers after outage; readiness transitions from degraded to ok only after verification check passes",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "dc092ce127482f7745a1128244acb6d6ec1eb4ecac879ef4c39ff1fe9d97eace",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.238Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

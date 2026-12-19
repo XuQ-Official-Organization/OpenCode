@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-CON-001-BND",
+  "test_case_ids": [
+    "TC-FR-CON-001-BND"
+  ],
+  "requirement_ids": [
+    "FR-CON-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.217Z",
+  "ended_at": "2026-12-19T13:15:12.217Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "88c7ea9278f5ed83cd3616959c0a025296e66f97baae093f2a8a79abe1fa0d29",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-AUTH-VALID",
+    "FX-COMPAT-VALID",
+    "FX-HEALTH"
+  ],
+  "command_or_procedure": "Disconnect during handshake and restart mock server at boundary; no partially admitted state and safe retry",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Disconnect during handshake and restart mock server at boundary; no partially admitted state and safe retry",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "88c7ea9278f5ed83cd3616959c0a025296e66f97baae093f2a8a79abe1fa0d29",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.217Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

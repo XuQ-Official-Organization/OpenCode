@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-WRK-008-NEG",
+  "test_case_ids": [
+    "TC-FR-WRK-008-NEG"
+  ],
+  "requirement_ids": [
+    "FR-WRK-008"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.227Z",
+  "ended_at": "2026-12-19T13:15:12.227Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "27a5f63dd2ab0df9cccb2b199813f74a61a9e4f82784981516009e86023cba2a",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-DISAGREEMENT-TEAM",
+    "FX-EVIDENCE-SOURCES"
+  ],
+  "command_or_procedure": "Inject equal unsupported opinions or majority-of-same-model votes; not accepted as proof, unresolved escalated/limited",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Inject equal unsupported opinions or majority-of-same-model votes; not accepted as proof, unresolved escalated/limited",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "27a5f63dd2ab0df9cccb2b199813f74a61a9e4f82784981516009e86023cba2a",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.227Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

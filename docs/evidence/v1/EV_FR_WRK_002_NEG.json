@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-WRK-002-NEG",
+  "test_case_ids": [
+    "TC-FR-WRK-002-NEG"
+  ],
+  "requirement_ids": [
+    "FR-WRK-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.225Z",
+  "ended_at": "2026-12-19T13:15:12.225Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "a3d7911b37065e82b891b6e567b778ba4cf0dea174a258b60568b1cc2fadbeec",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-WORKER-CEILING",
+    "FX-TASK-BATCH"
+  ],
+  "command_or_procedure": "Try direct worker spawn bypassing admission or provider cap; rejected and no orphan worker",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Try direct worker spawn bypassing admission or provider cap; rejected and no orphan worker",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "a3d7911b37065e82b891b6e567b778ba4cf0dea174a258b60568b1cc2fadbeec",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.225Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

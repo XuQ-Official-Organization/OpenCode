@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-NFR-EVD-001-BND",
+  "test_case_ids": [
+    "TC-NFR-EVD-001-BND"
+  ],
+  "requirement_ids": [
+    "NFR-EVD-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.247Z",
+  "ended_at": "2026-12-19T13:15:12.247Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "e43ea750ddc9c7c8a01519288f55d6a5b3bd1e36bb0f6460cc7bd81f93f12349",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-EVIDENCE-VALID",
+    "FX-EVIDENCE-TAMPERED"
+  ],
+  "command_or_procedure": "Artifact upload partial/corrupted; evidence marked incomplete/failed and release claim cannot cite it until re-run",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Artifact upload partial/corrupted; evidence marked incomplete/failed and release claim cannot cite it until re-run",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "e43ea750ddc9c7c8a01519288f55d6a5b3bd1e36bb0f6460cc7bd81f93f12349",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.247Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

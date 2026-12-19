@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-WRK-001-BND",
+  "test_case_ids": [
+    "TC-FR-WRK-001-BND"
+  ],
+  "requirement_ids": [
+    "FR-WRK-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.225Z",
+  "ended_at": "2026-12-19T13:15:12.225Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "c57feaf4f90641d1ef4749b7026361390567956dff6d7c38e59cbbad5b8c98a3",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-PROFILE-1000",
+    "FX-DB-EMPTY"
+  ],
+  "command_or_procedure": "Boundary 1,000 and 1,001 profiles with search pagination/large result set; no silent truncation, limit/page metadata accurate",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Boundary 1,000 and 1,001 profiles with search pagination/large result set; no silent truncation, limit/page metadata acc",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "c57feaf4f90641d1ef4749b7026361390567956dff6d7c38e59cbbad5b8c98a3",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.225Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

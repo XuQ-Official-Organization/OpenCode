@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-OPS-001-NEG",
+  "test_case_ids": [
+    "TC-FR-OPS-001-NEG"
+  ],
+  "requirement_ids": [
+    "FR-OPS-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.238Z",
+  "ended_at": "2026-12-19T13:15:12.238Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "52573edec785dcc5ec3cacfd382affa8d46165fde9e4b46ff5e64078b986a439",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-HEALTH-DEGRADED",
+    "FX-PROVIDER-QUOTA",
+    "FX-STORAGE-FULL"
+  ],
+  "command_or_procedure": "Probe health/readiness for sensitive internals or unknown route; minimal approved fields only and no auth bypass",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Probe health/readiness for sensitive internals or unknown route; minimal approved fields only and no auth bypass",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "52573edec785dcc5ec3cacfd382affa8d46165fde9e4b46ff5e64078b986a439",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.238Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

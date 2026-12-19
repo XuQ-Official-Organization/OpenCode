@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-ADM-001-BND",
+  "test_case_ids": [
+    "TC-FR-ADM-001-BND"
+  ],
+  "requirement_ids": [
+    "FR-ADM-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.237Z",
+  "ended_at": "2026-12-19T13:15:12.237Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "f61608cf6400fdb952e68977e66223dac9f435591b565292140a0e29f51e4902",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-OWNER",
+    "FX-DIAGNOSTICS",
+    "FX-SECRET-CANARY"
+  ],
+  "command_or_procedure": "Component unavailable during diagnostics; response reports degraded/unknown for that component without 500 or fabricated health",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Component unavailable during diagnostics; response reports degraded/unknown for that component without 500 or fabricated",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "f61608cf6400fdb952e68977e66223dac9f435591b565292140a0e29f51e4902",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.237Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

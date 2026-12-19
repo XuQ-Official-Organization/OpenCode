@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-TOL-006-BND",
+  "test_case_ids": [
+    "TC-FR-TOL-006-BND"
+  ],
+  "requirement_ids": [
+    "FR-TOL-006"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.236Z",
+  "ended_at": "2026-12-19T13:15:12.236Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "e662e129b61d9cf905a8a744f653307178a8439cd4655a11e8aff443624653f4",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-OSS-CANDIDATE",
+    "FX-OSS-BAD-LICENSE",
+    "FX-TOOL-SAFE"
+  ],
+  "command_or_procedure": "Candidate later abandoned/stale; status retained with evidence and no automatic execution or silent removal of history",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Candidate later abandoned/stale; status retained with evidence and no automatic execution or silent removal of history",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "e662e129b61d9cf905a8a744f653307178a8439cd4655a11e8aff443624653f4",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.236Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

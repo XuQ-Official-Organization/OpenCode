@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-WRK-005-BND",
+  "test_case_ids": [
+    "TC-FR-WRK-005-BND"
+  ],
+  "requirement_ids": [
+    "FR-WRK-005"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.226Z",
+  "ended_at": "2026-12-19T13:15:12.226Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "24fe3ef9b51ee3f80af326c43b91730c665aefdfb746a5f2ad26e4f5a6e154e0",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TASK-DAG-CYCLE",
+    "FX-TASK-SIMPLE"
+  ],
+  "command_or_procedure": "Replan while dependency partial/running; new graph version created and accepted work not lost or duplicated",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Replan while dependency partial/running; new graph version created and accepted work not lost or duplicated",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "24fe3ef9b51ee3f80af326c43b91730c665aefdfb746a5f2ad26e4f5a6e154e0",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.226Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

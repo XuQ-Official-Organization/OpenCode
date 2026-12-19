@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-SES-001-BND",
+  "test_case_ids": [
+    "TC-FR-SES-001-BND"
+  ],
+  "requirement_ids": [
+    "FR-SES-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.220Z",
+  "ended_at": "2026-12-19T13:15:12.220Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "88efaa6f312129f1a601f92e5826ea5148798ba0b5818b2f4afaee0bbb60f8d4",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-SESSION-OWNED",
+    "FX-OWNER",
+    "FX-RESTART"
+  ],
+  "command_or_procedure": "Concurrent create/patch and restart at commit boundary yields one consistent durable record with valid timestamps/version",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Concurrent create/patch and restart at commit boundary yields one consistent durable record with valid timestamps/versio",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "88efaa6f312129f1a601f92e5826ea5148798ba0b5818b2f4afaee0bbb60f8d4",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.220Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

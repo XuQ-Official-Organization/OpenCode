@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-WRK-007-BND",
+  "test_case_ids": [
+    "TC-FR-WRK-007-BND"
+  ],
+  "requirement_ids": [
+    "FR-WRK-007"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.227Z",
+  "ended_at": "2026-12-19T13:15:12.227Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "81c989ad7e6589f3ac400e942532dc9117299570d59af42a88daa6dc830fa111",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-RETRY-FAILURE",
+    "FX-TASK-DEADLETTER"
+  ],
+  "command_or_procedure": "Cancellation arrives during scheduled retry; retry cancelled and no later execution or duplicate side effect",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Cancellation arrives during scheduled retry; retry cancelled and no later execution or duplicate side effect",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "81c989ad7e6589f3ac400e942532dc9117299570d59af42a88daa6dc830fa111",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.227Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

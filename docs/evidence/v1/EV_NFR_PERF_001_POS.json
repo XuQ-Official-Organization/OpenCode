@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-NFR-PERF-001-POS",
+  "test_case_ids": [
+    "TC-NFR-PERF-001-POS"
+  ],
+  "requirement_ids": [
+    "NFR-PERF-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.244Z",
+  "ended_at": "2026-12-19T13:15:12.244Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "c044ebdca3523f1f90c0d09532e5f9543c06917fee7320198e364c04808020cf",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TOPOLOGY-ISOLATED",
+    "FX-LOAD-PROFILE",
+    "FX-PROVIDER-QUOTA"
+  ],
+  "command_or_procedure": "Run measured load profile on selected deployment target; concurrency/resource usage stays within measured CPU/RAM/DB/provider limits",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Run measured load profile on selected deployment target; concurrency/resource usage stays within measured CPU/RAM/DB/pro",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "c044ebdca3523f1f90c0d09532e5f9543c06917fee7320198e364c04808020cf",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.244Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

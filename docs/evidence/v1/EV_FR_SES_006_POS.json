@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-SES-006-POS",
+  "test_case_ids": [
+    "TC-FR-SES-006-POS"
+  ],
+  "requirement_ids": [
+    "FR-SES-006"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.221Z",
+  "ended_at": "2026-12-19T13:15:12.221Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "71e59746af72eeaf1363880baa2b3ffeb8117380dfd70926127a5fa0fcc7f03f",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TASK-LONG",
+    "FX-LEASE-CURRENT"
+  ],
+  "command_or_procedure": "Pause, resume, cancel and replan eligible long task; each transition valid, audited and durable across restart",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Pause, resume, cancel and replan eligible long task; each transition valid, audited and durable across restart",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "71e59746af72eeaf1363880baa2b3ffeb8117380dfd70926127a5fa0fcc7f03f",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.221Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

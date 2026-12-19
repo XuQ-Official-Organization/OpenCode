@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-CON-005-BND",
+  "test_case_ids": [
+    "TC-FR-CON-005-BND"
+  ],
+  "requirement_ids": [
+    "FR-CON-005"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.219Z",
+  "ended_at": "2026-12-19T13:15:12.219Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "34277e87c49396d0bfaa61f6d74031636956def7b1912b06d5a8e0e395208838",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-SESSION-OWNED",
+    "FX-CATALOG-VALID",
+    "FX-MSG-1"
+  ],
+  "command_or_procedure": "Boundary: unknown native part/model field from pinned fixture is quarantined/ignored safely and UI state remains coherent",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Boundary: unknown native part/model field from pinned fixture is quarantined/ignored safely and UI state remains coheren",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "34277e87c49396d0bfaa61f6d74031636956def7b1912b06d5a8e0e395208838",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.219Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

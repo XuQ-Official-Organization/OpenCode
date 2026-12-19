@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-PRV-004-NEG",
+  "test_case_ids": [
+    "TC-FR-PRV-004-NEG"
+  ],
+  "requirement_ids": [
+    "FR-PRV-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.232Z",
+  "ended_at": "2026-12-19T13:15:12.232Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "32b558de5ed217d4aecd2cd64499bc9e46818f3fd3d25b2fbd3fc19131cc3884",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-QUOTA-BUCKET",
+    "FX-TASK-BATCH"
+  ],
+  "command_or_procedure": "Race tasks for last unit and attempt double commit/release; at most allowed reserve, ledger balances and no negative remaining",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Race tasks for last unit and attempt double commit/release; at most allowed reserve, ledger balances and no negative rem",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "32b558de5ed217d4aecd2cd64499bc9e46818f3fd3d25b2fbd3fc19131cc3884",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.232Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-FIL-001-POS",
+  "test_case_ids": [
+    "TC-FR-FIL-001-POS"
+  ],
+  "requirement_ids": [
+    "FR-FIL-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.230Z",
+  "ended_at": "2026-12-19T13:15:12.230Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "96967c82114362e63795561d416e94efc22e2186573c6e3f8141c274d1723707",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-FILE-VALID",
+    "FX-FILE-SPOOF",
+    "FX-FILE-OVERSIZE"
+  ],
+  "command_or_procedure": "Upload valid synthetic file; detect content type, hash and size, mark accepted, create private scoped blob ref",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Upload valid synthetic file; detect content type, hash and size, mark accepted, create private scoped blob ref",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "96967c82114362e63795561d416e94efc22e2186573c6e3f8141c274d1723707",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.230Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-NFR-SEC-002-BND",
+  "test_case_ids": [
+    "TC-NFR-SEC-002-BND"
+  ],
+  "requirement_ids": [
+    "NFR-SEC-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.240Z",
+  "ended_at": "2026-12-19T13:15:12.240Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "3a8ad84951ee8f0e18b69cce2d7e2a8daef43befc498193f92b3faaaa93a2580",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-SECRET-CANARY",
+    "FX-LOG-SCAN",
+    "FX-EXPORT"
+  ],
+  "command_or_procedure": "Canary in backup encrypted payload only; backup access unauthorized denied and restore does not expose plaintext in logs",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Canary in backup encrypted payload only; backup access unauthorized denied and restore does not expose plaintext in logs",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "3a8ad84951ee8f0e18b69cce2d7e2a8daef43befc498193f92b3faaaa93a2580",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.240Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

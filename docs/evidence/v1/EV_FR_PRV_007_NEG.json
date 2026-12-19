@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-PRV-007-NEG",
+  "test_case_ids": [
+    "TC-FR-PRV-007-NEG"
+  ],
+  "requirement_ids": [
+    "FR-PRV-007"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.233Z",
+  "ended_at": "2026-12-19T13:15:12.233Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "500c6772958b8ad855f7fa7ee7272320bde8f1e560ec42aab2c1cfe163a51170",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-PROVIDER-QUOTA",
+    "FX-PROVIDER-SUSPENDED",
+    "FX-EVENT-STREAM"
+  ],
+  "command_or_procedure": "Attempt hidden paid fallback, auto account rotation, or status completed without model result; all blocked and no false output",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Attempt hidden paid fallback, auto account rotation, or status completed without model result; all blocked and no false ",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "500c6772958b8ad855f7fa7ee7272320bde8f1e560ec42aab2c1cfe163a51170",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.233Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

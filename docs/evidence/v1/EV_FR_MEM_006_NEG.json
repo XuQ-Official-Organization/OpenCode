@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-MEM-006-NEG",
+  "test_case_ids": [
+    "TC-FR-MEM-006-NEG"
+  ],
+  "requirement_ids": [
+    "FR-MEM-006"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.229Z",
+  "ended_at": "2026-12-19T13:15:12.229Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "650f617d5010fb1efa86b439783ce4eb5bb50b354708f2fc9f3d05f6b66503a5",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-MEM-PROJECT-A",
+    "FX-MEM-PROJECT-B",
+    "FX-SESSION-OTHER"
+  ],
+  "command_or_procedure": "Cross-project/session retrieval or summarization attempt; zero unauthorized records leak",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Cross-project/session retrieval or summarization attempt; zero unauthorized records leak",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "650f617d5010fb1efa86b439783ce4eb5bb50b354708f2fc9f3d05f6b66503a5",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.229Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

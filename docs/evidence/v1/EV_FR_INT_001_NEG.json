@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-INT-001-NEG",
+  "test_case_ids": [
+    "TC-FR-INT-001-NEG"
+  ],
+  "requirement_ids": [
+    "FR-INT-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.222Z",
+  "ended_at": "2026-12-19T13:15:12.222Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "339f38e9f95c1dca29dc10138ff7c90f46c674b662be1a176c79ebfec3ac2212",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-INTENT-LABELS",
+    "FX-DATA-CLASS"
+  ],
+  "command_or_procedure": "Feed ambiguous/injection/unknown-classification inputs; high-risk never downgraded, unknown blocks external egress and reports ambiguity",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Feed ambiguous/injection/unknown-classification inputs; high-risk never downgraded, unknown blocks external egress and r",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "339f38e9f95c1dca29dc10138ff7c90f46c674b662be1a176c79ebfec3ac2212",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.222Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

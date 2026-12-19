@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-REL-001-POS",
+  "test_case_ids": [
+    "TC-FR-REL-001-POS"
+  ],
+  "requirement_ids": [
+    "FR-REL-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.239Z",
+  "ended_at": "2026-12-19T13:15:12.239Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "d0db19e55174903b7f3ff18f4a52f121ca6aac0871d4e94f06b2606bd6cfae95",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-RELEASE-DOSSIER",
+    "FX-EVIDENCE-VALID"
+  ],
+  "command_or_procedure": "Build release candidate dossier linking every mandatory requirement to inspected test evidence and gates; auditor accepts complete dossier",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Build release candidate dossier linking every mandatory requirement to inspected test evidence and gates; auditor accept",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "d0db19e55174903b7f3ff18f4a52f121ca6aac0871d4e94f06b2606bd6cfae95",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.239Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

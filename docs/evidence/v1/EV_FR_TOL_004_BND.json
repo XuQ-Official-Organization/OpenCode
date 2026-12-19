@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-TOL-004-BND",
+  "test_case_ids": [
+    "TC-FR-TOL-004-BND"
+  ],
+  "requirement_ids": [
+    "FR-TOL-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.235Z",
+  "ended_at": "2026-12-19T13:15:12.235Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "f7a2e6360c61abac3417a6f158e8a7df46bad8633e6c4cb7c0f1d4e71c181967",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TOOL-SAFE",
+    "FX-APPROVAL-VALID",
+    "FX-TARGET-CHANGED"
+  ],
+  "command_or_procedure": "Immediate consecutive change between revalidation and execution simulated via test hook; sandbox lease/transaction blocks unsafe window",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Immediate consecutive change between revalidation and execution simulated via test hook; sandbox lease/transaction block",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "f7a2e6360c61abac3417a6f158e8a7df46bad8633e6c4cb7c0f1d4e71c181967",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.235Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

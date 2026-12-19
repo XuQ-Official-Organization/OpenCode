@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-NFR-PERF-001-BND",
+  "test_case_ids": [
+    "TC-NFR-PERF-001-BND"
+  ],
+  "requirement_ids": [
+    "NFR-PERF-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.245Z",
+  "ended_at": "2026-12-19T13:15:12.245Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "f9b74d858682ebc8376f254a5a7225d8d4e1ec4653995aadf8773c8d9de3c6b7",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TOPOLOGY-ISOLATED",
+    "FX-LOAD-PROFILE",
+    "FX-PROVIDER-QUOTA"
+  ],
+  "command_or_procedure": "Cold start/sleep wake at boundary; readiness waits for dependency checks and no overload consumer storm occurs",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Cold start/sleep wake at boundary; readiness waits for dependency checks and no overload consumer storm occurs",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "f9b74d858682ebc8376f254a5a7225d8d4e1ec4653995aadf8773c8d9de3c6b7",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.245Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

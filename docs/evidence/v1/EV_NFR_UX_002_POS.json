@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-NFR-UX-002-POS",
+  "test_case_ids": [
+    "TC-NFR-UX-002-POS"
+  ],
+  "requirement_ids": [
+    "NFR-UX-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.245Z",
+  "ended_at": "2026-12-19T13:15:12.245Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "f6ebc0131e84a6380bc338383c161c554d1ecd5740d9658da915e0c9320064d2",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-UX-STATES",
+    "FX-EVENT-GAP"
+  ],
+  "command_or_procedure": "Project all defined states queued/running/awaiting approval/verifying/completed/partial/failed/blocked/degraded/cancelled; UI matches authoritative state",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Project all defined states queued/running/awaiting approval/verifying/completed/partial/failed/blocked/degraded/cancelle",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "f6ebc0131e84a6380bc338383c161c554d1ecd5740d9658da915e0c9320064d2",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.245Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

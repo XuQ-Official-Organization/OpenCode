@@ -1,0 +1,59 @@
+{
+  "evidence_id": "EV-FR-SES-008-NEG",
+  "test_case_ids": [
+    "TC-FR-SES-008-NEG"
+  ],
+  "requirement_ids": [
+    "FR-SES-008"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.221Z",
+  "ended_at": "2026-12-19T13:15:12.221Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "31d474c9bf6263f9d388f966d027e9625d541ad02be17172d7d461c38ba951a4",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TASK-CRASH",
+    "FX-TASK-SIMPLE",
+    "FX-PROVIDER-QUOTA",
+    "FX-CRASH"
+  ],
+  "command_or_procedure": "Inject crash after side-effect before checkpoint; system marks unknown_outcome and requires idempotency check/recovery, never false complete",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Inject crash after side-effect before checkpoint; system marks unknown_outcome and requires idempotency check/recovery, ",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "31d474c9bf6263f9d388f966d027e9625d541ad02be17172d7d461c38ba951a4",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.221Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

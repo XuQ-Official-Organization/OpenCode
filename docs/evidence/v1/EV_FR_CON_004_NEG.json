@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-CON-004-NEG",
+  "test_case_ids": [
+    "TC-FR-CON-004-NEG"
+  ],
+  "requirement_ids": [
+    "FR-CON-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.219Z",
+  "ended_at": "2026-12-19T13:15:12.219Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "b4c203df41f9350d5e90dc773ba2a8a3efafca1ed489a67c83c166e074f9fc38",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-BOUNDARY-LOOPBACK",
+    "FX-AUTH-VALID"
+  ],
+  "command_or_procedure": "Attempt unauthenticated/direct loopback-route access or spoofed forwarded header; denied with no internal topology/path leak",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Attempt unauthenticated/direct loopback-route access or spoofed forwarded header; denied with no internal topology/path ",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "b4c203df41f9350d5e90dc773ba2a8a3efafca1ed489a67c83c166e074f9fc38",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.219Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

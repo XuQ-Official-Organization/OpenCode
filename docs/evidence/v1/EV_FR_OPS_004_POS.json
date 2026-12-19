@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-OPS-004-POS",
+  "test_case_ids": [
+    "TC-FR-OPS-004-POS"
+  ],
+  "requirement_ids": [
+    "FR-OPS-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.238Z",
+  "ended_at": "2026-12-19T13:15:12.238Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "cfc5e7e90017a77467dba892fd1f070e2abbc153e654b1951af7d71b8a5e7d94",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-DB-EMPTY",
+    "FX-DB-PRIOR",
+    "FX-COMPAT-INCOMPATIBLE"
+  ],
+  "command_or_procedure": "Upgrade empty and supported prior schemas and run pinned client/server/adapter compatibility checks before rollout",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Upgrade empty and supported prior schemas and run pinned client/server/adapter compatibility checks before rollout",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "cfc5e7e90017a77467dba892fd1f070e2abbc153e654b1951af7d71b8a5e7d94",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.238Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

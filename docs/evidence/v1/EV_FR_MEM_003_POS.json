@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-MEM-003-POS",
+  "test_case_ids": [
+    "TC-FR-MEM-003-POS"
+  ],
+  "requirement_ids": [
+    "FR-MEM-003"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.228Z",
+  "ended_at": "2026-12-19T13:15:12.228Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "bbde25ebbfed6c7dc6807d6891d78f635ea9bcd41a4d52f19d8e6b57cb749acf",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-SECRET-CANARY",
+    "FX-MEM-POISON",
+    "FX-LOG-SCAN"
+  ],
+  "command_or_procedure": "Submit memory/transcript containing synthetic secret canary; filter rejects D4 and scan finds zero canary in DB, indexes, logs, fixtures",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Submit memory/transcript containing synthetic secret canary; filter rejects D4 and scan finds zero canary in DB, indexes",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "bbde25ebbfed6c7dc6807d6891d78f635ea9bcd41a4d52f19d8e6b57cb749acf",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.228Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "evidence_id": "EV-NFR-PRV-001-BND",
+  "test_case_ids": [
+    "TC-NFR-PRV-001-BND"
+  ],
+  "requirement_ids": [
+    "NFR-PRV-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.241Z",
+  "ended_at": "2026-12-19T13:15:12.241Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "4e81448bf85ec0f4f3906da4f9db74f53de01cedc7a38571aee4c1e9b90e569e",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-DATA-D0",
+    "FX-DATA-D1",
+    "FX-DATA-D2",
+    "FX-DATA-D3"
+  ],
+  "command_or_procedure": "Derived summary mixes D0 and D3 sources; inherits D3 and external egress remains denied unless exact approval",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Derived summary mixes D0 and D3 sources; inherits D3 and external egress remains denied unless exact approval",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "4e81448bf85ec0f4f3906da4f9db74f53de01cedc7a38571aee4c1e9b90e569e",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.241Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

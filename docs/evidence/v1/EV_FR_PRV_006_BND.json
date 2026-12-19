@@ -1,0 +1,56 @@
+{
+  "evidence_id": "EV-FR-PRV-006-BND",
+  "test_case_ids": [
+    "TC-FR-PRV-006-BND"
+  ],
+  "requirement_ids": [
+    "FR-PRV-006"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.233Z",
+  "ended_at": "2026-12-19T13:15:12.233Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "d6da92ef0baac440a7d07c2ad29e00c9fcdff683dd22453035d418ad396678f2",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-GATEWAY-MOCKS"
+  ],
+  "command_or_procedure": "Cancellation mid-stream/timeout boundary produces cancelled/timeout status, no orphan stream or duplicate output",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Cancellation mid-stream/timeout boundary produces cancelled/timeout status, no orphan stream or duplicate output",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "d6da92ef0baac440a7d07c2ad29e00c9fcdff683dd22453035d418ad396678f2",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.233Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

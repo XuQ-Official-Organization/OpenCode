@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-INT-003-BND",
+  "test_case_ids": [
+    "TC-FR-INT-003-BND"
+  ],
+  "requirement_ids": [
+    "FR-INT-003"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.223Z",
+  "ended_at": "2026-12-19T13:15:12.223Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "5f2703a9a5c139f3462f657218d342948d4f38a49e978cdcaa15d41df89ec61c",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-RESEARCH-SOURCES",
+    "FX-MEM-PROVENANCE",
+    "FX-MODEL-MOCK"
+  ],
+  "command_or_procedure": "Conflicting source says no evidence; answer states limited/unknown with attribution instead of fabricated certainty",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Conflicting source says no evidence; answer states limited/unknown with attribution instead of fabricated certainty",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "5f2703a9a5c139f3462f657218d342948d4f38a49e978cdcaa15d41df89ec61c",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.223Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

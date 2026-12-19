@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-PRV-003-BND",
+  "test_case_ids": [
+    "TC-FR-PRV-003-BND"
+  ],
+  "requirement_ids": [
+    "FR-PRV-003"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.232Z",
+  "ended_at": "2026-12-19T13:15:12.232Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "4fe3a331ae77f3514174f2e4e3466527a15ace2448a179c105c39dc8cff322f9",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-PROVIDER-ELIGIBLE-FREE",
+    "FX-PROVIDER-PRIVACY-DENY",
+    "FX-PROVIDER-CAP-MISMATCH"
+  ],
+  "command_or_procedure": "All providers unavailable or data-class unknown; no provider chosen and external egress denied",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "All providers unavailable or data-class unknown; no provider chosen and external egress denied",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "4fe3a331ae77f3514174f2e4e3466527a15ace2448a179c105c39dc8cff322f9",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.232Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

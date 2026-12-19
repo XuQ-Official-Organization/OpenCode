@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-SES-004-POS",
+  "test_case_ids": [
+    "TC-FR-SES-004-POS"
+  ],
+  "requirement_ids": [
+    "FR-SES-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.220Z",
+  "ended_at": "2026-12-19T13:15:12.220Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "5048c6f02925ce6e1cf9d95be26cd6aba0c84c8e5cf7c1b1c2ccb0add11636c6",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-EVENT-GAP",
+    "FX-TASK-SIMPLE",
+    "FX-RESTART"
+  ],
+  "command_or_procedure": "Keep task in running state, drop all events, restart; durable task snapshot reports same authoritative state",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Keep task in running state, drop all events, restart; durable task snapshot reports same authoritative state",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "5048c6f02925ce6e1cf9d95be26cd6aba0c84c8e5cf7c1b1c2ccb0add11636c6",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.220Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

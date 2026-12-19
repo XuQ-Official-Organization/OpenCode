@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-SES-002-NEG",
+  "test_case_ids": [
+    "TC-FR-SES-002-NEG"
+  ],
+  "requirement_ids": [
+    "FR-SES-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.220Z",
+  "ended_at": "2026-12-19T13:15:12.220Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "63bf0c248e1e82244e997e9a57a7755ef52c5794ae6363f6805dfc040456130f",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-MSG-2",
+    "FX-SESSION-OWNED"
+  ],
+  "command_or_procedure": "Submit different payload reusing existing idempotency key; conflict error and original state unchanged",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Submit different payload reusing existing idempotency key; conflict error and original state unchanged",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "63bf0c248e1e82244e997e9a57a7755ef52c5794ae6363f6805dfc040456130f",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.220Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

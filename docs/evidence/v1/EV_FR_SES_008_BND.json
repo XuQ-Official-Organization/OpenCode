@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-SES-008-BND",
+  "test_case_ids": [
+    "TC-FR-SES-008-BND"
+  ],
+  "requirement_ids": [
+    "FR-SES-008"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.222Z",
+  "ended_at": "2026-12-19T13:15:12.222Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "b9714feacfc93f780a08104d5548b56ad13353260d6729f0162cc7c2363036ba",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TASK-SIMPLE",
+    "FX-PROVIDER-QUOTA",
+    "FX-CRASH"
+  ],
+  "command_or_procedure": "Occupy queue to capacity then resume; acknowledged work preserved, new work backpressured with truthful queued/degraded status",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Occupy queue to capacity then resume; acknowledged work preserved, new work backpressured with truthful queued/degraded ",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "b9714feacfc93f780a08104d5548b56ad13353260d6729f0162cc7c2363036ba",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.222Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

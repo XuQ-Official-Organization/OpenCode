@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-AUT-002-BND",
+  "test_case_ids": [
+    "TC-FR-AUT-002-BND"
+  ],
+  "requirement_ids": [
+    "FR-AUT-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.237Z",
+  "ended_at": "2026-12-19T13:15:12.237Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "f22be542420da8ac492805c0592ccc8392e449f6772d3fc01097fad54c8c3e24",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-AUDIT-CHAIN",
+    "FX-SECRET-CANARY"
+  ],
+  "command_or_procedure": "Audit store temporarily unavailable during privileged action; action fails closed (or safe deny) and no unlogged side effect",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Audit store temporarily unavailable during privileged action; action fails closed (or safe deny) and no unlogged side ef",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "f22be542420da8ac492805c0592ccc8392e449f6772d3fc01097fad54c8c3e24",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.237Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

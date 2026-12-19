@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-CON-005-POS",
+  "test_case_ids": [
+    "TC-FR-CON-005-POS"
+  ],
+  "requirement_ids": [
+    "FR-CON-005"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.219Z",
+  "ended_at": "2026-12-19T13:15:12.219Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "4328e415daf53ffadfe94cc1b6ffc30efd4a2ea06a48969b42a52c79059a831a",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-SESSION-OWNED",
+    "FX-CATALOG-VALID",
+    "FX-MSG-1"
+  ],
+  "command_or_procedure": "Drive pinned OpenCode contract fixture through session/model/agent context views and compare parity matrix; supported UX fields render, unsupported items marked unavailable",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Drive pinned OpenCode contract fixture through session/model/agent context views and compare parity matrix; supported UX",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "4328e415daf53ffadfe94cc1b6ffc30efd4a2ea06a48969b42a52c79059a831a",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.219Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

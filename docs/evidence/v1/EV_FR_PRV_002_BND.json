@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-PRV-002-BND",
+  "test_case_ids": [
+    "TC-FR-PRV-002-BND"
+  ],
+  "requirement_ids": [
+    "FR-PRV-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.232Z",
+  "ended_at": "2026-12-19T13:15:12.232Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "251c253a9b27f4030addebac3ef4ab7e804162c332951427991cb266041f56d1",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-PROVIDER-PAID",
+    "FX-PROVIDER-CARD",
+    "FX-PROVIDER-ELIGIBLE-FREE"
+  ],
+  "command_or_procedure": "Provider terms change from free to billed; stale qualification suspends routing and no request is sent",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Provider terms change from free to billed; stale qualification suspends routing and no request is sent",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "251c253a9b27f4030addebac3ef4ab7e804162c332951427991cb266041f56d1",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.232Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

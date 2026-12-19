@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-SES-003-NEG",
+  "test_case_ids": [
+    "TC-FR-SES-003-NEG"
+  ],
+  "requirement_ids": [
+    "FR-SES-003"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.220Z",
+  "ended_at": "2026-12-19T13:15:12.220Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "ebbdca278a5ffcc3b0b7a4dddfdfcb086f250142db8c04851300b19e63317c0f",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-SESSION-OWNED",
+    "FX-TASK-SIMPLE",
+    "FX-FORK"
+  ],
+  "command_or_procedure": "Attempt to inject an OpenCode ID as IOAIS task ID or collide mapping across sessions; reject constraint violation",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Attempt to inject an OpenCode ID as IOAIS task ID or collide mapping across sessions; reject constraint violation",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "ebbdca278a5ffcc3b0b7a4dddfdfcb086f250142db8c04851300b19e63317c0f",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.220Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

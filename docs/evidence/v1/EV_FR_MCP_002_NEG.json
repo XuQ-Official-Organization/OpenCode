@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-MCP-002-NEG",
+  "test_case_ids": [
+    "TC-FR-MCP-002-NEG"
+  ],
+  "requirement_ids": [
+    "FR-MCP-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.236Z",
+  "ended_at": "2026-12-19T13:15:12.236Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "355e04302ffb95eff8e07efa22f32c80e734149b27dd381d2eeabb63cd665ff1",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-MCP-SERVER-A",
+    "FX-MCP-SERVER-B",
+    "FX-SECRET-CANARY"
+  ],
+  "command_or_procedure": "Attempt cross-server credential/tool/resource access or shared filesystem/network scope; blocked by isolation boundaries",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Attempt cross-server credential/tool/resource access or shared filesystem/network scope; blocked by isolation boundaries",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "355e04302ffb95eff8e07efa22f32c80e734149b27dd381d2eeabb63cd665ff1",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.236Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

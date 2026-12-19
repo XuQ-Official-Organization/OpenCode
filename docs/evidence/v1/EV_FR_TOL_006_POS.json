@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-TOL-006-POS",
+  "test_case_ids": [
+    "TC-FR-TOL-006-POS"
+  ],
+  "requirement_ids": [
+    "FR-TOL-006"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.235Z",
+  "ended_at": "2026-12-19T13:15:12.235Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "7d7f466e5b9e4d7f7ff1f4f5066210ab72a1c9a4155a5bb2b9ca68941bbaa5fe",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-OSS-CANDIDATE",
+    "FX-OSS-BAD-LICENSE",
+    "FX-TOOL-SAFE"
+  ],
+  "command_or_procedure": "Complete structured evaluation record for allowed open-source skill/tool with license/maintenance/security/privacy/compat/benefit evidence; candidate remains blocked until approval",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Complete structured evaluation record for allowed open-source skill/tool with license/maintenance/security/privacy/compa",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "7d7f466e5b9e4d7f7ff1f4f5066210ab72a1c9a4155a5bb2b9ca68941bbaa5fe",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.235Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

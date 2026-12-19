@@ -1,0 +1,59 @@
+{
+  "evidence_id": "EV-NFR-SEC-004-NEG",
+  "test_case_ids": [
+    "TC-NFR-SEC-004-NEG"
+  ],
+  "requirement_ids": [
+    "NFR-SEC-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.241Z",
+  "ended_at": "2026-12-19T13:15:12.241Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "7a2a496a8c38e54da0a8ed90ce36a2b9b1cf837777166a5db39d280310d95348",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-UNKNOWN-PRINCIPAL",
+    "FX-UNKNOWN-PROVIDER",
+    "FX-UNKNOWN-TOOL-SCHEMA",
+    "FX-UNKNOWN-APPROVAL"
+  ],
+  "command_or_procedure": "Malformed input or dependency error during policy check attempts fail-open; denied and error safe",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Malformed input or dependency error during policy check attempts fail-open; denied and error safe",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "7a2a496a8c38e54da0a8ed90ce36a2b9b1cf837777166a5db39d280310d95348",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.241Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

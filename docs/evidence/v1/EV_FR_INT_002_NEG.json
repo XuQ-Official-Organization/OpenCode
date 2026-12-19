@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-INT-002-NEG",
+  "test_case_ids": [
+    "TC-FR-INT-002-NEG"
+  ],
+  "requirement_ids": [
+    "FR-INT-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.223Z",
+  "ended_at": "2026-12-19T13:15:12.223Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "2f99aff158b8034332b1a7a8ff88a97ef61af60d402b5c9256082ba727830858",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-STRATEGY-CORPUS",
+    "FX-PROVIDER-ELIGIBLE-FREE"
+  ],
+  "command_or_procedure": "Request multi-agent/expensive strategy with no measured gain or ineligible provider; blocked/downgraded and rationale explains",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Request multi-agent/expensive strategy with no measured gain or ineligible provider; blocked/downgraded and rationale ex",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "2f99aff158b8034332b1a7a8ff88a97ef61af60d402b5c9256082ba727830858",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.223Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

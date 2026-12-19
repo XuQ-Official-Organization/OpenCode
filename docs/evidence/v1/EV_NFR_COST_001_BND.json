@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-NFR-COST-001-BND",
+  "test_case_ids": [
+    "TC-NFR-COST-001-BND"
+  ],
+  "requirement_ids": [
+    "NFR-COST-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.243Z",
+  "ended_at": "2026-12-19T13:15:12.243Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "e392e6acd2e7b087e790e2b4621c54a9b3dee753defb95d3a4d5baf8e1744610",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-COST-MANIFEST",
+    "FX-PROVIDER-PAID",
+    "FX-PROVIDER-CARD"
+  ],
+  "command_or_procedure": "Free tier changes to paid at runtime; routing disabled/degraded without incurring charge or accepting billing prompt",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Free tier changes to paid at runtime; routing disabled/degraded without incurring charge or accepting billing prompt",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "e392e6acd2e7b087e790e2b4621c54a9b3dee753defb95d3a4d5baf8e1744610",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.243Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

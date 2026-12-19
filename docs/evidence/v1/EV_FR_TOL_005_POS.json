@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-TOL-005-POS",
+  "test_case_ids": [
+    "TC-FR-TOL-005-POS"
+  ],
+  "requirement_ids": [
+    "FR-TOL-005"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.235Z",
+  "ended_at": "2026-12-19T13:15:12.235Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "3ec38512ab574cebd2b55d844837e30261c070226d2831698bb4298fe50327b8",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TOOL-SAFE",
+    "FX-TOOL-ESCAPE",
+    "FX-NETWORK-PRIVATE"
+  ],
+  "command_or_procedure": "Execute allowed tool in sandbox with CPU/mem/time/fs/output limits; normal operation succeeds while boundaries hold",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Execute allowed tool in sandbox with CPU/mem/time/fs/output limits; normal operation succeeds while boundaries hold",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "3ec38512ab574cebd2b55d844837e30261c070226d2831698bb4298fe50327b8",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.235Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

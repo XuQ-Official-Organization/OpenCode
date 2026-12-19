@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-OPS-004-BND",
+  "test_case_ids": [
+    "TC-FR-OPS-004-BND"
+  ],
+  "requirement_ids": [
+    "FR-OPS-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.238Z",
+  "ended_at": "2026-12-19T13:15:12.238Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "46f6c51daf4c27c5f70b254782759fe0b1a1be8e0235d46c175fee5fecf30178",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-DB-EMPTY",
+    "FX-DB-PRIOR",
+    "FX-COMPAT-INCOMPATIBLE"
+  ],
+  "command_or_procedure": "Interrupted migration/rollback boundary; restart detects state, refuses partial serving and recovers per forward-fix/rollback plan",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Interrupted migration/rollback boundary; restart detects state, refuses partial serving and recovers per forward-fix/rol",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "46f6c51daf4c27c5f70b254782759fe0b1a1be8e0235d46c175fee5fecf30178",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.238Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

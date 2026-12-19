@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-INT-007-POS",
+  "test_case_ids": [
+    "TC-FR-INT-007-POS"
+  ],
+  "requirement_ids": [
+    "FR-INT-007"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.224Z",
+  "ended_at": "2026-12-19T13:15:12.224Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "0d7ef36dacd9139872623f2f044f3f144ed5e28d051f8457f5fbfa3e8c547ee6",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-RESEARCH-SOURCES",
+    "FX-KNOWLEDGE-STALE",
+    "FX-TOOL-SAFE"
+  ],
+  "command_or_procedure": "Run multi-source research fixture with dates/authority/freshness; citations ranked with dates, stale/conflicting facts flagged",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Run multi-source research fixture with dates/authority/freshness; citations ranked with dates, stale/conflicting facts f",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "0d7ef36dacd9139872623f2f044f3f144ed5e28d051f8457f5fbfa3e8c547ee6",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.224Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

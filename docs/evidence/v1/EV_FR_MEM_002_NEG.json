@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-MEM-002-NEG",
+  "test_case_ids": [
+    "TC-FR-MEM-002-NEG"
+  ],
+  "requirement_ids": [
+    "FR-MEM-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.228Z",
+  "ended_at": "2026-12-19T13:15:12.228Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "996a4d9a1e245ace11658a0c7822f593e2ae7c28b5cea8f3bca44ce08fe65f48",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-MEM-PROVENANCE",
+    "FX-MEM-MISSING-PROV"
+  ],
+  "command_or_procedure": "Attempt durable unverified memory without source/provenance; rejected or explicitly quarantined per policy",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Attempt durable unverified memory without source/provenance; rejected or explicitly quarantined per policy",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "996a4d9a1e245ace11658a0c7822f593e2ae7c28b5cea8f3bca44ce08fe65f48",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.228Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

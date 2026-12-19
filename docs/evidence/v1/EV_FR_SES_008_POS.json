@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-SES-008-POS",
+  "test_case_ids": [
+    "TC-FR-SES-008-POS"
+  ],
+  "requirement_ids": [
+    "FR-SES-008"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.221Z",
+  "ended_at": "2026-12-19T13:15:12.221Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "47d4ffae31e5160bf5ec6dd4a8b4823079552e5901a20d01fec2f08d49f87d9b",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TASK-SIMPLE",
+    "FX-PROVIDER-QUOTA",
+    "FX-CRASH"
+  ],
+  "command_or_procedure": "Interrupt task at verified checkpoint via provider quota exhaustion and worker crash; resume restores safe checkpoint and no duplicate side effects",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Interrupt task at verified checkpoint via provider quota exhaustion and worker crash; resume restores safe checkpoint an",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "47d4ffae31e5160bf5ec6dd4a8b4823079552e5901a20d01fec2f08d49f87d9b",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.221Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

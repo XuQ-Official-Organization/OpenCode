@@ -1,0 +1,56 @@
+{
+  "evidence_id": "EV-FR-CON-002-POS",
+  "test_case_ids": [
+    "TC-FR-CON-002-POS"
+  ],
+  "requirement_ids": [
+    "FR-CON-002"
+  ],
+  "status": "passed",
+  "started_at": "2026-12-19T13:15:12.218Z",
+  "ended_at": "2026-12-19T13:15:12.218Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "4ef8ec10a7df2c01c66781df4657c926de7bb4c45eabf922a355fa2f5945564a",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-AUTH-VALID",
+    "FX-AUTH-EXPIRED",
+    "FX-AUTH-REPLAY",
+    "FX-AUTH-BRUTE"
+  ],
+  "command_or_procedure": "Redeem fresh single-use pairing credential once; one active hashed session token issued and audit event recorded without raw token",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "passed",
+      "passed": true
+    }
+  ],
+  "result": {
+    "summary": "Redeem fresh single-use pairing credential once; one active hashed session token issued and audit event recorded without"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "4ef8ec10a7df2c01c66781df4657c926de7bb4c45eabf922a355fa2f5945564a",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.218Z"
+  },
+  "limitations": []
+}

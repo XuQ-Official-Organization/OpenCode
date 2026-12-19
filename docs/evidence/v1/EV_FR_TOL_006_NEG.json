@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-TOL-006-NEG",
+  "test_case_ids": [
+    "TC-FR-TOL-006-NEG"
+  ],
+  "requirement_ids": [
+    "FR-TOL-006"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.236Z",
+  "ended_at": "2026-12-19T13:15:12.236Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "0b21e367241aaea1b57a5ad77f5f4ba0d27dc6223b9c514c0df3ee47f3445272",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-OSS-CANDIDATE",
+    "FX-OSS-BAD-LICENSE",
+    "FX-TOOL-SAFE"
+  ],
+  "command_or_procedure": "Attempt promotion without review/approval or with vulnerable/unclear-license dependency; rejected and not enabled",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Attempt promotion without review/approval or with vulnerable/unclear-license dependency; rejected and not enabled",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "0b21e367241aaea1b57a5ad77f5f4ba0d27dc6223b9c514c0df3ee47f3445272",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.236Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-WRK-004-NEG",
+  "test_case_ids": [
+    "TC-FR-WRK-004-NEG"
+  ],
+  "requirement_ids": [
+    "FR-WRK-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.226Z",
+  "ended_at": "2026-12-19T13:15:12.226Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "a7461bf3ad689976128ee0c315298c487dd88217ea35779139e06084d1e8017a",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TASK-APPROVAL",
+    "FX-WORKER-SCOPED"
+  ],
+  "command_or_procedure": "Worker approves own request or verifier certifies own high-risk work; self-approval/self-certification denied",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Worker approves own request or verifier certifies own high-risk work; self-approval/self-certification denied",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "a7461bf3ad689976128ee0c315298c487dd88217ea35779139e06084d1e8017a",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.226Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

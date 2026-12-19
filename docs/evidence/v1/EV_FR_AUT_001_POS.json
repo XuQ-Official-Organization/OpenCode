@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-AUT-001-POS",
+  "test_case_ids": [
+    "TC-FR-AUT-001-POS"
+  ],
+  "requirement_ids": [
+    "FR-AUT-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.236Z",
+  "ended_at": "2026-12-19T13:15:12.236Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "b46e6f0b43f8f2844685df9f41f7e929ad33b6450c3ae8bad7832fcb51d4bb9e",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TASK-APPROVAL",
+    "FX-EMERGENCY-STOP",
+    "FX-LEASE-CURRENT"
+  ],
+  "command_or_procedure": "Trigger owner emergency stop during queued and active work; new work blocked, cancellable leases revoked, data preserved and audit recorded",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Trigger owner emergency stop during queued and active work; new work blocked, cancellable leases revoked, data preserved",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "b46e6f0b43f8f2844685df9f41f7e929ad33b6450c3ae8bad7832fcb51d4bb9e",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.236Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

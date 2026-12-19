@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-WRK-002-BND",
+  "test_case_ids": [
+    "TC-FR-WRK-002-BND"
+  ],
+  "requirement_ids": [
+    "FR-WRK-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.226Z",
+  "ended_at": "2026-12-19T13:15:12.226Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "b199781d17d343d6d697c6e7215a79346a0cd1e8825540e9f6b77a683127c8e5",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-WORKER-CEILING",
+    "FX-TASK-BATCH"
+  ],
+  "command_or_procedure": "Ceiling=1 with simultaneous expiry/start races; lease/slot invariant holds and no double admission",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Ceiling=1 with simultaneous expiry/start races; lease/slot invariant holds and no double admission",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "b199781d17d343d6d697c6e7215a79346a0cd1e8825540e9f6b77a683127c8e5",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.226Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

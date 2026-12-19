@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-OPS-005-POS",
+  "test_case_ids": [
+    "TC-FR-OPS-005-POS"
+  ],
+  "requirement_ids": [
+    "FR-OPS-005"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.239Z",
+  "ended_at": "2026-12-19T13:15:12.239Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "70fdb020eeb62c968b059a548ced70c04427d3ebf87b94319d2833d61f6725ad",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-RELEASE-ARTIFACT",
+    "FX-ROLLBACK-TARGET"
+  ],
+  "command_or_procedure": "Execute documented rollback/recovery drill for each deployable component in isolated environment; previous version serves and health passes",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Execute documented rollback/recovery drill for each deployable component in isolated environment; previous version serve",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "70fdb020eeb62c968b059a548ced70c04427d3ebf87b94319d2833d61f6725ad",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.239Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

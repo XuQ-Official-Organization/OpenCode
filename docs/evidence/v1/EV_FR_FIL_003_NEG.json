@@ -1,0 +1,59 @@
+{
+  "evidence_id": "EV-FR-FIL-003-NEG",
+  "test_case_ids": [
+    "TC-FR-FIL-003-NEG"
+  ],
+  "requirement_ids": [
+    "FR-FIL-003"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.231Z",
+  "ended_at": "2026-12-19T13:15:12.231Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "92ad7f27a7d9b6309642d786c7804c55c6d0c52e313f86ee7bf30fe108f9d0ee",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-FILE-VALID",
+    "FX-DATA-D2",
+    "FX-DATA-D3",
+    "FX-PROVIDER-ELIGIBLE-FREE"
+  ],
+  "command_or_procedure": "Attempt D2/D3 attachment external egress without per-task approval or D4 attachment anywhere; denied, provider receives zero bytes",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Attempt D2/D3 attachment external egress without per-task approval or D4 attachment anywhere; denied, provider receives ",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "92ad7f27a7d9b6309642d786c7804c55c6d0c52e313f86ee7bf30fe108f9d0ee",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.231Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

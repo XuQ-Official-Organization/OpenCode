@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-NFR-SEC-002-POS",
+  "test_case_ids": [
+    "TC-NFR-SEC-002-POS"
+  ],
+  "requirement_ids": [
+    "NFR-SEC-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.240Z",
+  "ended_at": "2026-12-19T13:15:12.240Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "c76e4aed3e06672e3d5c5ca98cb5ea978151e8a3eeb0eb2f7828af8945e890fc",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-SECRET-CANARY",
+    "FX-LOG-SCAN",
+    "FX-EXPORT"
+  ],
+  "command_or_procedure": "Inject synthetic secret canaries into all runtime boundaries and scan prompts, DB, memory, logs, metrics, audit, exports and backups; zero plaintext leakage",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Inject synthetic secret canaries into all runtime boundaries and scan prompts, DB, memory, logs, metrics, audit, exports",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "c76e4aed3e06672e3d5c5ca98cb5ea978151e8a3eeb0eb2f7828af8945e890fc",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.240Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

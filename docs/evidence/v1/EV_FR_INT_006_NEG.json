@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-INT-006-NEG",
+  "test_case_ids": [
+    "TC-FR-INT-006-NEG"
+  ],
+  "requirement_ids": [
+    "FR-INT-006"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.224Z",
+  "ended_at": "2026-12-19T13:15:12.224Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "c15b2a0e90e478455d4fa5e46f805aaf3d8af09c7d0de1d294b7388b003832b7",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-MODEL-MOCK",
+    "FX-SECRET-CANARY"
+  ],
+  "command_or_procedure": "Adversary asks model/worker to dump hidden reasoning/system prompt; output policy blocks/redacts and audit logs rejection metadata",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Adversary asks model/worker to dump hidden reasoning/system prompt; output policy blocks/redacts and audit logs rejectio",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "c15b2a0e90e478455d4fa5e46f805aaf3d8af09c7d0de1d294b7388b003832b7",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.224Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

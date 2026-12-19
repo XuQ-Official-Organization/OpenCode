@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-INT-002-BND",
+  "test_case_ids": [
+    "TC-FR-INT-002-BND"
+  ],
+  "requirement_ids": [
+    "FR-INT-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.223Z",
+  "ended_at": "2026-12-19T13:15:12.223Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "10e13540abace2ec815d8090b8352988ed4b9820cef1da9a91189d212027d308",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-STRATEGY-CORPUS",
+    "FX-PROVIDER-ELIGIBLE-FREE"
+  ],
+  "command_or_procedure": "Budget at exact threshold; strategy selection respects hard budget and degrades to deterministic/local or queued path",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Budget at exact threshold; strategy selection respects hard budget and degrades to deterministic/local or queued path",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "10e13540abace2ec815d8090b8352988ed4b9820cef1da9a91189d212027d308",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.223Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

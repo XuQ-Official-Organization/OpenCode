@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-CON-006-BND",
+  "test_case_ids": [
+    "TC-FR-CON-006-BND"
+  ],
+  "requirement_ids": [
+    "FR-CON-006"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.219Z",
+  "ended_at": "2026-12-19T13:15:12.219Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "a9ba2a0105749640e839e361b5e454715c9087035b994843c6ec17ad9e6fb9d6",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-EVENT-GAP",
+    "FX-SESSION-OWNED",
+    "FX-RESTART"
+  ],
+  "command_or_procedure": "Disconnect during streamed partial response and restart server; client converges after resubscribe without duplicate task or lost acknowledged work",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Disconnect during streamed partial response and restart server; client converges after resubscribe without duplicate tas",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "a9ba2a0105749640e839e361b5e454715c9087035b994843c6ec17ad9e6fb9d6",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.219Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

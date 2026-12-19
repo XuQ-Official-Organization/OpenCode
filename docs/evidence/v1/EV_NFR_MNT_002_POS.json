@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-NFR-MNT-002-POS",
+  "test_case_ids": [
+    "TC-NFR-MNT-002-POS"
+  ],
+  "requirement_ids": [
+    "NFR-MNT-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.246Z",
+  "ended_at": "2026-12-19T13:15:12.246Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "55019987db2842c4ac4a55897e08d56000d1fa79b194bafb962473964d5c9a90",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-DOC-MANIFEST",
+    "FX-EVIDENCE-VALID"
+  ],
+  "command_or_procedure": "Generate milestone doc manifest linking decisions/changes/blockers/evidence in canonical repo docs; completeness validator passes",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Generate milestone doc manifest linking decisions/changes/blockers/evidence in canonical repo docs; completeness validat",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "55019987db2842c4ac4a55897e08d56000d1fa79b194bafb962473964d5c9a90",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.246Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

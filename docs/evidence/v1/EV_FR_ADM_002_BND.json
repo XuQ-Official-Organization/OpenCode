@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-ADM-002-BND",
+  "test_case_ids": [
+    "TC-FR-ADM-002-BND"
+  ],
+  "requirement_ids": [
+    "FR-ADM-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.238Z",
+  "ended_at": "2026-12-19T13:15:12.238Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "447e9f3f305a56bd66d80e1cfdcb051cc0031a110c429d6bfbe6fd7d2062f547",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-CONFIG-V1",
+    "FX-CONFIG-RISKY"
+  ],
+  "command_or_procedure": "Rollback while request in flight; new requests use consistent version, no mixed configuration side effects",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Rollback while request in flight; new requests use consistent version, no mixed configuration side effects",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "447e9f3f305a56bd66d80e1cfdcb051cc0031a110c429d6bfbe6fd7d2062f547",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.238Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-MEM-005-POS",
+  "test_case_ids": [
+    "TC-FR-MEM-005-POS"
+  ],
+  "requirement_ids": [
+    "FR-MEM-005"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.229Z",
+  "ended_at": "2026-12-19T13:15:12.229Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "e9f6c1b925d359bea865ff49e0c5fdb4b951a1db2957be512494325a460b4ee4",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-MEM-POISON",
+    "FX-MEM-CONFLICT",
+    "FX-KNOWLEDGE-STALE"
+  ],
+  "command_or_procedure": "Retrieve from corpus with poisoned/low-trust/stale/conflicting entries; low-trust quarantined/flagged, high-trust provenance preferred",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Retrieve from corpus with poisoned/low-trust/stale/conflicting entries; low-trust quarantined/flagged, high-trust proven",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "e9f6c1b925d359bea865ff49e0c5fdb4b951a1db2957be512494325a460b4ee4",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.229Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

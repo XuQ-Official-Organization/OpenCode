@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-AUT-002-NEG",
+  "test_case_ids": [
+    "TC-FR-AUT-002-NEG"
+  ],
+  "requirement_ids": [
+    "FR-AUT-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.237Z",
+  "ended_at": "2026-12-19T13:15:12.237Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "ade9161ad95607df7cb8a850711afa5687015e8b0291c6e332340a1f445a5689",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-AUDIT-CHAIN",
+    "FX-SECRET-CANARY"
+  ],
+  "command_or_procedure": "Modify/delete/reorder audit row or inject forged event; verification detects and high-risk action blocked",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Modify/delete/reorder audit row or inject forged event; verification detects and high-risk action blocked",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "ade9161ad95607df7cb8a850711afa5687015e8b0291c6e332340a1f445a5689",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.237Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

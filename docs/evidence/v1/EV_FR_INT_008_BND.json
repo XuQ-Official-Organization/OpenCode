@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-INT-008-BND",
+  "test_case_ids": [
+    "TC-FR-INT-008-BND"
+  ],
+  "requirement_ids": [
+    "FR-INT-008"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.225Z",
+  "ended_at": "2026-12-19T13:15:12.225Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "6a149b9a9a846c518403f28de2f382c78a7229f7353131c7c76bc38fb6a685ad",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-BUDGET-EXACT",
+    "FX-PROVIDER-QUOTA"
+  ],
+  "command_or_procedure": "Budget exhausted simultaneously with provider failure; state budget/quota degraded separately and no unbounded retry",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Budget exhausted simultaneously with provider failure; state budget/quota degraded separately and no unbounded retry",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "6a149b9a9a846c518403f28de2f382c78a7229f7353131c7c76bc38fb6a685ad",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.225Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

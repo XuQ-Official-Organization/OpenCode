@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-MCP-002-POS",
+  "test_case_ids": [
+    "TC-FR-MCP-002-POS"
+  ],
+  "requirement_ids": [
+    "FR-MCP-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.236Z",
+  "ended_at": "2026-12-19T13:15:12.236Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "6a4b476341c02f06289719fd5ea8dc30157a26415587ad81943a298886e4d1eb",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-MCP-SERVER-A",
+    "FX-MCP-SERVER-B",
+    "FX-SECRET-CANARY"
+  ],
+  "command_or_procedure": "Enable scoped test MCP A with its own credential/tool allowlist; A works only within scope and cannot read B credential/resource",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Enable scoped test MCP A with its own credential/tool allowlist; A works only within scope and cannot read B credential/",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "6a4b476341c02f06289719fd5ea8dc30157a26415587ad81943a298886e4d1eb",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.236Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

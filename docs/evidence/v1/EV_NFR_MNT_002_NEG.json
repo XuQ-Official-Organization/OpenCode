@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-NFR-MNT-002-NEG",
+  "test_case_ids": [
+    "TC-NFR-MNT-002-NEG"
+  ],
+  "requirement_ids": [
+    "NFR-MNT-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.246Z",
+  "ended_at": "2026-12-19T13:15:12.246Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "83d97aca5d651cfba08b56c729e392e4050f912d0ed4fb1683d32f7c2511961d",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-DOC-MANIFEST",
+    "FX-EVIDENCE-VALID"
+  ],
+  "command_or_procedure": "Remove required decision/blocker record or link to non-repo informal note; validator fails completeness gate",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Remove required decision/blocker record or link to non-repo informal note; validator fails completeness gate",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "83d97aca5d651cfba08b56c729e392e4050f912d0ed4fb1683d32f7c2511961d",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.246Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

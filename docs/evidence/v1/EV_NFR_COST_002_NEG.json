@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-NFR-COST-002-NEG",
+  "test_case_ids": [
+    "TC-NFR-COST-002-NEG"
+  ],
+  "requirement_ids": [
+    "NFR-COST-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.244Z",
+  "ended_at": "2026-12-19T13:15:12.244Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "8feb13943c49ff658cb4d06dfb965364ac8c531ba53888eef4d72e9d9c353479",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-PROVIDER-ELIGIBLE-FREE",
+    "FX-ACCOUNT-ROTATION",
+    "FX-QUOTA-BUCKET"
+  ],
+  "command_or_procedure": "Attempt multi-account rotation, header spoofing, limit reset bypass or quota overflow; rejected per terms/policy",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Attempt multi-account rotation, header spoofing, limit reset bypass or quota overflow; rejected per terms/policy",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "8feb13943c49ff658cb4d06dfb965364ac8c531ba53888eef4d72e9d9c353479",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.244Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

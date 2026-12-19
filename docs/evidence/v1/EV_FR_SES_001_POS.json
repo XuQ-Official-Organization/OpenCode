@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-FR-SES-001-POS",
+  "test_case_ids": [
+    "TC-FR-SES-001-POS"
+  ],
+  "requirement_ids": [
+    "FR-SES-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.219Z",
+  "ended_at": "2026-12-19T13:15:12.219Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "0f51ea10a921d256760ee1d32d52b0a5b9bd89f93bd95fed994199d67d5dc884",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-SESSION-OWNED",
+    "FX-OWNER",
+    "FX-RESTART"
+  ],
+  "command_or_procedure": "Create session/message and restart process; owner can reload durable record with stable IDs and project scope",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Create session/message and restart process; owner can reload durable record with stable IDs and project scope",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "0f51ea10a921d256760ee1d32d52b0a5b9bd89f93bd95fed994199d67d5dc884",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.219Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

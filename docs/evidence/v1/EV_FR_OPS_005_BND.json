@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-OPS-005-BND",
+  "test_case_ids": [
+    "TC-FR-OPS-005-BND"
+  ],
+  "requirement_ids": [
+    "FR-OPS-005"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.239Z",
+  "ended_at": "2026-12-19T13:15:12.239Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "157ff54d1beaa55466dc72f9c39843878c9480c88d031e1bad37849cc09d8472",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-RELEASE-ARTIFACT",
+    "FX-ROLLBACK-TARGET"
+  ],
+  "command_or_procedure": "Rollback interrupted halfway; rerun is idempotent and final state verified consistent",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Rollback interrupted halfway; rerun is idempotent and final state verified consistent",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "157ff54d1beaa55466dc72f9c39843878c9480c88d031e1bad37849cc09d8472",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.239Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

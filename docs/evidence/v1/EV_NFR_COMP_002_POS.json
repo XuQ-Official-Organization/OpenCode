@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-NFR-COMP-002-POS",
+  "test_case_ids": [
+    "TC-NFR-COMP-002-POS"
+  ],
+  "requirement_ids": [
+    "NFR-COMP-002"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.244Z",
+  "ended_at": "2026-12-19T13:15:12.244Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "4a75e12b60cccbcd925a0614e913e3d60b5ea42c2d8182e816f936b46de907cf",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-COMPAT-VALID",
+    "FX-EXPERIMENTAL-ROUTE",
+    "FX-UNSUPPORTED-ROUTE"
+  ],
+  "command_or_procedure": "Exercise stable pinned routes and confirm experimental route requires explicit capability flag; supported path works",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Exercise stable pinned routes and confirm experimental route requires explicit capability flag; supported path works",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "4a75e12b60cccbcd925a0614e913e3d60b5ea42c2d8182e816f936b46de907cf",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.244Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

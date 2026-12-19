@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-OPS-005-NEG",
+  "test_case_ids": [
+    "TC-FR-OPS-005-NEG"
+  ],
+  "requirement_ids": [
+    "FR-OPS-005"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.239Z",
+  "ended_at": "2026-12-19T13:15:12.239Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "8dd8508fa25426a8fb141b3146b7bd075bd17b0919ed4bf62d99057407cdd1eb",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-RELEASE-ARTIFACT",
+    "FX-ROLLBACK-TARGET"
+  ],
+  "command_or_procedure": "Attempt rollback with irreversible migration or missing backup/artifact; blocked with explicit limitation, no fake success",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Attempt rollback with irreversible migration or missing backup/artifact; blocked with explicit limitation, no fake succe",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "8dd8508fa25426a8fb141b3146b7bd075bd17b0919ed4bf62d99057407cdd1eb",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.239Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

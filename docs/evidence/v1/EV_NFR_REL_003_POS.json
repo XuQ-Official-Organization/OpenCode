@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-NFR-REL-003-POS",
+  "test_case_ids": [
+    "TC-NFR-REL-003-POS"
+  ],
+  "requirement_ids": [
+    "NFR-REL-003"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.243Z",
+  "ended_at": "2026-12-19T13:15:12.243Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "bbcf4bef32c817bb6590690998402691d584e6825852c7f3c4cf503cb5ac467a",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-UNKNOWN-OUTCOME",
+    "FX-TOOL-TIMEOUT",
+    "FX-PROVIDER-TIMEOUT"
+  ],
+  "command_or_procedure": "Timeout after possible side effect; task enters unknown_outcome/needs verification and never completed without evidence",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Timeout after possible side effect; task enters unknown_outcome/needs verification and never completed without evidence",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "bbcf4bef32c817bb6590690998402691d584e6825852c7f3c4cf503cb5ac467a",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.243Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

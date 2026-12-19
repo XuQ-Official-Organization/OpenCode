@@ -1,0 +1,58 @@
+{
+  "evidence_id": "EV-NFR-COST-001-POS",
+  "test_case_ids": [
+    "TC-NFR-COST-001-POS"
+  ],
+  "requirement_ids": [
+    "NFR-COST-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.243Z",
+  "ended_at": "2026-12-19T13:15:12.243Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "dd56ea950311fc08f0be11853c033497f85382ac6bdfd4d53e661213c5705bac",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-COST-MANIFEST",
+    "FX-PROVIDER-PAID",
+    "FX-PROVIDER-CARD"
+  ],
+  "command_or_procedure": "Audit all configured providers/services and dependency manifest; every mandatory runtime has documented no-card/no-billing path",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Audit all configured providers/services and dependency manifest; every mandatory runtime has documented no-card/no-billi",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "dd56ea950311fc08f0be11853c033497f85382ac6bdfd4d53e661213c5705bac",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.243Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

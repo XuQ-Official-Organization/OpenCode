@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-WRK-004-POS",
+  "test_case_ids": [
+    "TC-FR-WRK-004-POS"
+  ],
+  "requirement_ids": [
+    "FR-WRK-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.226Z",
+  "ended_at": "2026-12-19T13:15:12.226Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "322413d750edeac67175aadad09392893ce5bc1f287bc0212b824631bf50bf68",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-TASK-APPROVAL",
+    "FX-WORKER-SCOPED"
+  ],
+  "command_or_procedure": "Planner/executor requests gated action; independent owner/veto flow required, approved action recorded and executed once",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Planner/executor requests gated action; independent owner/veto flow required, approved action recorded and executed once",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "322413d750edeac67175aadad09392893ce5bc1f287bc0212b824631bf50bf68",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.226Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

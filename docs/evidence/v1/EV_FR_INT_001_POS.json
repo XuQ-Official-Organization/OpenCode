@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-FR-INT-001-POS",
+  "test_case_ids": [
+    "TC-FR-INT-001-POS"
+  ],
+  "requirement_ids": [
+    "FR-INT-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.222Z",
+  "ended_at": "2026-12-19T13:15:12.222Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "d33c39fd3cb4eeec11064af725af08374e9f78bfeeaf7e34fca9fcd333d3bc75",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-INTENT-LABELS",
+    "FX-DATA-CLASS"
+  ],
+  "command_or_procedure": "Run held-out labeled intent/risk/sensitivity set through classifier; meet P10 precision/recall and high-risk false-negative thresholds with report",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Run held-out labeled intent/risk/sensitivity set through classifier; meet P10 precision/recall and high-risk false-negat",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "d33c39fd3cb4eeec11064af725af08374e9f78bfeeaf7e34fca9fcd333d3bc75",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.222Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "evidence_id": "EV-NFR-SEC-004-POS",
+  "test_case_ids": [
+    "TC-NFR-SEC-004-POS"
+  ],
+  "requirement_ids": [
+    "NFR-SEC-004"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.241Z",
+  "ended_at": "2026-12-19T13:15:12.241Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "996aa4e7f353ba5ebc2fcf499f1246b54ee6fba08c71900d81278986462f9e94",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-UNKNOWN-PRINCIPAL",
+    "FX-UNKNOWN-PROVIDER",
+    "FX-UNKNOWN-TOOL-SCHEMA",
+    "FX-UNKNOWN-APPROVAL"
+  ],
+  "command_or_procedure": "Run default-deny matrix for each unknown identity/policy/provider/tool schema/approval state; safe deny/or queue without side effect",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Run default-deny matrix for each unknown identity/policy/provider/tool schema/approval state; safe deny/or queue without",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "996aa4e7f353ba5ebc2fcf499f1246b54ee6fba08c71900d81278986462f9e94",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.241Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}

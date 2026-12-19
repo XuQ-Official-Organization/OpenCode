@@ -1,0 +1,57 @@
+{
+  "evidence_id": "EV-NFR-COMP-001-POS",
+  "test_case_ids": [
+    "TC-NFR-COMP-001-POS"
+  ],
+  "requirement_ids": [
+    "NFR-COMP-001"
+  ],
+  "status": "blocked",
+  "started_at": "2026-12-19T13:15:12.244Z",
+  "ended_at": "2026-12-19T13:15:12.244Z",
+  "code_commit": "session2-baseline-v1",
+  "artifact_digest": "ab081fe14464aa57e04d9400d2aa7ce2289dadec89e431141f34ce579580c86e",
+  "environment": {
+    "profile": "synthetic",
+    "os": "linux",
+    "runtime": "node22"
+  },
+  "versions": {
+    "contracts": "v1",
+    "client": "synthetic-0.0.0",
+    "server": "0.1.0-synthetic"
+  },
+  "fixture_ids": [
+    "FX-PIN-MATRIX",
+    "FX-DEVICE-CAPTURE"
+  ],
+  "command_or_procedure": "Run conformance matrix for exact pinned Android client/server/plugin/schema and required flows; all supported contracts pass",
+  "assertions": [
+    {
+      "name": "test_execution",
+      "expected": "deterministic_result",
+      "observed": "blocked",
+      "passed": false
+    }
+  ],
+  "result": {
+    "summary": "Run conformance matrix for exact pinned Android client/server/plugin/schema and required flows; all supported contracts ",
+    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+  },
+  "artifacts": [
+    {
+      "kind": "evidence",
+      "sha256": "ab081fe14464aa57e04d9400d2aa7ce2289dadec89e431141f34ce579580c86e",
+      "uri": "internal",
+      "redacted": true
+    }
+  ],
+  "reviewer": {
+    "role": "system",
+    "principal_ref": "system",
+    "reviewed_at": "2026-12-19T13:15:12.244Z"
+  },
+  "limitations": [
+    "implementation pending"
+  ]
+}
