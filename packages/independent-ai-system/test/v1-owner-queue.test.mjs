@@ -97,3 +97,51 @@ test("owner queue: integrity verification passes clean, detects tampering", () =
   assert.equal(integrity.ok, false);
   assert.ok(integrity.problems.some((p) => p.kind === "resolved_without_timestamp"));
 });
+// ---------------- automatic escalation wiring ----------------
+import { activateEmergencyStop, enqueueTask, claimNextTask, registerWorker } from "../src/v1-runtime.mjs";
+import { recordRiskVeto } from "../src/v1-ops.mjs";
+import { seedOwnerPrincipal } from "../src/v1-store.mjs";
+
+function setupAuth() {
+  const { db } = openV1MemoryStore();
+  seedOwnerPrincipal(db, { principalId: "principal-owner", now: NOW });
+  return { db };
+}
+
+test("escalation: emergency stop auto-enqueues critical owner review", () => {
+  const { db } = setupAuth();
+  enqueueTask(db, { id: "task-esc-1", now: NOW });
+  const claim = claimNextTask(db, { workerId: "wrk-esc", principalId: "principal-owner", capabilities: ["*"], now: NOW });
+  assert.equal(claim.claimed, true);
+  activateEmergencyStop(db, { reason: "synthetic drill", actor: "principal-owner", role: "owner", now: NOW + 1 });
+  const queue = listOwnerQueue(db, { status: "pending", kind: "emergency_review" });
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].urgency, "critical");
+  assert.ok(queue[0].title.includes("emergency stop"));
+  // The stop itself still works (escalation is post-tx, never rolls back the stop)
+  const events = db.prepare("SELECT COUNT(*) AS c FROM ioais_v1_audit WHERE action='emergency_stop.activate'").get();
+  assert.equal(Number(events.c), 1);
+});
+
+test("escalation: security veto auto-enqueues high-urgency owner review", () => {
+  const { db } = setupAuth();
+  enqueueTask(db, { id: "task-esc-2", now: NOW });
+  const veto = recordRiskVeto(db, { taskId: "task-esc-2", reason: "synthetic veto drill", now: NOW + 1 });
+  assert.ok(veto.id);
+  const queue = listOwnerQueue(db, { status: "pending", kind: "emergency_review" });
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].urgency, "high");
+  assert.ok(queue[0].title.includes("security veto"));
+  // Task blocked by veto (primary behavior unchanged)
+  const tasks = db.prepare("SELECT status FROM ioais_v1_tasks WHERE id='task-esc-2'").get();
+  assert.equal(tasks.status, "blocked");
+});
+
+test("escalation: wake summary reflects auto-enqueued escalations", () => {
+  const { db } = setupAuth();
+  activateEmergencyStop(db, { reason: "drill A", actor: "principal-owner", role: "owner", now: NOW });
+  const summary = ownerWakeSummary(db, { now: NOW + 1 });
+  assert.ok(summary.pending_total >= 1);
+  assert.equal(summary.active_emergency_stops, 1);
+  assert.equal(summary.pending_by_urgency.critical >= 1, true);
+});

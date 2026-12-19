@@ -10,6 +10,7 @@ import { canonical } from "./db.mjs";
 import { tx, newId, hashJson, hashText, appendAuditV1 } from "./v1-store.mjs";
 import { verifyDeletionLedger, replayDeletionOnRestore } from "./v1-memory.mjs";
 import { createAuthorization, useAuthorization } from "./v1-approvals.mjs";
+import { enqueueOwnerAction } from "./v1-owner-queue.mjs";
 import { listMigrations, runMigrations, openDatabase, integrityReport } from "./db.mjs";
 
 const RISKY_CONFIG_KEYS = new Set(["feature_flags", "providers", "security", "egress", "mcp", "experimental", "rollback_target"]);
@@ -486,7 +487,7 @@ export function recordBenchmarkClaim(db, { id = newId("bench"), suite, claim, ev
 }
 
 export function recordRiskVeto(db, { taskId, reason, actor = "security-veto", evidenceRef = null, now = Date.now() } = {}) {
-  return tx(db, () => {
+  const result = tx(db, () => {
     if (!taskId || !reason) throw v1Error("VALIDATION_ERROR", "taskId and reason required");
     const id = newId("veto");
     db.prepare("INSERT INTO ioais_v1_security_vetoes(id,task_id,reason,actor,evidence_ref,created_at) VALUES (?,?,?,?,?,?)").run(id, taskId, redactSafe(reason, { maxLen: 200 }), actor, evidenceRef, now);
@@ -494,6 +495,20 @@ export function recordRiskVeto(db, { taskId, reason, actor = "security-veto", ev
     appendAuditV1(db, { actor, role: "security", action: "security.veto", targetRef: taskId, decision: "blocked", detail: { reason: redactSafe(reason, { maxLen: 100 }), vetoId: id }, ts: now });
     return db.prepare("SELECT * FROM ioais_v1_security_vetoes WHERE id=?").get(id);
   });
+  // Post-tx best-effort escalation: the veto is already committed; queue-write
+  // failure must never roll back a security action. Failures are audited.
+  try {
+    enqueueOwnerAction(db, {
+      kind: "emergency_review",
+      title: `[escalation] security veto on task ${taskId}`,
+      detail: { task_id: taskId, veto_id: result.id, reason: redactSafe(reason, { maxLen: 200 }), raised_by: actor },
+      evidenceRefs: evidenceRef ? [evidenceRef, `VETO:${result.id}`] : [`VETO:${result.id}`],
+      urgency: "high", now, actor, role: "security",
+    });
+  } catch (e) {
+    try { appendAuditV1(db, { actor, role: "security", action: "escalation.enqueue_failed", targetRef: result.id, decision: "failed", detail: { code: e.code ?? "INTERNAL" }, ts: now }); } catch { /* audit sink down; veto already committed */ }
+  }
+  return result;
 }
 
 export function liftRiskVeto(db, { vetoId, actor = "principal-owner", now = Date.now() } = {}) {

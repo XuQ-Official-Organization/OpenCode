@@ -113,6 +113,19 @@ Target harness unchanged: 268/270 passed, 0 failed, 2 owner-gated blocked.
 - Tests: `test/v1-improvement-cycle.test.mjs` (6) — npm test 138/138; target
   harness unchanged 268/270 (0 failed, 2 owner-gated blocked).
 
+## v1.1 strengthening (round 6: automatic escalation)
+
+- `src/v1-runtime.mjs` — `activateEmergencyStop` now auto-enqueues a CRITICAL
+  `emergency_review` owner-queue item post-tx (best-effort: the security-critical
+  stop is committed first; queue-write failure never rolls it back and is itself
+  audited via `escalation.enqueue_failed`).
+- `src/v1-ops.mjs` — `recordRiskVeto` likewise auto-enqueues a HIGH-urgency
+  `emergency_review` item with the same post-tx guarantee.
+- Owner visibility is now automatic: runtime escalations land in the wake-up
+  queue without manual seeding.
+- Tests: +3 escalation tests in `test/v1-owner-queue.test.mjs` — npm test
+  141/141; target harness unchanged 268/270 (0 failed, 2 owner-gated blocked).
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.

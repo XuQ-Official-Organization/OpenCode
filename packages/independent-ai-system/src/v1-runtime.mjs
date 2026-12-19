@@ -3,6 +3,7 @@
 import { v1Error, redactSafe } from "./contracts.mjs";
 import { tx, newId, hashJson, appendAuditV1 } from "./v1-store.mjs";
 import { emitTaskEvent, getTask } from "./v1-sessions.mjs";
+import { enqueueOwnerAction } from "./v1-owner-queue.mjs";
 
 const BUILTIN_CAPABILITIES = ["coding", "research", "review", "planning", "verification", "analysis", "writing", "data"];
 
@@ -264,7 +265,7 @@ export function listDeadLetters(db, { taskId = null } = {}) {
 }
 
 export function activateEmergencyStop(db, { stopId = newId("stop"), scope = "global", reason, actor = "principal-owner", role = "owner", now = Date.now() } = {}) {
-  return tx(db, () => {
+  const result = tx(db, () => {
     if (actor !== "principal-owner" || role !== "owner") throw v1Error("AUTHZ_DENIED", "only owner may activate emergency stop");
     if (!reason) throw v1Error("VALIDATION_ERROR", "stop reason required");
     db.prepare("INSERT INTO ioais_v1_emergency_stops(id,scope,reason,activated_by,activated_at,active) VALUES (?,?,?,?,?,1)").run(stopId, scope, redactSafe(reason, { maxLen: 200 }), actor, now);
@@ -277,6 +278,21 @@ export function activateEmergencyStop(db, { stopId = newId("stop"), scope = "glo
     appendAuditV1(db, { actor, role, action: "emergency_stop.activate", targetRef: stopId, decision: "active", detail: { scope, pausedTasks: activeTasks.length }, ts: now });
     return db.prepare("SELECT * FROM ioais_v1_emergency_stops WHERE id=?").get(stopId);
   });
+  // Post-tx best-effort escalation: the security-critical stop is already
+  // committed; a queue-write failure must NEVER roll it back. Failures are
+  // themselves audited so escalation loss is never silent.
+  try {
+    enqueueOwnerAction(db, {
+      kind: "emergency_review",
+      title: `[escalation] emergency stop ${stopId} activated (scope=${scope})`,
+      detail: { stop_id: stopId, scope, reason: redactSafe(reason, { maxLen: 200 }), activated_by: actor },
+      evidenceRefs: [`STOP:${stopId}`],
+      urgency: "critical", now, actor, role: "owner",
+    });
+  } catch (e) {
+    try { appendAuditV1(db, { actor, role: "owner", action: "escalation.enqueue_failed", targetRef: stopId, decision: "failed", detail: { code: e.code ?? "INTERNAL" }, ts: now }); } catch { /* audit sink down; stop already committed */ }
+  }
+  return result;
 }
 
 export function resumeEmergencyStop(db, { stopId = null, actor = "principal-owner", role = "owner", now = Date.now() } = {}) {
