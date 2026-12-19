@@ -85,6 +85,20 @@ Target harness unchanged: 268/270 passed, 0 failed, 2 owner-gated blocked.
 - Tests: `test/v1-owner-queue.test.mjs` (6) — npm test 132/132; target harness
   unchanged 268/270 (0 failed, 2 owner-gated blocked).
 
+## v1.1 strengthening (round 4b: owner queue seed + wake snapshot)
+
+- `scripts/owner-queue-seed.mjs` — idempotent seeder: opens the persistent store
+  at `data/owner-queue.sqlite`, resolves prior `[seed]` items, re-enqueues all
+  currently known owner-gated actions, prints the wake-up summary, optional
+  `--json` snapshot. Run it any time to refresh the owner picture.
+- Seeded owner actions (7): PIN-001..012 device capture [high], credential
+  rotation decision [high], staging/production deploy authorization, external
+  MCP approval, Session-2 workspace recovery, no-card topology + Q6 capacity
+  measurement, Tier-B benchmark budget.
+- `docs/independent-opencode-ai-system/OWNER_QUEUE.json` — committed snapshot of
+  the pending owner queue at seed time (2026-12-19).
+- `.gitignore` excludes the regenerable runtime sqlite DB.
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.

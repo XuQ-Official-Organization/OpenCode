@@ -1,0 +1,3 @@
+# runtime artifacts (persistent owner queue DB is regenerable via scripts/owner-queue-seed.mjs)
+packages/independent-ai-system/data/*.sqlite
+packages/independent-ai-system/data/*.sqlite-*
