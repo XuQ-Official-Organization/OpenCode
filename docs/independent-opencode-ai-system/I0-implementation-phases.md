@@ -99,6 +99,20 @@ Target harness unchanged: 268/270 passed, 0 failed, 2 owner-gated blocked.
   the pending owner queue at seed time (2026-12-19).
 - `.gitignore` excludes the regenerable runtime sqlite DB.
 
+## v1.1 strengthening (round 5: improvement cycle runner)
+
+- `src/v1-improvement-cycle.mjs` — `runImprovementCycle`: the operational
+  "continuously strengthens" loop. Each cycle: (1) scans recent benchmark claims
+  for blocked/failed entries, (2) idempotently registers an improvement gap per
+  untracked source (evidence = claim id + fixture digest), (3) surfaces
+  passing + security-cleared experiments awaiting owner approval into the owner
+  action queue (idempotent), (4) verifies the improvement chain fail-closed
+  (INTEGRITY_FAILED aborts the cycle), (5) emits an audit-chained cycle report.
+- This closes the loop: benchmarks → gaps → experiments → owner-approved
+  adoption → applied/reverted, with every step audited and tamper-evident.
+- Tests: `test/v1-improvement-cycle.test.mjs` (6) — npm test 138/138; target
+  harness unchanged 268/270 (0 failed, 2 owner-gated blocked).
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.
