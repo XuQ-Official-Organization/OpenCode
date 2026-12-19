@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-ADM-002"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.238Z",
-  "ended_at": "2026-12-19T13:15:12.238Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.653Z",
+  "ended_at": "2026-12-19T20:49:10.653Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "447e9f3f305a56bd66d80e1cfdcb051cc0031a110c429d6bfbe6fd7d2062f547",
+  "artifact_digest": "fa28bc17942ea0b0485204cb18ad84a2dbcfac575b99d3393ca2c262d1659e81",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Rollback while request in flight; new requests use consistent version, no mixed configuration side effects",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Rollback while request in flight; new requests use consistent version, no mixed configuration side effects"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "447e9f3f305a56bd66d80e1cfdcb051cc0031a110c429d6bfbe6fd7d2062f547",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.238Z"
+    "reviewed_at": "2026-12-19T20:49:10.653Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

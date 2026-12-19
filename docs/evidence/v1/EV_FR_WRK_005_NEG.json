@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-WRK-005"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.226Z",
-  "ended_at": "2026-12-19T13:15:12.226Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.649Z",
+  "ended_at": "2026-12-19T20:49:10.649Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "5726c442be2b0329e1a38b3c6ec61610b41b8567558a93f699b2ff578769a555",
+  "artifact_digest": "c5755bacab48de6f735c5595c41b4fc4d90bb5d9e183e42e64b997d79cb9dec0",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Submit cycle, self-dependency or two tasks owning same workspace conflict; reject/conflict with no partial graph",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Submit cycle, self-dependency or two tasks owning same workspace conflict; reject/conflict with no partial graph"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "5726c442be2b0329e1a38b3c6ec61610b41b8567558a93f699b2ff578769a555",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.226Z"
+    "reviewed_at": "2026-12-19T20:49:10.649Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

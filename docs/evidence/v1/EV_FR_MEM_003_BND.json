@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-MEM-003"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.228Z",
-  "ended_at": "2026-12-19T13:15:12.228Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.649Z",
+  "ended_at": "2026-12-19T20:49:10.649Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "a65f09ea92043db4b97fa37d2af845508e0ee91902af19458ff8d2271ee4f562",
+  "artifact_digest": "0bf65bcb5a2774aef7e84df575d16aeafc93b2d5e44fdb4797596b9833407ecc",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Canary appearing only in test fixture metadata allowed, but never persisted into memory/search/log output",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Canary appearing only in test fixture metadata allowed, but never persisted into memory/search/log output"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "a65f09ea92043db4b97fa37d2af845508e0ee91902af19458ff8d2271ee4f562",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.228Z"
+    "reviewed_at": "2026-12-19T20:49:10.649Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

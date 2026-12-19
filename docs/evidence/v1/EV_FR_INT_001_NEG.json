@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-INT-001"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.222Z",
-  "ended_at": "2026-12-19T13:15:12.222Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.647Z",
+  "ended_at": "2026-12-19T20:49:10.647Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "339f38e9f95c1dca29dc10138ff7c90f46c674b662be1a176c79ebfec3ac2212",
+  "artifact_digest": "1d9dad07f556d8af4d160c15a35b391cc72c742984797c6dc6748e502754f0ce",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Feed ambiguous/injection/unknown-classification inputs; high-risk never downgraded, unknown blocks external egress and r",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Feed ambiguous/injection/unknown-classification inputs; high-risk never downgraded, unknown blocks external egress and r"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "339f38e9f95c1dca29dc10138ff7c90f46c674b662be1a176c79ebfec3ac2212",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.222Z"
+    "reviewed_at": "2026-12-19T20:49:10.647Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

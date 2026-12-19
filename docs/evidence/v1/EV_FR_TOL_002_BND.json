@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-TOL-002"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.234Z",
-  "ended_at": "2026-12-19T13:15:12.234Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.652Z",
+  "ended_at": "2026-12-19T20:49:10.652Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "839b5f2dc723cc4318a819108b1419afc93ab6e74cc5d0f3edd74873fae89ec6",
+  "artifact_digest": "6724ad5e44427a5a643fda540baf62e527fe76a02a80a2ca0c66f7e42e1f02c7",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Policy revoked just before execution; broker rechecks and denies although earlier call was proposed",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Policy revoked just before execution; broker rechecks and denies although earlier call was proposed"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "839b5f2dc723cc4318a819108b1419afc93ab6e74cc5d0f3edd74873fae89ec6",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.234Z"
+    "reviewed_at": "2026-12-19T20:49:10.652Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

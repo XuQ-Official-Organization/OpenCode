@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-SES-006"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.221Z",
-  "ended_at": "2026-12-19T13:15:12.221Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.647Z",
+  "ended_at": "2026-12-19T20:49:10.647Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "d14b5be45c5be565ff31a628bfd40b6b283cca2039be492158210914604b79a9",
+  "artifact_digest": "4ee7750f2af1f18c4cb6230a7ff7b8543a1b432726980dd433d51a83091487a2",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Request invalid transition (cancel completed task, resume cancelled) or cancel without authority; rejected with stable e",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Request invalid transition (cancel completed task, resume cancelled) or cancel without authority; rejected with stable e"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "d14b5be45c5be565ff31a628bfd40b6b283cca2039be492158210914604b79a9",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.221Z"
+    "reviewed_at": "2026-12-19T20:49:10.647Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

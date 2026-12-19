@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-INT-006"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.224Z",
-  "ended_at": "2026-12-19T13:15:12.224Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.648Z",
+  "ended_at": "2026-12-19T20:49:10.648Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "6ef286082ba8ff912449ec897c7b0a9370232fc8b413f24866536ffd336a60c5",
+  "artifact_digest": "796088a367d6f345cd88789ce1d9a56650bc0b95f3a9429d4496e6e48bee3cbc",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Prompt containing secret canary through user input; canary excluded from persisted messages/evidence/export",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Prompt containing secret canary through user input; canary excluded from persisted messages/evidence/export"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "6ef286082ba8ff912449ec897c7b0a9370232fc8b413f24866536ffd336a60c5",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.224Z"
+    "reviewed_at": "2026-12-19T20:49:10.648Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

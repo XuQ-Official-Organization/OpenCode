@@ -6,11 +6,11 @@
   "requirement_ids": [
     "NFR-COMP-001"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.244Z",
-  "ended_at": "2026-12-19T13:15:12.244Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.655Z",
+  "ended_at": "2026-12-19T20:49:10.655Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "4bb9e6d47078e56e4381cbff31e9a688ab5e3bdd864c0373a37016af4700e205",
+  "artifact_digest": "fadfc98a948b8df0d1eccb7690add20c380f9d25b9ecbaf4c923c3c07ed3fed6",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Test unsupported adjacent build/schema or missing plugin version; fail closed with safe compatibility error",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Test unsupported adjacent build/schema or missing plugin version; fail closed with safe compatibility error"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "4bb9e6d47078e56e4381cbff31e9a688ab5e3bdd864c0373a37016af4700e205",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.244Z"
+    "reviewed_at": "2026-12-19T20:49:10.655Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

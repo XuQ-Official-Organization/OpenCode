@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-SES-001"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.219Z",
-  "ended_at": "2026-12-19T13:15:12.219Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.646Z",
+  "ended_at": "2026-12-19T20:49:10.646Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "0f51ea10a921d256760ee1d32d52b0a5b9bd89f93bd95fed994199d67d5dc884",
+  "artifact_digest": "572dfc187233df00400e83c47ef70611c7cdc11d36359fc02181c2125f6202a1",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Create session/message and restart process; owner can reload durable record with stable IDs and project scope",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Create session/message and restart process; owner can reload durable record with stable IDs and project scope"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "0f51ea10a921d256760ee1d32d52b0a5b9bd89f93bd95fed994199d67d5dc884",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.219Z"
+    "reviewed_at": "2026-12-19T20:49:10.646Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

@@ -7,10 +7,10 @@
     "FR-PRV-008"
   ],
   "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.233Z",
-  "ended_at": "2026-12-19T13:15:12.233Z",
+  "started_at": "2026-12-19T20:49:10.651Z",
+  "ended_at": "2026-12-19T20:49:10.651Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "cbf3896f22893de283b6c037f36ce3d3fe24c213ee9c7a4d895549cd554bff5f",
+  "artifact_digest": "6bf05ae5e5f780fc7313f76fb8e8fb2e8bad95c3c1966c5c8b22eaa15aece07b",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -36,12 +36,12 @@
   ],
   "result": {
     "summary": "Run requalification check on current evidence within cadence and refresh qualification; eligible state maintained with n",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "blocked_reason": "FR-CON-005 device checks, live FR-PRV provider parts need owner/external actions"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "cbf3896f22893de283b6c037f36ce3d3fe24c213ee9c7a4d895549cd554bff5f",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +49,9 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.233Z"
+    "reviewed_at": "2026-12-19T20:49:10.651Z"
   },
   "limitations": [
-    "implementation pending"
+    "FR-CON-005 device checks, live FR-PRV provider parts need owner/external actions"
   ]
 }

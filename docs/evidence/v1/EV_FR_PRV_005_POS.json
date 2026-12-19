@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-PRV-005"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.232Z",
-  "ended_at": "2026-12-19T13:15:12.232Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.651Z",
+  "ended_at": "2026-12-19T20:49:10.651Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "1ae0fca401d849f2b3a59978d247f346e84f141bf02f09587fe280c0ea6bd0b1",
+  "artifact_digest": "108622458e83066d3205074f167f00a37c5601152c02abf62aaac23769863b65",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Failover from exhausted eligible provider to another currently eligible free provider; both qualification checks and att",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Failover from exhausted eligible provider to another currently eligible free provider; both qualification checks and att"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "1ae0fca401d849f2b3a59978d247f346e84f141bf02f09587fe280c0ea6bd0b1",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.232Z"
+    "reviewed_at": "2026-12-19T20:49:10.651Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

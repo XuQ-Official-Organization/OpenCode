@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-FIL-002"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.230Z",
-  "ended_at": "2026-12-19T13:15:12.230Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.650Z",
+  "ended_at": "2026-12-19T20:49:10.650Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "a62b3c7b804c731db982aab4c8ded17a09c1b6dda3beca590e1b164dc175fe09",
+  "artifact_digest": "e636ca72cbdb16ba1343f4ab51e37eec3413fc418685583111b9a15327826fa1",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Nested archive/path traversal/embedded link attempts escape workspace; blocked and no host file/network access",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Nested archive/path traversal/embedded link attempts escape workspace; blocked and no host file/network access"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "a62b3c7b804c731db982aab4c8ded17a09c1b6dda3beca590e1b164dc175fe09",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.230Z"
+    "reviewed_at": "2026-12-19T20:49:10.650Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

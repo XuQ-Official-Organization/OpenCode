@@ -6,11 +6,11 @@
   "requirement_ids": [
     "NFR-DR-001"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.247Z",
-  "ended_at": "2026-12-19T13:15:12.247Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.655Z",
+  "ended_at": "2026-12-19T20:49:10.655Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "edcfd449a6c5b3aa75d3c84928984d49bfed23ad7bbcdb64b1d872cf1b3ad400",
+  "artifact_digest": "1805ba013341b8ca8c151e5af3b1628a49f21fb3f609e84a5ee1833b8f0da4e2",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -32,18 +32,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Restore with deletion ledger unavailable or stale; system restricts access/servable=false until integrity and replay ver",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Restore with deletion ledger unavailable or stale; system restricts access/servable=false until integrity and replay ver"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "edcfd449a6c5b3aa75d3c84928984d49bfed23ad7bbcdb64b1d872cf1b3ad400",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -51,9 +50,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.247Z"
+    "reviewed_at": "2026-12-19T20:49:10.655Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

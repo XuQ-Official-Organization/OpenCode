@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-OPS-004"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.238Z",
-  "ended_at": "2026-12-19T13:15:12.238Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.653Z",
+  "ended_at": "2026-12-19T20:49:10.653Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "3c1c757042140fbf03082b42aa54b7395c0031bbf2bb86e6e83821abde5987b6",
+  "artifact_digest": "01cfbe07729364efe503a4e44803418a9691613ec6f9f3bd409d0450ed9cba38",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Apply incompatible client/server/adapter or tampered migration checksum; fail closed before serving traffic",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Apply incompatible client/server/adapter or tampered migration checksum; fail closed before serving traffic"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "3c1c757042140fbf03082b42aa54b7395c0031bbf2bb86e6e83821abde5987b6",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.238Z"
+    "reviewed_at": "2026-12-19T20:49:10.653Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

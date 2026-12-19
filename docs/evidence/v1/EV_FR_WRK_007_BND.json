@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-WRK-007"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.227Z",
-  "ended_at": "2026-12-19T13:15:12.227Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.649Z",
+  "ended_at": "2026-12-19T20:49:10.649Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "81c989ad7e6589f3ac400e942532dc9117299570d59af42a88daa6dc830fa111",
+  "artifact_digest": "5b41b143a1865aaca5d34355724dfcbdefafe12d9206caca3df4bd51b696b5b1",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Cancellation arrives during scheduled retry; retry cancelled and no later execution or duplicate side effect",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Cancellation arrives during scheduled retry; retry cancelled and no later execution or duplicate side effect"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "81c989ad7e6589f3ac400e942532dc9117299570d59af42a88daa6dc830fa111",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.227Z"
+    "reviewed_at": "2026-12-19T20:49:10.649Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

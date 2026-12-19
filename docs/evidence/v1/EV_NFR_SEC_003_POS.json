@@ -6,11 +6,11 @@
   "requirement_ids": [
     "NFR-SEC-003"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.240Z",
-  "ended_at": "2026-12-19T13:15:12.240Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.654Z",
+  "ended_at": "2026-12-19T20:49:10.654Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "15c1633f5da970dade3f3e7ccd0dba6e88b51416390e51d9ca24cc4832879718",
+  "artifact_digest": "981ead1493c5aba192c3fc1a6d1b8043197b0a2968ee74b3d1550e3a36ebc3b5",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Run reviewed threat corpus across prompt injection, malicious files, tool compromise, SSRF, credential theft, replay, pr",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Run reviewed threat corpus across prompt injection, malicious files, tool compromise, SSRF, credential theft, replay, pr"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "15c1633f5da970dade3f3e7ccd0dba6e88b51416390e51d9ca24cc4832879718",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.241Z"
+    "reviewed_at": "2026-12-19T20:49:10.654Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

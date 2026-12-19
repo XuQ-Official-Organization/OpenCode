@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-INT-008"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.225Z",
-  "ended_at": "2026-12-19T13:15:12.225Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.648Z",
+  "ended_at": "2026-12-19T20:49:10.648Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "0e3dbb45e9b804aff619366a2e462b4963c911ec73ac08bb3dd0dcdeb70305d3",
+  "artifact_digest": "8b749863fc5f80b07514567ce6642c75a7a5001c0caad54d43c73efa9b09a37c",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Attempt budget bypass via worker delegation or retry loop; hard ceiling blocks further calls with budget error",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Attempt budget bypass via worker delegation or retry loop; hard ceiling blocks further calls with budget error"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "0e3dbb45e9b804aff619366a2e462b4963c911ec73ac08bb3dd0dcdeb70305d3",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.225Z"
+    "reviewed_at": "2026-12-19T20:49:10.648Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

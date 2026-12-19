@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-CON-003"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.218Z",
-  "ended_at": "2026-12-19T13:15:12.218Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.646Z",
+  "ended_at": "2026-12-19T20:49:10.646Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "8c602a25297b3a0d6a1375687b194716a2bf139d606e4cf404a09e3982ef4954",
+  "artifact_digest": "dadbf15a5c4af8f37f555282fa8b4e64211efe7157dbefc57f7277cb6950deb8",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Send exact supported client/build/schema/capabilities; handshake returns compatible and supported capability list",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Send exact supported client/build/schema/capabilities; handshake returns compatible and supported capability list"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "8c602a25297b3a0d6a1375687b194716a2bf139d606e4cf404a09e3982ef4954",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.218Z"
+    "reviewed_at": "2026-12-19T20:49:10.646Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

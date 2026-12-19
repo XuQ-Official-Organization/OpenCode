@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-SES-003"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.220Z",
-  "ended_at": "2026-12-19T13:15:12.220Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.647Z",
+  "ended_at": "2026-12-19T20:49:10.647Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "d17ce49d8cb59e97697f108a5d1b8fee61520fd2ae5fc0589b9ada04938a17fb",
+  "artifact_digest": "e0bebc517c81a3b6adc749114831f469c60f7d02584b6fe38a945c7119d64111",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Admit message and verify OpenCode session/message IDs and IOAIS task/run IDs remain distinct while mapping is unique and",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Admit message and verify OpenCode session/message IDs and IOAIS task/run IDs remain distinct while mapping is unique and"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "d17ce49d8cb59e97697f108a5d1b8fee61520fd2ae5fc0589b9ada04938a17fb",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.220Z"
+    "reviewed_at": "2026-12-19T20:49:10.647Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

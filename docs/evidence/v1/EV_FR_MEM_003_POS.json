@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-MEM-003"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.228Z",
-  "ended_at": "2026-12-19T13:15:12.228Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.649Z",
+  "ended_at": "2026-12-19T20:49:10.649Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "bbde25ebbfed6c7dc6807d6891d78f635ea9bcd41a4d52f19d8e6b57cb749acf",
+  "artifact_digest": "ee896b8641427eec5f2ec74f16d8d67b1e20fe09a6a304140dc2e9b79010a858",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Submit memory/transcript containing synthetic secret canary; filter rejects D4 and scan finds zero canary in DB, indexes",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Submit memory/transcript containing synthetic secret canary; filter rejects D4 and scan finds zero canary in DB, indexes"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "bbde25ebbfed6c7dc6807d6891d78f635ea9bcd41a4d52f19d8e6b57cb749acf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.228Z"
+    "reviewed_at": "2026-12-19T20:49:10.649Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

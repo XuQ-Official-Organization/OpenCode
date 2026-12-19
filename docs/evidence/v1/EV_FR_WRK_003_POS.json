@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-WRK-003"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.226Z",
-  "ended_at": "2026-12-19T13:15:12.226Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.648Z",
+  "ended_at": "2026-12-19T20:49:10.648Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "9bfbafb93e437d62e0996a6b1f3cd4503cc4274afb1e44eb5a320ade0a427ce7",
+  "artifact_digest": "d0e3e9788b9dfa20e49500c0cda90deaf7beff2e2f6374465c1d45e5de6465c6",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Create worker with scoped principal/context/tools/budget; allowed task succeeds and disallowed other-task retrieval/tool",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Create worker with scoped principal/context/tools/budget; allowed task succeeds and disallowed other-task retrieval/tool"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "9bfbafb93e437d62e0996a6b1f3cd4503cc4274afb1e44eb5a320ade0a427ce7",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.226Z"
+    "reviewed_at": "2026-12-19T20:49:10.648Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

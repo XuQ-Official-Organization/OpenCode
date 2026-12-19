@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-AUT-001"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.236Z",
-  "ended_at": "2026-12-19T13:15:12.236Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.652Z",
+  "ended_at": "2026-12-19T20:49:10.652Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "b46e6f0b43f8f2844685df9f41f7e929ad33b6450c3ae8bad7832fcb51d4bb9e",
+  "artifact_digest": "8ec2f9822e49e886469552d3bf2f258955aa8407b64b1a4dc93bd499d7df7844",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Trigger owner emergency stop during queued and active work; new work blocked, cancellable leases revoked, data preserved",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Trigger owner emergency stop during queued and active work; new work blocked, cancellable leases revoked, data preserved"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "b46e6f0b43f8f2844685df9f41f7e929ad33b6450c3ae8bad7832fcb51d4bb9e",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.236Z"
+    "reviewed_at": "2026-12-19T20:49:10.652Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

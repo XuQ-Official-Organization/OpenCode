@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-CON-001"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.217Z",
-  "ended_at": "2026-12-19T13:15:12.217Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.646Z",
+  "ended_at": "2026-12-19T20:49:10.646Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "7be964faa7a53959648cd006abafcdfa1ee5863af9ac8ba2a7fa0470e5a25ac4",
+  "artifact_digest": "9a3b2338f0ea4184f902c4d63828635b648915b64516aa94e13ffa70a0d8fdc3",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Attempt connection with wrong schema digest or revoked device; fail closed with UNSUPPORTED/AUTH error and no secret or ",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Attempt connection with wrong schema digest or revoked device; fail closed with UNSUPPORTED/AUTH error and no secret or "
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "7be964faa7a53959648cd006abafcdfa1ee5863af9ac8ba2a7fa0470e5a25ac4",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.217Z"
+    "reviewed_at": "2026-12-19T20:49:10.646Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

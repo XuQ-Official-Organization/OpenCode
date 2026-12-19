@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-FIL-003"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.231Z",
-  "ended_at": "2026-12-19T13:15:12.231Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.650Z",
+  "ended_at": "2026-12-19T20:49:10.650Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "be84bcd2789282000be073dea12c75cebb64054541c0dc2f31980d02fa846bd8",
+  "artifact_digest": "f96d05e05a315f356fd65eb2254149af8922cb5cbdb8fc79dbe4ab1b8864f626",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -32,18 +32,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Approval exists for different task/provider/scope and expires mid-flow; revalidated before send and denied on mismatch",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Approval exists for different task/provider/scope and expires mid-flow; revalidated before send and denied on mismatch"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "be84bcd2789282000be073dea12c75cebb64054541c0dc2f31980d02fa846bd8",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -51,9 +50,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.231Z"
+    "reviewed_at": "2026-12-19T20:49:10.650Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-WRK-006"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.227Z",
-  "ended_at": "2026-12-19T13:15:12.227Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.649Z",
+  "ended_at": "2026-12-19T20:49:10.649Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "0d230650a779b35a88ebe63280f022da1c17134f24b33f05801a181b1161d61a",
+  "artifact_digest": "2613ce32c4cb87d9ae9a71d8e186a7b0296163ebae04dea8ce23eaabd8985f75",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Acquire/renew lease, expire, reassign; only current fencing epoch can commit transition/result",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Acquire/renew lease, expire, reassign; only current fencing epoch can commit transition/result"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "0d230650a779b35a88ebe63280f022da1c17134f24b33f05801a181b1161d61a",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.227Z"
+    "reviewed_at": "2026-12-19T20:49:10.649Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

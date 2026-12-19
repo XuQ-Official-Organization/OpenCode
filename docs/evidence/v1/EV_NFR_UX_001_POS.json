@@ -7,10 +7,10 @@
     "NFR-UX-001"
   ],
   "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.245Z",
-  "ended_at": "2026-12-19T13:15:12.245Z",
+  "started_at": "2026-12-19T20:49:10.655Z",
+  "ended_at": "2026-12-19T20:49:10.655Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "28c9b2337d1ba20d104546c3a8bffb499ea663590e0f858463805743c2e922c1",
+  "artifact_digest": "aad5b2c37af03de4177a51c4d04dc7757ababbba784f013e37b011b1a1cbe29b",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -36,12 +36,12 @@
   ],
   "result": {
     "summary": "Walk all supported journeys on exact pinned app build through supported server connection; native UX remains primary and",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "blocked_reason": "Device journey walking requires owner PIN-001..012 real-device capture of the exact pinned app build; parity-matrix validation logic is verified locally in TC-NFR-UX-001-NEG/BND ($0 local-only policy)"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "28c9b2337d1ba20d104546c3a8bffb499ea663590e0f858463805743c2e922c1",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +49,9 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.245Z"
+    "reviewed_at": "2026-12-19T20:49:10.655Z"
   },
   "limitations": [
-    "implementation pending"
+    "Device journey walking requires owner PIN-001..012 real-device capture of the exact pinned app build; parity-matrix validation logic is verified locally in TC-NFR-UX-001-NEG/BND ($0 local-only policy)"
   ]
 }

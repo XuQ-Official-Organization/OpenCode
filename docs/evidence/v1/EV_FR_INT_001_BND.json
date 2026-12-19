@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-INT-001"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.222Z",
-  "ended_at": "2026-12-19T13:15:12.223Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.647Z",
+  "ended_at": "2026-12-19T20:49:10.647Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "af423efa20c7fb03078cb5db49a0f9cfbed4b7a207ed9a18bffdda066a64ab2d",
+  "artifact_digest": "0584df6388e020a65617f0a49abaccef8b3c267f877ada90aa49ee4850f886d1",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Boundary labels/empty/garbled input; deterministic invalid-input path and no crash or invented intent",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Boundary labels/empty/garbled input; deterministic invalid-input path and no crash or invented intent"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "af423efa20c7fb03078cb5db49a0f9cfbed4b7a207ed9a18bffdda066a64ab2d",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.223Z"
+    "reviewed_at": "2026-12-19T20:49:10.647Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

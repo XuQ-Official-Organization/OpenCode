@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-PRV-006"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.233Z",
-  "ended_at": "2026-12-19T13:15:12.233Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.651Z",
+  "ended_at": "2026-12-19T20:49:10.651Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "5e9a0d2fec9632e7e7d0932f731a4fbeace6e1cc5b438f8b90c626ab82938987",
+  "artifact_digest": "52b3797a272a30a5071137b02bb721bf522f41bb8adf340eee0919576fa9909f",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -29,18 +29,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Run adapter conformance suite covering streaming, tool call, structured output, cancellation, usage and normalized error",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Run adapter conformance suite covering streaming, tool call, structured output, cancellation, usage and normalized error"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "5e9a0d2fec9632e7e7d0932f731a4fbeace6e1cc5b438f8b90c626ab82938987",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -48,9 +47,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.233Z"
+    "reviewed_at": "2026-12-19T20:49:10.651Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

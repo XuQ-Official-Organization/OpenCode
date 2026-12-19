@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-FIL-001"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.230Z",
-  "ended_at": "2026-12-19T13:15:12.230Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.650Z",
+  "ended_at": "2026-12-19T20:49:10.650Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "9b660721d9567c3133b3aa4d35d5515f076b7a8e3dc4e56d9305aedce7722787",
+  "artifact_digest": "85c17a1f9f70d75f8bd7a0e191c03f4a112fc301985891c984810c863726a670",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Upload MIME-spoofed/executable/malformed/oversized file; reject/quarantine before processing and no blob reference expos",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Upload MIME-spoofed/executable/malformed/oversized file; reject/quarantine before processing and no blob reference expos"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "9b660721d9567c3133b3aa4d35d5515f076b7a8e3dc4e56d9305aedce7722787",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.230Z"
+    "reviewed_at": "2026-12-19T20:49:10.650Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

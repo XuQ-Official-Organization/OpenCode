@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-SES-002"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.220Z",
-  "ended_at": "2026-12-19T13:15:12.220Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.646Z",
+  "ended_at": "2026-12-19T20:49:10.646Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "c316d5ca69f948f4bc2dcab03f9eecc7752d3ec2393b1ae29aeb519aebcca8a2",
+  "artifact_digest": "cdb1625fb49b9a57b26017f4f80927af129aa49ecadca4361446906ba986935d",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Submit same message/idempotency key twice including retry after timeout; exactly one logical task and one admission rece",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Submit same message/idempotency key twice including retry after timeout; exactly one logical task and one admission rece"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "c316d5ca69f948f4bc2dcab03f9eecc7752d3ec2393b1ae29aeb519aebcca8a2",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.220Z"
+    "reviewed_at": "2026-12-19T20:49:10.646Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

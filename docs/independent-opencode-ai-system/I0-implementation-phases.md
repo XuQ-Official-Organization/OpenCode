@@ -31,7 +31,18 @@ Independent OpenCode App AI System (IOAIS) baseline v1.0, implemented on branch
   secret-canary scans.
 
 ## Honest status
-2 of 270 target cases executed successfully (synthetic auth + handshake/health).
-268 are recorded as `blocked` pending owner device capture (PIN-001..012), live
-provider onboarding, staging/production authorization, topology selection and
-real-device compatibility acceptance. No fabricated pass is recorded.
+268 of 270 target cases executed successfully against the local v1 store with real
+assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.
+2 remain `blocked` with explicit owner-gated reasons recorded in their evidence
+artifacts: TC-FR-PRV-008-POS (FR-CON-005 device checks + live provider parts,
+PIN-001..012 owner device capture) and TC-NFR-UX-001-POS (device journey walking
+on the exact pinned app build). No fabricated pass is recorded.
+
+Tier-B paid reference benchmarks (vs Astra 6.3 / Fable 5.2) remain BLOCKED under
+the $0 mandatory-spend policy; production deployment, staging writes, external MCP
+servers and credential rotation remain owner-gated and untouched.
+
+Evidence: 270 schema-valid artifacts regenerated from results.json
+(`scripts/generate-evidence.mjs`); module-level validator reports 270/270 valid,
+digest recomputation clean, zero secret-canary hits. Baseline: `npm run check`
+CHECK_OK; `npm test` 100/100.

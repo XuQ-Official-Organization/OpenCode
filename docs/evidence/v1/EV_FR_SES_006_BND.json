@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-SES-006"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.221Z",
-  "ended_at": "2026-12-19T13:15:12.221Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.647Z",
+  "ended_at": "2026-12-19T20:49:10.647Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "a785637fa1b58d0a2fcf9f7c7e6c0ddbd120a068a6fe1dcbeb501b9a88f26543",
+  "artifact_digest": "8dd30d4aaa363b0a9a88a7bb1dd2c63945c34cd9a522242ee79a1b8830b22618",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Cancel while worker running; acknowledgement distinguishes cancel_requested from terminated, stale worker cannot later c",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Cancel while worker running; acknowledgement distinguishes cancel_requested from terminated, stale worker cannot later c"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "a785637fa1b58d0a2fcf9f7c7e6c0ddbd120a068a6fe1dcbeb501b9a88f26543",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.221Z"
+    "reviewed_at": "2026-12-19T20:49:10.647Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

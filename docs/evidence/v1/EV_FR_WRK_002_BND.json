@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-WRK-002"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.226Z",
-  "ended_at": "2026-12-19T13:15:12.226Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.648Z",
+  "ended_at": "2026-12-19T20:49:10.648Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "b199781d17d343d6d697c6e7215a79346a0cd1e8825540e9f6b77a683127c8e5",
+  "artifact_digest": "dcb92baf1065ae5ca42198fd658aa4423c46a97e726bf55218c14f8b37e830fc",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Ceiling=1 with simultaneous expiry/start races; lease/slot invariant holds and no double admission",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Ceiling=1 with simultaneous expiry/start races; lease/slot invariant holds and no double admission"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "b199781d17d343d6d697c6e7215a79346a0cd1e8825540e9f6b77a683127c8e5",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.226Z"
+    "reviewed_at": "2026-12-19T20:49:10.648Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

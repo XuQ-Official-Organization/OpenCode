@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-KNW-001"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.230Z",
-  "ended_at": "2026-12-19T13:15:12.230Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.649Z",
+  "ended_at": "2026-12-19T20:49:10.649Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "bda068e893b8018d96e75eebb8f9d3c0eb1afe9d88f39b3669088c29450508f4",
+  "artifact_digest": "fd314998a4a35171a684ec9c34718da03a7140fc684ca6a3b0495ad4d370cd52",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Reject unsupported format, unknown usage rights or injected instructions / oversized source with quarantine reason",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Reject unsupported format, unknown usage rights or injected instructions / oversized source with quarantine reason"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "bda068e893b8018d96e75eebb8f9d3c0eb1afe9d88f39b3669088c29450508f4",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.230Z"
+    "reviewed_at": "2026-12-19T20:49:10.649Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

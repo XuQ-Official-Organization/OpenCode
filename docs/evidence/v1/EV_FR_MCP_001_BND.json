@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-MCP-001"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.236Z",
-  "ended_at": "2026-12-19T13:15:12.236Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.652Z",
+  "ended_at": "2026-12-19T20:49:10.652Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "07bb6209eddba72c1e545e6c2616e8e19147925f500f17d635ecc2d54953eed8",
+  "artifact_digest": "44db7bb97244238dd629c7150459573d207eb799c15437db1b7a3000faad7f9e",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Approve then revoke/disable; immediate revocation blocks subsequent calls and credentials are unusable",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Approve then revoke/disable; immediate revocation blocks subsequent calls and credentials are unusable"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "07bb6209eddba72c1e545e6c2616e8e19147925f500f17d635ecc2d54953eed8",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.236Z"
+    "reviewed_at": "2026-12-19T20:49:10.652Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

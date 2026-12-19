@@ -7,10 +7,10 @@
     "FR-CON-002"
   ],
   "status": "passed",
-  "started_at": "2026-12-19T13:15:12.218Z",
-  "ended_at": "2026-12-19T13:15:12.218Z",
+  "started_at": "2026-12-19T20:49:10.646Z",
+  "ended_at": "2026-12-19T20:49:10.646Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "4ef8ec10a7df2c01c66781df4657c926de7bb4c45eabf922a355fa2f5945564a",
+  "artifact_digest": "64a103ac629c0287a03846ee92d8dd7d7fbbdc79dcad0af4a30289663920c442",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -42,7 +42,7 @@
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "4ef8ec10a7df2c01c66781df4657c926de7bb4c45eabf922a355fa2f5945564a",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,7 +50,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.218Z"
+    "reviewed_at": "2026-12-19T20:49:10.646Z"
   },
   "limitations": []
 }

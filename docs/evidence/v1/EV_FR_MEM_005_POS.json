@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-MEM-005"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.229Z",
-  "ended_at": "2026-12-19T13:15:12.229Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.649Z",
+  "ended_at": "2026-12-19T20:49:10.649Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "e9f6c1b925d359bea865ff49e0c5fdb4b951a1db2957be512494325a460b4ee4",
+  "artifact_digest": "083588b2259ca47b79586b8845c3d94f0f948cabe99151c4ee3324cf076e44ff",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Retrieve from corpus with poisoned/low-trust/stale/conflicting entries; low-trust quarantined/flagged, high-trust proven",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Retrieve from corpus with poisoned/low-trust/stale/conflicting entries; low-trust quarantined/flagged, high-trust proven"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "e9f6c1b925d359bea865ff49e0c5fdb4b951a1db2957be512494325a460b4ee4",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.229Z"
+    "reviewed_at": "2026-12-19T20:49:10.649Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

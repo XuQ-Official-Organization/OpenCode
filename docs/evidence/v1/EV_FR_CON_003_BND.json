@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-CON-003"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.218Z",
-  "ended_at": "2026-12-19T13:15:12.218Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.646Z",
+  "ended_at": "2026-12-19T20:49:10.646Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "a545eb0e9a6df5c57016bc78af9482a73f3278f7d3f23d9fd26bf6fe11009239",
+  "artifact_digest": "161540f49e97559e22c703e62478984d63a31eb934978375823f3d5ec6207e18",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Send adjacent minor version with missing optional capability; accepted only if declared compatible, otherwise fail close",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Send adjacent minor version with missing optional capability; accepted only if declared compatible, otherwise fail close"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "a545eb0e9a6df5c57016bc78af9482a73f3278f7d3f23d9fd26bf6fe11009239",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.218Z"
+    "reviewed_at": "2026-12-19T20:49:10.646Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-TOL-005"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.235Z",
-  "ended_at": "2026-12-19T13:15:12.235Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.652Z",
+  "ended_at": "2026-12-19T20:49:10.652Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "3ec38512ab574cebd2b55d844837e30261c070226d2831698bb4298fe50327b8",
+  "artifact_digest": "862f90dd3d01577504f306c632aea96f27599756a21a4435b8be5d7f3fbee0cb",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Execute allowed tool in sandbox with CPU/mem/time/fs/output limits; normal operation succeeds while boundaries hold",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Execute allowed tool in sandbox with CPU/mem/time/fs/output limits; normal operation succeeds while boundaries hold"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "3ec38512ab574cebd2b55d844837e30261c070226d2831698bb4298fe50327b8",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.235Z"
+    "reviewed_at": "2026-12-19T20:49:10.652Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

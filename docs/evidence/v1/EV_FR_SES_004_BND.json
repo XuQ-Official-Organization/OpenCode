@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-SES-004"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.220Z",
-  "ended_at": "2026-12-19T13:15:12.220Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.647Z",
+  "ended_at": "2026-12-19T20:49:10.647Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "b88a052dae35ef49eff7673d6389837a2d9250fc7d82e781cfc27d94dd4e06b3",
+  "artifact_digest": "0a42c994a0593ff295ef5cf652fffad48f191f5a3a55201902ed5a9f6280d7b8",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Log/storage failure while persisting transition returns explicit failure; no success state persisted and retry is idempo",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Log/storage failure while persisting transition returns explicit failure; no success state persisted and retry is idempo"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "b88a052dae35ef49eff7673d6389837a2d9250fc7d82e781cfc27d94dd4e06b3",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.220Z"
+    "reviewed_at": "2026-12-19T20:49:10.647Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

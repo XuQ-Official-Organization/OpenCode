@@ -6,11 +6,11 @@
   "requirement_ids": [
     "NFR-COMP-002"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.244Z",
-  "ended_at": "2026-12-19T13:15:12.244Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.655Z",
+  "ended_at": "2026-12-19T20:49:10.655Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "d7b1a85b3010f112245a8cec7dedeec5e4da1155ba3c36e03b7ee00a8f3715da",
+  "artifact_digest": "37e3ba862d7c2e4f9bd295bd453a533df8ac7ed6d6879ad1ebd9e1e5e5aaaec9",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Flag enabled then schema mismatch detected; capability disabled fail-closed with truthful UX state",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Flag enabled then schema mismatch detected; capability disabled fail-closed with truthful UX state"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "d7b1a85b3010f112245a8cec7dedeec5e4da1155ba3c36e03b7ee00a8f3715da",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.244Z"
+    "reviewed_at": "2026-12-19T20:49:10.655Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

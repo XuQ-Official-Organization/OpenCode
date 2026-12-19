@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-TOL-006"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.235Z",
-  "ended_at": "2026-12-19T13:15:12.235Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.652Z",
+  "ended_at": "2026-12-19T20:49:10.652Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "7d7f466e5b9e4d7f7ff1f4f5066210ab72a1c9a4155a5bb2b9ca68941bbaa5fe",
+  "artifact_digest": "40bced5e6dc81d7ba880aaae3f9a7d9ece866ec88eedfb70d9ce1862c46aa3c6",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Complete structured evaluation record for allowed open-source skill/tool with license/maintenance/security/privacy/compa",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Complete structured evaluation record for allowed open-source skill/tool with license/maintenance/security/privacy/compa"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "7d7f466e5b9e4d7f7ff1f4f5066210ab72a1c9a4155a5bb2b9ca68941bbaa5fe",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.235Z"
+    "reviewed_at": "2026-12-19T20:49:10.652Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

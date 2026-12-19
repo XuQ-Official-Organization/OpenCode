@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-MEM-001"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.228Z",
-  "ended_at": "2026-12-19T13:15:12.228Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.649Z",
+  "ended_at": "2026-12-19T20:49:10.649Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "e5143429f5ba5b10f4968c8069fff9a59fda9f3d609c4a9cbf94999cbe4d8261",
+  "artifact_digest": "0875f511b8aca70cc24d03e6841d1090bdc76167fd93e76803e0d389ca87a524",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Correct/supersede at same timestamp/version; deterministic revision ordering and no overwrite of accepted history",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Correct/supersede at same timestamp/version; deterministic revision ordering and no overwrite of accepted history"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "e5143429f5ba5b10f4968c8069fff9a59fda9f3d609c4a9cbf94999cbe4d8261",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.228Z"
+    "reviewed_at": "2026-12-19T20:49:10.649Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

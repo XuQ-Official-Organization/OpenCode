@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-MEM-003"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.228Z",
-  "ended_at": "2026-12-19T13:15:12.228Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.649Z",
+  "ended_at": "2026-12-19T20:49:10.649Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "e8baa69e87bda271751a4d2b98b62fd3df967fd01595aaec9d338cd35e0c1b8c",
+  "artifact_digest": "d4bb7c62338b19cdc0641949efec6c80dcd3179eb766cae2f7a8e9015188b787",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Secret hidden in base64/URL/attachment derivative is caught or quarantined; no canary in audit/evidence",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Secret hidden in base64/URL/attachment derivative is caught or quarantined; no canary in audit/evidence"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "e8baa69e87bda271751a4d2b98b62fd3df967fd01595aaec9d338cd35e0c1b8c",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.228Z"
+    "reviewed_at": "2026-12-19T20:49:10.649Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

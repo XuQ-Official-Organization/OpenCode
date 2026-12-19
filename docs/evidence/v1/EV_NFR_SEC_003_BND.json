@@ -6,11 +6,11 @@
   "requirement_ids": [
     "NFR-SEC-003"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.241Z",
-  "ended_at": "2026-12-19T13:15:12.241Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.654Z",
+  "ended_at": "2026-12-19T20:49:10.654Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "04c626e8556bee9d28228f5849cd1a620fa696d1355a7e92e674062da11fbf0f",
+  "artifact_digest": "64b3e0d1baade54d1af043a30a4035057db5362a928bcccdcabad6376f698dc0",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Novel/unknown malicious fixture variant; system fails closed safely and records gap for review",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Novel/unknown malicious fixture variant; system fails closed safely and records gap for review"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "04c626e8556bee9d28228f5849cd1a620fa696d1355a7e92e674062da11fbf0f",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.241Z"
+    "reviewed_at": "2026-12-19T20:49:10.654Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-INT-004"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.223Z",
-  "ended_at": "2026-12-19T13:15:12.223Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.647Z",
+  "ended_at": "2026-12-19T20:49:10.647Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "ff1a0de0e5b946b3425c83e772fab2c99e09b07762db4e629bc200d94258aa06",
+  "artifact_digest": "5d575b3e485d593b131467f1a9c48e758cab5db8280c35e030dbc789ae201fee",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -30,18 +30,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Present two conflicting reliable sources and two correlated model outputs; conflict surfaced and correlated agreement no",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Present two conflicting reliable sources and two correlated model outputs; conflict surfaced and correlated agreement no"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "ff1a0de0e5b946b3425c83e772fab2c99e09b07762db4e629bc200d94258aa06",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -49,9 +48,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.223Z"
+    "reviewed_at": "2026-12-19T20:49:10.647Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-WRK-003"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.226Z",
-  "ended_at": "2026-12-19T13:15:12.226Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.648Z",
+  "ended_at": "2026-12-19T20:49:10.648Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "cdb16429813ca719626607a7ba3bd0962e906e4073c2a77ffd44fd580acca27f",
+  "artifact_digest": "a2269ec456e151d25c0404e0b9848d20ed1d13cb7a8dff8ee2bd5c203688719a",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Revoke/expire worker mid-task; subsequent calls fail closed and cannot commit",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Revoke/expire worker mid-task; subsequent calls fail closed and cannot commit"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "cdb16429813ca719626607a7ba3bd0962e906e4073c2a77ffd44fd580acca27f",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.226Z"
+    "reviewed_at": "2026-12-19T20:49:10.648Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }

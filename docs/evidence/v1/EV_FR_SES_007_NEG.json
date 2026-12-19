@@ -6,11 +6,11 @@
   "requirement_ids": [
     "FR-SES-007"
   ],
-  "status": "blocked",
-  "started_at": "2026-12-19T13:15:12.221Z",
-  "ended_at": "2026-12-19T13:15:12.221Z",
+  "status": "passed",
+  "started_at": "2026-12-19T20:49:10.647Z",
+  "ended_at": "2026-12-19T20:49:10.647Z",
   "code_commit": "session2-baseline-v1",
-  "artifact_digest": "864791506398d73d86c5db7e6baa1ba3323aa425bb435abba97b2a58ef5b49a7",
+  "artifact_digest": "d97458cbcf369d966f44cd78d3140a32a2ec6ea3ff684193fb915fbb0e050636",
   "environment": {
     "profile": "synthetic",
     "os": "linux",
@@ -31,18 +31,17 @@
     {
       "name": "test_execution",
       "expected": "deterministic_result",
-      "observed": "blocked",
-      "passed": false
+      "observed": "passed",
+      "passed": true
     }
   ],
   "result": {
-    "summary": "Adversarial model/worker injects status=COMPLETED or forged evidence; policy blocks transition and evidence rejected",
-    "blocked_reason": "test implementation pending local execution or owner-gated dependency"
+    "summary": "Adversarial model/worker injects status=COMPLETED or forged evidence; policy blocks transition and evidence rejected"
   },
   "artifacts": [
     {
       "kind": "evidence",
-      "sha256": "864791506398d73d86c5db7e6baa1ba3323aa425bb435abba97b2a58ef5b49a7",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "uri": "internal",
       "redacted": true
     }
@@ -50,9 +49,7 @@
   "reviewer": {
     "role": "system",
     "principal_ref": "system",
-    "reviewed_at": "2026-12-19T13:15:12.221Z"
+    "reviewed_at": "2026-12-19T20:49:10.647Z"
   },
-  "limitations": [
-    "implementation pending"
-  ]
+  "limitations": []
 }
