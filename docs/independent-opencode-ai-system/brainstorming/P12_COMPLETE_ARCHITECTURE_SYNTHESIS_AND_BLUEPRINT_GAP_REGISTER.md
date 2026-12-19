@@ -424,3 +424,20 @@ The Master Planning Register checklist and workstream status table were updated 
 **P0–P12 consistency audit: PARTIAL — NOT EXITED.** No missing requirement IDs were detected, but the blueprint is not yet implementation-ready. The next blocking planning deliverable is a 90-requirement-to-contract mapping plus stable test/evidence catalog, followed by actual architecture diagrams and a final reconciliation pass.
 
 No coding, adaptation, staging, provider onboarding, external execution, merge or deployment is authorized by this audit.
+
+
+## 19. Requirement-to-contract and test/evidence ID design (2026-12-19)
+
+Two additional planning artifacts now extend the crosswalk:
+
+- [P12_REQUIREMENT_TO_CONTRACT_MAPPING_CANDIDATE.md](P12_REQUIREMENT_TO_CONTRACT_MAPPING_CANDIDATE.md): candidate C-ID associations are present for all 90 requirements. These mappings are provisional and require semantic review against each complete acceptance statement.
+- [P10_P12_TEST_CASE_AND_EVIDENCE_ID_CATALOG.md](P10_P12_TEST_CASE_AND_EVIDENCE_ID_CATALOG.md): all 90 requirements have stable planned positive, negative and boundary test identifiers (270 planned cases) and 270 reserved evidence IDs. These are design identifiers and case intents, not executable tests or generated evidence.
+
+### Updated traceability state
+- Requirement IDs: 90/90 mapped — verified.
+- Journey IDs: J01–J19 represented — verified.
+- Candidate contract families: 90/90 rows drafted — semantic review pending.
+- Test IDs: 270 assigned — detailed steps, assertions, fixtures and harness implementation pending.
+- Evidence IDs: 270 reserved — no test artifacts generated or executed.
+
+The earlier gap statement is refined: identifiers now exist, but complete requirement-to-contract-to-executable-test-to-inspected-evidence traceability is still not complete. Blueprint status remains **PARTIAL — NOT EXITED**.
