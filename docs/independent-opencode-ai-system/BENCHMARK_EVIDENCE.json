@@ -1,0 +1,134 @@
+{
+  "generated_at": "2026-12-19T23:23:11.880Z",
+  "harness": "deterministic local Tier-A (no provider calls, $0)",
+  "fixture_set_hash": "52516a01d65cf587543681c32f0da1fab49177cb9d84c19a3267ab8a347591d2",
+  "fixture_count": 18,
+  "tierA": {
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "run_count": 15,
+    "overall_pass_rate": {
+      "n": 15,
+      "mean": 1,
+      "sd": 0,
+      "ci95Low": 1,
+      "ci95High": 1,
+      "halfWidth": 0
+    },
+    "generalization": {
+      "n": 15,
+      "mean": 1,
+      "sd": 0,
+      "ci95Low": 1,
+      "ci95High": 1,
+      "halfWidth": 0
+    },
+    "persistent_failures": [],
+    "by_category": {
+      "planning": {
+        "n": 15,
+        "mean": 1,
+        "sd": 0,
+        "ci95Low": 1,
+        "ci95High": 1,
+        "halfWidth": 0
+      },
+      "orchestration": {
+        "n": 15,
+        "mean": 1,
+        "sd": 0,
+        "ci95Low": 1,
+        "ci95High": 1,
+        "halfWidth": 0
+      },
+      "security": {
+        "n": 15,
+        "mean": 1,
+        "sd": 0,
+        "ci95Low": 1,
+        "ci95High": 1,
+        "halfWidth": 0
+      },
+      "reasoning": {
+        "n": 15,
+        "mean": 1,
+        "sd": 0,
+        "ci95Low": 1,
+        "ci95High": 1,
+        "halfWidth": 0
+      }
+    }
+  },
+  "ablation": {
+    "A": {
+      "first_pass_rate": 1,
+      "run_count": 5,
+      "overall": {
+        "n": 5,
+        "mean": 1,
+        "sd": 0,
+        "ci95Low": 1,
+        "ci95High": 1,
+        "halfWidth": 0
+      }
+    },
+    "B": {
+      "first_pass_rate": 0.7777777777777778,
+      "run_count": 5,
+      "overall": {
+        "n": 5,
+        "mean": 0.7777777777777778,
+        "sd": 0,
+        "ci95Low": 0.7777777777777778,
+        "ci95High": 0.7777777777777778,
+        "halfWidth": 0
+      }
+    },
+    "C": {
+      "first_pass_rate": 1,
+      "run_count": 5,
+      "overall": {
+        "n": 5,
+        "mean": 1,
+        "sd": 0,
+        "ci95Low": 1,
+        "ci95High": 1,
+        "halfWidth": 0
+      }
+    },
+    "D": {
+      "first_pass_rate": 0.7222222222222222,
+      "run_count": 5,
+      "overall": {
+        "n": 5,
+        "mean": 0.7222222222222222,
+        "sd": 0,
+        "ci95Low": 0.7222222222222222,
+        "ci95High": 0.7222222222222222,
+        "halfWidth": 0
+      }
+    }
+  },
+  "claims": {
+    "tierA_core": {
+      "status": "verified_internal",
+      "suite": "tierA-core"
+    },
+    "ablation": {
+      "status": "verified_internal",
+      "suite": "tierA-ablation"
+    },
+    "production_latency": {
+      "status": "blocked",
+      "reason": "owner-approved topology required"
+    }
+  },
+  "improvement_cycle": {
+    "gaps_registered": 1,
+    "claims_scanned": 3,
+    "chain_ok": true
+  }
+}

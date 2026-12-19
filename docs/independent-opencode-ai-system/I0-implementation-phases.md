@@ -165,6 +165,22 @@ Target harness unchanged: 268/270 passed, 0 failed, 2 owner-gated blocked.
 - Tests: `test/v1-portability.test.mjs` (5) — npm test 152/152; target harness
   unchanged 268/270 (0 failed, 2 owner-gated blocked).
 
+## v1.1 strengthening (round 10: measured benchmark strengthening)
+
+- `scripts/benchmark-strengthen.mjs` — multi-seed Tier-A (3 seeds x 5 trials) +
+  ablation arms on the deterministic local harness ($0, no provider calls).
+  Records validator-gated `verified_internal` benchmark claims and registers the
+  honest blocked claim (production-target latency requires owner-approved
+  topology), then runs the improvement cycle on real data.
+- Measured results (2026-12-19): Tier-A 15 runs, pass-rate mean 1.0,
+  generalization mean 1.0, 0 persistent failures. Ablation: full arms A/C = 1.0
+  vs bare B = 0.778 vs minus-egress D = 0.722 — the egress/security architecture
+  measurably outperforms bare baselines on security fixtures.
+- Improvement cycle on real data: 3 claims scanned, 1 gap registered (from the
+  blocked production-latency claim), chain verified.
+- Evidence snapshot: `docs/independent-opencode-ai-system/BENCHMARK_EVIDENCE.json`.
+- npm test 152/152 unchanged; target harness 268/270 unchanged.
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.
