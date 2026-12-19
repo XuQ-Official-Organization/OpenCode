@@ -138,6 +138,20 @@ Target harness unchanged: 268/270 passed, 0 failed, 2 owner-gated blocked.
 - Tests: `test/v1-usage-tracking.test.mjs` (5) — npm test 146/146; target
   harness unchanged 268/270 (0 failed, 2 owner-gated blocked).
 
+## v1.1 strengthening (round 8: golden-path integration proof)
+
+- `test/v1-golden-path.test.mjs` — the full integrated journey proving the v1
+  system works as one: session → idempotent message admission (auto-task) →
+  worker claim (lease/fencing) → checkpoint/restore → free/no-card qualified
+  tracked dispatch (cost ledger $0) → evidence submission → independent
+  verification (producer != verifier) → completion → snapshot/reconcile →
+  bridge abuse guard → improvement cycle (blocked benchmark → tracked gap) →
+  emergency-stop auto-escalation → owner wake summary → end-to-end integrity
+  (audit chain + cost ledger + improvement chain + owner queue all verify).
+- This is the single strongest local proof that the strengthening rounds are
+  wired together, not isolated modules.
+- Tests: +1 golden path — npm test 147/147; target harness unchanged 268/270.
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.
