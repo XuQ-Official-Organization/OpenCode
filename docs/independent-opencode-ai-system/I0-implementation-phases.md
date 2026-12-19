@@ -126,6 +126,18 @@ Target harness unchanged: 268/270 passed, 0 failed, 2 owner-gated blocked.
 - Tests: +3 escalation tests in `test/v1-owner-queue.test.mjs` — npm test
   141/141; target harness unchanged 268/270 (0 failed, 2 owner-gated blocked).
 
+## v1.1 strengthening (round 7: dispatch usage tracking)
+
+- `src/v1-usage-tracking.mjs` — `dispatchWithUsageTracking`: wraps gateway
+  dispatch with auditable cost-ledger recording (tokens_in/tokens_out/
+  model_calls/wall_ms per dispatch) and observability metrics. Best-effort
+  guarantee: a tracking failure NEVER corrupts an already-successful dispatch;
+  gaps are audited (`usage.tracking_failed`) so they are never silent. Denied
+  dispatches (egress default-deny) record no usage. The $0 guarantee is enforced
+  downstream by the ledger schema CHECK(cost_usd = 0).
+- Tests: `test/v1-usage-tracking.test.mjs` (5) — npm test 146/146; target
+  harness unchanged 268/270 (0 failed, 2 owner-gated blocked).
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.
