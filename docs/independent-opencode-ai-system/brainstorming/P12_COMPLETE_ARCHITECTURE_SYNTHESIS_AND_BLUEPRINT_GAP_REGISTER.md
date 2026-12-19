@@ -1,6 +1,6 @@
 # P12 — Complete Architecture Synthesis and Blueprint Gap Register
 
-**Status:** Integrated synthesis draft; NOT owner-approved and NOT implementation authorization.  
+**Status:** Planning baseline v1.0 complete for owner review — **PENDING EXPLICIT OWNER APPROVAL**; not implementation authorization. Implementation verification NOT STARTED; external/pin/topology items explicitly blocked.  
 **Scope:** Session 2 — Independent OpenCode AI System only.  
 **Canonical branch:** `docs/session2-ultimate-vision-brainstorm`  
 **Planning baseline:** owner vision/answers, P0–P11 planning artifacts, read-only implementation audit and official OpenCode research.
@@ -441,3 +441,51 @@ Two additional planning artifacts now extend the crosswalk:
 - Evidence IDs: 270 reserved — no test artifacts generated or executed.
 
 The earlier gap statement is refined: identifiers now exist, but complete requirement-to-contract-to-executable-test-to-inspected-evidence traceability is still not complete. Blueprint status remains **PARTIAL — NOT EXITED**.
+
+
+## 20. Final planning closure and gap reconciliation (2026-12-19)
+
+**Superseding status note:** Sections 13, 18 and 19 record historical intermediate states (IN PROGRESS / PARTIAL — NOT EXITED) and remain preserved as planning history. The final planning status is defined in this section and in [P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md](P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md):
+
+- **Blueprint planning: COMPLETE for owner review — PENDING EXPLICIT OWNER APPROVAL.**
+- **Implementation verification: NOT STARTED (0/90 requirements verified against implementation; 0/270 planned tests executed; 0 evidence artifacts generated).**
+- **Production readiness: NOT CLAIMED — Q1–Q9 and G2–G7 not met; G1 planning evidence complete pending owner approval.**
+
+### 20.1 Closure of §9.3 critical missing artifacts
+
+| §9.3 gap | Closure status | Canonical artifact / evidence |
+|---|---|---|
+| 1. P2 exact pin and endpoint/event/schema conformance matrix | **Plan complete; pin values BLOCKED** on owner device capture PIN-001..012 | `P2_OPENCODE_VERSION_PIN_AND_CONFORMANCE_PLAN.md` |
+| 2. Requirement → component/contract/control/test/evidence/gate mapping | **Complete at planning level**: 90/90 sorted rows, 35/35 contracts referenced, 270 unique test/EV IDs | `P12_REQUIREMENT_CONTRACT_TRACEABILITY_REVIEWED.md`, `P12_DETAILED_TEST_SPECIFICATIONS_AND_FIXTURES.md`, crosswalk, final audit |
+| 3. Consolidated ADR register | **Complete**: ADR-001..039, A-001..014, OD-001..020; 5 recorded answers, remainder explicitly open/blocked | `P12_ARCHITECTURE_DECISION_ASSUMPTION_AND_OWNER_DECISION_REGISTER.md`, `P12_OWNER_POLICY_CLARIFICATIONS_AND_FROZEN_BASELINE.md` |
+| 4. Diagrams beyond dependency diagram | **Complete**: 20 reviewed diagrams D-001..D-020 | `P12_ARCHITECTURE_DIAGRAMS_D001_D020.md` |
+| 5. Canonical data model, migration and deletion/retention semantics | **Design complete**: logical dictionary + target physical DDL/migration/retention/restore spec; execution BLOCKED | `P12_LOGICAL_DATA_DICTIONARY_AND_LIFECYCLE_MATRIX.md`, `P12_PHYSICAL_DATA_MODEL_MIGRATION_AND_RETENTION_SPEC.md` |
+| 6. Capacity model for 1,000+ logical profiles under free tiers | **Framework complete**; all numeric runtime capacities UNMEASURED | `P12_WORKFORCE_PROVIDER_AND_STORAGE_CAPACITY_MODEL.md`, `P12_CONSOLIDATED_TOPOLOGY_CAPACITY_AND_RECOVERY_PLAN.md` |
+| 7. Measurable SLI/SLO, RPO/RTO and backup/restore targets | **Explicitly BLOCKED** pending selected eligible topology + drills (CAP-001..013) | consolidated plan, final audit §8 |
+| 8. Provider requalification/eligibility plan; live onboarding | **Plan complete**; live account/region/terms/no-card verification BLOCKED and owner-gated | P6, P2, final audit B-03, B-12 |
+| 9. Risk, assumption, decision, blocked, owner-only registers | **Complete** | decision register, final audit §8 (B-01..B-20), Master Prompt §8 |
+| 10. Read-only implementation adaptation matrix | **Complete**: 23 modules, 28 source files, 17 test files, 9 migrations, scripts/UI/CI/docs/evidence; no deletion/rewrite | `P12_EXISTING_IMPLEMENTATION_ADAPTATION_PLAN.md` |
+| 11. Safe isolated design worktree + original session preservation | **Documented**: planning worktree isolation, baseline `bc5c4ea` read-only reference, original session HOLD | master register, ADR-033, adaptation plan §10, final audit B-17 |
+| 12. Final cross-workstream consistency review | **Complete for planning** | `P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md` |
+
+### 20.2 Validation within planning scope
+- 90 P1 requirements (69 FR + 21 NFR); 90 reviewed traceability rows with zero missing/extra IDs.
+- 35 canonical contracts defined and all 35 referenced; 20 diagrams present.
+- 270 unique test-case IDs and 270 unique evidence IDs (POS/NEG/BND per requirement), collision-free full-requirement-ID convention; 145 unique fixtures with zero undefined fixture references; evidence JSON schema parses.
+- Physical schema spec, pin/conformance plan, topology/capacity/recovery plan, adaptation plan and Complete Master Prompt authored in canonical docs.
+
+### 20.3 What remains blocked / unverified
+- Exact Android app package/build/channel and matching OpenCode server/plugin/schema/event pin (PIN-001..012) — **BLOCKED, owner device capture**.
+- Real-device acceptance, live provider/account/terms/no-card qualification, no-card host/storage topology selection, capacity/SLO/RPO/RTO measurements, paid Tier-B reference benchmarks, Session 1 Phase 10 integration, PTY/voice/notification scope, external MCP execution, original Session 2 recovery, prior credential-output exposure decision — **BLOCKED/OWNER-GATED as listed in final audit §8**.
+- All 270 planned tests and all evidence slots — **UNEXECUTED**.
+- Implementation, staging, production, PR merge and credentials — **NOT AUTHORIZED**.
+
+### 20.4 Owner decision gate
+The owner is asked to review and approve or return corrections on:
+1. Baseline v1.0 blueprint (this synthesis plus P0–P12 artifacts);
+2. `P12_EXISTING_IMPLEMENTATION_ADAPTATION_PLAN.md`;
+3. `COMPLETE_MASTER_PROMPT_SESSION2.md` (conditional charter).
+
+Approval of the planning package does not itself authorize coding, provider accounts/live inference, credentials, staging, production deployment, PR merge, original-session recovery or MCP execution; each remains separately gated.
+
+No source code, tests, migrations, database, original session, Android app, server configuration, credentials, provider accounts, MCP, staging or production resource was changed by this closure.

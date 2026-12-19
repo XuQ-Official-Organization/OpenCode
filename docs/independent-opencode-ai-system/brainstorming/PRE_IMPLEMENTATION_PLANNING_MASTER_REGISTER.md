@@ -1,7 +1,7 @@
 # Session 2 — Pre-Implementation Planning Master Register
 
 **As of:** 2026-12-19  
-**Current phase:** Architecture discovery and design — implementation not authorized.  
+**Current phase:** Baseline v1.0 planning package complete — awaiting explicit owner approval; implementation not authorized.  
 **Canonical branch:** docs/session2-ultimate-vision-brainstorm  
 **Baseline implementation (read-only reference):** feat/independent-ai-system-v11 at bc5c4ea444c5dcb4d847fd24d648134a754cb853  
 **Original Session 2 ID:** ses_d8516462bffeEZXbrG60TLA0vT (history continuity only; do not resume without approved recovery plan).
@@ -21,24 +21,24 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 - [x] Record personal-use audience (owner only).
 - [x] Record zero mandatory cost, no-card, no-credit, no-billing policy.
 - [x] Record 50 questionnaire answers and 1,000+ logical workforce ambition.
-- [x] Define 19 product journeys and expected assistant experience (P1); exact executable test/evidence mapping remains open.
+- [x] Define 19 product journeys and expected assistant experience (P1); executable test/evidence mapping specified as 270 planned IDs (`P12_DETAILED_TEST_SPECIFICATIONS_AND_FIXTURES.md`); actual execution remains future-gated.
 - [x] Define 90 unique functional/non-functional requirements (P1); P12 crosswalk contains all 90 IDs with no omissions.
-- [~] Maintain explicit blocked/conditional capabilities and feasibility boundaries; final owner-approved scope closure remains open.
+- [~] Maintain explicit blocked/conditional capabilities and feasibility boundaries; blocker/owner-action register compiled in `P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md` §8; owner approval of Baseline v1.0 remains open.
 
 ### B. Current-state and continuity
 - [x] Record original Session 2 identity and read-only recovery findings from owner-supplied report.
 - [x] Record current remote implementation baseline and known WIP gap.
-- [x] Independently refresh GitHub implementation inventory and PR state (read-only; exact head SHA/CI refresh remains open).
+- [x] Independently refresh GitHub implementation inventory and PR state (read-only). Baseline `bc5c4ea` inspected and adaptation plan completed; exact remote head/CI must be refreshed again before implementation kickoff.
 - [x] Map the 23-module catalog, package, nine migrations, source/test/UI assets, evidence and core docs at planning level.
-- [x] Produce preservation-first retain/refine/defer/hold mapping; no deletions proposed.
+- [x] Produce preservation-first retain/refine/defer/hold mapping; no deletions proposed (`P12_EXISTING_IMPLEMENTATION_ADAPTATION_PLAN.md`).
 - [!] Original live session workspace is missing; do not resume or mutate until separate owner-approved recovery plan.
-- [ ] Define a safe isolated design/research worktree strategy.
+- [x] Define a safe isolated design/research worktree strategy (planning worktree used; adaptation plan §10 A0 and Master Prompt §4 preserve isolation and original-session HOLD).
 
 ### C. Product and OpenCode protocol
 - [x] Research current official OpenCode Android client/server architecture and documented capabilities (public-source planning research).
 - [x] Document streaming, reconnect, cancellation, attachments, tool interactions and long-running task UX requirements.
 - [x] Document session continuity and message/task mapping requirements.
-- [~] Confirm exact installed app build/server pair and experimental route compatibility; owner-side version capture and pinned contract diff remain required.
+- [~] Confirm exact installed app build/server pair and experimental route compatibility; `P2_OPENCODE_VERSION_PIN_AND_CONFORMANCE_PLAN.md` defines PIN-001..012, compat policy and blocked state; owner-side capture and pinned contract diff remain required.
 
 ### D. Intelligence and reasoning
 - [x] Compare single-model, routed-model, ensemble, planner/executor/verifier and hybrid approaches (P3 design; empirical comparison pending).
@@ -71,7 +71,7 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 - [x] Establish strict provider qualification policy.
 - [x] Complete initial official-source screening for Groq, Gemini, OpenRouter, Cloudflare Workers AI, Hugging Face, Cerebras and GitHub Models.
 - [!] Verify no-card eligibility and exact terms for each candidate in owner's account/region (owner-only action; deferred until late onboarding).
-- [ ] Research additional providers and local/open-weight model options.
+- [ ] Research additional providers and local/open-weight model options (deferred; not required to close Baseline v1.0; re-evaluate before provider onboarding/topology selection).
 - [x] Define model capability registry and compare context, modalities, tool calling, streaming and structured output (P6; account entitlements remain unverified).
 - [x] Define provider adapter contract and conformance test design (P6/P10; execution pending).
 - [x] Define quota ledger, safety reserve and reset tracking (P6/P12; actual account limits pending).
@@ -100,14 +100,14 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 ### J. Infrastructure, data and operations
 - [x] Compare local-first, cloud-first and hybrid/federated topologies (P9; final topology not selected).
 - [!] Verify free/no-card compute and storage assumptions in owner's account/region (owner-stage evidence; no provider/host selected).
-- [~] Define storage-neutral logical data dictionary, lifecycle, migration and backup/restore architecture (P9/P12); physical schema/ERD remains open.
+- [x] Define storage-neutral logical data dictionary, lifecycle, migration and backup/restore architecture (P9/P12); target physical data model/migration/retention spec documented (`P12_PHYSICAL_DATA_MODEL_MIGRATION_AND_RETENTION_SPEC.md`); schema implementation/execution and exact pin-specific fields remain future-gated.
 - [x] Define observability, health, alerts and privacy-preserving logs (P9/P11).
 - [x] Define availability indicators and truthful free-tier sleep/degraded-mode behavior (P9/P11); numeric SLOs remain unmeasured.
 - [x] Define disaster recovery and provider portability architecture (P9/P11); recovery drills remain pending.
 - [x] Define resource budgets and bounded concurrency model (P4/P9/P12); production limits remain unmeasured.
 
 ### K. Testing, evaluation and competitive evidence
-- [x] Define deterministic unit/integration/contract/security test strategy (P10); stable per-test IDs and execution remain open.
+- [x] Define deterministic unit/integration/contract/security test strategy (P10); 270 stable planned test IDs, 145 fixtures and evidence schema documented (`P12_DETAILED_TEST_SPECIFICATIONS_AND_FIXTURES.md`); no test executed.
 - [x] Define benchmark categories and task dataset protocol (P10); corpus creation/execution pending.
 - [x] Define fair comparison conditions and reference-model policy (P10); paid reference inference remains blocked.
 - [x] Define blind/held-out tests, repeated trials and confidence reporting (P10).
@@ -118,39 +118,41 @@ Legend: [ ] not started; [~] in progress; [x] documented/verified for planning; 
 
 ### L. Architecture synthesis and release planning
 - [x] Compare local-first, cloud-first and hybrid/federated infrastructure and three OpenCode integration options (P2/P9).
-- [x] Produce initial component map, data-flow/request lifecycle, trust-boundary synthesis and dependency diagram (P12 draft; detailed diagrams remain open).
-- [ ] Finalize versioned API contracts, event schemas and canonical database design.
-- [x] Create provisional architecture decision register and alternatives comparison (P12); owner approval and full ADR reconciliation remain open.
-- [x] Produce initial workstream dependency graph and critical path (P12; detailed module-level sequencing remains open).
-- [x] Define Q0–Q9 quality gates and G1–G7 release gates (P10/P11); detailed implementation phase evidence remains future-gated.
+- [x] Produce component map, data-flow/request lifecycle, trust-boundary synthesis and 20 reviewed diagrams D-001..D-020 (`P12_ARCHITECTURE_DIAGRAMS_D001_D020.md`).
+- [~] Finalize versioned API contracts, event schemas and canonical database design. Canonical contracts C-001..C-035 (`P12_CANONICAL_CONTRACT_SPECIFICATIONS.md`) and target physical schema are documented; exact OpenCode wire schemas remain blocked on PIN-001..012 owner device capture.
+- [x] Create consolidated architecture decision, assumption and owner-decision register (ADR-001..039, A-001..014, OD-001..020); 5 answers recorded (3 owner policy + 2 governance), remaining owner decisions explicitly open.
+- [x] Produce workstream dependency graph, critical path and module-level adaptation sequencing (P12 §8; adaptation plan §10 phases A0–A8; Master Prompt I0–I9).
+- [x] Define Q0–Q9 quality gates and G1–G7 release gates (P10/P11); final compilation in `P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md` §6–§7; execution remains future-gated.
 - [x] Define release readiness, environment separation, artifact provenance, approval gates, rollback, operations, incident response and post-deployment verification (P11 documented; execution remains future-gated).
-- [~] Maintain high-level requirement/component/release mapping; exact module × contract × test × evidence matrix remains open (P12 audit AUD-002..010).
-- [x] Produce initial consolidated risk/blocker register and release gate synthesis (P12; evidence-based closure remains open).
-- [ ] Owner approves final architecture.
-- [ ] Owner separately authorizes implementation scope and branch.
+- [x] Complete requirement-to-contract-to-test-to-evidence traceability at planning level: 90/90 reviewed mappings, 35/35 contracts referenced, 270 test/evidence IDs, schema and fixtures (`P12_REQUIREMENT_CONTRACT_TRACEABILITY_REVIEWED.md`, `P12_DETAILED_TEST_SPECIFICATIONS_AND_FIXTURES.md`); no implementation evidence.
+- [x] Complete consolidated risk/blocker and owner-action register (`P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md` §8); evidence-based closure remains future-gated.
+- [!] Owner approves final architecture (Baseline v1.0 package presented; pending explicit decision).
+- [!] Owner separately authorizes implementation scope and branch (not authorized).
 
 ## 3. Workstream status
 
 | Workstream | Status | Evidence / next action |
 |---|---|---|
 | Vision and owner answers | Documented baseline | ULTIMATE_VISION_AND_OWNER_ANSWERS.md; owner approval of final architecture remains pending |
-| Ultimate end-to-end sequence | Documented plan | ULTIMATE_END_TO_END_PLAN.md; final blueprint and owner approval still pending |
-| Product journeys and requirements | Documented; ID coverage verified | P1 journeys + 90 requirements; all 90 IDs mapped in P12; exact test/evidence IDs remain open |
+| Ultimate end-to-end sequence | Documented plan + closure | ULTIMATE_END_TO_END_PLAN.md; Baseline v1.0 presented for owner approval |
+| Product journeys and requirements | Complete at planning level | P1 journeys + 90 requirements; 90/90 reviewed traceability; 270 planned test/evidence IDs design-only |
 | Deep architecture plan | Documented | DEEP_ARCHITECTURE_DISCOVERY_PLAN.md |
 | Conversation continuity | Documented | CONVERSATION_DOCUMENTATION_PROTOCOL.md |
-| Free AI ecosystem | Initial screening + gateway qualification framework documented | P6 + initial research; account/region/no-card/privacy requalification remains owner-stage |
-| Current implementation audit | Initial read-only snapshot | CURRENT_IMPLEMENTATION_AUDIT.md; refresh branch/CI and complete 23-module adaptation matrix later |
-| OpenCode client/server UX | Research and route-gap map documented; exact pair unverified | P2 compatibility docs; owner-side build pin and exact schema conformance remain blocked |
+| Free AI ecosystem | Initial screening + gateway qualification framework documented | P6 + initial research; account/region/no-card/privacy requalification remains owner-stage; additional-provider research deferred |
+| Current implementation audit | Baseline inspected read-only; adaptation plan complete | CURRENT_IMPLEMENTATION_AUDIT.md + `P12_EXISTING_IMPLEMENTATION_ADAPTATION_PLAN.md` (23 modules, 28 src files, 17 test files/100 static declarations, 9 migrations); tests not run in planning |
+| OpenCode client/server UX | Research, route-gap map and P2 pin/conformance plan documented; exact pair blocked | `P2_OPENCODE_VERSION_PIN_AND_CONFORMANCE_PLAN.md`; PIN-001..012 owner capture and pinned schema required |
 | Reasoning architecture | Target-state design documented | P3; empirical quality and resource validation pending |
-| Workforce/orchestration | Target-state design and capacity model documented | P4 + P12 capacity model; measured concurrency/load tests pending |
-| Memory/learning | Target-state design documented | P5 + P12 data lifecycle; retention/residency owner decisions and implementation validation pending |
+| Workforce/orchestration | Target-state design and capacity model documented | P4 + P12 capacity model + consolidated topology/capacity/recovery plan; measured concurrency/load tests pending |
+| Memory/learning | Target-state design + logical/physical data model documented | P5 + P12 data lifecycle/physical model spec; retention/residency owner decisions and implementation validation pending |
 | Models/providers/gateway | Target-state design documented | P6; no provider approved/connected and no live inference |
 | Tools/skills/integrations/MCP | Target-state design documented | P7; external MCP execution remains disabled |
-| Security/governance | Target-state design documented | P8; security verification and unresolved policy decisions remain open |
-| Infrastructure/DR | Target-state design documented; topology not selected | P9; no-card account/region, backup/restore and SLO/RPO/RTO evidence pending |
-| Benchmarks/testing | Test and evaluation architecture documented | P10; stable test IDs, fixtures and execution evidence remain open |
-| Production readiness/release | Release architecture documented | P11; no staging/production action authorized |
-| Architecture synthesis and consistency audit | In progress — NOT EXITED | P12 synthesis + cross-document audit; exact contract/test/evidence links, diagrams, physical schema and owner decisions remain open |
+| Security/governance | Target-state design + frozen baseline documented | P8 + P12 contracts/policy; security verification and unresolved policy decisions remain open |
+| Infrastructure/DR | Target-state design + consolidated topology/capacity/recovery plan documented; topology not selected | P9 + `P12_CONSOLIDATED_TOPOLOGY_CAPACITY_AND_RECOVERY_PLAN.md`; no-card account/region, backup/restore and SLO/RPO/RTO evidence pending |
+| Benchmarks/testing | Test architecture + 270 detailed test specs/fixtures/evidence schema documented | P10 + `P12_DETAILED_TEST_SPECIFICATIONS_AND_FIXTURES.md`; all tests unexecuted; Tier-B/paid reference blocked |
+| Production readiness/release | Release architecture + final gate compilation documented | P11 + `P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md`; no staging/production action authorized |
+| Architecture synthesis and consistency audit | **Planning baseline v1.0 complete — PENDING EXPLICIT OWNER APPROVAL** | P12 synthesis + final consistency audit; implementation verification NOT STARTED; external blockers explicitly recorded |
+| Existing implementation adaptation | Read-only adaptation plan complete | `P12_EXISTING_IMPLEMENTATION_ADAPTATION_PLAN.md`; preserves all assets; implementation gated |
+| Complete Master Prompt | Draft complete; activates only on owner approval | `COMPLETE_MASTER_PROMPT_SESSION2.md`; not an authorization by itself |
 
 ## 4. Session log — 2026-12-19
 
@@ -702,3 +704,42 @@ Create the 90-requirement-to-contract mapping and stable test/evidence catalog. 
 
 ### Next action
 Review candidate C-ID associations requirement-by-requirement against P1 acceptance statements. Refine test cases with explicit test layers, preconditions, synthetic fixture IDs, steps and expected assertions. Then author the actual architecture views in D-001..D-020 priority order. Keep exact Android build capture and provider/host account verification in their later owner-gated phases. Blueprint remains NOT EXITED; do not start implementation adaptation or coding.
+
+
+## 16. Session log — P12 final planning closure and owner review package (2026-12-19)
+
+### Work completed
+- Completed canonical contract specifications `P12_CANONICAL_CONTRACT_SPECIFICATIONS.md` (C-001–C-035: semantics, fields, invariants, failure behavior, tests).
+- Completed semantic traceability review `P12_REQUIREMENT_CONTRACT_TRACEABILITY_REVIEWED.md`: 90/90 P1 requirements mapped to requirement-specific contracts with POS/NEG/BND test and evidence IDs.
+- Completed `P12_DETAILED_TEST_SPECIFICATIONS_AND_FIXTURES.md`: 270 test cases, 270 unique TC IDs and 270 unique EV IDs under the collision-free full-requirement-ID convention, 145 synthetic fixtures with no undefined fixture references, execution harness model and evidence JSON schema.
+- Authored 20 reviewed architecture diagrams `P12_ARCHITECTURE_DIAGRAMS_D001_D020.md`.
+- Documented target physical schema, migration, retention/deletion and restore specification in `P12_PHYSICAL_DATA_MODEL_MIGRATION_AND_RETENTION_SPEC.md` (design only; not executed).
+- Created `P12_OWNER_POLICY_CLARIFICATIONS_AND_FROZEN_BASELINE.md` (owner policy answers, frozen baseline, change control, controlling definition of "100% verified").
+- Updated `P12_ARCHITECTURE_DECISION_ASSUMPTION_AND_OWNER_DECISION_REGISTER.md` to ADR-001..039, A-001..014, OD-001..020 with recorded answers and open decisions.
+- Authored `P2_OPENCODE_VERSION_PIN_AND_CONFORMANCE_PLAN.md`: pin manifest PIN-001..012, safe owner capture, compatibility/upgrade/rollback policy, conformance surface mapping, session/message mapping, event/resync recovery, security boundary and blocked pin status.
+- Authored `P12_CONSOLIDATED_TOPOLOGY_CAPACITY_AND_RECOVERY_PLAN.md`: deployment profiles, trust zones, component placement, capacity/admission rules, honest degraded-mode matrix, backup/restore/deletion/migration baseline, measurement evidence and blocked parameters.
+- Authored `P12_EXISTING_IMPLEMENTATION_ADAPTATION_PLAN.md` from read-only inspection of `feat/independent-ai-system-v11` at `bc5c4ea444c5dcb4d847fd24d648134a754cb853`: dispositions for 23 modules, 28 source files, 17 test files (100 static test declarations), 9 migrations, 6 scripts, UI, CI, 43 docs and evidence; WIP migration `0010` collision recorded HOLD; no assets deleted or modified.
+- Authored `P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md`: planning consistency audit, Q0–Q9 and G1–G7 compilation, blocker/owner-action register B-01..B-20, controlling "100% verified" status.
+- Authored `COMPLETE_MASTER_PROMPT_SESSION2.md`: conditional implementation charter with non-negotiables, evidence rules, phases I0–I9, stop conditions, owner-only actions and reporting format.
+- Updated cross-references/statuses in this register, the P12 synthesis, the P0–P12 cross-document audit and `ULTIMATE_END_TO_END_PLAN.md`.
+
+### Validation results
+- 90 unique P1 requirements; 90/90 reviewed traceability rows, no missing/extra IDs.
+- 35/35 canonical contracts defined and referenced by reviewed traceability.
+- 270/270 unique TC IDs and 270/270 unique EV IDs, 1:1 matching and schema-pattern compliant; 145 unique fixture definitions; zero undefined fixture references.
+- 20/20 diagrams present (D-001..D-020); evidence schema JSON parsed successfully.
+- All planning-doc cross-references resolve (references in the adaptation plan to implementation-repo document names refer to the read-only implementation branch, not this planning directory).
+- No test executed, no evidence artifact generated, no implementation verification performed.
+
+### Current status
+- **Baseline v1.0 planning package: COMPLETE for owner review — PENDING EXPLICIT OWNER APPROVAL.**
+- **Implementation verification: NOT STARTED.**
+- **Production readiness: NOT CLAIMED; Q1–Q9 and G2–G7 not met; G1 pending owner approval.**
+- Open owner decisions/external blockers remain recorded in final audit §8 and the decision register; blocked items are not counted as complete.
+
+### Explicit non-actions
+- No application source code, tests, migrations, database, original Session 2 session, Android app, server configuration, credentials, provider accounts, MCP, staging or production resource was changed.
+- No tests, live inference, PR update/merge, deployment or original-session recovery were executed.
+
+### Next action
+Present the consolidated package (Baseline v1.0 blueprint, read-only adaptation plan, conditional Complete Master Prompt) for explicit owner decision. Implementation begins only after owner approval of the blueprint and adaptation plan and separate explicit authorization of implementation scope/branch. All owner-only, staging, provider/credential, production, merge, MCP and original-session actions remain separately gated.

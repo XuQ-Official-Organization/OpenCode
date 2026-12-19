@@ -1,8 +1,8 @@
 # Session 2 — Ultimate End-to-End Plan (Planning-First, No Implementation Yet)
 
-**Plan version:** 1.0-draft  
+**Plan version:** 1.0-draft (Baseline v1.0 planning closure applied)  
 **Date:** 2026-12-19  
-**Status:** PLAN ONLY — discovery and architecture design  
+**Status:** Planning package complete for owner review — PENDING EXPLICIT OWNER APPROVAL; implementation NOT authorized. Planning artifacts complete at design level; implementation verification NOT started, external/pin/topology items explicitly blocked.  
 **Planning branch:** `docs/session2-ultimate-vision-brainstorm`  
 **Implementation authority:** NONE until the owner approves the completed blueprint and separately authorizes implementation.
 
@@ -356,3 +356,29 @@ The final blueprint package must include at least:
 - No code, schema, migration, runtime, server, session, provider account, secret, MCP, staging or production resource may be changed during the plan phase.
 
 **Next workstream:** P1 complete user journeys and product requirements, starting from the 50 owner answers already recorded. Then P3/P4 reasoning and workforce architecture, followed by memory, tools, provider gateway, security, infrastructure, testing and full synthesis. Do not start adaptation until every planning workstream has exited.
+
+
+## 11. Planning closure and owner approval gate (2026-12-19)
+
+**Superseding status note:** Section 10 records the historical early-planning state (before P3–P12 were authored) and is preserved as planning history. The current status is:
+
+- **P0–P12 Baseline v1.0 planning package: COMPLETE for owner review — PENDING EXPLICIT OWNER APPROVAL.**
+- **Existing Implementation Adaptation Plan: COMPLETE as read-only audit** (`P12_EXISTING_IMPLEMENTATION_ADAPTATION_PLAN.md`), covering 23 modules, 28 source files, 17 test files/100 static test declarations, 9 migrations, 6 scripts, UI, CI, 43 docs and evidence at baseline `bc5c4ea`; no deletion/rewrite; WIP migration `0010` HOLD.
+- **Complete Master Prompt: DRAFT COMPLETE** (`COMPLETE_MASTER_PROMPT_SESSION2.md`), conditional and not an authorization by itself.
+- **Implementation verification: NOT STARTED** — 0/90 requirements verified against implementation, 0/270 planned tests executed, 0 evidence artifacts generated.
+- **Production readiness: NOT CLAIMED** — Q0 met at planning level only; Q1–Q9 and G2–G7 not met; G1 pending owner approval.
+
+### Final planning package artifacts
+- Vision/policy: `ULTIMATE_VISION_AND_OWNER_ANSWERS.md`, `P12_OWNER_POLICY_CLARIFICATIONS_AND_FROZEN_BASELINE.md`.
+- Requirements/traceability: P1 journeys/requirements (90 IDs), `P12_REQUIREMENT_CONTRACT_TRACEABILITY_REVIEWED.md`, `P10_P12_TEST_CASE_AND_EVIDENCE_ID_CATALOG.md`, `P12_DETAILED_TEST_SPECIFICATIONS_AND_FIXTURES.md` (270 tests, 145 fixtures, evidence schema).
+- Architecture: P2 compatibility + `P2_OPENCODE_VERSION_PIN_AND_CONFORMANCE_PLAN.md`, P3–P11, `P12_CANONICAL_CONTRACT_SPECIFICATIONS.md` (C-001–C-035), `P12_ARCHITECTURE_DIAGRAMS_D001_D020.md` (D-001–D-020), `P12_LOGICAL_DATA_DICTIONARY_AND_LIFECYCLE_MATRIX.md`, `P12_PHYSICAL_DATA_MODEL_MIGRATION_AND_RETENTION_SPEC.md`, `P12_CONSOLIDATED_TOPOLOGY_CAPACITY_AND_RECOVERY_PLAN.md`, `P12_ARCHITECTURE_DECISION_ASSUMPTION_AND_OWNER_DECISION_REGISTER.md` (ADR-001..039, A-001..014, OD-001..020).
+- Adaptation/release: `P12_EXISTING_IMPLEMENTATION_ADAPTATION_PLAN.md`, `P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md`, `P12_COMPLETE_ARCHITECTURE_SYNTHESIS_AND_BLUEPRINT_GAP_REGISTER.md`, `P0_P12_CROSS_DOCUMENT_CONSISTENCY_AUDIT_2026-12-19.md`, `PRE_IMPLEMENTATION_PLANNING_MASTER_REGISTER.md`.
+- Implementation charter: `COMPLETE_MASTER_PROMPT_SESSION2.md`.
+
+### Explicitly blocked / owner-gated
+- PIN-001..012 exact Android package/version/build/channel and matching server/plugin/schema/event pin — **BLOCKED (owner device capture)**.
+- Real-device acceptance, provider/account/terms/no-card/region qualification, live inference, no-card host/storage topology selection, numeric capacity/SLO/RPO/RTO, paid Tier-B reference benchmarks, Session 1 integration, PTY/voice/notifications, external MCP execution, original Session 2 recovery, prior credential-output exposure decision — **BLOCKED/OWNER-GATED** (see final audit §8).
+- Implementation kickoff (I0), staging writes (I5), provider onboarding (I6), production deployment (I8) and post-deployment completion (I9) require explicit owner approval per action; PR merge and credential changes likewise.
+
+### Next action
+Owner decision on the consolidated package (Baseline v1.0 blueprint, read-only adaptation plan, Complete Master Prompt). Planning approval does not itself authorize implementation; the owner must separately authorize implementation scope/branch after approval. Preserve all existing assets and original-session history.

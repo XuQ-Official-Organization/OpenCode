@@ -193,3 +193,62 @@ After the initial audit, the following planning-only artifacts were created and 
 - Test execution: none performed.
 
 The audit verdict remains **PARTIAL — NOT EXITED**. The next work is semantic review of candidate C-ID mappings and detailed test-case specification, followed by actual architecture diagrams and remaining owner/evidence gates.
+
+
+## 10. Final planning closure delta (2026-12-19)
+
+**Superseding verdict for the planning phase:** The earlier PARTIAL — NOT EXITED verdict in §7 applies to the intermediate audit state and is preserved as history. After the corrective closure artifacts were authored and machine-checked, the planning verdict is:
+
+- **P0–P12 planning baseline v1.0: COMPLETE for owner review — PENDING EXPLICIT OWNER APPROVAL.**
+- **Implementation verification: NOT STARTED.**
+- **Production readiness: NOT CLAIMED; Q0 met at planning level only; Q1–Q9 and G2–G7 not met; G1 pending owner approval.**
+
+Canonical final audit: [P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md](P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md).
+
+### 10.1 Artifacts added after §9
+- `P12_OWNER_POLICY_CLARIFICATIONS_AND_FROZEN_BASELINE.md`: owner policy answers, frozen baseline, change control and controlling definition of "100% verified".
+- `P12_ARCHITECTURE_DECISION_ASSUMPTION_AND_OWNER_DECISION_REGISTER.md`: expanded to ADR-001..039, A-001..014, OD-001..020 with recorded answers and explicit open/blocked decisions.
+- `P12_CANONICAL_CONTRACT_SPECIFICATIONS.md`: full semantics, fields, invariants, failure behavior and tests for C-001..C-035.
+- `P12_REQUIREMENT_CONTRACT_TRACEABILITY_REVIEWED.md`: 90/90 requirements semantically reviewed against acceptance statements; per-requirement contract references and POS/NEG/BND test/evidence IDs.
+- `P12_DETAILED_TEST_SPECIFICATIONS_AND_FIXTURES.md`: 270 detailed test specifications, 145 synthetic fixtures, harness model and evidence JSON schema.
+- `P12_ARCHITECTURE_DIAGRAMS_D001_D020.md`: 20 reviewed Mermaid diagrams D-001..D-020.
+- `P12_PHYSICAL_DATA_MODEL_MIGRATION_AND_RETENTION_SPEC.md`: target SQLite/D1-compatible DDL, separate deletion-ledger DB, migration/versioning, retention/deletion/restore semantics (design only).
+- `P2_OPENCODE_VERSION_PIN_AND_CONFORMANCE_PLAN.md`: pin manifest PIN-001..012, safe capture, compatibility/upgrade/rollback, conformance mapping, blocked pin status.
+- `P12_CONSOLIDATED_TOPOLOGY_CAPACITY_AND_RECOVERY_PLAN.md`: deployment profiles, trust zones, placement, capacity/admission, degraded modes, backup/restore/deletion/migration baseline, blocked parameters.
+- `P12_EXISTING_IMPLEMENTATION_ADAPTATION_PLAN.md`: read-only dispositions for 23 modules, 28 source files, 17 test files, 9 migrations, 6 scripts, UI, CI, 43 docs and evidence (baseline `bc5c4ea`).
+- `P12_FINAL_CONSISTENCY_AUDIT_AND_RELEASE_GATES.md`: machine-checked closure results, Q0–Q9/G1–G7 compilation, B-01..B-20 blocker register and controlling verification definition.
+- `COMPLETE_MASTER_PROMPT_SESSION2.md`: conditional implementation charter with phases I0–I9, stop conditions, owner-only actions and evidence rules.
+- Updated this audit, master register, P12 synthesis and `ULTIMATE_END_TO_END_PLAN.md` for final status reconciliation.
+
+### 10.2 Machine-checked closure results
+- P1 requirements: 90 unique (69 FR + 21 NFR).
+- Traceability: 90/90 reviewed rows, zero missing/extra; every requirement has requirement-specific contracts and POS/NEG/BND test IDs.
+- Contracts: C-001..C-035 (35) defined; 35/35 referenced by reviewed traceability.
+- Test/evidence IDs: 270 unique TC IDs, 270 unique EV IDs, 1:1 pairing under collision-free convention; schema regex matches all IDs.
+- Fixtures: 145 unique definitions; zero undefined references from test rows.
+- Diagrams: D-001..D-020 present (20).
+- Evidence schema: JSON block parses successfully.
+- Planning doc cross-references resolve except intentional references from the adaptation plan to documents on the read-only implementation branch.
+
+### 10.3 AUD finding status update
+
+| Finding | Final planning status | Evidence / remaining gate |
+|---|---|---|
+| AUD-001 | Closed — documentation correction | Master register checklist/status reconciled |
+| AUD-002 | Closed at planning level | 270 detailed test specifications in `P12_DETAILED_TEST_SPECIFICATIONS_AND_FIXTURES.md`; execution NOT STARTED |
+| AUD-003 | Closed at planning level | 90/90 semantically reviewed requirement→contract mappings; 35 contracts defined |
+| AUD-004 | Closed at planning level (schema/slots); evidence generation future-gated | 270 reserved EV IDs + JSON schema; 0 artifacts generated |
+| AUD-005 | Remains BLOCKED | PIN-001..012 owner device capture; P2 plan ready |
+| AUD-006 | Closed at planning level | 20 diagrams D-001..D-020 authored/reviewed; exact client pin fields still blocked |
+| AUD-007 | Closed at design level | `P12_PHYSICAL_DATA_MODEL_MIGRATION_AND_RETENTION_SPEC.md`; schema execution/migration tests future-gated |
+| AUD-008 | Remains BLOCKED | No-card host/storage/topology account/region evidence |
+| AUD-009 | Remains BLOCKED | Numeric concurrency/SLI/SLO/RPO/RTO need selected topology + CAP-001..013 |
+| AUD-010 | Closed at planning level | `P12_EXISTING_IMPLEMENTATION_ADAPTATION_PLAN.md`; implementation adaptation gated |
+| AUD-011 | Remains BLOCKED | Provider account/terms/region/quota qualification owner-gated |
+| AUD-012 | Closed at planning level (decisions catalogued/answered where required); open owner choices explicit | ADR-001..039, A-001..014, OD-001..020; remaining owner choices in final audit §8 |
+| AUD-013 | Closed — documentation correction | Master register separates planning/design, implementation/evidence and approval states |
+| AUD-014 | Remains BLOCKED | Original session HOLD; separate owner-approved recovery plan required |
+| AUD-015 | Remains BLOCKED | 1,000-profile/capacity tests unexecuted; CAP-001..013 pending |
+
+### 10.4 Final audit conclusion
+The planning deliverables are internally consistent and ready for explicit owner decision. No test, migration, implementation change, provider connection, credential action, MCP execution, PR merge, staging write or deployment was performed. Do not start implementation adaptation or coding until the owner approves Baseline v1.0 and the adaptation plan and separately authorizes implementation.
