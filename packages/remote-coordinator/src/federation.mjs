@@ -209,10 +209,33 @@ export function createFederation({
   /** Replace a provider (node replaced by different host/failure domain).
    *  The old provider's roles transfer to the new one; workloads are
    *  redistributed. Independence evidence must be re-established for the
-   *  replacement record. */
+   *  replacement record.
+   *
+   *  Fail-closed guards: replacing the current session writer is refused, and
+   *  registering a new primary while a writer already exists is refused. The
+   *  single-writer identity must only change through the durable fenced
+   *  promotion path (promoteStandby with a valid promotionProof, which
+   *  increments the ledger epoch and revokes the old writer). Silently
+   *  transferring the primary role would leave writerProviderId stale (or
+   *  promote without fencing), risking writes against a decommissioned or
+   *  still-live old writer. Callers must unregister the writer (which clears
+   *  the writer pointer fail-closed) and then run a fenced promotion, or use
+   *  promoteStandby directly. */
   function replaceProvider(oldId, newRecord, newAdapter, newRole, newNode) {
     const old = providers.get(oldId);
     if (!old) throw new Error(`provider ${oldId} not found for replacement`);
+    if (oldId === writerProviderId) {
+      throw new Error(
+        `replaceProvider cannot replace the current session writer (${oldId}); ` +
+        "run a fenced promotion (promoteStandby with promotionProof) or unregister the writer first",
+      );
+    }
+    if (newRole === "primary" && writerProviderId !== null) {
+      throw new Error(
+        `replaceProvider cannot register a new primary (${newRecord.id}) while a writer (${writerProviderId}) exists; ` +
+        "run a fenced promotion (promoteStandby with promotionProof) instead",
+      );
+    }
     // New provider record must pass canonical validation.
     validateProviderRecord(newRecord);
     if (newAdapter !== undefined && (!newAdapter || typeof newAdapter.health !== "function")) {

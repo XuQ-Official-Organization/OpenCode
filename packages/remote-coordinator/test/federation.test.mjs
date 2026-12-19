@@ -332,6 +332,63 @@ test("federation: replacement of unknown provider throws", (t) => {
   assert.throws(() => fed.replaceProvider("nope", makeRecord("x"), makeAdapter(), "worker"), Error);
 });
 
+test("federation: replacing the current session writer is refused without a fenced promotion", (t) => {
+  const fed = createTestFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
+  fed.registerProvider({ record: makeRecord("p2"), role: "standby", node: makeNode("p2") });
+  fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
+  assert.equal(fed.getWriter(), "p1");
+
+  assert.throws(
+    () => fed.replaceProvider(
+      "p1",
+      makeRecord("p1r"),
+      makeAdapter({ id: "a-r", providerId: "p1r" }),
+      "primary",
+      makeNode("p1r"),
+    ),
+    /cannot replace the current session writer/,
+  );
+
+  // Fully unchanged: old still writer, replacement never registered, roles intact.
+  assert.equal(fed.getWriter(), "p1");
+  assert.deepEqual(fed.getProvidersByRole("primary"), ["p1"]);
+  assert.ok(!fed.providerIds().includes("p1r"));
+  assert.equal(fed.getProviderState("p1").replacedBy, null);
+
+  // Fail-closed: server placement still targets the existing writer (no stale dead target).
+  return fed.placeWorkload({ kind: "server", taskId: "t1" }).then((r) => {
+    assert.equal(r.degraded, false);
+    assert.deepEqual(r.selected, ["p1"]);
+  });
+});
+
+test("federation: registering a replacement primary while a writer exists is refused", (t) => {
+  const fed = createTestFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
+  fed.registerProvider({ record: makeRecord("p2"), role: "standby", node: makeNode("p2") });
+  fed.providerEvent("p1", "healthy");
+  fed.setQuotaSample("p1", 10, 100);
+  assert.equal(fed.getWriter(), "p1");
+
+  assert.throws(
+    () => fed.replaceProvider(
+      "p2",
+      makeRecord("p2r"),
+      makeAdapter({ id: "a-r2", providerId: "p2r" }),
+      "primary",
+      makeNode("p2r"),
+    ),
+    /cannot register a new primary/,
+  );
+
+  assert.equal(fed.getWriter(), "p1");
+  assert.deepEqual(fed.getProvidersByRole("primary"), ["p1"]);
+  assert.ok(!fed.providerIds().includes("p2r"));
+  assert.equal(fed.getProviderState("p2").replacedBy, null);
+});
+
 // ---------- placement ----------
 
 test("federation: placeWorkload sends server workload to writer primary only", async (t) => {
