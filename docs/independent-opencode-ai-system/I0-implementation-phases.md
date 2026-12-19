@@ -69,6 +69,22 @@ Target harness unchanged: 268/270 passed, 0 failed, 2 owner-gated blocked.
   `test/v1-strengthening.test.mjs` — npm test 126/126; target harness unchanged
   268/270 (0 failed, 2 owner-gated blocked).
 
+## v1.1 strengthening (round 4: owner action queue)
+
+- migration `0012_v1_owner_queue.sql` (0001–0011 immutable): `ioais_v1_owner_actions`
+  table — the single auditable place for every item needing an owner decision.
+- `src/v1-owner-queue.mjs`: `enqueueOwnerAction` (kinds: device_capture,
+  budget_approval, deploy_approval, credential_rotation, approval_decision,
+  emergency_review, improvement_adoption, policy_decision, custom; urgency-ordered),
+  `resolveOwnerAction` (owner-principal-gated, CONFLICT on double-resolve),
+  `supersedeOwnerAction`, `ownerWakeSummary` (pending totals by kind/urgency +
+  pending approvals + active emergency stops, audit-chained), and
+  `verifyOwnerQueueIntegrity` (tamper detection).
+- This is the "when I wake up, only owner actions remain" mechanism: the wake
+  summary is the complete picture of everything awaiting an owner decision.
+- Tests: `test/v1-owner-queue.test.mjs` (6) — npm test 132/132; target harness
+  unchanged 268/270 (0 failed, 2 owner-gated blocked).
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.
