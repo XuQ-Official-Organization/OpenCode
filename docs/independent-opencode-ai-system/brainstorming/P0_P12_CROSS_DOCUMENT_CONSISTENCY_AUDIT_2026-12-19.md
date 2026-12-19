@@ -119,8 +119,8 @@ The requirement ID comparison used unique sets, not a visual estimate. All 90 so
 
 | ID | Severity | Finding | Required correction / exit evidence | Owner dependency |
 |---|---|---|---|---|
-| AUD-001 | High | Master register checklist/status table is stale versus P3–P11 artifacts | Update planning statuses while preserving separate implementation status | No |
-| AUD-002 | Critical | No stable test-case IDs mapped to each requirement | Create test catalog with positive/negative/boundary cases, fixture, environment and evidence ID; link every requirement | No, design work |
+| AUD-001 | Closed — documentation correction | Master register checklist/status table had stale P3–P11 statuses | Planning status table and checkboxes reconciled; future drift checks remain part of each session | No |
+| AUD-002 | High — partially remediated | Stable test-case IDs and initial positive/negative/boundary intents now exist for all 90 requirements; detailed executable specifications remain incomplete | Refine steps, assertions, test layers, fixtures, preconditions, exact contract links and later execute/inspect evidence | No |
 | AUD-003 | High — partially remediated | Candidate C-001..C-035 associations now exist for all 90 requirements; individual semantic review is pending | Review each mapping against full acceptance criteria; approve, remove or add contract links and identify new contract families | No |
 | AUD-004 | High — partially remediated | 270 stable evidence artifact ID slots are reserved (three per requirement); no artifacts have been generated | Define evidence schema, generate artifacts only from actual runs, inspect digests/provenance and link to gates | No |
 | AUD-005 | High | Exact Android app/server build and schema not pinned | Owner-side build capture; versioned schema digest and route/event conformance | Yes, later device input |
