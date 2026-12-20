@@ -488,8 +488,16 @@ async function main() {
       // Start the periodic monitor loop after ingress is bound.
       void monitor.start();
     } catch (e) {
+      // Roll back every partially-created ingress resource before returning
+      // control to the operator. A failed monitor start can happen after the
+      // listener has already bound successfully.
+      if (monitor) {
+        try { await monitor.stopAndWait(); } catch { /* continue rollback */ }
+      }
+      if (ingress) {
+        try { await ingress.close(); } catch { /* continue rollback */ }
+      }
       await sup.stop();
-      if (monitor) monitor.stop();
       fail(1, { ok: false, reason: "ingress-start-failed", detail: redactSecrets(String(e?.message ?? e)) });
     }
     out({ ok: true, command: "serve", pid: started.pid, port, version: plan.version, ingressPort: boundPort, tls: !!tls });
@@ -533,8 +541,12 @@ async function main() {
       if (shuttingDown) return;
       shuttingDown = true;
       if (cpTimer) clearInterval(cpTimer);
-      if (monitor) monitor.stop();
-      try { await ingress.close(); } catch { /* ignore */ }
+      // Quiesce health probes before closing ingress or the daemon they probe.
+      if (monitor) {
+        try { await monitor.stopAndWait(); }
+        catch { out({ ok: false, command: "monitor-shutdown", reason: "quiescence-unconfirmed" }); }
+      }
+      try { await ingress.close(); } catch { /* continue daemon shutdown */ }
       await runCp("shutdown");
       // Never exit while the daemon child may still be alive: await the
       // supervisor's confirmed stop, and report unconfirmed exit as failure.
