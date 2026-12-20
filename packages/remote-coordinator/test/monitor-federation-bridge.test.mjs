@@ -9,6 +9,7 @@ test("monitor bridge forwards circuit transitions to federation health events", 
       calls.push({ providerId, event });
       return { ok: true };
     },
+    setQuotaSample() { return { ok: true }; },
   };
   const bridge = createMonitorFederationBridge({ federation });
 
@@ -34,7 +35,7 @@ test("monitor bridge forwards circuit transitions to federation health events", 
 test("monitor bridge ignores unrelated, malformed, and unknown circuit alerts", async () => {
   let calls = 0;
   const bridge = createMonitorFederationBridge({
-    federation: { providerEvent: async () => { calls += 1; } },
+    federation: { providerEvent: async () => { calls += 1; }, setQuotaSample() {} },
   });
   assert.equal(bridge.handleAlert({ type: "system-health-transition" }).forwarded, false);
   assert.equal(bridge.handleAlert({ type: "provider-circuit-transition", to: "OPEN" }).reason, "invalid-provider-id");
@@ -46,7 +47,7 @@ test("monitor bridge ignores unrelated, malformed, and unknown circuit alerts", 
 test("monitor bridge contains federation event failures and reports safe diagnostics", async () => {
   const diagnostics = [];
   const bridge = createMonitorFederationBridge({
-    federation: { providerEvent: async () => { throw new Error("secret-bearing-error"); } },
+    federation: { providerEvent: async () => { throw new Error("secret-bearing-error"); }, setQuotaSample() {} },
     onError: (event) => diagnostics.push(event),
   });
   assert.equal(bridge.handleAlert({
