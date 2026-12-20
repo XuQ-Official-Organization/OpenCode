@@ -10,8 +10,8 @@ by executed runs; nothing is claimed without evidence. Branch:
 
 | Check | Result | Command |
 |---|---|---|
-| Target contract harness | **268/270 passed, 0 failed, 2 owner-gated blocked** | `node scripts/run-target-tests.mjs` |
-| Unit tests | **152/152 passed** | `npm test` |
+| Target contract harness | **268/270 passed, 0 failed, 2 owner-gated blocked** (stable ×3 runs) | `node scripts/run-target-tests.mjs` |
+| Unit tests | **198/198 passed** (v1.0 100 + strengthening 41 + v1.2 57) | `npm test` |
 | Syntax check | **CHECK_OK** | `npm run check` |
 | Evidence artifacts | **270/270 valid** (module validator, digest-clean, 0 secret hits) | `node scripts/validate-evidence.mjs` |
 | Tier-A benchmark | **15 runs, pass rate 1.0, generalization 1.0, 0 persistent failures** | `node scripts/benchmark-strengthen.mjs` |
@@ -54,6 +54,31 @@ The 2 blocked target cases are genuinely owner-gated (device capture):
 12. **Benchmark strengthening** (`scripts/benchmark-strengthen.mjs`) — measured
     multi-seed Tier-A + ablation evidence ($0, deterministic)
 
+**v1.2 (owner wishlist §21–§34 — ALL buildable rounds complete, see
+`FEATURE_ROADMAP.md` for the honest per-bullet classification):**
+
+13. **Six-gate patch pipeline** (`v1-patch-pipeline.mjs`) — the owner-diagrammed
+    architecture: AST Pack → Patch Scope → Type/Lint → Test/Prop (anti-pattern
+    memory on fail) → Guard/Sec (secrets/D0–D4/egress/cost_usd=0) → independent
+    Verifier → COMPLETED+evidence or DEAD_LETTER/OWNER_QUEUE on cap hit;
+    injectable runners fail closed when absent
+14. **Consensus & self-consistency** (`v1-consensus.mjs`) — best-of-N, majority
+    voting, claim cross-check gate, bounded critique-revise
+15. **Canary traps** (`v1-canary-trap.mjs`) — honey-token tripwires → emergency
+    stop + CRITICAL escalation; anti-DoS anomaly path
+16. **Skill store** (`v1-skill-store.mjs`) — playbook crystallization + hash-only
+    anti-pattern registry with proposal gating
+17. **Rolling suite** (`v1-rolling-suite.mjs`) — unseen-task registry + overfitting delta
+18. **Criteria compiler** (`v1-criteria-compiler.mjs`) — acceptance criteria →
+    runnable assertion specs with pre-generation gate
+19. **Injection arena** (`v1-injection-arena.mjs`) — red-team corpus with honest
+    catch rate + auto gap registration
+20. **Provider drift detector** (`v1-provider-drift.mjs`) — silent-degradation
+    alarms → suspend + escalation
+21. **Trace replay** (`v1-trace-replay.mjs`) — time-travel debugger + continuity checks
+22. **Tiered routing** (`v1-tiered-routing.mjs`) + **efficiency/crypto agility**
+    (`v1-efficiency.mjs`)
+
 ## 3. What ONLY you can do (the complete owner list)
 
 From `docs/independent-opencode-ai-system/OWNER_QUEUE.json` (also queryable via
@@ -68,6 +93,7 @@ From `docs/independent-opencode-ai-system/OWNER_QUEUE.json` (also queryable via
 | 5 | **External MCP server approval** | normal | MCP execution stays disabled |
 | 6 | **Session-2 workspace recovery approval** | normal | Original workspace is missing/archived |
 | 7 | **No-card topology + Q6 capacity/SLO/RPO/RTO approval** | normal | Numeric capacity claims need real topology measurement |
+| 8 | **Execution sandbox approval** (live typecheck/test runners for the six-gate pipeline; external toolchains like real AST parsers/solvers) | normal | Pipeline currently runs with injectable runners; live code-execution gates need explicit approval per the original constraint |
 
 ## 4. What is NOT claimed (honest limitations)
 
@@ -90,18 +116,19 @@ From `docs/independent-opencode-ai-system/OWNER_QUEUE.json` (also queryable via
 ```bash
 cd /data/tmp/opencode/s2/impl-v1/packages/independent-ai-system
 npm run check                          # CHECK_OK
-npm test                               # 152/152
+npm test                               # 198/198
 node scripts/run-target-tests.mjs      # 268/270, 0 failed, 2 blocked
 node scripts/validate-evidence.mjs     # 270/270 valid
 node scripts/benchmark-strengthen.mjs  # Tier-A 1.0, ablation proof
 node scripts/owner-queue-seed.mjs      # refresh owner queue snapshot
-git log --oneline feat/ioais-baseline-v1   # 13 commits, clean tree
+git log --oneline feat/ioais-baseline-v1   # v1.0→v1.2 series, clean tree
 ```
 
 ## 6. Git state
 
-- Branch `feat/ioais-baseline-v1`, head `5c2d565`, working tree clean
-- Baseline (commit `bc5c4ea`) untouched; migrations 0001–0011 immutable;
-  0012 added forward-only
+- Branch `feat/ioais-baseline-v1`, working tree clean; 18 commits on top of
+  baseline `bc5c4ea` (v1.0 target system → v1.1 strengthening → v1.2 wishlist rounds)
+- Baseline (commit `bc5c4ea`) untouched; migrations 0001–0013 immutable;
+  0014 added forward-only
 - Nothing pushed (remote push is owner-gated)
 - Session 1 / Session 3 workspaces untouched

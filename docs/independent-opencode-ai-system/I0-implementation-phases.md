@@ -181,6 +181,38 @@ Target harness unchanged: 268/270 passed, 0 failed, 2 owner-gated blocked.
 - Evidence snapshot: `docs/independent-opencode-ai-system/BENCHMARK_EVIDENCE.json`.
 - npm test 152/152 unchanged; target harness 268/270 unchanged.
 
+## v1.2 strengthening (owner wishlist §21–§34: ALL buildable rounds complete)
+
+Feature roadmap: `FEATURE_ROADMAP.md` (honest per-bullet classification).
+Built and tested this cycle (npm test 198/198; target harness 268/270 stable ×3):
+
+- `v1-consensus.mjs` — best-of-N seeded sampling, self-consistency voting,
+  claim/evidence cross-check gate, bounded critique-revise, audited pipeline (§21)
+- `v1-canary-trap.mjs` + migration 0013 — honey-token tripwires (hash-only),
+  confirmed hit → emergency stop + CRITICAL escalation; anti-DoS anomaly path (§32)
+- `v1-patch-pipeline.mjs` — the owner-diagrammed SIX-GATE pipeline: AST Pack →
+  Patch Scope → Type/Lint → Test/Prop (anti-pattern memory on fail) →
+  Guard/Sec (secrets/D0–D4/egress/cost_usd=0) → independent Verifier →
+  COMPLETED+evidence or DEAD_LETTER/OWNER_QUEUE on cap hit; injectable runners
+  fail-closed when absent (§22 integration)
+- `v1-tiered-routing.mjs` — deterministic triage, budget-capped escalation (§23)
+- `v1-rolling-suite.mjs` + migration 0014 — unseen-task registry with provenance,
+  retirement, overfitting delta (§25/§34)
+- `v1-skill-store.mjs` — playbook crystallization (completed/partial only),
+  anti-pattern registry with hash-only signatures, proposal gating (§27)
+- `v1-criteria-compiler.mjs` — criteria → assertion specs, pre-generation gate,
+  verifyTask-compatible output (§29)
+- `v1-injection-arena.mjs` — 12-attack red-team corpus, honest catch rate,
+  misses auto-register gaps, zero-false-positive controls (§32)
+- `v1-provider-drift.mjs` — quality samples → drift detection → suspend +
+  high-urgency escalation; insufficient-data honesty (§32)
+- `v1-trace-replay.mjs` — deterministic replay at any cursor, continuity/gap
+  verification, redacted debug timeline (§33)
+- `v1-efficiency.mjs` — per-completed-task efficiency from the $0 ledger;
+  versioned crypto-suite descriptors with additive registration (§34)
+- FIX: TC-FR-ADM-001-BND flaky false-positive (raw Date.now() contains "500"
+  ~1% of runs); generated_at excluded from substring check, intent preserved.
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.
