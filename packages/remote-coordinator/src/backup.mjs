@@ -7,7 +7,8 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
-import { readFileSync, writeFileSync, existsSync, renameSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, renameSync, rmSync, lstatSync } from "node:fs";
+import { resolve } from "node:path";
 
 export function sha256Hex(buf) {
   return createHash("sha256").update(buf).digest("hex");
@@ -15,8 +16,29 @@ export function sha256Hex(buf) {
 
 /** Consistent snapshot of a SQLite file via VACUUM INTO (never a live copy). */
 export function snapshotSqlite(sourcePath, destPath) {
+  if (typeof sourcePath !== "string" || typeof destPath !== "string" || !sourcePath || !destPath) {
+    throw new TypeError("snapshot source and destination paths are required");
+  }
+  const sourceResolved = resolve(sourcePath);
+  const destResolved = resolve(destPath);
+  if (sourceResolved === destResolved) {
+    throw new Error("snapshot source and destination must be different paths");
+  }
   if (!existsSync(sourcePath)) throw new Error(`snapshot source not found: ${sourcePath}`);
-  if (existsSync(destPath)) rmSync(destPath);
+  const sourceStat = lstatSync(sourcePath);
+  if (sourceStat.isSymbolicLink() || !sourceStat.isFile()) {
+    throw new Error("snapshot source must be a regular non-symlink file");
+  }
+  if (existsSync(destPath)) {
+    const destStat = lstatSync(destPath);
+    if (destStat.isSymbolicLink() || !destStat.isFile()) {
+      throw new Error("snapshot destination must not be a symlink or non-file");
+    }
+    if (sourceStat.dev === destStat.dev && sourceStat.ino === destStat.ino) {
+      throw new Error("snapshot source and destination refer to the same file");
+    }
+    throw new Error("snapshot destination already exists; refusing destructive replacement");
+  }
   const db = new DatabaseSync(sourcePath, { readOnly: true });
   try {
     db.exec(`VACUUM INTO '${destPath.replaceAll("'", "''")}'`);
