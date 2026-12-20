@@ -39,10 +39,12 @@ import { evaluatePlacement } from "../src/scheduler.mjs";
 
 const T = 1_700_000_000_000;
 
-function makeLedger({ epoch = 0 } = {}) {
+function makeLedger({ epoch = 0, writerWorkerId = "p1" } = {}) {
   let currentEpoch = epoch;
   return {
-    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: null, lease_expires_at: null }),
+    // Positive failover fixtures start with an explicit, enrolled writer lease.
+    // Tests that exercise absent authority override this fixture deliberately.
+    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: writerWorkerId, lease_expires_at: Number.MAX_SAFE_INTEGER }),
     getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: (expected, writerId, leaseExpiresAt, now) => {
       if (expected !== currentEpoch) return { ok: false, changes: 0, epoch: currentEpoch };
@@ -217,7 +219,7 @@ test("integration: provider replacement transfers roles and workloads", (t) => {
 });
 
 test("integration: workload placement goes to writer primary only", async (t) => {
-  const ledger = makeLedger({ epoch: 3 });
+  const ledger = makeLedger({ epoch: 3, writerWorkerId: "p3" });
   const fed = createTestFederation({ ledger, schedulerPlacement: evaluatePlacement });
   // Register providers without a primary → no writer → server workload degraded.
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "worker" }) });
