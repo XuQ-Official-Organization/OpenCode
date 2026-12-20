@@ -442,7 +442,10 @@ test("runBootRecovery verifies live D1 and peer authority before keeping a valid
   const base = new MemoryStore();
   const calls = [];
   const store = {
-    ...base,
+    putObject: base.putObject.bind(base),
+    getObject: base.getObject.bind(base),
+    headObject: base.headObject.bind(base),
+    compareAndSwapObject: base.compareAndSwapObject.bind(base),
     async getAuthority() { calls.push("peer-authority"); return { writerWorkerId: "writer-a", fencingEpoch: 4 }; },
     async getCheckpointManifest() { return null; },
     async advanceAuthority() { return { ok: true }; },
@@ -462,19 +465,13 @@ test("runBootRecovery verifies live D1 and peer authority before keeping a valid
   }), (e) => e instanceof CheckpointError && e.code === "writer-authority-changed");
 });
 
-test("runBestEffortCheckpoint timeout cancels work even when an external signal is supplied", async (t) => {
+test("runBestEffortCheckpoint timeout returns promptly without aborting a caller-owned signal", async (t) => {
   const path = tmpLedger(t);
   seedLedger(path);
   const external = new AbortController();
-  let observedSignal;
   const hangingStore = {
     async headObject() { return null; },
-    async putObject(_key, _bytes, options = {}) {
-      observedSignal = options.signal;
-      return new Promise((resolve) => {
-        observedSignal?.addEventListener("abort", () => resolve({ ok: false }), { once: true });
-      });
-    },
+    async putObject() { return new Promise(() => {}); },
     async getObject() { return null; },
     async compareAndSwapObject() { return { ok: false }; },
   };
