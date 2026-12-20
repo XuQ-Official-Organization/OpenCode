@@ -39,6 +39,7 @@ test("providers catalog: Deplexo Free is an unverified always-on candidate with 
   assert.equal(deplexo.trialCredits, false);
   assert.equal(deplexo.freeClass, "B");
   assert.equal(deplexo.sleepBehavior, "never");
+  assert.equal(deplexo.availability, "paused-new-purchases");
   assert.ok(deplexo.capabilities.has("longLivedDaemon"));
   assert.ok(deplexo.capabilities.has("persistentDisk"));
   assert.ok(deplexo.capabilities.has("noSleep"));
