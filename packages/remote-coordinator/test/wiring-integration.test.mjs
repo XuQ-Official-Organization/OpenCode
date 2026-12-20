@@ -78,6 +78,7 @@ test("wiring: monitor alert -> federation providerEvent triggers fenced failover
   const ledger = new Ledger(":memory:");
   ledger.enrollWorker({ workerId: "p1", providerId: "p1", kind: "primary", arch: "x64", now: T });
   ledger.enrollWorker({ workerId: "p2", providerId: "p2", kind: "standby", arch: "x64", now: T });
+  ledger.incrementEpoch(0, "p1", Number.MAX_SAFE_INTEGER, T); // establish durable initial writer authority
   const fed = createTestFederation({ ledger });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
@@ -163,6 +164,7 @@ test("wiring: writer unhealthy -> server workload degraded (fail closed, no sile
   // when promoteStandby writes writer_worker_id=candidate.
   ledger.enrollWorker({ workerId: "p1", providerId: "p1", kind: "primary", arch: "x64", now: T });
   ledger.enrollWorker({ workerId: "p2", providerId: "p2", kind: "standby", arch: "x64", now: T });
+  ledger.incrementEpoch(0, "p1", Number.MAX_SAFE_INTEGER, T); // establish durable initial writer authority
   const fed = createTestFederation({ ledger, schedulerPlacement: evaluatePlacement });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
@@ -236,6 +238,7 @@ test("wiring: full composed stack - monitor alert causes failover, workload rero
   const ledger = new Ledger(":memory:");
   ledger.enrollWorker({ workerId: "p1", providerId: "p1", kind: "primary", arch: "x64", now: T });
   ledger.enrollWorker({ workerId: "p2", providerId: "p2", kind: "standby", arch: "x64", now: T });
+  ledger.incrementEpoch(0, "p1", Number.MAX_SAFE_INTEGER, T); // establish durable initial writer authority
   const fed = createTestFederation({ ledger, schedulerPlacement: evaluatePlacement });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
