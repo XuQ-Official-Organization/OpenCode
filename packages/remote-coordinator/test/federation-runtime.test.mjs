@@ -88,9 +88,13 @@ import { D1Ledger } from "../src/adapters/d1-ledger.mjs";
 function localD1() {
   const db = new DatabaseSync(":memory:");
   const run = (sql, params = []) => {
-    const read = /^\\s*(SELECT|WITH)/i.test(sql);
-    if (read) return { results: db.prepare(sql).all(...params), meta: { changes: 0 } };
-    const result = db.prepare(sql).run(...params);
+    const statement = db.prepare(sql);
+    // Use SQLite's prepared-statement metadata rather than SQL text matching:
+    // CTEs and leading comments/whitespace must not misclassify reads as writes.
+    if (statement.columns().length > 0) {
+      return { results: statement.all(...params), meta: { changes: 0 } };
+    }
+    const result = statement.run(...params);
     return { results: [], meta: { changes: Number(result.changes) } };
   };
   return {
@@ -123,7 +127,10 @@ test("runtime verifies real D1Ledger writer mapping and fails closed after worke
   const f = fixture({ ledger });
   assert.equal((await f.runtime.start()).started, true);
   await f.runtime.stop();
-  await ledger.revokeWorker("worker-a", T + 1);
+  const revocation = await ledger.revokeWorker("worker-a", T + 1);
+  assert.equal(revocation.ok, true, "D1 transport must persist the worker revocation");
+  assert.equal(await ledger.getWorkerForProvider("provider-a"), null,
+    "revoked worker must no longer resolve as an active provider identity");
   const refused = await f.runtime.start();
   assert.equal(refused.started, false);
   assert.equal(refused.reason, "writer-identity-ambiguous-or-unmapped");
