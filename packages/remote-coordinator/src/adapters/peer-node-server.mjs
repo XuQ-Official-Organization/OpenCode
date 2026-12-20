@@ -454,11 +454,12 @@ export function createHttpPeerTransport({ baseUrl, fetchImpl = fetch } = {}) {
     e.status = status;
     throw e;
   };
-  async function controlJson(path, method, body, authorization, op) {
+  async function controlJson(path, method, body, authorization, op, signal) {
     const r = await fetchImpl(controlUrl(path), {
       method,
       headers: { authorization, "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(signal ? { signal } : {}),
     });
     if (r.status === 404 && method === "GET") return null;
     if (!r.ok) failStatus(op, r.status);
@@ -466,54 +467,55 @@ export function createHttpPeerTransport({ baseUrl, fetchImpl = fetch } = {}) {
     catch { failStatus(`${op}-response`, 502); }
   }
   return {
-    async getAuthority({ authorization } = {}) {
-      const data = await controlJson("/authority", "GET", undefined, authorization, "get-authority");
+    async getAuthority({ authorization, signal } = {}) {
+      const data = await controlJson("/authority", "GET", undefined, authorization, "get-authority", signal);
       if (!data || !Object.hasOwn(data, "authority")) failStatus("get-authority-response", 502);
       return data.authority;
     },
-    async advanceAuthority(authority, { authorization } = {}) {
-      const data = await controlJson("/authority", "PUT", authority, authorization, "advance-authority");
+    async advanceAuthority(authority, { authorization, signal } = {}) {
+      const data = await controlJson("/authority", "PUT", authority, authorization, "advance-authority", signal);
       if (!data || data.ok !== true || !data.authority) failStatus("advance-authority-response", 502);
       return data;
     },
-    async getCheckpointManifest({ authorization } = {}) {
-      const data = await controlJson("/checkpoint-manifest", "GET", undefined, authorization, "get-checkpoint-manifest");
+    async getCheckpointManifest({ authorization, signal } = {}) {
+      const data = await controlJson("/checkpoint-manifest", "GET", undefined, authorization, "get-checkpoint-manifest", signal);
       if (data === null) return null;
       if (!data || !data.manifest || typeof data.etag !== "string") failStatus("get-checkpoint-manifest-response", 502);
       return { manifest: data.manifest, etag: data.etag };
     },
-    async publishCheckpointManifest(payload, { authorization } = {}) {
-      const data = await controlJson("/checkpoint-manifest", "PUT", payload, authorization, "publish-checkpoint-manifest");
+    async publishCheckpointManifest(payload, { authorization, signal } = {}) {
+      const data = await controlJson("/checkpoint-manifest", "PUT", payload, authorization, "publish-checkpoint-manifest", signal);
       if (!data || data.ok !== true || typeof data.etag !== "string") failStatus("publish-checkpoint-manifest-response", 502);
       return data;
     },
-    async put(key, bytes, { authorization } = {}) {
+    async put(key, bytes, { authorization, signal } = {}) {
       const r = await fetchImpl(objectUrl(key), {
         method: "PUT",
         headers: { authorization, "content-type": "application/octet-stream" },
         body: bytes,
+        ...(signal ? { signal } : {}),
       });
       if (!r.ok) failStatus("put", r.status);
     },
-    async get(key, { authorization } = {}) {
-      const r = await fetchImpl(objectUrl(key), { headers: { authorization } });
+    async get(key, { authorization, signal } = {}) {
+      const r = await fetchImpl(objectUrl(key), { headers: { authorization }, ...(signal ? { signal } : {}) });
       if (r.status === 404) return null;
       if (!r.ok) failStatus("get", r.status);
       return Buffer.from(await r.arrayBuffer());
     },
-    async head(key, { authorization } = {}) {
-      const r = await fetchImpl(objectUrl(key), { method: "HEAD", headers: { authorization } });
+    async head(key, { authorization, signal } = {}) {
+      const r = await fetchImpl(objectUrl(key), { method: "HEAD", headers: { authorization }, ...(signal ? { signal } : {}) });
       if (r.status === 404) return null;
       if (!r.ok) failStatus("head", r.status);
       const n = Number(r.headers.get("content-length"));
       const etag = r.headers.get("etag");
       return Number.isFinite(n) && etag ? { size: n, etag } : null;
     },
-    async putConditional(key, bytes, { authorization, ifMatch = null } = {}) {
+    async putConditional(key, bytes, { authorization, ifMatch = null, signal } = {}) {
       const headers = { authorization, "content-type": "application/octet-stream" };
       if (ifMatch === null) headers["if-none-match"] = "*";
       else headers["if-match"] = ifMatch;
-      const r = await fetchImpl(objectUrl(key), { method: "PUT", headers, body: bytes });
+      const r = await fetchImpl(objectUrl(key), { method: "PUT", headers, body: bytes, ...(signal ? { signal } : {}) });
       if (r.status === 412) return { ok: false };
       if (!r.ok) failStatus("conditional-put", r.status);
       return { ok: true, etag: r.headers.get("etag") };
