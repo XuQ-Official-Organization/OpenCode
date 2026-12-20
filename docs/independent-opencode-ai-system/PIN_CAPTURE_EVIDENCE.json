@@ -1,6 +1,6 @@
 {
   "capture_id": "OA-1-PIN-CAPTURE",
-  "status": "STAGE 1 COMPLETE (6/6); STAGE 2 IN PROGRESS (PIN-009 recorded; 5 behavioral pins remain: 007,008,010,011,012)",
+  "status": "STAGE 1 COMPLETE (6/6, PIN-003 version re-confirmation pending post-update); STAGE 2 IN PROGRESS (009+010+011 recorded, 007/008/012 remain)",
   "started": "2026-12-20",
   "stage2_connection": {
     "status": "LIVE - prerequisite met",
@@ -31,7 +31,8 @@
       "value": "0.9.11",
       "sanitized": true,
       "capture_date": "2026-12-20",
-      "source": "owner report from device (Settings > Apps > OpenCode > Version)"
+      "source": "owner report from device (Settings > Apps > OpenCode > Version)",
+      "caveat": "Owner reported installing an app update the same day ('may update pala ang app kaya sinabay ko na') - 0.9.11 may be the PRE-update version. Post-update version confirmation PENDING; pins must record the exact build in use."
     },
     "PIN-004": {
       "value": "not exposed in UI",
@@ -66,12 +67,17 @@
       "source": "owner report: 'wala namang nagbago parang usual lang' (nothing changed, just usual). Expected result: IOAIS is server-side governance; app UI is intentionally unchanged, so normal app behavior IS the functional evidence."
     },
     "PIN-010": {
-      "value": null,
-      "status": "PENDING - Stage 2 (message behavior)"
+      "value": "tool activity indicators observed - owner noticed 'ran command' text while agent executed commands (2026-12-20)",
+      "sanitized": true,
+      "capture_date": "2026-12-20",
+      "source": "owner report",
+      "note": "Owner uncertain whether indicator is update-related; recorded as observed. Matches listing claim 'Review tool activity'."
     },
     "PIN-011": {
-      "value": null,
-      "status": "PENDING - Stage 2 (streaming + reconnect)"
+      "value": "streaming: owner perceives text appearing incrementally/gradually ('paunti-unti', 'dahan-dahan'); somewhat uncertain; no blocking observed. Reconnect behavior: NOT captured (optional item).",
+      "sanitized": true,
+      "capture_date": "2026-12-20",
+      "source": "owner report (verbatim uncertainty preserved - not overstated)"
     },
     "PIN-012": {
       "value": null,
@@ -91,5 +97,11 @@
     "note": "Server-side finding; recorded as compatibility context, not a PIN substitute"
   },
   "stage2_plan": "Behavioral PINs 007-012 captured when the app is connected to a live server (Instabox now, or Session 1 24/7 server later). Owner is guided ONE PIN AT A TIME - no bundling, no terminal/adb required.",
-  "sanitization_rule": "No pairing codes, QR content, tokens, or credentials ever recorded. Owner provides descriptions or screenshots with secrets redacted only."
+  "sanitization_rule": "No pairing codes, QR content, tokens, or credentials ever recorded. Owner provides descriptions or screenshots with secrets redacted only.",
+  "pending_actions": [
+    "Confirm post-update app version with owner (one question)",
+    "PIN-007 pairing flow",
+    "PIN-008 server-connection error behavior",
+    "PIN-012 permission prompts"
+  ]
 }
