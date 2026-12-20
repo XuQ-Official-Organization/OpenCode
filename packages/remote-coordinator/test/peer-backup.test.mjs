@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { backupToPeer, restoreFromPeer } from "../src/adapters/backup-remote.mjs";
+import { backupToPeer, restoreFromPeer, createPeerRecoverySnapshotAdapter } from "../src/adapters/backup-remote.mjs";
 
 function identity(id, suffix) {
   return {
@@ -89,4 +89,108 @@ test("peer restore rejects tampered ciphertext and leaves destination absent", a
     assert.equal(existsSync(target), false);
     assert.equal(existsSync(`${target}.restore.tmp`), false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("peer recovery adapter emits federation evidence only after durable proof and real restore verification", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opencode-peer-federation-"));
+  try {
+    const source = join(dir, "source.sqlite");
+    makeDb(source, "federation-state");
+    const key = randomBytes(32);
+    const localNode = identity("provider-source", "source");
+    const peerNode = identity("provider-recovery", "recovery");
+    const peer = memoryPeer(peerNode.id);
+    const adapter = createPeerRecoverySnapshotAdapter({
+      sourceDbPath: source,
+      workDir: join(dir, "backups"),
+      key,
+      peer,
+      localNode,
+      peerNode,
+      writerWorkerId: "worker-source",
+      now: () => 2000,
+      durabilityProof: {
+        providerId: peerNode.id,
+        volumeId: "railway-volume-verified",
+        persistent: true,
+        survivedRestart: true,
+        verifiedAt: 1500,
+      },
+    });
+    const evidence = await adapter.snapshot({
+      sourceProviderId: localNode.id,
+      targetProviderId: peerNode.id,
+      sourceEpoch: 9,
+      snapshotId: "federation-ckpt-9",
+    });
+    assert.deepEqual({
+      ok: evidence.ok,
+      sourceProviderId: evidence.sourceProviderId,
+      targetProviderId: evidence.targetProviderId,
+      sourceEpoch: evidence.sourceEpoch,
+      snapshotId: evidence.snapshotId,
+      encrypted: evidence.encrypted,
+      durable: evidence.durable,
+      readBackVerified: evidence.readBackVerified,
+      restoreVerified: evidence.restoreVerified,
+    }, {
+      ok: true,
+      sourceProviderId: localNode.id,
+      targetProviderId: peerNode.id,
+      sourceEpoch: 9,
+      snapshotId: "federation-ckpt-9",
+      encrypted: true,
+      durable: true,
+      readBackVerified: true,
+      restoreVerified: true,
+    });
+    assert.match(evidence.sha256, /^[a-f0-9]{64}$/);
+    assert.equal(evidence.durabilityProof.volumeId, "railway-volume-verified");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("peer recovery adapter refuses missing or stale persistent-volume restart proof", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opencode-peer-federation-refuse-"));
+  try {
+    const source = join(dir, "source.sqlite");
+    makeDb(source, "state");
+    const peerNode = identity("provider-recovery", "recovery");
+    const base = {
+      sourceDbPath: source,
+      workDir: join(dir, "backups"),
+      key: randomBytes(32),
+      peer: memoryPeer(peerNode.id),
+      localNode: identity("provider-source", "source"),
+      peerNode,
+      writerWorkerId: "worker-source",
+      now: () => 100_000_000,
+    };
+    const missing = createPeerRecoverySnapshotAdapter(base);
+    await assert.rejects(() => missing.snapshot({
+      sourceProviderId: base.localNode.id,
+      targetProviderId: peerNode.id,
+      sourceEpoch: 1,
+      snapshotId: "missing-proof",
+    }), /persistent-volume restart proof/);
+    const stale = createPeerRecoverySnapshotAdapter({
+      ...base,
+      durabilityProof: {
+        providerId: peerNode.id,
+        volumeId: "old-volume",
+        persistent: true,
+        survivedRestart: true,
+        verifiedAt: 1,
+      },
+    });
+    await assert.rejects(() => stale.snapshot({
+      sourceProviderId: base.localNode.id,
+      targetProviderId: peerNode.id,
+      sourceEpoch: 1,
+      snapshotId: "stale-proof",
+    }), /persistent-volume restart proof/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
