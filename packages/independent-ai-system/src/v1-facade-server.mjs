@@ -34,6 +34,15 @@ import { createLiveGatewayAdapter } from "./v1-live-adapter.mjs";
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 const MAX_BODY = 1024 * 1024; // 1 MiB
 
+// Model routing policy: client model name → preferred provider order.
+// Preferred providers are attempted first (still health-filtered: tripped
+// circuits are skipped, and the full mesh remains as fallback). Unknown model
+// names → the default health-ordered mesh (all registered providers).
+export const MODEL_POLICY = {
+  "aetherx-fast": { prefer: ["groq"] },                       // speed-first free tier
+  "aetherx-smart": { prefer: ["openrouter", "kilo"] },        // quality-first free models
+};
+
 function send(res, status, body) {
   const data = JSON.stringify(body);
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -63,7 +72,7 @@ function bearerToken(req) {
  * createFacadeServer({ db, adapters = {}, liveConfig = {}, identityKey = "aetherx",
  *   defaultDataClass = "D1_INTERNAL", actor = "aetherx-gateway" })
  */
-export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identityKey = "aetherx", defaultDataClass = "D1_INTERNAL", actor = "aetherx-gateway" } = {}) {
+export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identityKey = "aetherx", defaultDataClass = "D1_INTERNAL", modelPolicy = MODEL_POLICY, actor = "aetherx-gateway" } = {}) {
   if (!db?.prepare) throw new Error("db required");
   const buckets = new Map(); // keyId -> token bucket (in-memory; single process)
 
@@ -119,8 +128,16 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
     // is a sane chat default; explicit client values always win.
     request.max_tokens = dispatchReq.maxTokens ?? 1024;
     let result;
+    // Model policy: preferred providers first (health-filtered downstream);
+    // unknown models fall back to the full health-ordered mesh.
+    const allIds = registeredProviderIds();
+    const policy = modelPolicy?.[body.model];
+    const prefer = Array.isArray(policy?.prefer) ? policy.prefer : [];
+    const providerHints = prefer.length
+      ? [...prefer.filter((p) => allIds.includes(p)), ...allIds.filter((p) => !prefer.includes(p))]
+      : allIds;
     try {
-      result = await runUtakDispatch(db, { request, identityKey, providerHints: registeredProviderIds(), adapters: adapterMap, dataClass: defaultDataClass, now, actor });
+      result = await runUtakDispatch(db, { request, identityKey, providerHints, adapters: adapterMap, dataClass: defaultDataClass, now, actor });
     } catch (e) {
       const code = e.code ?? "INTERNAL";
       if (code === "NOT_FOUND" && /identity/.test(String(e.message ?? ""))) {

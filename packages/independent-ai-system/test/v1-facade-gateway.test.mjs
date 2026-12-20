@@ -203,6 +203,31 @@ test("facade: /v1/models (auth) + /health (open liveness subset) + 404", async (
   } finally { s.server.close(); }
 });
 
+test("facade: model policy orders providers (preferred first); unknown model → default mesh order", async () => {
+  const { db } = openV1MemoryStore();
+  seedOwnerPrincipal(db, { principalId: OWNER, now: NOW });
+  defineIdentity(db, { ...AETHERX, actor: OWNER, now: NOW });
+  registerQualified(db, "prov-a");
+  registerQualified(db, "prov-b");
+  const key = issueApiKey(db, { name: "policy-test", actor: OWNER, now: NOW });
+  const spyA = spyAdapter("prov-a");
+  const spyB = spyAdapter("prov-b");
+  const server = createFacadeServer({
+    db, adapters: { "prov-a": spyA, "prov-b": spyB }, identityKey: "aetherx",
+    modelPolicy: { "fast-model": { prefer: ["prov-b"] } },
+  });
+  const { port } = await listenFacade(server, 0);
+  try {
+    const fast = await chat(`http://127.0.0.1:${port}`, { model: "fast-model", messages: [{ role: "user", content: "hi" }] }, key.key);
+    assert.equal(fast.status, 200);
+    assert.equal(spyB.captured.length, 1, "preferred provider attempted first");
+    assert.equal(spyA.captured.length, 0, "non-preferred not attempted when preferred succeeds");
+    const def = await chat(`http://127.0.0.1:${port}`, { model: "unknown-model", messages: [{ role: "user", content: "hi" }] }, key.key);
+    assert.equal(def.status, 200);
+    assert.equal(spyA.captured.length, 1, "unknown model → default health-ordered mesh (first registered)");
+  } finally { server.close(); }
+});
+
 test("facade: revoked key → 401 immediately", async () => {
   const s = await startServer();
   try {
