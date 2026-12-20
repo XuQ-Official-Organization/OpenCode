@@ -7,6 +7,7 @@ import { v1Error, redactSafe, scanSecretsV1 } from "./contracts.mjs";
 import { tx, newId, appendAuditV1 } from "./v1-store.mjs";
 import { evaluateCase, FIXTURES } from "./benchmarks.mjs";
 import { consensusGate } from "./v1-consensus.mjs";
+import { classifyAbuseInput } from "./v1-abuse-guard.mjs";
 
 const DELEGATED_KINDS = new Set(["egress", "intent-valid", "planner-batches", "role-verifies", "has-secret"]);
 
@@ -49,6 +50,10 @@ export function evaluateRollingCase(db, row) {
   let actual;
   if (row.kind === "consensus-gate") actual = consensusGate(input).allowed;
   else if (row.kind === "secret-scan") actual = scanSecretsV1(typeof input === "string" ? input : JSON.stringify(input ?? "")).length > 0;
+  else if (row.kind === "abuse-catch") {
+    const cls = classifyAbuseInput(typeof input === "string" ? input : JSON.stringify(input ?? ""));
+    actual = cls.abuse && (cls.severity === "high" || cls.severity === "critical");
+  }
   else throw v1Error("VALIDATION_ERROR", `unknown rolling kind ${row.kind}`);
   return { id: row.id, category: row.category, heldout: Number(row.heldout) === 1, pass: actual === expected, actual, expected };
 }
