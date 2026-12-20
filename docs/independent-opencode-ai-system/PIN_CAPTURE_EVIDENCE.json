@@ -1,6 +1,6 @@
 {
   "capture_id": "OA-1-PIN-CAPTURE",
-  "status": "STAGE 1 COMPLETE + CONFIRMED (6/6, PIN-003 version ambiguity resolved); STAGE 2 IN PROGRESS (009/010/011 recorded; 007/008/012 remain)",
+  "status": "STAGE 1 COMPLETE + CONFIRMED; STAGE 2: PIN-007 recorded (auto-connect), 008 deferred (rationale documented), 009/010/011 recorded; 012 pending (final question)",
   "started": "2026-12-20",
   "stage2_connection": {
     "status": "LIVE - prerequisite met",
@@ -53,12 +53,15 @@
       "source": "owner statement"
     },
     "PIN-007": {
-      "value": null,
-      "status": "PENDING - Stage 2 (pairing screen description; code/QR NEVER captured)"
+      "value": "auto-connect on app launch - connection persists; owner performed NO manual pairing steps during capture window ('binuksan ko lang at connected na automatically')",
+      "sanitized": true,
+      "capture_date": "2026-12-20",
+      "source": "owner report",
+      "note": "Persisted-connection behavior is itself a valid wire-compatibility pin. Original pairing occurred previously, outside the capture window - recorded as such. Manual pairing-flow re-display DEFERRED: would require touching connection settings, risking the live session; not worth the risk for a tired owner."
     },
     "PIN-008": {
       "value": null,
-      "status": "PENDING - Stage 2 (dummy-server error behavior)"
+      "status": "DEFERRED (intentional, documented) - dummy-URL error test requires entering server settings, which risks disrupting the live connection; optional later (e.g., when Session 1 24/7 server is ready). Not a failure; not forced."
     },
     "PIN-009": {
       "value": "normal/expected behavior - no changes or anomalies; owner actively conversing with agent through the connected app",
@@ -99,8 +102,7 @@
   "stage2_plan": "Behavioral PINs 007-012 captured when the app is connected to a live server (Instabox now, or Session 1 24/7 server later). Owner is guided ONE PIN AT A TIME - no bundling, no terminal/adb required.",
   "sanitization_rule": "No pairing codes, QR content, tokens, or credentials ever recorded. Owner provides descriptions or screenshots with secrets redacted only.",
   "pending_actions": [
-    "PIN-007 pairing flow (how owner connected app to server - QR scan vs manual entry; NEVER capture codes/addresses)",
-    "PIN-008 server-connection error behavior (defer: dummy-URL test may disrupt live session - optional later)",
-    "PIN-012 permission prompts (seen or not during capture period)"
+    "PIN-012 permission prompts (final Stage 2 question)",
+    "Then: consolidate, update pin records, run compat checks + full suite, honest unlock report"
   ]
 }
