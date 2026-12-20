@@ -32,6 +32,23 @@ test("providers catalog: every entry has required fields and assignable free cla
   }
 });
 
+test("providers catalog: Deplexo Free is an unverified always-on candidate with strict resource caveats", () => {
+  const deplexo = PROVIDER_CATALOG.find((e) => e.id === "deplexo.com");
+  assert.ok(deplexo);
+  assert.equal(deplexo.cardRequired, false);
+  assert.equal(deplexo.trialCredits, false);
+  assert.equal(deplexo.freeClass, "B");
+  assert.equal(deplexo.sleepBehavior, "never");
+  assert.ok(deplexo.capabilities.has("longLivedDaemon"));
+  assert.ok(deplexo.capabilities.has("persistentDisk"));
+  assert.ok(deplexo.capabilities.has("noSleep"));
+  assert.match(deplexo.documentedLimits, /128 MB RAM/i);
+  assert.match(deplexo.documentedLimits, /250 MB app data disk/i);
+  assert.match(deplexo.notes, /may be insufficient.*OpenCode runtime/i);
+  const record = createProviderRecord(deplexo);
+  assert.equal(record.qualification, "UNVERIFIED");
+});
+
 test("providers catalog: Render Free is temporary ingress only, never persistent daemon compute", () => {
   const render = PROVIDER_CATALOG.find((e) => e.id === "render.com");
   assert.ok(render);
