@@ -1,192 +1,128 @@
 {
-  "generated_at": "2026-12-20T13:45:58.627Z",
+  "generated_at": "2026-12-20T14:05:44.874Z",
   "db_path": "/data/tmp/opencode/s2/impl-v1/packages/independent-ai-system/data/owner-queue.sqlite",
   "summary": {
-    "generated_at": 1797774358627,
-    "pending_total": 8,
+    "generated_at": 1797775544874,
+    "pending_total": 5,
     "pending_by_kind": {
-      "credential_rotation": 1,
-      "approval_decision": 3,
       "deploy_approval": 1,
-      "budget_approval": 1,
-      "policy_decision": 2
+      "policy_decision": 1,
+      "approval_decision": 2,
+      "budget_approval": 1
     },
     "pending_by_urgency": {
       "critical": 0,
-      "high": 1,
-      "normal": 7,
+      "high": 0,
+      "normal": 5,
       "low": 0
     },
     "pending_approvals": 0,
     "active_emergency_stops": 0,
     "items": [
       {
-        "id": "owner-db0dfc0c-c251-4196-9559-3e8b41e88a59",
-        "kind": "credential_rotation",
-        "title": "[seed] Decide rotation of previously exposed credentials",
-        "urgency": "high",
-        "created_at": 1797774358627
-      },
-      {
-        "id": "owner-055ae1fb-f546-4ef5-bb30-02c0c0373054",
-        "kind": "approval_decision",
-        "title": "[seed] Approve execution sandbox for live six-gate pipeline runners (typecheck/test/code execution)",
-        "urgency": "normal",
-        "created_at": 1797774358627
-      },
-      {
-        "id": "owner-13fdd7d2-7afa-45c6-972f-b0954ba9c4b1",
-        "kind": "approval_decision",
-        "title": "[seed] Phase 10 live Session 1 wire: resolve gates G2 (qualified node) + G3 (staging accounts/credentials) + U4 (identity) and approve external-profile integration",
-        "urgency": "normal",
-        "created_at": 1797774358627
-      },
-      {
-        "id": "owner-36f5a6d7-4e44-4aea-bca4-5c93344b2727",
+        "id": "owner-63ce9e1e-9ad3-4a15-b655-2f06a469a39e",
         "kind": "deploy_approval",
         "title": "[seed] Authorize staging writes / production deployment (Phase 12)",
         "urgency": "normal",
-        "created_at": 1797774358627
+        "created_at": 1797775544874
       },
       {
-        "id": "owner-6d410608-1c5d-4821-8d33-96cfc659f707",
-        "kind": "approval_decision",
-        "title": "[seed] Approve or deny external MCP server execution",
-        "urgency": "normal",
-        "created_at": 1797774358627
-      },
-      {
-        "id": "owner-a9d1b80b-b4c3-4bfb-984a-153df767d7bf",
-        "kind": "budget_approval",
-        "title": "[seed] Authorize budget for Tier-B reference benchmarks (vs Astra 6.3 / Fable 5.2)",
-        "urgency": "normal",
-        "created_at": 1797774358627
-      },
-      {
-        "id": "owner-e96ef704-760a-48d8-bba4-db0866a75033",
+        "id": "owner-706f91ee-1094-4917-9c54-640d793ac47a",
         "kind": "policy_decision",
         "title": "[seed] Select no-card host/storage/backup topology and approve Q6 capacity/SLO/RPO/RTO measurement",
         "urgency": "normal",
-        "created_at": 1797774358627
+        "created_at": 1797775544874
       },
       {
-        "id": "owner-f865d1e8-73c9-4649-9a63-04858ac18969",
-        "kind": "policy_decision",
-        "title": "[seed] Approve recovery of original Session 2 workspace (missing/archived)",
+        "id": "owner-92257e23-3924-4f63-be07-252b25b95a26",
+        "kind": "approval_decision",
+        "title": "[seed] Phase 10 live Session 1 wire: resolve gates G2 (qualified node) + G3 (staging accounts/credentials) + U4 (identity) and approve external-profile integration",
         "urgency": "normal",
-        "created_at": 1797774358627
+        "created_at": 1797775544874
+      },
+      {
+        "id": "owner-b762ba8e-5d7e-446e-98d5-3e7991f27c5a",
+        "kind": "budget_approval",
+        "title": "[seed] Authorize budget for Tier-B reference benchmarks (vs Astra 6.3 / Fable 5.2)",
+        "urgency": "normal",
+        "created_at": 1797775544874
+      },
+      {
+        "id": "owner-dcca0362-298c-42b5-ac49-d100946b4232",
+        "kind": "approval_decision",
+        "title": "[seed] Approve or deny external MCP server execution",
+        "urgency": "normal",
+        "created_at": 1797775544874
       }
     ]
   },
   "queue": [
     {
-      "id": "owner-db0dfc0c-c251-4196-9559-3e8b41e88a59",
-      "kind": "credential_rotation",
-      "title": "[seed] Decide rotation of previously exposed credentials",
-      "detail_json": "{\"reason\":\"Prior credential-output exposure decision is owner-gated; rotation must never be automated without owner approval\"}",
-      "evidence_refs_json": "[]",
-      "urgency": "high",
-      "status": "pending",
-      "created_at": 1797774358627,
-      "updated_at": 1797774358627,
-      "resolved_at": null,
-      "resolution": null,
-      "resolved_by": null
-    },
-    {
-      "id": "owner-055ae1fb-f546-4ef5-bb30-02c0c0373054",
-      "kind": "approval_decision",
-      "title": "[seed] Approve execution sandbox for live six-gate pipeline runners (typecheck/test/code execution)",
-      "detail_json": "{\"reason\":\"v1.2 patch pipeline runners are injectable and fail closed; live code-execution gates need explicit owner approval per the original constraint\",\"unblocks\":[\"live typecheck/test runners\",\"AST parser integration\",\"solver/CAS integration\"]}",
-      "evidence_refs_json": "[]",
-      "urgency": "normal",
-      "status": "pending",
-      "created_at": 1797774358627,
-      "updated_at": 1797774358627,
-      "resolved_at": null,
-      "resolution": null,
-      "resolved_by": null
-    },
-    {
-      "id": "owner-13fdd7d2-7afa-45c6-972f-b0954ba9c4b1",
-      "kind": "approval_decision",
-      "title": "[seed] Phase 10 live Session 1 wire: resolve gates G2 (qualified node) + G3 (staging accounts/credentials) + U4 (identity) and approve external-profile integration",
-      "detail_json": "{\"reason\":\"Per BLOCKERS_AND_APPROVALS.md + MASTER_CHECKLIST.md (audit/SESSION1_GATES.md): ExternalAdapter stays fail-closed and refuses dispatch without G2/G3/U4 + separate owner approval. Session 1 code stays untouched until then. Compatibility at code/schema level is already proven (additive migrations, zero Session 1 file modifications, 100/100 baseline tests pass with all v1 migrations applied).\",\"gates\":[\"G2\",\"G3\",\"U4\"],\"reference\":\"audit/SESSION1_GATES.md\"}",
-      "evidence_refs_json": "[\"EV-NFR-COMP-001-BND\"]",
-      "urgency": "normal",
-      "status": "pending",
-      "created_at": 1797774358627,
-      "updated_at": 1797774358627,
-      "resolved_at": null,
-      "resolution": null,
-      "resolved_by": null
-    },
-    {
-      "id": "owner-36f5a6d7-4e44-4aea-bca4-5c93344b2727",
+      "id": "owner-63ce9e1e-9ad3-4a15-b655-2f06a469a39e",
       "kind": "deploy_approval",
       "title": "[seed] Authorize staging writes / production deployment (Phase 12)",
       "detail_json": "{\"reason\":\"Production deployment and staging writes require separate explicit owner authorization per action\"}",
       "evidence_refs_json": "[\"EV-NFR-COST-001-POS\"]",
       "urgency": "normal",
       "status": "pending",
-      "created_at": 1797774358627,
-      "updated_at": 1797774358627,
+      "created_at": 1797775544874,
+      "updated_at": 1797775544874,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null
     },
     {
-      "id": "owner-6d410608-1c5d-4821-8d33-96cfc659f707",
-      "kind": "approval_decision",
-      "title": "[seed] Approve or deny external MCP server execution",
-      "detail_json": "{\"reason\":\"External MCP execution disabled pending separate owner approval ($0/fail-closed policy)\"}",
-      "evidence_refs_json": "[]",
-      "urgency": "normal",
-      "status": "pending",
-      "created_at": 1797774358627,
-      "updated_at": 1797774358627,
-      "resolved_at": null,
-      "resolution": null,
-      "resolved_by": null
-    },
-    {
-      "id": "owner-a9d1b80b-b4c3-4bfb-984a-153df767d7bf",
-      "kind": "budget_approval",
-      "title": "[seed] Authorize budget for Tier-B reference benchmarks (vs Astra 6.3 / Fable 5.2)",
-      "detail_json": "{\"reason\":\"Paid reference benchmarks blocked by $0 mandatory-spend policy; superiority claims require executed benchmark evidence\"}",
-      "evidence_refs_json": "[\"EV-NFR-PERF-002-NEG\"]",
-      "urgency": "normal",
-      "status": "pending",
-      "created_at": 1797774358627,
-      "updated_at": 1797774358627,
-      "resolved_at": null,
-      "resolution": null,
-      "resolved_by": null
-    },
-    {
-      "id": "owner-e96ef704-760a-48d8-bba4-db0866a75033",
+      "id": "owner-706f91ee-1094-4917-9c54-640d793ac47a",
       "kind": "policy_decision",
       "title": "[seed] Select no-card host/storage/backup topology and approve Q6 capacity/SLO/RPO/RTO measurement",
       "detail_json": "{\"reason\":\"Numeric capacity/SLO/RPO/RTO and topology require external/topology evidence; local drills only under $0 policy\"}",
       "evidence_refs_json": "[\"EV-NFR-PERF-001-POS\"]",
       "urgency": "normal",
       "status": "pending",
-      "created_at": 1797774358627,
-      "updated_at": 1797774358627,
+      "created_at": 1797775544874,
+      "updated_at": 1797775544874,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null
     },
     {
-      "id": "owner-f865d1e8-73c9-4649-9a63-04858ac18969",
-      "kind": "policy_decision",
-      "title": "[seed] Approve recovery of original Session 2 workspace (missing/archived)",
-      "detail_json": "{\"reason\":\"Original Session 2 workspace recovery needs owner approval; no deletion or wholesale rewrite without it\"}",
+      "id": "owner-92257e23-3924-4f63-be07-252b25b95a26",
+      "kind": "approval_decision",
+      "title": "[seed] Phase 10 live Session 1 wire: resolve gates G2 (qualified node) + G3 (staging accounts/credentials) + U4 (identity) and approve external-profile integration",
+      "detail_json": "{\"reason\":\"Per BLOCKERS_AND_APPROVALS.md + MASTER_CHECKLIST.md (audit/SESSION1_GATES.md): ExternalAdapter stays fail-closed and refuses dispatch without G2/G3/U4 + separate owner approval. Session 1 code stays untouched until then. Compatibility at code/schema level is already proven (additive migrations, zero Session 1 file modifications, 100/100 baseline tests pass with all v1 migrations applied).\",\"gates\":[\"G2\",\"G3\",\"U4\"],\"reference\":\"audit/SESSION1_GATES.md\"}",
+      "evidence_refs_json": "[\"EV-NFR-COMP-001-BND\"]",
+      "urgency": "normal",
+      "status": "pending",
+      "created_at": 1797775544874,
+      "updated_at": 1797775544874,
+      "resolved_at": null,
+      "resolution": null,
+      "resolved_by": null
+    },
+    {
+      "id": "owner-b762ba8e-5d7e-446e-98d5-3e7991f27c5a",
+      "kind": "budget_approval",
+      "title": "[seed] Authorize budget for Tier-B reference benchmarks (vs Astra 6.3 / Fable 5.2)",
+      "detail_json": "{\"reason\":\"Paid reference benchmarks blocked by $0 mandatory-spend policy; superiority claims require executed benchmark evidence\"}",
+      "evidence_refs_json": "[\"EV-NFR-PERF-002-NEG\"]",
+      "urgency": "normal",
+      "status": "pending",
+      "created_at": 1797775544874,
+      "updated_at": 1797775544874,
+      "resolved_at": null,
+      "resolution": null,
+      "resolved_by": null
+    },
+    {
+      "id": "owner-dcca0362-298c-42b5-ac49-d100946b4232",
+      "kind": "approval_decision",
+      "title": "[seed] Approve or deny external MCP server execution",
+      "detail_json": "{\"reason\":\"External MCP execution disabled pending separate owner approval ($0/fail-closed policy)\"}",
       "evidence_refs_json": "[]",
       "urgency": "normal",
       "status": "pending",
-      "created_at": 1797774358627,
-      "updated_at": 1797774358627,
+      "created_at": 1797775544874,
+      "updated_at": 1797775544874,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null

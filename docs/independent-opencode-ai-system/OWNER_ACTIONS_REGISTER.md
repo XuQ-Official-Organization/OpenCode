@@ -43,6 +43,8 @@ first.
   suite → report 268→270 delta honestly.
 
 ### OA-2 — Credential rotation decision
+
+> **STATUS: DECIDED 2026-12-20.** Owner: no known credential exposure from prior sessions; recorded explicitly. No rotation performed (none known to be needed). Canary traps + secret scanning remain active; verification scans re-runnable on request.
 - **Exact owner decision:** Decide whether previously identified potentially
   exposed credentials must be rotated (classes only; NO values repeated).
 - **Why owner-only:** Rotation touches owner-held accounts/services; §3.2
@@ -90,6 +92,8 @@ first.
 ## NORMAL PRIORITY
 
 ### OA-4 — Tier-B evaluation budget
+
+> **STATUS: DEFERRED by owner 2026-12-20 (Session 2 closure).** $0 policy stays closed; no superiority claims made. Revisit only if a future phase wants Tier-B comparison evidence.
 - **Exact owner decision:** Approve (or deny) a defined budget+scope for paid
   reference-model evaluation (vs Astra 6.3 / Fable 5.2 baselines).
 - **Why owner-only:** §3.1 prohibits paid inference without explicit approval.
@@ -104,6 +108,8 @@ first.
   claims via `recordBenchmarkClaim` with paidReferenceRequested=true.
 
 ### OA-5 — Staging & production authorization (SEPARATE approvals)
+
+> **STATUS: DEFERRED by owner 2026-12-20 (Session 2 closure).** No staging environment exists yet; Phase 11 (independent reviewer) must precede production. Staging and production remain SEPARATE future approvals.
 - **Exact owner decision:** (a) authorize staging writes; later (b) authorize
   production deployment. Distinct approvals; (a) ≠ (b).
 - **Why owner-only:** §3.2 protected operations.
@@ -120,6 +126,8 @@ first.
 - **Next step after approval:** Execute staging prep §7 sequence; report.
 
 ### OA-6 — External MCP activation
+
+> **STATUS: PENDING — owner statement recorded 2026-12-20.** Owner: "Pwede din hindi required pero kung mas malakas ang may MCP pwede din. O in short both." — i.e., MCP is not required, owner is open to it if it strengthens the system. NO specific MCP server was approved; nothing activated. Item stays pending until the owner names a specific server and approves it explicitly.
 - **Exact owner decision:** Approve specific MCP integrations, permissions,
   and execution boundaries (per-server, allowlist-scoped).
 - **Why owner-only:** §3.2; external execution disabled by default policy.
@@ -132,6 +140,8 @@ first.
 - **Next step after approval:** Enable only approved servers; audit every call.
 
 ### OA-7 — Workspace recovery
+
+> **STATUS: CLOSED as not needed 2026-12-20 (owner).** Historical item; no functional impact. Original Session 2 workspace stays archived.
 - **Exact owner decision:** Approve (or deny) recovery plan for the original
   Session 2 workspace (`ses_d8516462bffe…` — missing/archived).
 - **Why owner-only:** Historical continuity material; §9 of the prior master
@@ -147,6 +157,8 @@ first.
 - **Next step after approval:** Execute recovery plan with integrity checks.
 
 ### OA-8 — Topology / Q6 decision
+
+> **STATUS: DEFERRED by owner 2026-12-20 (Session 2 closure).** No capacity/SLO/RPO/RTO claims made. Revisit with the staging/topology phase.
 - **Exact owner decision:** Answer the Q6 topology question from the owner
   decision register (exact text to be retrieved from
   `OWNER_DECISION_REGISTER.md` — not invented here) covering no-card
@@ -163,6 +175,8 @@ first.
   alternatives with failure-domain/cost/availability/security analysis.
 
 ### OA-9 — Execution sandbox
+
+> **STATUS: EXECUTED 2026-12-20.** Owner approved. Live sandboxed execution runners built (`src/v1-live-runners.mjs`): typecheck/tests/verifier gates run real whitelisted commands (argv, no shell) in fresh temp sandboxes — env allowlist (inherited secrets stripped), hard timeout, secret-scanned output, path-escape refusal, diff-without-content refusal, fail-closed everywhere. Verifier = independent fresh sandbox + own execution. 12 regression tests (`test/v1-live-runners.test.mjs`) incl. two end-to-end pipeline runs (completed + dead-letter). $0: local execution only. Full regression: 250/250 unit, 269/270 target, 270/270 evidence, CHECK_OK.
 - **Exact owner decision:** Approve the sandbox design (`PHASE12_PRODUCTION_PACKAGE.md`
   §9 + design summary: isolation policy, filesystem permissions, network
   egress policy, resource limits) for live six-gate pipeline runners.
@@ -177,6 +191,8 @@ first.
   runners; regression-test.
 
 ### OA-10 — Session 1 wire integration (G2/G3/U4)
+
+> **STATUS: DEFERRED by owner 2026-12-20 until the Session 1 24/7 server is ready.** Owner will notify when built; then resolve G2/G3/U4 + approve the wire. This is the "katawan" connection.
 - **Exact owner decision:** Resolve Session 1 gates G2 (qualified node), G3
   (staging accounts/credentials), U4 (identity) and approve external-profile
   integration for the live Session 1 wire.

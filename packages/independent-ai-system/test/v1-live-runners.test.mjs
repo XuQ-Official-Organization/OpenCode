@@ -1,0 +1,198 @@
+// OA-9 (owner-approved 2026-12-20): live execution sandbox runners for the
+// six-gate pipeline — real local command execution, fail-closed, $0.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createLiveRunners } from "../src/v1-live-runners.mjs";
+import { openV1MemoryStore, seedOwnerPrincipal } from "../src/v1-store.mjs";
+import { enqueueTask, claimNextTask } from "../src/v1-runtime.mjs";
+import { runPatchPipeline } from "../src/v1-patch-pipeline.mjs";
+
+const NOW = 1_800_000_000_000;
+const OWNER = "principal-owner";
+
+// Synthetic fixture "repo": a tiny ESM package with a real node:test suite.
+function makeFixture() {
+  const root = mkdtempSync(join(tmpdir(), "ioais-lr-"));
+  const baseline = join(root, "baseline");
+  mkdirSync(join(baseline, "src"), { recursive: true });
+  mkdirSync(join(baseline, "test"), { recursive: true });
+  writeFileSync(join(baseline, "package.json"), JSON.stringify({ name: "fixture", type: "module" }));
+  writeFileSync(join(baseline, "src", "math.mjs"), "export function add(a, b) { return a + b; }\n");
+  writeFileSync(join(baseline, "test", "math.test.mjs"),
+    'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { add } from "../src/math.mjs";\ntest("add works", () => { assert.equal(add(2, 2), 4); });\n');
+  return { root, baseline };
+}
+
+const baseCommands = {
+  typecheck: { command: "node", args: ["--check", "src/math.mjs"] },
+  tests: { command: "node", args: ["--test", "test/math.test.mjs"] },
+  verifier: { command: "node", args: ["--test", "test/math.test.mjs"] },
+};
+
+const goodPatch = { files: [
+  { path: "src/math.mjs", content: "export function add(a, b) { return a + b; }\nexport function sub(a, b) { return a - b; }\n" },
+  { path: "test/math.test.mjs", content:
+    'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { add, sub } from "../src/math.mjs";\ntest("add works", () => { assert.equal(add(2, 2), 4); });\ntest("sub works", () => { assert.equal(sub(5, 3), 2); });\n' },
+] };
+
+test("live runners: tests gate executes the real suite in a fresh sandbox and passes", () => {
+  const { root, baseline } = makeFixture();
+  const runners = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "sandbox") });
+  const out = runners.tests({ taskId: "t1", patch: goodPatch });
+  assert.equal(out.passed, true, JSON.stringify(out));
+  assert.match(out.output ?? "", /pass 2/);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("live runners: a patch that breaks the suite FAILS the gate (real execution, not mocked)", () => {
+  const { root, baseline } = makeFixture();
+  const runners = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "sandbox") });
+  const broken = { files: [
+    { path: "src/math.mjs", content: "export function add(a, b) { return a + b + 1; }\n" },
+    { path: "test/math.test.mjs", content:
+      'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { add } from "../src/math.mjs";\ntest("add works", () => { assert.equal(add(2, 2), 4); });\n' },
+  ] };
+  const out = runners.tests({ taskId: "t2", patch: broken });
+  assert.equal(out.passed, false);
+  assert.equal(out.code, "COMMAND_FAILED");
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("live runners: typecheck gate runs node --check; syntax errors fail", () => {
+  const { root, baseline } = makeFixture();
+  const runners = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "sandbox") });
+  assert.equal(runners.typecheck({ taskId: "t3", patch: goodPatch }).passed, true);
+  const badSyntax = { files: [{ path: "src/math.mjs", content: "export function add( {{{ \n" }] };
+  const out = runners.typecheck({ taskId: "t3b", patch: badSyntax });
+  assert.equal(out.passed, false);
+  assert.equal(out.code, "COMMAND_FAILED");
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("live runners: path escape is refused (sandbox never writes outside the workdir)", () => {
+  const { root, baseline } = makeFixture();
+  const runners = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "sandbox") });
+  const evil = { files: [{ path: "../evil.mjs", content: "export const x = 1;" }] };
+  const out = runners.tests({ taskId: "t4", patch: evil });
+  assert.equal(out.passed, false);
+  assert.equal(out.code, "VALIDATION_ERROR");
+  assert.equal(existsSync(join(root, "evil.mjs")), false, "no file written outside the sandbox");
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("live runners: secret-shaped command output never leaves the sandbox", () => {
+  const { root, baseline } = makeFixture();
+  const runners = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "sandbox") });
+  const leaky = { files: [{ path: "test/math.test.mjs", content:
+    'import test from "node:test";\ntest("leak", () => { console.log("credential sk-1234567890abcdefghij printed"); });\n' }] };
+  const out = runners.tests({ taskId: "t5", patch: leaky });
+  assert.equal(out.passed, false);
+  assert.equal(out.code, "RUNNER_OUTPUT_SECRET");
+  assert.ok(!(out.message ?? "").includes("sk-1234567890"), "secret must not appear in the returned message");
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("live runners: hard timeout kills runaway commands (fail-closed)", () => {
+  const { root, baseline } = makeFixture();
+  const runners = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "sandbox"), timeoutMs: 300 });
+  const slow = { files: [{ path: "test/math.test.mjs", content:
+    'import test from "node:test";\ntest("slow", async () => { await new Promise((r) => setTimeout(r, 5000)); });\n' }] };
+  const out = runners.tests({ taskId: "t6", patch: slow });
+  assert.equal(out.passed, false);
+  assert.equal(out.code, "RUNNER_TIMEOUT");
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("live runners: sandbox env is allowlisted — inherited process secrets do not reach commands", () => {
+  const { root, baseline } = makeFixture();
+  process.env.IOAIS_LR_LEAK = "leak-me-do-not-run";
+  const runners = createLiveRunners({
+    baselineDir: baseline,
+    commands: { tests: { command: "node", args: ["probe.mjs"] } },
+    baseDir: join(root, "sandbox"),
+  });
+  const probe = { files: [{ path: "probe.mjs", content: "console.log('env says: ' + (process.env.IOAIS_LR_LEAK ?? 'none'));\n" }] };
+  const out = runners.tests({ taskId: "t7", patch: probe });
+  assert.equal(out.passed, true, JSON.stringify(out));
+  assert.match(out.output, /env says: none/);
+  assert.ok(!out.output.includes("leak-me-do-not-run"), "inherited env var must be stripped");
+  delete process.env.IOAIS_LR_LEAK;
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("live runners: unconfigured command fails closed (RUNNER_NOT_CONFIGURED)", () => {
+  const { root, baseline } = makeFixture();
+  const runners = createLiveRunners({ baselineDir: baseline, commands: { typecheck: baseCommands.typecheck }, baseDir: join(root, "sandbox") });
+  const out = runners.tests({ taskId: "t8", patch: goodPatch });
+  assert.equal(out.passed, false);
+  assert.equal(out.code, "RUNNER_NOT_CONFIGURED");
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("live runners: diffs without full content are refused (no guess-application)", () => {
+  const { root, baseline } = makeFixture();
+  const runners = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "sandbox") });
+  const diffOnly = { files: [{ path: "src/math.mjs", diff: "--- a\n+++ b\n+export const x = 1;" }] };
+  const out = runners.tests({ taskId: "t9", patch: diffOnly });
+  assert.equal(out.passed, false);
+  assert.equal(out.code, "PATCH_CONTENT_REQUIRED");
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("live runners: repository tree is never modified by sandboxed runs", () => {
+  const { root, baseline } = makeFixture();
+  const before = readFileSync(join(baseline, "src", "math.mjs"), "utf8");
+  const runners = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "sandbox") });
+  runners.tests({ taskId: "t10", patch: goodPatch });
+  runners.typecheck({ taskId: "t10b", patch: goodPatch });
+  assert.equal(readFileSync(join(baseline, "src", "math.mjs"), "utf8"), before, "baseline untouched");
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("live runners end-to-end: six-gate pipeline COMPLETES with real execution at gates 3/4/6", () => {
+  const { root, baseline } = makeFixture();
+  const runners = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "sandbox") });
+  const { db } = openV1MemoryStore();
+  seedOwnerPrincipal(db, { principalId: OWNER, now: NOW });
+  enqueueTask(db, { id: "task-live", title: "live pipeline task", capability: "coding", dataClass: "D1_INTERNAL", now: NOW });
+  const claim = claimNextTask(db, { workerId: "wrk-live", principalId: "principal-worker", capabilities: ["*"], now: NOW + 1 });
+  assert.equal(claim.claimed, true);
+  const result = runPatchPipeline(db, {
+    taskId: "task-live", leaseId: claim.lease.leaseId, fencingEpoch: claim.lease.fencingEpoch,
+    patch: goodPatch, allowedPaths: ["src/", "test/"], runners,
+    verifierPrincipal: "principal-verifier", now: NOW + 2,
+  });
+  assert.equal(result.status, "completed", JSON.stringify(result));
+  const gates = Object.fromEntries(result.gates.map((g) => [g.gate, g]));
+  assert.equal(gates.typecheck.passed, true);
+  assert.equal(gates.tests.passed, true);
+  assert.equal(gates.verifier.passed, true, "verifier re-ran independently in its own sandbox");
+  assert.ok(result.evidence_id?.startsWith("evd-"));
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("live runners end-to-end: a breaking patch DEAD-LETTERS at the tests gate (real failure, real cap)", () => {
+  const { root, baseline } = makeFixture();
+  const runners = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "sandbox"), timeoutMs: 60000 });
+  const { db } = openV1MemoryStore();
+  seedOwnerPrincipal(db, { principalId: OWNER, now: NOW });
+  enqueueTask(db, { id: "task-live-dl", title: "dead-letter task", capability: "coding", dataClass: "D1_INTERNAL", now: NOW });
+  const claim = claimNextTask(db, { workerId: "wrk-live", principalId: "principal-worker", capabilities: ["*"], now: NOW + 1 });
+  const broken = { files: [
+    { path: "src/math.mjs", content: "export function add(a, b) { return a + b + 1; }\n" },
+    { path: "test/math.test.mjs", content:
+      'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { add } from "../src/math.mjs";\ntest("add works", () => { assert.equal(add(2, 2), 4); });\n' },
+  ] };
+  const result = runPatchPipeline(db, {
+    taskId: "task-live-dl", leaseId: claim.lease.leaseId, fencingEpoch: claim.lease.fencingEpoch,
+    patch: broken, allowedPaths: ["src/", "test/"], runners,
+    verifierPrincipal: "principal-verifier", maxRetries: 1, now: NOW + 2,
+  });
+  assert.equal(result.status, "dead_lettered");
+  assert.equal(result.failed_gate, "tests");
+  assert.ok(result.dead_letter, "dead-letter record created");
+  rmSync(root, { recursive: true, force: true });
+});

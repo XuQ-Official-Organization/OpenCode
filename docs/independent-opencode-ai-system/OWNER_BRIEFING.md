@@ -1,5 +1,10 @@
 # Owner Briefing — Independent OpenCode App AI System (Session 2, v1.1)
 
+> **SESSION 2 CLOSED 2026-12-20.** See `SESSION2_CLOSURE_REPORT.md` for the
+> final status, the full owner-decision log (OA-1..OA-10), and the handoff to
+> the katawan (Session 1 server) + utak (model provider) phases. Verification:
+> 250/250 unit · 269/270 target · 270/270 evidence · CHECK_OK.
+
 **When you wake up, this is the complete picture.** Everything below was verified
 by executed runs; nothing is claimed without evidence. Branch:
 `feat/ioais-baseline-v1` (local only, nothing pushed).

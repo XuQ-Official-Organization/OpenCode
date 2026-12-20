@@ -40,12 +40,9 @@ const SEEDS = [
     detail: { reason: "Paid reference benchmarks blocked by $0 mandatory-spend policy; superiority claims require executed benchmark evidence" },
     evidenceRefs: ["EV-NFR-PERF-002-NEG"],
   },
-  {
-    kind: "credential_rotation", urgency: "high",
-    title: "[seed] Decide rotation of previously exposed credentials",
-    detail: { reason: "Prior credential-output exposure decision is owner-gated; rotation must never be automated without owner approval" },
-    evidenceRefs: [],
-  },
+  // OA-2 credential rotation REMOVED 2026-12-20: DECIDED — owner reported no
+  // known exposure; recorded explicitly; canary traps + secret scanning active.
+  // Do not re-add.
   {
     kind: "deploy_approval", urgency: "normal",
     title: "[seed] Authorize staging writes / production deployment (Phase 12)",
@@ -58,24 +55,17 @@ const SEEDS = [
     detail: { reason: "External MCP execution disabled pending separate owner approval ($0/fail-closed policy)" },
     evidenceRefs: [],
   },
-  {
-    kind: "policy_decision", urgency: "normal",
-    title: "[seed] Approve recovery of original Session 2 workspace (missing/archived)",
-    detail: { reason: "Original Session 2 workspace recovery needs owner approval; no deletion or wholesale rewrite without it" },
-    evidenceRefs: [],
-  },
+  // OA-7 workspace recovery REMOVED 2026-12-20: CLOSED as not needed (owner);
+  // historical item, no functional impact. Do not re-add.
   {
     kind: "policy_decision", urgency: "normal",
     title: "[seed] Select no-card host/storage/backup topology and approve Q6 capacity/SLO/RPO/RTO measurement",
     detail: { reason: "Numeric capacity/SLO/RPO/RTO and topology require external/topology evidence; local drills only under $0 policy" },
     evidenceRefs: ["EV-NFR-PERF-001-POS"],
   },
-  {
-    kind: "approval_decision", urgency: "normal",
-    title: "[seed] Approve execution sandbox for live six-gate pipeline runners (typecheck/test/code execution)",
-    detail: { reason: "v1.2 patch pipeline runners are injectable and fail closed; live code-execution gates need explicit owner approval per the original constraint", unblocks: ["live typecheck/test runners", "AST parser integration", "solver/CAS integration"] },
-    evidenceRefs: [],
-  },
+  // OA-9 execution sandbox REMOVED 2026-12-20: EXECUTED — owner approved;
+  // live sandboxed runners built (src/v1-live-runners.mjs) + 12 tests incl.
+  // end-to-end pipeline runs. $0, local execution only. Do not re-add.
   {
     kind: "approval_decision", urgency: "normal",
     title: "[seed] Phase 10 live Session 1 wire: resolve gates G2 (qualified node) + G3 (staging accounts/credentials) + U4 (identity) and approve external-profile integration",
