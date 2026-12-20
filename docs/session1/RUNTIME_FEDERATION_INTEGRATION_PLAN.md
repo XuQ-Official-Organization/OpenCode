@@ -219,3 +219,9 @@ Regression tests cover unsupported monitor quiescence, monitor-stop failure, inc
 The startup-refusal and partial-start cleanup paths now use the same quiesce-and-drain gate as normal shutdown. A runtime may enter STOPPED only after stopAndWait() confirms the monitor is quiescent and bridge.drain() confirms zero pending work. A nonzero pending count, drain exception, or monitor quiescence failure leaves the lifecycle in STOPPING and blocks restart; a later stop() call can retry. Concurrent stop calls share the active stop promise.
 
 A regression test verifies that a monitor startup exception followed by a bridge drain reporting pending work does not falsely produce STOPPED. This is local lifecycle correctness evidence only, not remote process termination or provider-level failover evidence.
+
+### CLI serve monitor quiescence and partial-ingress rollback (2026-12-20)
+
+The existing single-daemon CLI serve path now uses monitor.stopAndWait() during normal shutdown before closing ingress or stopping the daemon. This prevents a health probe already in flight from continuing against resources that shutdown has closed. If startup fails after the ingress listener has been created or bound (including monitor startup failure), rollback now quiesces the monitor, closes the partially-created ingress server, and then stops the supervised daemon.
+
+This change hardens the existing local daemon serving path only. It does not connect CLI serve to createFederationRuntime, add external provider adapters, or qualify cross-provider failover. If monitor quiescence cannot be confirmed during shutdown, the CLI emits a sanitized diagnostic and continues closing ingress and stopping the daemon; the monitor has no authority-writing capability in this local-only path.
