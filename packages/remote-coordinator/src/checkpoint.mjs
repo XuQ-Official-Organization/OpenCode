@@ -532,7 +532,7 @@ export async function runBootRecovery({
       throw new CheckpointError("checkpoint plaintext mismatch", "plaintext-mismatch");
     }
     writeFileSync(tmpPlain, plain);
-    if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority({ signal }) !== true) {
+    if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority() !== true) {
       throw new CheckpointError("writer authority changed before checkpoint restore publication", "writer-authority-changed");
     }
     renameSync(tmpPlain, ledgerPath);
