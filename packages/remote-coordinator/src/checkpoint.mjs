@@ -398,7 +398,31 @@ export async function runBootRecovery({
   }
 
   const localState = probeLocalLedger(ledgerPath);
-  if (localState === "valid") return { action: "keep-local" };
+  if (localState === "valid") {
+    // A valid local SQLite file proves structural integrity, not current
+    // writer ownership. Production boot must still consult the independent
+    // D1 writer and peer authority before accepting this filesystem.
+    if (requirePeerAuthority) {
+      let authority;
+      try {
+        authority = await store.getAuthority();
+      } catch {
+        throw new CheckpointError("peer authority read failed; local boot refused", "peer-authority-read-failed");
+      }
+      if (!authority || typeof authority.writerWorkerId !== "string" ||
+          !Number.isSafeInteger(authority.fencingEpoch) || authority.fencingEpoch < 0) {
+        throw new CheckpointError("peer writer authority is missing or malformed; local boot refused", "peer-authority-missing");
+      }
+      if (authority.fencingEpoch > expectedFencingEpoch ||
+          (authority.fencingEpoch === expectedFencingEpoch && authority.writerWorkerId !== expectedWriterWorkerId)) {
+        throw new CheckpointError("peer authority is ahead of or conflicts with current D1 authority", "peer-authority-d1-mismatch");
+      }
+      if (await verifyWriterAuthority() !== true) {
+        throw new CheckpointError("live D1 writer authority could not be verified; local boot refused", "writer-authority-changed");
+      }
+    }
+    return { action: "keep-local", authorityVerified: requirePeerAuthority };
+  }
   mkdirSync(dirname(ledgerPath), { recursive: true });
 
   let peerAuthority = null;
@@ -545,12 +569,15 @@ export async function runBootRecovery({
 export async function runBestEffortCheckpoint({ ledgerPath, store, key, timeoutMs = 10_000, now, snapshotId, writerWorkerId = "checkpoint-auto", fencingEpoch = 0, verifyWriterAuthority, requirePeerAuthority = false, signal } = {}) {
   const budget = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.floor(timeoutMs) : 10_000;
   const controller = new AbortController();
-  const abortSignal = signal ?? controller.signal;
+  const abortSignal = controller.signal;
+  const forwardAbort = () => controller.abort(signal?.reason);
+  if (signal?.aborted) controller.abort(signal.reason);
+  else signal?.addEventListener("abort", forwardAbort, { once: true });
   let timer = null;
   try {
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => {
-        controller.abort();
+        controller.abort(new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout"));
         reject(new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout"));
       }, budget);
     });
@@ -565,5 +592,6 @@ export async function runBestEffortCheckpoint({ ledgerPath, store, key, timeoutM
     return { ok: false, reason: code };
   } finally {
     if (timer) clearTimeout(timer);
+    signal?.removeEventListener("abort", forwardAbort);
   }
 }
