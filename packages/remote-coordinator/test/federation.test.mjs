@@ -267,6 +267,26 @@ test("federation: failover promotes standby when primary goes unavailable", asyn
   assert.ok(fed.getProvidersByRole("worker").includes("p1"));
 });
 
+test("federation: failover refuses when durable epoch has no exact active writer identity", async () => {
+  let casCalls = 0;
+  const ledger = {
+    getEpoch: () => ({ epoch: 4, writer_worker_id: null, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
+    incrementEpoch: () => { casCalls += 1; return { ok: true, epoch: 5 }; },
+  };
+  const fed = createTestFederation({ ledger });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
+  await fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100);
+
+  const result = await fed.providerEvent("p1", "unavailable");
+  assert.equal(result.promoted, false);
+  assert.equal(result.reason, "old-writer-not-enrolled-or-stale");
+  assert.equal(casCalls, 0, "missing authoritative writer identity must block the epoch CAS");
+  assert.equal(fed.getWriter(), "p1");
+});
+
 test("federation: failover fail-closed when no eligible standby", async (t) => {
   const ledger = makeLedger({ epoch: 1 });
   const fed = createTestFederation({ ledger });
