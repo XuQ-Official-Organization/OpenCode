@@ -44,6 +44,19 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
     }
     if (matches.length !== 1) return { ok: false, reason: "writer-identity-ambiguous-or-unmapped" };
     if (federation.getWriter() !== matches[0]) return { ok: false, reason: "federation-writer-does-not-match-ledger" };
+
+    // Re-read after provider resolution: epoch or lease may have changed while
+    // the asynchronous worker lookups were in flight. Never start from a
+    // mixed-time view of authority.
+    let confirmed;
+    try { confirmed = await ledger.getEpoch(); }
+    catch { return { ok: false, reason: "authority-ledger-recheck-failed" }; }
+    if (!confirmed || confirmed.epoch !== row.epoch
+      || confirmed.writer_worker_id !== row.writer_worker_id
+      || confirmed.lease_expires_at !== row.lease_expires_at
+      || !Number.isSafeInteger(confirmed.lease_expires_at) || confirmed.lease_expires_at <= now()) {
+      return { ok: false, reason: "writer-authority-changed-during-verification" };
+    }
     return { ok: true, epoch: row.epoch, writerProviderId: matches[0],
       writerWorkerId: row.writer_worker_id, leaseExpiresAt: row.lease_expires_at };
   }
