@@ -1,7 +1,13 @@
 {
   "capture_id": "OA-1-PIN-CAPTURE",
-  "status": "STAGE 1 COMPLETE (6/6 identity pins recorded); Stage 2 behavioral pending connected live server",
+  "status": "STAGE 1 COMPLETE (6/6 identity pins); STAGE 2 LIVE (app connected to Instabox server) - behavioral capture in progress, one PIN per turn",
   "started": "2026-12-20",
+  "stage2_connection": {
+    "status": "LIVE - prerequisite met",
+    "detail": "Owner confirmed (2026-12-20): OpenCode app (0.9.11 beta) is connected to the Instabox server (OpenCode 2.6.4) and is actively in use - owner is conversing with the agent through the app. Functional wire evidence: session + message flow working through the companion app.",
+    "source": "owner statement"
+  },
+  "session1_note": "Owner: the customized 24/7 server is Session 1, to be completed later; owner will notify when ready (OA-10 deferred by owner choice, not blocked).",
   "target_app": {
     "title": "OpenCode",
     "package": "ai.opencode.mobilecode",
