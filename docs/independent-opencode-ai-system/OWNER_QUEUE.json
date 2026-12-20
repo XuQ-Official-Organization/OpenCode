@@ -1,172 +1,193 @@
 {
-  "generated_at": "2026-12-19T22:43:43.436Z",
+  "generated_at": "2026-12-20T07:07:20.616Z",
   "db_path": "/data/tmp/opencode/s2/impl-v1/packages/independent-ai-system/data/owner-queue.sqlite",
   "summary": {
-    "generated_at": 1797720223436,
-    "pending_total": 7,
+    "generated_at": 1797750440616,
+    "pending_total": 8,
     "pending_by_kind": {
       "device_capture": 1,
       "credential_rotation": 1,
       "deploy_approval": 1,
-      "approval_decision": 1,
       "policy_decision": 2,
-      "budget_approval": 1
+      "budget_approval": 1,
+      "approval_decision": 2
     },
     "pending_by_urgency": {
       "critical": 0,
       "high": 2,
-      "normal": 5,
+      "normal": 6,
       "low": 0
     },
     "pending_approvals": 0,
     "active_emergency_stops": 0,
     "items": [
       {
-        "id": "owner-acc3f8bd-e3d0-4924-a0d2-3d74d4632d06",
+        "id": "owner-e8a8ea5b-e33a-438d-b0d9-ba6468109fdf",
         "kind": "device_capture",
         "title": "[seed] PIN-001..012 real-device capture of the exact pinned OpenCode Android build",
         "urgency": "high",
-        "created_at": 1797720223436
+        "created_at": 1797750440616
       },
       {
-        "id": "owner-b1e4a141-2ed7-4bf6-8b1a-0449960e019d",
+        "id": "owner-ee0bb93f-f087-4fd2-854c-a3305dbabec8",
         "kind": "credential_rotation",
         "title": "[seed] Decide rotation of previously exposed credentials",
         "urgency": "high",
-        "created_at": 1797720223436
+        "created_at": 1797750440616
       },
       {
-        "id": "owner-693efbb2-3f50-408c-ba97-e04bccd256f5",
+        "id": "owner-0dd17d1a-f0ab-435a-a727-048084dd927a",
         "kind": "deploy_approval",
         "title": "[seed] Authorize staging writes / production deployment (Phase 12)",
         "urgency": "normal",
-        "created_at": 1797720223436
+        "created_at": 1797750440616
       },
       {
-        "id": "owner-7f73619a-82ed-4484-a71e-758c9fecd967",
-        "kind": "approval_decision",
-        "title": "[seed] Approve or deny external MCP server execution",
-        "urgency": "normal",
-        "created_at": 1797720223436
-      },
-      {
-        "id": "owner-cbfb9174-09f8-4f39-87d1-dcd9363188de",
+        "id": "owner-4c616d01-32c7-44c8-acb7-48ad64676d29",
         "kind": "policy_decision",
         "title": "[seed] Select no-card host/storage/backup topology and approve Q6 capacity/SLO/RPO/RTO measurement",
         "urgency": "normal",
-        "created_at": 1797720223436
+        "created_at": 1797750440616
       },
       {
-        "id": "owner-e8a2d43b-73ff-490b-bb45-1404b67fed56",
-        "kind": "policy_decision",
-        "title": "[seed] Approve recovery of original Session 2 workspace (missing/archived)",
-        "urgency": "normal",
-        "created_at": 1797720223436
-      },
-      {
-        "id": "owner-fbbd3d72-3df6-4de0-a8e6-7df7c6700d4e",
+        "id": "owner-73a65138-55b7-43ab-b733-e9b229e5d02d",
         "kind": "budget_approval",
         "title": "[seed] Authorize budget for Tier-B reference benchmarks (vs Astra 6.3 / Fable 5.2)",
         "urgency": "normal",
-        "created_at": 1797720223436
+        "created_at": 1797750440616
+      },
+      {
+        "id": "owner-828a2de5-7294-4f84-a757-e5dd4a617aa5",
+        "kind": "approval_decision",
+        "title": "[seed] Approve or deny external MCP server execution",
+        "urgency": "normal",
+        "created_at": 1797750440616
+      },
+      {
+        "id": "owner-8ec994b5-7e67-47e3-9ac4-129df0223075",
+        "kind": "approval_decision",
+        "title": "[seed] Approve execution sandbox for live six-gate pipeline runners (typecheck/test/code execution)",
+        "urgency": "normal",
+        "created_at": 1797750440616
+      },
+      {
+        "id": "owner-ce8f27f8-5f20-4950-bc18-1fc25f7ca835",
+        "kind": "policy_decision",
+        "title": "[seed] Approve recovery of original Session 2 workspace (missing/archived)",
+        "urgency": "normal",
+        "created_at": 1797750440616
       }
     ]
   },
   "queue": [
     {
-      "id": "owner-acc3f8bd-e3d0-4924-a0d2-3d74d4632d06",
+      "id": "owner-e8a8ea5b-e33a-438d-b0d9-ba6468109fdf",
       "kind": "device_capture",
       "title": "[seed] PIN-001..012 real-device capture of the exact pinned OpenCode Android build",
       "detail_json": "{\"unblocks\":[\"TC-FR-PRV-008-POS\",\"TC-NFR-UX-001-POS\"],\"captures\":[\"client_package\",\"client_version\",\"client_build\",\"channel\",\"server_version\",\"plugin_version\",\"api_schema_digest\"]}",
       "evidence_refs_json": "[\"EV-NFR-COMP-001-BND\",\"EV-NFR-UX-001-POS\"]",
       "urgency": "high",
       "status": "pending",
-      "created_at": 1797720223436,
-      "updated_at": 1797720223436,
+      "created_at": 1797750440616,
+      "updated_at": 1797750440616,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null
     },
     {
-      "id": "owner-b1e4a141-2ed7-4bf6-8b1a-0449960e019d",
+      "id": "owner-ee0bb93f-f087-4fd2-854c-a3305dbabec8",
       "kind": "credential_rotation",
       "title": "[seed] Decide rotation of previously exposed credentials",
       "detail_json": "{\"reason\":\"Prior credential-output exposure decision is owner-gated; rotation must never be automated without owner approval\"}",
       "evidence_refs_json": "[]",
       "urgency": "high",
       "status": "pending",
-      "created_at": 1797720223436,
-      "updated_at": 1797720223436,
+      "created_at": 1797750440616,
+      "updated_at": 1797750440616,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null
     },
     {
-      "id": "owner-693efbb2-3f50-408c-ba97-e04bccd256f5",
+      "id": "owner-0dd17d1a-f0ab-435a-a727-048084dd927a",
       "kind": "deploy_approval",
       "title": "[seed] Authorize staging writes / production deployment (Phase 12)",
       "detail_json": "{\"reason\":\"Production deployment and staging writes require separate explicit owner authorization per action\"}",
       "evidence_refs_json": "[\"EV-NFR-COST-001-POS\"]",
       "urgency": "normal",
       "status": "pending",
-      "created_at": 1797720223436,
-      "updated_at": 1797720223436,
+      "created_at": 1797750440616,
+      "updated_at": 1797750440616,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null
     },
     {
-      "id": "owner-7f73619a-82ed-4484-a71e-758c9fecd967",
-      "kind": "approval_decision",
-      "title": "[seed] Approve or deny external MCP server execution",
-      "detail_json": "{\"reason\":\"External MCP execution disabled pending separate owner approval ($0/fail-closed policy)\"}",
-      "evidence_refs_json": "[]",
-      "urgency": "normal",
-      "status": "pending",
-      "created_at": 1797720223436,
-      "updated_at": 1797720223436,
-      "resolved_at": null,
-      "resolution": null,
-      "resolved_by": null
-    },
-    {
-      "id": "owner-cbfb9174-09f8-4f39-87d1-dcd9363188de",
+      "id": "owner-4c616d01-32c7-44c8-acb7-48ad64676d29",
       "kind": "policy_decision",
       "title": "[seed] Select no-card host/storage/backup topology and approve Q6 capacity/SLO/RPO/RTO measurement",
       "detail_json": "{\"reason\":\"Numeric capacity/SLO/RPO/RTO and topology require external/topology evidence; local drills only under $0 policy\"}",
       "evidence_refs_json": "[\"EV-NFR-PERF-001-POS\"]",
       "urgency": "normal",
       "status": "pending",
-      "created_at": 1797720223436,
-      "updated_at": 1797720223436,
+      "created_at": 1797750440616,
+      "updated_at": 1797750440616,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null
     },
     {
-      "id": "owner-e8a2d43b-73ff-490b-bb45-1404b67fed56",
-      "kind": "policy_decision",
-      "title": "[seed] Approve recovery of original Session 2 workspace (missing/archived)",
-      "detail_json": "{\"reason\":\"Original Session 2 workspace recovery needs owner approval; no deletion or wholesale rewrite without it\"}",
-      "evidence_refs_json": "[]",
-      "urgency": "normal",
-      "status": "pending",
-      "created_at": 1797720223436,
-      "updated_at": 1797720223436,
-      "resolved_at": null,
-      "resolution": null,
-      "resolved_by": null
-    },
-    {
-      "id": "owner-fbbd3d72-3df6-4de0-a8e6-7df7c6700d4e",
+      "id": "owner-73a65138-55b7-43ab-b733-e9b229e5d02d",
       "kind": "budget_approval",
       "title": "[seed] Authorize budget for Tier-B reference benchmarks (vs Astra 6.3 / Fable 5.2)",
       "detail_json": "{\"reason\":\"Paid reference benchmarks blocked by $0 mandatory-spend policy; superiority claims require executed benchmark evidence\"}",
       "evidence_refs_json": "[\"EV-NFR-PERF-002-NEG\"]",
       "urgency": "normal",
       "status": "pending",
-      "created_at": 1797720223436,
-      "updated_at": 1797720223436,
+      "created_at": 1797750440616,
+      "updated_at": 1797750440616,
+      "resolved_at": null,
+      "resolution": null,
+      "resolved_by": null
+    },
+    {
+      "id": "owner-828a2de5-7294-4f84-a757-e5dd4a617aa5",
+      "kind": "approval_decision",
+      "title": "[seed] Approve or deny external MCP server execution",
+      "detail_json": "{\"reason\":\"External MCP execution disabled pending separate owner approval ($0/fail-closed policy)\"}",
+      "evidence_refs_json": "[]",
+      "urgency": "normal",
+      "status": "pending",
+      "created_at": 1797750440616,
+      "updated_at": 1797750440616,
+      "resolved_at": null,
+      "resolution": null,
+      "resolved_by": null
+    },
+    {
+      "id": "owner-8ec994b5-7e67-47e3-9ac4-129df0223075",
+      "kind": "approval_decision",
+      "title": "[seed] Approve execution sandbox for live six-gate pipeline runners (typecheck/test/code execution)",
+      "detail_json": "{\"reason\":\"v1.2 patch pipeline runners are injectable and fail closed; live code-execution gates need explicit owner approval per the original constraint\",\"unblocks\":[\"live typecheck/test runners\",\"AST parser integration\",\"solver/CAS integration\"]}",
+      "evidence_refs_json": "[]",
+      "urgency": "normal",
+      "status": "pending",
+      "created_at": 1797750440616,
+      "updated_at": 1797750440616,
+      "resolved_at": null,
+      "resolution": null,
+      "resolved_by": null
+    },
+    {
+      "id": "owner-ce8f27f8-5f20-4950-bc18-1fc25f7ca835",
+      "kind": "policy_decision",
+      "title": "[seed] Approve recovery of original Session 2 workspace (missing/archived)",
+      "detail_json": "{\"reason\":\"Original Session 2 workspace recovery needs owner approval; no deletion or wholesale rewrite without it\"}",
+      "evidence_refs_json": "[]",
+      "urgency": "normal",
+      "status": "pending",
+      "created_at": 1797750440616,
+      "updated_at": 1797750440616,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null

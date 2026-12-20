@@ -71,6 +71,12 @@ const SEEDS = [
     detail: { reason: "Numeric capacity/SLO/RPO/RTO and topology require external/topology evidence; local drills only under $0 policy" },
     evidenceRefs: ["EV-NFR-PERF-001-POS"],
   },
+  {
+    kind: "approval_decision", urgency: "normal",
+    title: "[seed] Approve execution sandbox for live six-gate pipeline runners (typecheck/test/code execution)",
+    detail: { reason: "v1.2 patch pipeline runners are injectable and fail closed; live code-execution gates need explicit owner approval per the original constraint", unblocks: ["live typecheck/test runners", "AST parser integration", "solver/CAS integration"] },
+    evidenceRefs: [],
+  },
 ];
 
 let enqueued = 0;
