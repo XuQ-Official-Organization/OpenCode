@@ -29,7 +29,7 @@ The existing README and implementation gap matrix already state that concrete co
 
 The implementation must not add an in-memory or process-local epoch authority and then imply safe failover. Before the runtime may enable writer promotion, it must have:
 1. a configured durable authority ledger with verified CAS semantics;
-2. exact provider-ID to enrolled-worker-ID resolution;
+2. exact provider-ID to enrolled-worker-ID resolution, with the authoritative writer included in the live monitor set;
 3. measured provider/node qualification (architecture, daemon permission, resource limits, persistent storage, sleep policy, quota, region/account/host/failure-domain identities);
 4. live health and quota evidence with freshness limits;
 5. independently verified failure domains;
