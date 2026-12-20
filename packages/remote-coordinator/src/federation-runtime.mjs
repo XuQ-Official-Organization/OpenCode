@@ -102,6 +102,13 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
     try {
       const result = monitor.start();
       if (result?.started !== true) {
+        // A monitor that was already running is not safe to adopt implicitly:
+        // establish quiescence and drain its observations before refusing.
+        try {
+          if (typeof monitor.stopAndWait === "function") await monitor.stopAndWait();
+          else monitor.stop();
+        } catch { /* retain STOPPING below if quiescence cannot be proven */ }
+        try { await bridge.drain(); } catch { /* refusal remains fail-closed */ }
         state = "STOPPED";
         emit({ type: "runtime-start-refused", reason: "monitor-start-rejected", at: now() });
         return { started: false, reason: "monitor-start-rejected" };
@@ -137,12 +144,34 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
     if (state === "STOPPING") return { stopped: false, reason: "lifecycle-transition-in-progress" };
     state = "STOPPING";
     try {
-      if (typeof monitor.stopAndWait === "function") await monitor.stopAndWait();
-      else monitor.stop();
-    } catch { /* still drain queued bridge operations */ }
+      if (typeof monitor.stopAndWait === "function") {
+        await monitor.stopAndWait();
+      } else {
+        // Legacy monitors cannot prove that an active tick has completed.
+        // Stop scheduling but retain STOPPING rather than drain prematurely.
+        monitor.stop();
+        state = "STOPPING";
+        emit({ type: "runtime-stop-unconfirmed", reason: "monitor-quiescence-unavailable", at: now() });
+        return { stopped: false, reason: "monitor-quiescence-unavailable" };
+      }
+    } catch {
+      // Do not drain or report STOPPED while observations may still arrive.
+      state = "STOPPING";
+      emit({ type: "runtime-stop-unconfirmed", reason: "monitor-quiescence-failed", at: now() });
+      return { stopped: false, reason: "monitor-quiescence-failed" };
+    }
     let drained;
     try { drained = await bridge.drain(); }
-    catch { drained = { pending: null, errors: [{ reason: "bridge-drain-failed" }] }; }
+    catch {
+      state = "STOPPING";
+      emit({ type: "runtime-stop-unconfirmed", reason: "bridge-drain-failed", at: now() });
+      return { stopped: false, reason: "bridge-drain-failed" };
+    }
+    if (!drained || drained.pending !== 0) {
+      state = "STOPPING";
+      emit({ type: "runtime-stop-unconfirmed", reason: "bridge-drain-incomplete", at: now() });
+      return { stopped: false, reason: "bridge-drain-incomplete" };
+    }
     state = "STOPPED"; lastAuthority = null;
     emit({ type: "runtime-stopped", at: now(), bridgeErrors: Array.isArray(drained.errors) ? drained.errors.length : null });
     return { stopped: true, bridge: drained };
