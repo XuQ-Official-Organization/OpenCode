@@ -233,3 +233,20 @@ test("runtime remains STOPPING when bridge drain is incomplete", async () => {
   assert.equal(result.reason, "bridge-drain-incomplete");
   assert.equal(f.runtime.state, "STOPPING");
 });
+
+
+test("runtime can retry stop after monitor quiescence becomes available", async () => {
+  let attempts = 0;
+  const f = fixture({ monitor: {
+    async stopAndWait() {
+      attempts += 1;
+      if (attempts === 1) throw new Error("transient");
+      return { stopped: true };
+    },
+  } });
+  assert.equal((await f.runtime.start()).started, true);
+  assert.equal((await f.runtime.stop()).reason, "monitor-quiescence-failed");
+  assert.equal(f.runtime.state, "STOPPING");
+  assert.equal((await f.runtime.stop()).stopped, true);
+  assert.equal(f.runtime.state, "STOPPED");
+});
