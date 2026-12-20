@@ -51,11 +51,11 @@ export const PROVIDER_CATALOG = [
     trialCredits: false,
     regions: ["oregon (us-west-1)", "ohio (us-east-1)"],
     freeClass: "B",
-    capabilities: new Set(["longLivedDaemon", "persistentDisk", "webhookIngress"]),
+    capabilities: new Set(["webhookIngress"]),
     documentedLimits: "512 MB RAM, spins down after inactivity, ephemeral filesystem on redeploy, 100 GB bandwidth/mo",
     sleepBehavior: "idle-spin-down",
     evidenceLevel: "L1",
-    notes: "Spin-down and ephemeral FS make it unsuitable as a standalone 24/7 writer; qualifies as worker/backup only when paired with cross-provider checkpoint replication.",
+    notes: "Temporary HTTP ingress / wake-on-request test target only. Free service sleeps after inactivity and its filesystem is ephemeral; it is NOT qualified for the OpenCode daemon, worker execution, writer, standby, recovery, or backup-storage roles.",
   },
   {
     id: "koyeb.com",
