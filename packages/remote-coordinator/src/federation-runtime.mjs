@@ -50,6 +50,12 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
     if (!Array.isArray(monitored) || monitored.some((id) => !ids.includes(id))) {
       return { ok: false, reason: "monitor-provider-not-enrolled-in-federation" };
     }
+    // The authoritative writer itself must be monitored. Monitoring only a
+    // standby while leaving the active writer unobserved cannot support safe
+    // runtime readiness, even when the writer identity is otherwise valid.
+    if (!monitored.includes(matches[0])) {
+      return { ok: false, reason: "writer-provider-not-monitored" };
+    }
     const matches = [];
     for (const id of ids) {
       let worker;
