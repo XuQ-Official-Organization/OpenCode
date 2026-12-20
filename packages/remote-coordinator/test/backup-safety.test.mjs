@@ -47,14 +47,5 @@ test("snapshotSqlite refuses destination paths traversing a symlinked directory"
     /symbolic-link directories/,
   );
   assert.equal(readFileSync(source).length > 0, true);
-  assert.deepEqual(requireDirectoryContents(realDir), []);
+  assert.deepEqual(readdirSync(realDir), []);
 });
-
-function requireDirectoryContents(path) {
-  return (awaitlessReaddirSync(path));
-}
-
-function awaitlessReaddirSync(path) {
-  // Keep this helper synchronous so the test has no external runtime dependency.
-  return readdirSync(path);
-}
