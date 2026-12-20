@@ -59,3 +59,36 @@ test("monitor bridge contains federation event failures and reports safe diagnos
   assert.deepEqual(diagnostics, result.errors);
   assert.equal(JSON.stringify(result).includes("secret-bearing-error"), false);
 });
+
+test("monitor bridge forwards fresh quota observations and fails closed on missing quota", async () => {
+  const samples = [];
+  const federation = {
+    async providerEvent() { return { ok: true }; },
+    setQuotaSample(providerId, used, limit) {
+      samples.push({ providerId, used, limit });
+      return { ok: true };
+    },
+  };
+  const bridge = createMonitorFederationBridge({ federation });
+  assert.equal(bridge.handleObservation({
+    providerId: "render-a", at: 100, quota: { used: 70, limit: 100 },
+  }).forwarded, true);
+  assert.equal(bridge.handleObservation({
+    providerId: "render-a", at: 101, quota: null,
+  }).forwarded, true);
+  assert.equal(bridge.handleObservation({
+    providerId: "render-a", at: 100, quota: { used: 1, limit: 100 },
+  }).reason, "stale-observation");
+  await bridge.drain();
+  assert.equal(samples.length, 2);
+  assert.deepEqual(samples[0], { providerId: "render-a", used: 70, limit: 100 });
+  assert.equal(Number.isNaN(samples[1].used), true);
+  assert.equal(Number.isNaN(samples[1].limit), true);
+});
+
+test("monitor bridge requires quota sampling capability", () => {
+  assert.throws(() => createMonitorFederationBridge({
+    federation: { providerEvent: async () => ({ ok: true }) },
+  }), /setQuotaSample/);
+});
+
