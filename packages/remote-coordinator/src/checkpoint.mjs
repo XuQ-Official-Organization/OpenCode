@@ -245,7 +245,7 @@ export async function runCheckpoint({
       throw new CheckpointError("existing checkpoint manifest has no strong version token", "manifest-cas-unavailable");
     }
     if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
-    previousManifest = manifestHead ? parseManifest(await abortable(signal, store.getObject(CHECKPOINT_MANIFEST_KEY))) : null;
+    previousManifest = manifestHead ? parseManifest(await abortable(signal, store.getObject(CHECKPOINT_MANIFEST_KEY, { signal }))) : null;
     if (manifestHead && !previousManifest) {
       throw new CheckpointError("existing checkpoint manifest is invalid; refusing to replace it", "manifest-existing-invalid");
     }
@@ -259,7 +259,7 @@ export async function runCheckpoint({
 
   if (peerAuthorityApi) {
     if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
-    if (await verifyWriterAuthority() !== true) {
+    if (await verifyWriterAuthority({ signal }) !== true) {
       throw new CheckpointError("writer authority changed before peer authority advancement", "writer-authority-changed");
     }
     try {
@@ -307,7 +307,7 @@ export async function runCheckpoint({
     }
     if (typeof verifyWriterAuthority === "function") {
       if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
-      if (await verifyWriterAuthority() !== true) {
+      if (await verifyWriterAuthority({ signal }) !== true) {
         throw new CheckpointError("writer authority changed before checkpoint publication", "writer-authority-changed");
       }
     }
@@ -344,15 +344,15 @@ export async function runCheckpoint({
     let readBackEtag;
     if (peerAuthorityApi) {
       if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
-      const record = await abortable(signal, store.getCheckpointManifest());
+      const record = await abortable(signal, store.getCheckpointManifest({ signal }));
       storedManifestNow = record
         ? parseManifest(Buffer.from(JSON.stringify(record.manifest)))
         : null;
       readBackEtag = record?.etag ?? null;
     } else {
       if (signal?.aborted) throw new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout");
-      storedManifestNow = parseManifest(await abortable(signal, store.getObject(CHECKPOINT_MANIFEST_KEY)));
-      readBackEtag = (await abortable(signal, store.headObject(CHECKPOINT_MANIFEST_KEY)))?.etag ?? null;
+      storedManifestNow = parseManifest(await abortable(signal, store.getObject(CHECKPOINT_MANIFEST_KEY, { signal })));
+      readBackEtag = (await abortable(signal, store.headObject(CHECKPOINT_MANIFEST_KEY, { signal })))?.etag ?? null;
     }
     if (!storedManifestNow || readBackEtag !== cas.etag) {
       throw new CheckpointError("checkpoint manifest changed after compare-and-swap", "manifest-cas-readback-mismatch");
@@ -418,7 +418,7 @@ export async function runBootRecovery({
           authority.writerWorkerId !== expectedWriterWorkerId) {
         throw new CheckpointError("peer authority does not exactly match current D1 writer and fencing epoch", "peer-authority-d1-mismatch");
       }
-      if (await verifyWriterAuthority() !== true) {
+      if (await verifyWriterAuthority({ signal }) !== true) {
         throw new CheckpointError("live D1 writer authority could not be verified; local boot refused", "writer-authority-changed");
       }
     }
@@ -532,7 +532,7 @@ export async function runBootRecovery({
       throw new CheckpointError("checkpoint plaintext mismatch", "plaintext-mismatch");
     }
     writeFileSync(tmpPlain, plain);
-    if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority() !== true) {
+    if (typeof verifyWriterAuthority === "function" && await verifyWriterAuthority({ signal }) !== true) {
       throw new CheckpointError("writer authority changed before checkpoint restore publication", "writer-authority-changed");
     }
     renameSync(tmpPlain, ledgerPath);
