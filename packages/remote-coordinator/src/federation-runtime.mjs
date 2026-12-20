@@ -20,9 +20,24 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
   let lastAuthority = null;
   const emit = (event) => { try { onEvent?.(event); } catch { /* diagnostics cannot change safety */ } };
 
+  async function readAuthority() {
+    // Prefer the ledger's stronger authority query when available: it must
+    // verify enrollment and revocation in the same durable read as epoch/lease.
+    if (typeof ledger.getWriterAuthority === "function") {
+      const authority = await ledger.getWriterAuthority(now());
+      if (!authority) return null;
+      return {
+        epoch: authority.fencingEpoch,
+        writer_worker_id: authority.writerWorkerId,
+        lease_expires_at: authority.leaseExpiresAt,
+      };
+    }
+    return ledger.getEpoch();
+  }
+
   async function verifyAuthority() {
     let row;
-    try { row = await ledger.getEpoch(); } catch { return { ok: false, reason: "authority-ledger-unavailable" }; }
+    try { row = await readAuthority(); } catch { return { ok: false, reason: "authority-ledger-unavailable" }; }
     if (!row || !Number.isSafeInteger(row.epoch) || row.epoch < 0
       || typeof row.writer_worker_id !== "string" || row.writer_worker_id.length === 0
       || !Number.isSafeInteger(row.lease_expires_at) || row.lease_expires_at <= now()) {
@@ -49,7 +64,7 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
     // the asynchronous worker lookups were in flight. Never start from a
     // mixed-time view of authority.
     let confirmed;
-    try { confirmed = await ledger.getEpoch(); }
+    try { confirmed = await readAuthority(); }
     catch { return { ok: false, reason: "authority-ledger-recheck-failed" }; }
     if (!confirmed || confirmed.epoch !== row.epoch
       || confirmed.writer_worker_id !== row.writer_worker_id
