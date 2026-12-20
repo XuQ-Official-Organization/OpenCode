@@ -110,7 +110,9 @@ test("createProviderRecord: builds registry-shaped record from catalog entry", (
   assert.equal(rec.qualification, "UNVERIFIED");
   assert.equal(rec.freeClass, "B");
   assert.ok(rec.capabilities instanceof Set);
-  assert.ok(rec.capabilities.has("longLivedDaemon"));
+  assert.ok(rec.capabilities.has("webhookIngress"));
+  assert.ok(!rec.capabilities.has("longLivedDaemon"));
+  assert.ok(!rec.capabilities.has("persistentDisk"));
   assert.equal(rec.catalogId, "render.com");
   assert.equal(rec.cardRequired, false);
   assert.equal(rec.trialCredits, false);
