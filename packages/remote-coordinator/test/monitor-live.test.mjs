@@ -537,3 +537,35 @@ test("createMonitor: observation consumer errors never break health ticks", asyn
   assert.equal(tick.health.state, "HEALTHY");
 });
 
+
+
+test("createMonitor: stopAndWait waits for an in-flight tick before returning", async () => {
+  let release;
+  let calls = 0;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const observations = [];
+  const m = createMonitor({
+    prober: { probe: async () => {
+      calls += 1;
+      await gate;
+      return { ok: true, status: 200 };
+    } },
+    store: createProbeStore(),
+    intervalMs: 60_000,
+    onObservation: (observation) => observations.push(observation),
+  });
+  m.registerProvider({ providerId: "provider-a", probeUrl: "http://provider.invalid/healthz" });
+  assert.deepEqual(m.start(), { started: true });
+  await Promise.resolve();
+  assert.equal(calls, 1);
+
+  let stopped = false;
+  const stopping = m.stopAndWait().then((result) => { stopped = true; return result; });
+  await Promise.resolve();
+  assert.equal(stopped, false, "stopAndWait must wait for the active probe cycle");
+  release();
+  assert.deepEqual(await stopping, { stopped: true });
+  assert.equal(stopped, true);
+  assert.equal(observations.length, 1, "the final in-flight observation must be delivered before drain");
+  assert.deepEqual(m.stop(), { stopped: false });
+});
