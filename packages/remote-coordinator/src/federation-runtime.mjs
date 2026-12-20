@@ -150,33 +150,38 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
       lastVerifiedAuthority: lastAuthority ? { ...lastAuthority } : null };
   }
 
+  let stopInFlight = null;
   async function stop() {
     if (state === "STOPPED") return { stopped: false, reason: "already-stopped" };
-    if (state === "STOPPING") return { stopped: false, reason: "lifecycle-transition-in-progress" };
-    state = "STOPPING";
-    try {
-      await monitor.stopAndWait();
-    } catch {
-      // Do not drain or report STOPPED while observations may still arrive.
+    if (state === "STARTING") return { stopped: false, reason: "lifecycle-transition-in-progress" };
+    if (stopInFlight) return stopInFlight;
+    stopInFlight = (async () => {
       state = "STOPPING";
-      emit({ type: "runtime-stop-unconfirmed", reason: "monitor-quiescence-failed", at: now() });
-      return { stopped: false, reason: "monitor-quiescence-failed" };
-    }
-    let drained;
-    try { drained = await bridge.drain(); }
-    catch {
-      state = "STOPPING";
-      emit({ type: "runtime-stop-unconfirmed", reason: "bridge-drain-failed", at: now() });
-      return { stopped: false, reason: "bridge-drain-failed" };
-    }
-    if (!drained || drained.pending !== 0) {
-      state = "STOPPING";
-      emit({ type: "runtime-stop-unconfirmed", reason: "bridge-drain-incomplete", at: now() });
-      return { stopped: false, reason: "bridge-drain-incomplete" };
-    }
-    state = "STOPPED"; lastAuthority = null;
-    emit({ type: "runtime-stopped", at: now(), bridgeErrors: Array.isArray(drained.errors) ? drained.errors.length : null });
-    return { stopped: true, bridge: drained };
+      try {
+        await monitor.stopAndWait();
+      } catch {
+        // Do not drain or report STOPPED while observations may still arrive.
+        state = "STOPPING";
+        emit({ type: "runtime-stop-unconfirmed", reason: "monitor-quiescence-failed", at: now() });
+        return { stopped: false, reason: "monitor-quiescence-failed" };
+      }
+      let drained;
+      try { drained = await bridge.drain(); }
+      catch {
+        state = "STOPPING";
+        emit({ type: "runtime-stop-unconfirmed", reason: "bridge-drain-failed", at: now() });
+        return { stopped: false, reason: "bridge-drain-failed" };
+      }
+      if (!drained || drained.pending !== 0) {
+        state = "STOPPING";
+        emit({ type: "runtime-stop-unconfirmed", reason: "bridge-drain-incomplete", at: now() });
+        return { stopped: false, reason: "bridge-drain-incomplete" };
+      }
+      state = "STOPPED"; lastAuthority = null;
+      emit({ type: "runtime-stopped", at: now(), bridgeErrors: Array.isArray(drained.errors) ? drained.errors.length : null });
+      return { stopped: true, bridge: drained };
+    })();
+    try { return await stopInFlight; } finally { stopInFlight = null; }
   }
 
   return { start, stop, snapshot, verifyAuthority, get state() { return state; } };
