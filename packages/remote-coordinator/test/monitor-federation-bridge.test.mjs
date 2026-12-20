@@ -55,7 +55,7 @@ test("monitor bridge contains federation event failures and reports safe diagnos
   }).forwarded, true);
   const result = await bridge.drain();
   assert.deepEqual(result.errors, [{
-    providerId: "provider-x", event: "unavailable", reason: "federation-event-failed",
+    providerId: "provider-x", operation: "unavailable", reason: "federation-event-failed",
   }]);
   assert.deepEqual(diagnostics, result.errors);
   assert.equal(JSON.stringify(result).includes("secret-bearing-error"), false);
