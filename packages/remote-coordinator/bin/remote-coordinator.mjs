@@ -183,10 +183,10 @@ async function main() {
     return new D1Ledger(createD1Adapter({ accountId, databaseId, apiToken }));
   }
 
-  async function checkpointWriterAuthority() {
+  async function checkpointWriterAuthority({ signal } = {}) {
     try {
       const ledger = createCheckpointAuthorityLedger();
-      const authority = await ledger.getWriterAuthority(Date.now());
+      const authority = await ledger.getWriterAuthority(Date.now(), { signal });
       if (!authority) fail(2, { ok: false, reason: "Cloudflare D1 has no active, enrolled writer with an unexpired lease; checkpoint operation refused" });
       return authority;
     } catch {
@@ -205,8 +205,8 @@ async function main() {
         ledgerPath: dbPath, store, key,
         writerWorkerId: authority.writerWorkerId,
         fencingEpoch: authority.fencingEpoch,
-        verifyWriterAuthority: async () => {
-          const current = await checkpointWriterAuthority();
+        verifyWriterAuthority: async ({ signal } = {}) => {
+          const current = await checkpointWriterAuthority({ signal });
           return current.writerWorkerId === authority.writerWorkerId &&
             current.fencingEpoch === authority.fencingEpoch &&
             current.leaseExpiresAt > Date.now();
@@ -223,8 +223,8 @@ async function main() {
       // restored. Reconcile the current D1 writer with peer authority, then
       // publish a fresh checkpoint at that epoch before the daemon starts.
       const authority = await checkpointWriterAuthority();
-      const verifyWriterAuthority = async () => {
-        const current = await checkpointWriterAuthority();
+      const verifyWriterAuthority = async ({ signal } = {}) => {
+        const current = await checkpointWriterAuthority({ signal });
         return current.writerWorkerId === authority.writerWorkerId &&
           current.fencingEpoch === authority.fencingEpoch &&
           current.leaseExpiresAt > Date.now();
@@ -511,8 +511,8 @@ async function main() {
           ledgerPath: checkpoint.ledgerPath, store: checkpoint.store, key: checkpoint.key,
           writerWorkerId: authority.writerWorkerId,
           fencingEpoch: authority.fencingEpoch,
-          verifyWriterAuthority: async () => {
-            const current = await checkpoint.authorityLedger.getWriterAuthority(Date.now());
+          verifyWriterAuthority: async ({ signal } = {}) => {
+            const current = await checkpoint.authorityLedger.getWriterAuthority(Date.now(), { signal });
             return !!current &&
               current.writerWorkerId === authority.writerWorkerId &&
               current.fencingEpoch === authority.fencingEpoch &&
