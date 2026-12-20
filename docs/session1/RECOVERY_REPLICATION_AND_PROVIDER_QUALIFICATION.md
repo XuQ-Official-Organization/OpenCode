@@ -92,3 +92,49 @@ always-on 24/7 guarantee.
 - Keep PR #8 draft and unmerged until the full source review, provider
   qualification, staging acceptance, security review, and release checklist
   are complete.
+
+## Recovery staging path hardening — verified in source
+
+The recovery adapter validates the snapshot ID as a safe single path segment
+and validates the source epoch before deriving or creating any snapshot path.
+Each invocation creates a unique, private staging directory beneath the
+configured work directory. Cleanup removes only that invocation's staging
+directory; it does not delete a deterministic path derived from caller input.
+Regression tests cover traversal-shaped snapshot IDs, invalid epochs, and
+preservation of pre-existing files at a colliding deterministic filename.
+
+The filesystem snapshot helper also rejects symlinked source/destination
+paths, non-regular files, same-inode paths, existing destinations, and
+symlinked/non-directory ancestor components. Component checks reduce path
+redirection risk but are not an atomic openat/directory-handle design; a
+concurrent filesystem mutation between validation and use remains a
+time-of-check/time-of-use limitation. Do not describe this as race-free.
+
+## Latest verification record
+
+- Commit: `bf63a43e4b4e300373fb620b9a33d8dd49c4777a`
+- GitHub Actions run: `50631989312`
+- Coordinator test job: success.
+- ARM64 runtime smoke job: success.
+- Workerd SDK qualification job: success, including upstream Effect
+  Workerd/WorkspaceDriver tests, packed SDK consumer/Miniflare verification,
+  and native D1 adapter verification against local Workerd/Miniflare.
+- Full workflow conclusion: success.
+
+This CI result verifies the tested code and local runtime contracts only. It
+does not qualify a live provider volume, prove independent provider failure
+domains, validate live D1 credentials/authority, or pass Android App
+connectivity acceptance.
+
+## Temporary provider plan refresh
+
+The Render Blueprint was replanned against the commit above. The plan proposes
+one Free web service on branch `fix/session1-recovery-security`, with automatic
+deploy disabled and eight required manual secrets/credentials. The plan is
+unapplied. A read-only account inventory returned no Render services. The
+Railway project/environment inventory returned no services, volumes, buckets,
+or staged changes. Neither provider currently supplies a live recovery target.
+
+Do not approve/apply the Render plan or create Railway resources until the
+owner explicitly approves the staging write and the exact service/volume
+qualification procedure, including the expected free-tier usage, is reviewed.
