@@ -4,11 +4,16 @@ import { createFederationRuntime } from "../src/federation-runtime.mjs";
 
 const T = 1_700_000_000_000;
 function fixture(overrides = {}) {
-  const ledger = {
+  const defaultLedger = {
     async getEpoch() { return { epoch: 7, writer_worker_id: "worker-a", lease_expires_at: T + 60_000 }; },
     async getWorkerForProvider(id) { return { worker_id: id === "provider-a" ? "worker-a" : "worker-b" }; },
-    ...overrides.ledger,
   };
+  // Preserve class instances (e.g. D1Ledger) and their prototype methods.
+  // Spread only plain partial overrides used by the focused unit fixtures.
+  const ledger = overrides.ledger && typeof overrides.ledger.getEpoch === "function"
+    && typeof overrides.ledger.getWorkerForProvider === "function"
+    ? overrides.ledger
+    : { ...defaultLedger, ...overrides.ledger };
   const federation = {
     getWriter() { return "provider-a"; },
     providerIds() { return ["provider-a", "provider-b"]; },
