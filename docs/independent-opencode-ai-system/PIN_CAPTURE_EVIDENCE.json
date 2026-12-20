@@ -1,6 +1,6 @@
 {
   "capture_id": "OA-1-PIN-CAPTURE",
-  "status": "CAPTURE COMPLETE: Stage 1 6/6 confirmed; Stage 2 - 007/009/010/011/012 recorded, 008 deferred (documented). Consolidation: PIN_RECORD file created. Protocol-level pins NOT captured (wire claims not made).",
+  "status": "CAPTURE COMPLETE + CONSOLIDATED (2026-12-20): PIN_RECORD_OPENCODE_ANDROID.json created; TC-NFR-UX-001-POS unblocked (269/270); TC-FR-PRV-008-POS remains blocked (provider gate); PIN-008 deferred documented",
   "started": "2026-12-20",
   "stage2_connection": {
     "status": "LIVE - prerequisite met",
@@ -106,8 +106,7 @@
   "stage2_plan": "Behavioral PINs 007-012 captured when the app is connected to a live server (Instabox now, or Session 1 24/7 server later). Owner is guided ONE PIN AT A TIME - no bundling, no terminal/adb required.",
   "sanitization_rule": "No pairing codes, QR content, tokens, or credentials ever recorded. Owner provides descriptions or screenshots with secrets redacted only.",
   "pending_actions": [
-    "Owner decision: accept documented PIN-008 deferral (enables honest UX-001 re-scope) or defer until Session 1 24/7 server",
-    "Then: target test updates + suite re-run + honest unlock report"
+    "NONE for OA-1 - complete. Optional later: PIN-008 error-contract capture when Session 1 24/7 server ready (never forced)"
   ],
   "target_app_confirmation": {
     "value": "Official OpenCode app by Anomaly Innovations, Inc. from Google Play Store - owner explicitly confirmed this is the target ('okay na ako sa OpenCode App na galing sa playstore yung kay anomaly')",

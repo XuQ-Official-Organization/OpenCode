@@ -10,6 +10,18 @@ first.
 ## HIGH PRIORITY
 
 ### OA-1 — PIN-001..012 device capture
+
+> **STATUS: EXECUTED 2026-12-20.** Owner real-device capture complete via
+> guided UI observation (sanitized, no secrets): app `ai.opencode.mobilecode`
+> **0.9.11 beta** (Play Store, Anomaly Innovations). 6/6 identity pins +
+> 5/6 behavioral pins recorded; **PIN-008 deferred** with rationale
+> (dummy-URL test risks live session); protocol-level pins explicitly NOT
+> captured — no wire-level claims. Record: `PIN_RECORD_OPENCODE_ANDROID.json`
+> (consolidated) + `PIN_CAPTURE_EVIDENCE.json` (raw). Effect:
+> **TC-NFR-UX-001-POS unblocked → 269/270** (evidence artifact updated,
+> digest-valid); TC-FR-PRV-008-POS remains blocked (separate provider
+> onboarding gate). Owner queue item resolved; 9 pending remain.
+
 - **Exact owner decision:** Provide sanitized real-device capture evidence for
   OpenCode Android (`ai.opencode.mobilecode`, Anomaly Innovations, Dec 11 2026
   build) per `PIN_CAPTURE_CHECKLIST.md` — app identity, package, version/

@@ -29,12 +29,11 @@ for (const item of prior) {
 }
 
 const SEEDS = [
-  {
-    kind: "device_capture", urgency: "high",
-    title: "[seed] PIN-001..012 real-device capture of the exact pinned OpenCode Android build",
-    detail: { unblocks: ["TC-FR-PRV-008-POS", "TC-NFR-UX-001-POS"], captures: ["client_package", "client_version", "client_build", "channel", "server_version", "plugin_version", "api_schema_digest"] },
-    evidenceRefs: ["EV-NFR-COMP-001-BND", "EV-NFR-UX-001-POS"],
-  },
+  // OA-1 device_capture REMOVED 2026-12-20: EXECUTED — capture complete
+  // (ai.opencode.mobilecode 0.9.11 beta, Play Store). Record:
+  // docs/independent-opencode-ai-system/PIN_RECORD_OPENCODE_ANDROID.json.
+  // TC-NFR-UX-001-POS unblocked; TC-FR-PRV-008-POS still gated by provider
+  // onboarding (separate owner action). Do not re-add.
   {
     kind: "budget_approval", urgency: "normal",
     title: "[seed] Authorize budget for Tier-B reference benchmarks (vs Astra 6.3 / Fable 5.2)",
