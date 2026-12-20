@@ -199,3 +199,11 @@ A shutdown race was identified in the lifecycle boundary: monitor.stop() clears 
 The monitor now exposes stopAndWait(). It first stops future interval scheduling, then awaits the currently active tick (if any). createFederationRuntime.stop() uses this stronger method when available and only drains the bridge after the monitor has become quiescent. A compatibility fallback retains stop() for injected monitor implementations without stopAndWait().
 
 Regression coverage holds a probe open while shutdown begins and verifies that stopAndWait() does not resolve until the final observation has been delivered. This closes the local monitor/bridge ordering race; it does not establish provider-level shutdown, remote process fencing, or live failover. The change remains L2/local test evidence until the full CI workflow passes on the exact final HEAD.
+
+### Runtime startup exception containment and partial-start cleanup (2026-12-20)
+
+An additional lifecycle audit found that createFederationRuntime.start() entered STARTING and awaited authority verification before its exception boundary. Although expected ledger failures are converted to fail-closed results, an unexpected exception from an injected federation/monitor accessor could reject start() and strand the runtime in STARTING. Authority verification is now contained at the lifecycle boundary and unexpected failures return a sanitized refusal reason while restoring STOPPED.
+
+If monitor startup throws after it has begun scheduling work, startup cleanup now waits for monitor quiescence and drains bridge work before returning refusal. Regression tests cover an unexpected provider-registry accessor exception and verify the order monitor-quiescent → bridge-drained on partial startup failure.
+
+This is lifecycle-library hardening only. The helper remains dependency-injected and is not wired into CLI serve; it does not establish provider API qualification, live D1 contention safety, or real failover.
