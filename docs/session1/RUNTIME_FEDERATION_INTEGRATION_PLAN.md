@@ -1,0 +1,94 @@
+# Session 1 — Runtime Federation Integration Plan
+
+Status: source-audited design / implementation not yet wired into the production CLI runtime.
+Branch: `fix/session1-recovery-security` (PR #8; draft, unmerged).
+Scope: Session 1 only. This document reconciles the existing architecture and gap-matrix requirements; it does not authorize provider signup, staging writes, deployment, or production changes.
+
+## 1. Verified source findings
+
+At the audited branch head, `packages/remote-coordinator/src/federation.mjs` exports `createFederation()`. It requires a durable ledger implementing `getEpoch()` and `incrementEpoch()`, and optionally accepts a monitor, scheduler placement function, event sink, and a trusted `promotionProof` callback.
+
+The federation implementation already contains:
+- provider registration with registry validation and evidence-based node qualification;
+- health, circuit, quota, workload, and role state;
+- one in-memory writer identity;
+- fenced promotion using durable epoch CAS, provider-to-enrolled-worker identity resolution, independent failure-domain evidence, fresh promotion proof, snapshot lineage, encryption/read-back/restore evidence, and ingress cutover proof;
+- fail-closed promotion when the trusted proof callback is absent;
+- post-promotion replication to recovery-role providers;
+- standby replenishment from eligible workers.
+
+The role model is dynamic in part: a promoted standby becomes the writer and the previous writer is re-roled to worker. Standby replenishment is also implemented. However, this does not yet demonstrate the full provider-neutral runtime lifecycle, provider discovery, or operational role reassignment across actual provider APIs.
+
+**Critical wiring gap:** `packages/remote-coordinator/bin/remote-coordinator.mjs` does not import or instantiate `createFederation()`. Its `serve` path currently starts the pinned OpenCode daemon, starts a local health monitor for `daemon-local`, and binds authenticated ingress. The monitor is not connected to a live federation event sink. The CLI does not register provider adapters, reconcile roles, route worker workloads through federation, or expose federation state.
+
+Existing `wiring-integration.test.mjs` explicitly describes itself as L3-local and uses injected ledger, monitor, adapter doubles, and a test promotion-proof fixture. It verifies composition logic only; it is not evidence of the actual CLI runtime or external provider control.
+
+The existing README and implementation gap matrix already state that concrete compute/tunnel adapters and qualified G2 nodes are missing, and that external provider / Android verification has not passed. Do not duplicate or reinterpret those historical claims as current live evidence.
+
+## 2. Runtime integration acceptance contract
+
+The implementation must not add an in-memory or process-local epoch authority and then imply safe failover. Before the runtime may enable writer promotion, it must have:
+1. a configured durable authority ledger with verified CAS semantics;
+2. exact provider-ID to enrolled-worker-ID resolution;
+3. measured provider/node qualification (architecture, daemon permission, resource limits, persistent storage, sleep policy, quota, region/account/host/failure-domain identities);
+4. live health and quota evidence with freshness limits;
+5. independently verified failure domains;
+6. a trusted promotion-proof adapter that can prove old-writer lease expiry/revocation and inability to write, candidate restore and epoch claim, and authenticated ingress cutover;
+7. current snapshot lineage, encryption, byte-for-byte read-back, and restore-integrity evidence.
+
+If any requirement is absent, stale, ambiguous, or unavailable, the runtime must remain read-only/unavailable for authoritative writes. No automatic promotion may be simulated by a test callback or a boolean supplied by a provider.
+
+## 3. Planned implementation sequence
+
+### RFI-01 — Runtime composition boundary
+Create a dedicated runtime composition module instead of embedding federation construction into the CLI's argument parser. It should accept explicit dependencies (durable ledger, monitor, provider adapter registry, qualification evidence, promotion-proof provider, scheduler, ingress controller, clock/event sink) and return a lifecycle with start, snapshot/status, drain, and stop. No hidden network calls or implicit account mutations.
+
+### RFI-02 — Authority and writer initialization
+Use the selected durable authority implementation only after its CAS and identity-resolution behavior are verified. Startup must reconcile the ledger's writer epoch/worker identity against exactly one registered provider. If zero or multiple matches exist, or authority cannot be read, do not start an authoritative writer. Never infer the writer from catalog order or a permanent provider preference.
+
+### RFI-03 — Provider enrollment and adapter contracts
+Keep catalog research separate from actual provider adapters. A catalog record is only a candidate. Every adapter must expose explicit, bounded operations and declare unsupported operations; no adapter may claim persistent storage, no-sleep, restart survival, or host fencing from plan text alone. Add provider-specific API clients behind the existing adapter boundary, initially read-only discovery/health/quota. Write operations remain gated until staging approval.
+
+### RFI-04 — Monitor-to-federation event bridge
+Connect provider health and quota transitions to federation events using a bounded, observable event queue. Preserve health and quota as independent dimensions. Handle stale/out-of-order probes, duplicate events, provider restarts, quota exhaustion, and monitor shutdown. Event-delivery failure must not silently mark a provider healthy.
+
+### RFI-05 — Workload placement and single-writer ingress
+Route server-authoritative workloads only to the ledger-confirmed writer at the current epoch. Worker workloads may be distributed only to qualified, healthy, quota-eligible providers with declared workload capability. Each request must be fenced against the current writer epoch. A stale writer must be unable to continue accepting authoritative writes after promotion. Keep Android's stable logical endpoint separate from provider-specific origins.
+
+### RFI-06 — Promotion, recovery, and dynamic role reassignment
+Integrate the existing proof-gated promotion state machine only after a real promotion-proof adapter exists. Exercise failure before CAS, CAS conflict, proof timeout, proof stale, restore failure, ingress cutover failure, rollback success, rollback failure, and post-promotion replication failure. Test dynamic writer/worker/standby/recovery role changes without a fixed provider ID. No test-only proof fixture may be enabled in runtime configuration.
+
+### RFI-07 — Observability and operator controls
+Expose redacted federation status: provider identity, assigned roles, qualification, health, circuit, quota, last evidence timestamp, writer ID/epoch, failover state, recovery replication status, and reason for every exclusion. Provide explicit safe drain/disable/re-enroll controls with audit events. Never expose tokens, keys, or private endpoint credentials.
+
+### RFI-08 — Tests and evidence levels
+Add CLI-level tests that execute the actual `serve` composition with injected deterministic dependencies and verify startup/shutdown, event flow, placement, fail-closed authority, and absence of promotion without proof. Keep unit/injected tests labelled L2/L3-local. Only live provider tests can raise provider adapter evidence; only staging can raise L4; Android pairing/streaming/reconnect acceptance remains a separate device gate.
+
+## 4. Provider catalog correction — Deplexo
+
+Deplexo Free is a candidate, not a qualified node. Current official pages describe one free app, 0.25 shared CPU, 128 MB RAM, 250 MB disk, 100 build minutes/month, 100 GB monthly transfer, and no sleep timer. Its platform description states one persistent `/data` volume and one EU region. The current plans page also states **new purchases are paused**. Therefore it must not be treated as currently enrollable or a staging dependency. The memory limit is likely a severe constraint for the pinned OpenCode server and must be measured before any runtime claim.
+
+- Official free-hosting page: https://deplexo.com/free-hosting
+- Official plans page: https://deplexo.com/plans
+- Official platform overview: https://deplexo.com/
+
+Catalog status should remain `UNVERIFIED` and availability should be marked paused until signup is actually possible. Persistent `/data` on a single worker is not independent recovery, replication, or cross-region failover.
+
+## 5. Approval and safety gates
+
+- Development-branch source changes, tests, and documentation may proceed.
+- No provider account creation, service/volume creation, staging write, Render Blueprint apply, Railway resource creation, Deplexo deployment, or secret provisioning is authorized by this plan.
+- No production database/settings/secrets/deployments may be changed.
+- No PR merge or readiness promotion is authorized.
+- User approval is required before any staging resource creation/write. Approval must name the exact provider, resource, expected free-tier usage, secret/config scope, and rollback path.
+- Keep PR #8 draft and unmerged until code review, CI, real provider qualification, staging acceptance, security review, and release gates pass.
+
+## 6. Current status at this document revision
+
+- Federation library: implemented, source-audited; not connected to CLI `serve`.
+- Local composition tests: present; test-double/L3-local only.
+- Actual provider compute adapters: not complete/qualified.
+- Durable cross-provider authority and promotion proof: not live-qualified.
+- Live external provider resources: none created for this Session 1 test path.
+- Android app connection: not yet tested against a qualified endpoint.
+- Latest CI must be read from GitHub Actions for the exact branch head; prior successful jobs on earlier commits do not qualify a newer commit.
