@@ -1,5 +1,6 @@
 // Dynamic Orchestrator (Module 06) — assignment, scheduling, reassignment, synthesis.
 // Chief synthesis NEVER certifies completion (verifies:false enforced by construction).
+import { randomUUID } from "node:crypto";
 import { findAgentsForCapability, getRole, recordAgentOutcome } from "./workforce.mjs";
 import { topoBatches } from "./planner.mjs";
 
@@ -15,23 +16,34 @@ export class Orchestrator {
     return pool[0] ?? null;
   }
 
-  // Enqueue a plan, wiring real task ids into dependsOn via DB update after enqueue.
+  // Enqueue a plan ATOMICALLY (WRK-003 / OA-3): validate the graph first (all
+  // dependencies must resolve; no cycles), then create + wire every task inside
+  // ONE adapter transaction. A mid-plan failure leaves ZERO persisted tasks —
+  // never dependency-less orphans from a partially-wired plan.
   async enqueuePlan(plan, { keyPrefix = "plan" } = {}) {
-    const enqueued = new Map();
-    for (const step of plan.steps) {
-      const { task } = await this.adapter.enqueue({
-        idempotencyKey: `${keyPrefix}-${step.id}-${Math.random().toString(36).slice(2, 10)}`,
-        title: step.title, role: step.role ?? "senior-software-engineer", capability: step.capability ?? "coding",
-        acceptanceCriteria: plan.criteria, dataClass: step.dataClass ?? "INTERNAL", verificationClass: step.verificationClass ?? "standard",
-        dependsOn: [], filesOwned: step.files ?? [],
-      }, { actorId: "orchestrator", role: "scheduler" });
-      enqueued.set(step.id, task.id);
-    }
-    for (const step of plan.steps) {
-      const deps = (step.dependsOn ?? []).map((d) => enqueued.get(d)).filter(Boolean);
-      if (deps.length) this.db.prepare("UPDATE ioais_tasks SET deps_json=? WHERE id=?").run(JSON.stringify(deps), enqueued.get(step.id));
-    }
-    return { byStep: Object.fromEntries(enqueued), batches: topoBatches(plan.steps).map((b) => b.map((id) => enqueued.get(id))) };
+    const steps = plan.steps ?? [];
+    // 1. Pre-generate task ids so dependencies can be resolved BEFORE insert.
+    const stepToTaskId = new Map(steps.map((s) => [s.id, s.id ? `task-${s.id}-${randomUUID()}` : `task-${randomUUID()}`]));
+    // 2. Resolve dependencies to real task ids; unknown steps are a hard error
+    //    (the old loop silently dropped them, orphaning tasks).
+    const specs = steps.map((step) => ({
+      id: stepToTaskId.get(step.id),
+      idempotencyKey: `${keyPrefix}-${step.id}-${Math.random().toString(36).slice(2, 10)}`,
+      title: step.title, role: step.role ?? "senior-software-engineer", capability: step.capability ?? "coding",
+      acceptanceCriteria: plan.criteria, dataClass: step.dataClass ?? "INTERNAL", verificationClass: step.verificationClass ?? "standard",
+      dependsOn: (step.dependsOn ?? []).map((d) => {
+        const resolved = stepToTaskId.get(d);
+        if (!resolved) { const e = new Error(`plan step ${step.id} depends on unknown step ${d}`); e.code = "PLAN_INVALID"; throw e; }
+        return resolved;
+      }),
+      filesOwned: step.files ?? [],
+    }));
+    // 3. Structural/cycle validation before any materialization.
+    topoBatches(steps);
+    // 4. Single-transaction materialization (create + wire + graph validate).
+    await this.adapter.enqueueMany(specs, { actorId: "orchestrator", role: "scheduler" });
+    const enqueued = new Map(stepToTaskId);
+    return { byStep: Object.fromEntries(enqueued), batches: topoBatches(steps).map((b) => b.map((id) => enqueued.get(id))) };
   }
 
   // Claim+dispatch every currently-ready task (deps COMPLETED, status QUEUED), sequentially ($0-safe default).

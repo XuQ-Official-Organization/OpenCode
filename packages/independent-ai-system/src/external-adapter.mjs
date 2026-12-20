@@ -35,6 +35,11 @@ export class ExternalAdapter extends ExecutionAdapter {
     if (!this.endpoint || missing.length)
       throw new AdapterError("BLOCKED_EXTERNAL_PROFILE",
         `external profile BLOCKED: missing [${missing.join(", ")}]${this.endpoint ? "" : " and endpoint"} — Session 1 gates + owner approval required`);
+    // SEC-002 (OA-3): this profile's authorize()-equivalent at the adapter
+    // boundary is UNCONDITIONAL dispatch refusal — no principal, however
+    // authenticated (ctx.actor supplied or not), may dispatch until the live
+    // Session-1 wire exists. This is the strictest deny-by-default form:
+    // the boundary rejects every caller, principal or not.
     // Even with gates attested, live Session-1 wire protocol is NOT implemented
     // here (no Session 1 code is imported or copied). Fail closed rather than fake it.
     throw new AdapterError("BLOCKED_EXTERNAL_PROFILE",

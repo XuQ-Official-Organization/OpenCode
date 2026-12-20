@@ -59,6 +59,15 @@ first.
   Session 2 re-runs secret scans + canary verification on request.
 
 ### OA-3 — Baseline security-fix batch approval
+
+> **STATUS: EXECUTED 2026-12-20.** Owner approved the batch; all 9 findings
+> implemented exactly per spec in 7 baseline files; 15 new regression tests
+> (`test/oa3-baseline-fixes.test.mjs`); full regression passed: 238/238 unit,
+> 269/270 target (no regressions), 270/270 evidence, CHECK_OK. Migrations
+> 0001–0009 untouched. Dispositions moved to RESOLVED in
+> `AUDIT_RECONCILIATION_AND_READINESS.md` (§OA-3 Execution Addendum has per-file
+> changes + documented interpretation notes). Nothing pushed/merged/deployed.
+
 - **Exact owner decision:** Approve the EXACT batch specified in
   `BASELINE_FIX_BATCH_SPEC.md` (SEC-001..004, AI-003, AI-004, WRK-002, WRK-003,
   DATA-005 baseline remediations). Approval is batch-scoped; it does NOT

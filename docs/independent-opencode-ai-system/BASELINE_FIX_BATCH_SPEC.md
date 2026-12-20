@@ -1,8 +1,12 @@
 # Baseline Security-Fix Batch — Exact Proposed Changes (Master Prompt §8)
 
-**Status: SPECIFICATION ONLY. No baseline tracked file has been modified.**
-This document is the approval package for owner action OA-3. Approval covers
-THIS batch only — not staging, production, or any other operation.
+**Status: EXECUTED 2026-12-20 (OA-3 approved by owner).** All 9 findings
+implemented in baseline files exactly as specified below; 15 regression tests
+added (`test/oa3-baseline-fixes.test.mjs`); full regression passed (238/238
+unit, 269/270 target, 270/270 evidence, CHECK_OK). Execution details +
+documented interpretation notes: `AUDIT_RECONCILIATION_AND_READINESS.md`
+§OA-3 Execution Addendum. Approval covered THIS batch only — not staging,
+production, or any other operation.
 
 ## Batch Scope (9 findings, 5 baseline files)
 

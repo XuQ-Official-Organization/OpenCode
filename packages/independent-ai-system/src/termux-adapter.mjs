@@ -25,6 +25,9 @@ export class TermuxAdapter extends ExecutionAdapter {
       // Fail closed: no dispatch without the local server. (Tests use MockAdapter.)
       throw new AdapterError("PROVIDER_UNAVAILABLE", `Termux OpenCode server unreachable at ${this.baseUrl}`);
     }
+    // SEC-002 (OA-3): network-facing profile — deny by default when no principal
+    // context is supplied (adapter-boundary RBAC, independent of the server layer).
+    this._authorizeDispatchActor(ctx.actor, { strict: true });
     return super.dispatch(lease, ctx, idem, now);
   }
 }

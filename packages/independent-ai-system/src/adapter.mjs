@@ -5,6 +5,7 @@ import { canonical, sha256 } from "./db.mjs";
 import { appendAudit } from "./audit.mjs";
 import { assertTransition, TERMINAL } from "./state-machine.mjs";
 import { roleVerifies } from "./workforce.mjs";
+import { classifyTask } from "./egress.mjs";
 
 export class AdapterError extends Error {
   constructor(code, message) { super(message || code); this.name = "AdapterError"; this.code = code; }
@@ -85,6 +86,53 @@ export class ExecutionAdapter {
       throw err(verification ? "LEASE_LOST_VERIFICATION" : "LEASE_LOST", "stale or expired lease");
   }
 
+  // SEC-002 (OA-3): adapter-boundary RBAC. When a principal context is supplied
+  // (ctx.actor — the HTTP server always supplies one), the adapter re-checks
+  // dispatch permission at its own boundary instead of trusting the server layer
+  // alone (defense in depth). strict=true (network-facing profiles: termux /
+  // external) denies by default when no principal is supplied. The in-process
+  // base adapter (mock profile, local control-plane code) keeps its documented
+  // default scheduler context when no principal is given; the HTTP boundary is
+  // the actual untrusted surface and is gated by the server layer.
+  _authorizeDispatchActor(actor, { strict = false } = {}) {
+    if (actor === undefined) {
+      if (strict) throw err("RBAC_DENIED", "no principal context supplied: dispatch denied by default at this adapter boundary");
+      return;
+    }
+    if (!actor || typeof actor !== "object" || !actor.actorId || actor.actorId === "anonymous")
+      throw err("RBAC_DENIED", "dispatch requires a valid principal context");
+    const roles = Array.isArray(actor.roles) ? actor.roles : [actor.role].filter(Boolean);
+    if (!roles.length || roles.every((r) => r === "viewer"))
+      throw err("RBAC_DENIED", "viewer principals may not dispatch");
+  }
+
+  // AI-004 (OA-3): idempotent replay resolved WITHOUT side effects, so a replay
+  // after quota exhaustion replays the stored result instead of being rejected
+  // by the policy pre-check (fixes the documented replay-vs-quota ordering gap).
+  _idemReplay(method, key, payload) {
+    if (!key) return { done: false };
+    const payloadHash = sha256(canonical({ method, payload }));
+    const existing = this.db.prepare("SELECT * FROM ioais_idempotency WHERE idem_key=?").get(key);
+    if (!existing) return { done: false };
+    if (existing.payload_hash !== payloadHash) throw err("IDEMPOTENCY_CONFLICT", `idempotency key ${key} reused with different payload`);
+    return { done: true, result: JSON.parse(existing.result_json) };
+  }
+
+  // AI-004 (OA-3): classify the ACTUAL assembled outbound context — the task row
+  // plus anything the caller attaches (retrieved chunks, attachments, prompt
+  // fragments) — not just the task row. SECRET-shaped content in the assembled
+  // context is denied before any provider call.
+  _assertOutboundContextEgress(task, ctx) {
+    const parts = [task?.title ?? "", task?.criteria_json ?? "", task?.deps_json ?? ""];
+    for (const k of ["text", "content", "prompt", "chunks", "attachments", "retrievedContext"]) {
+      const v = ctx[k];
+      if (v !== undefined && v !== null) parts.push(typeof v === "string" ? v : JSON.stringify(v));
+    }
+    const { effectiveClass, secretHits } = classifyTask({ dataClass: task?.data_class ?? "INTERNAL", text: parts.join("\n") });
+    if (secretHits.length) throw err("SECRET_REJECTED", "secret-shaped content in the assembled outbound context must never reach a provider");
+    return effectiveClass;
+  }
+
   async enqueue(spec, actor = { actorId: "scheduler", role: "scheduler" }, now = Date.now()) {
     const idem = spec.idempotencyKey;
     return tx(this.db, () => this._idem("enqueue", idem, spec, () => {
@@ -105,6 +153,63 @@ export class ExecutionAdapter {
     }, now));
   }
   _taskRowByKey(key) { return this.db.prepare("SELECT * FROM ioais_tasks WHERE idempotency_key=?").get(key); }
+
+  // WRK-003 (OA-3): materialize a whole plan inside ONE transaction — create all
+  // tasks, wire all dependencies, and validate the graph BEFORE commit; any
+  // failure rolls back every task (no dependency-less orphans survive a
+  // mid-plan failure). `specs` carry explicit ids + already-resolved dependsOn
+  // (task ids), so wiring needs no second pass.
+  async enqueueMany(specs, actor = { actorId: "scheduler", role: "scheduler" }, now = Date.now()) {
+    if (!Array.isArray(specs) || !specs.length) throw err("PLAN_INVALID", "specs[] required");
+    return tx(this.db, () => {
+      const rows = [];
+      for (const spec of specs) {
+        const idem = spec.idempotencyKey;
+        if (!idem) throw err("PLAN_INVALID", "idempotency key required");
+        const existing = this._taskRowByKey(idem);
+        if (existing) { rows.push(existing); continue; } // idempotent replay of a prior step
+        if (!spec.title || !spec.role || !spec.capability || !Array.isArray(spec.acceptanceCriteria))
+          throw err("PLAN_INVALID", "title/role/capability/acceptanceCriteria[] required");
+        const id = spec.id || `task-${randomUUID()}`;
+        this.db.prepare(`INSERT INTO ioais_tasks(id,idempotency_key,project_id,title,role,capability,status,workspace,repo,branch,files_owned_json,deps_json,criteria_json,data_class,verification_class,requires_approval,max_attempts,created_at,updated_at)
+          VALUES (?,?,?,?,?,?,'PROPOSED',?,?,?,?,?,?,?,?,?,?,?,?)`)
+          .run(id, idem, spec.projectId ?? null, spec.title, spec.role, spec.capability, spec.workspace ?? null, spec.repo ?? null, spec.branch ?? null,
+            JSON.stringify(spec.filesOwned ?? []), JSON.stringify(spec.dependsOn ?? []), JSON.stringify(spec.acceptanceCriteria),
+            spec.dataClass ?? "INTERNAL", spec.verificationClass ?? "standard", spec.requiresApproval ? 1 : 0, spec.maxAttempts ?? 3, now, now);
+        this.db.prepare("UPDATE ioais_tasks SET status='QUEUED', updated_at=? WHERE id=?").run(now, id);
+        appendEvent(this.db, id, "enqueued", actor.role, { title: spec.title }, now);
+        appendAudit(this.db, { actor: actor.actorId, role: actor.role, action: "task.enqueue", targetRef: id, detail: { title: spec.title }, ts: now });
+        rows.push(this._taskRow(id));
+      }
+      // Graph validation BEFORE commit: every dependency must resolve to a real
+      // task row (created in this transaction or pre-existing), and the wired
+      // graph must be acyclic. Any failure rolls back every task.
+      for (const spec of specs) {
+        const row = spec.id ? this._taskRow(spec.id) : this._taskRowByKey(spec.idempotencyKey);
+        for (const depId of spec.dependsOn ?? []) {
+          if (!this._taskRow(depId)) throw err("PLAN_INVALID", `dependency ${depId} does not exist — plan rolled back`);
+          if (row && this._wouldCycle(row.id, depId)) throw err("PLAN_INVALID", `dependency cycle detected at ${row.id} -> ${depId} — plan rolled back`);
+        }
+      }
+      return { tasks: rows, count: rows.length };
+    });
+  }
+  // Cycle guard: walk dep edges from `depId`; if `taskId` is reachable, adding
+  // taskId -> depId would create a cycle.
+  _wouldCycle(taskId, depId) {
+    const seen = new Set();
+    const stack = [depId];
+    while (stack.length) {
+      const cur = stack.pop();
+      if (cur === taskId) return true;
+      if (seen.has(cur)) continue;
+      seen.add(cur);
+      const row = this._taskRow(cur);
+      for (const d of JSON.parse(row?.deps_json ?? "[]")) stack.push(d);
+    }
+    return false;
+  }
+
   async getTask(id) { return this._taskRow(id) ?? null; }
   async listTasks({ status, cursor = 0, limit = 50 } = {}) {
     const lim = Math.min(limit, 200);
@@ -119,6 +224,11 @@ export class ExecutionAdapter {
     return tx(this.db, () => this._idem("claim", idem, { taskId, workerId }, () => {
       const t = this._taskRow(taskId); if (!t) throw err("PLAN_INVALID", "task not found");
       assertTransition(t.status, "ASSIGNED");
+      // WRK-002 (OA-3): admission enforces maxParallelTasks at claim time —
+      // count in-flight leases (ASSIGNED + RUNNING) and refuse at the cap.
+      const inflight = Number(this.db.prepare("SELECT COUNT(*) n FROM ioais_tasks WHERE status IN ('ASSIGNED','RUNNING')").get().n);
+      if (inflight >= this.maxParallelTasks)
+        throw err("CAPACITY_EXCEEDED", `maxParallelTasks=${this.maxParallelTasks} reached (${inflight} in flight); admission refused`);
       for (const depId of JSON.parse(t.deps_json || "[]")) {
         const dep = this._taskRow(depId);
         if (!dep || dep.status !== "COMPLETED") throw err("PLAN_INVALID", `dependency ${depId} not completed`);
@@ -149,15 +259,22 @@ export class ExecutionAdapter {
 
   async dispatch(lease, ctx = {}, idem, now = Date.now()) {
     if (this.degraded) throw err("PROVIDER_UNAVAILABLE", "adapter degraded: dispatch refused (reads/enqueue still allowed)");
+    // SEC-002 (OA-3): adapter-boundary RBAC — principal context re-checked here.
+    this._authorizeDispatchActor(ctx.actor);
+    // AI-004 (OA-3): idempotent replay resolved BEFORE the policy pre-check, so
+    // a replay after quota exhaustion replays the stored result (no post-hoc rejection).
+    const replay = this._idemReplay("dispatch", idem, { lease, ctx });
+    if (replay.done) return replay.result;
     // Phase 4 policy gate (registered providers only): egress + $0 quota, fail-closed.
-    // Limitation: policy pre-check runs before idempotent replay lookup, so a
-    // replay after quota exhaustion may be rejected instead of replayed.
     let registered = false;
     if (ctx.providerId && ctx.modelId) {
       const model = this.db.prepare("SELECT * FROM ioais_models WHERE provider_id=? AND model_id=?").get(ctx.providerId, ctx.modelId);
       if (model) {
         registered = true;
         const task = this._taskRow(lease.taskId);
+        // AI-004 (OA-3): classify the assembled outbound context (task + attached
+        // chunks/attachments/prompt), not just the task row.
+        if (task) this._assertOutboundContextEgress(task, ctx);
         const reg = await import("./registry.mjs");
         reg.assertRoutable(this.db, task, { providerId: ctx.providerId, modelId: ctx.modelId, estimatedCalls: ctx.estimatedCalls ?? 1, now });
       }
@@ -176,7 +293,14 @@ export class ExecutionAdapter {
     }, now));
     if (registered) {
       const reg = await import("./registry.mjs");
-      try { reg.consumeQuota(this.db, ctx.providerId, ctx.modelId, ctx.estimatedCalls ?? 1, now); } catch {}
+      // AI-003 (OA-3): no empty catch — consumption failure propagates (dispatch
+      // fails closed) AND is recorded as an explicit audit event.
+      try {
+        reg.consumeQuota(this.db, ctx.providerId, ctx.modelId, ctx.estimatedCalls ?? 1, now);
+      } catch (e) {
+        appendAudit(this.db, { actor: "worker", role: "worker", action: "quota.consume_failed", targetRef: lease.taskId, detail: { providerId: ctx.providerId ?? null, modelId: ctx.modelId ?? null, code: e.code ?? null, message: e.message }, ts: now });
+        throw e;
+      }
     }
     return result;
   }

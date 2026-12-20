@@ -42,7 +42,7 @@ const STATUS_BY_CODE = {
   PLAN_INVALID: 400, EVIDENCE_REQUIRED: 400, VERIFICATION_REQUIRED: 400, CRITERIA_UNMET: 400,
   INDEPENDENCE_UNKNOWN: 400, DATA_CLASS_BLOCKED: 400, NO_FREE_PROVIDER_AVAILABLE: 503,
   QUOTA_EXHAUSTED: 503, PROVIDER_UNAVAILABLE: 503, BLOCKED_EXTERNAL_PROFILE: 503,
-  NOT_CONFIGURED: 503,
+  NOT_CONFIGURED: 503, CAPACITY_EXCEEDED: 503, // WRK-002 (OA-3): admission cap at maxParallelTasks
 };
 function statusFor(e) {
   if (e instanceof HttpError) return e.status;
@@ -91,6 +91,30 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
     return pr;
   }
   const actorFor = (principal, hint) => ({ actorId: principal.actorId, role: (hint && principal.roles.includes(hint)) ? hint : principal.roles[0] });
+  // SEC-001 (OA-3): GET-route authorization matrix. Data-bearing GET routes
+  // require an authenticated principal (anonymous → 401); metrics/audit-
+  // adjacent data (metrics, providers-quota, audit, checkpoints) requires
+  // owner/administrator (authenticated-but-insufficient → 403). /api/health
+  // stays open as a liveness subset (no audit/ledger/migration internals).
+  const ADMIN_READ_ROLES = ["owner", "administrator"];
+  // DATA-005 (OA-3): retrieval ceiling roles — these principals read all
+  // baseline sensitivity classes; other authenticated roles are capped at
+  // INTERNAL (baseline memory classes: PUBLIC < INTERNAL < CONFIDENTIAL).
+  const FULL_MEMORY_READ_ROLES = ["owner", "administrator", "security-engineer", "independent-verification-agent", "verifier"];
+  const SENS_RANK = { PUBLIC: 0, INTERNAL: 1, CONFIDENTIAL: 2 };
+  function requireAuth(principal) {
+    if (!principal || principal.actorId === "anonymous") throw new HttpError(401, "RBAC_DENIED", "authentication required");
+    return principal;
+  }
+  function requireAdminRead(principal) {
+    requireAuth(principal);
+    if (!principal.roles.some((r) => ADMIN_READ_ROLES.includes(r))) throw new HttpError(403, "RBAC_DENIED", "owner/administrator role required for this data");
+    return principal;
+  }
+  function memoryCeiling(principal) {
+    requireAuth(principal);
+    return principal.roles.some((r) => FULL_MEMORY_READ_ROLES.includes(r)) ? "CONFIDENTIAL" : "INTERNAL";
+  }
   const leases = new Map();      // taskId -> execution lease (server-side custody)
   const vLeases = new Map();     // verificationId -> verification lease
   const idem = (p) => p.idempotencyKey || `ui-${randomUUID()}`;
@@ -150,23 +174,39 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
     if (method === "GET" && api[0] === "health") {
       const audit = verifyChain(db);
       const led = ledger ? verifyLedger(ledger) : null;
-      return send(res, 200, {
-        adapter: await adapter.health(), capabilities: await adapter.capabilities(),
+      const a = await adapter.health();
+      const full = {
+        adapter: a, capabilities: await adapter.capabilities(),
         integrity: integrityReport(db), auditChainOk: audit.ok, audit, ledger: led,
         migrations: listMigrations().map((m) => m.version),
         profile: adapter.profile, loopbackOnly: true,
-      });
+      };
+      // SEC-001 (OA-3): anonymous callers get the liveness subset only
+      // (status/readiness booleans; no audit/ledger/migration internals).
+      if (principal.actorId === "anonymous") {
+        return send(res, 200, {
+          status: a?.status ?? "unknown",
+          adapter: { status: a?.status ?? "unknown", contractVersion: a?.contractVersion ?? null, degraded: Boolean(a?.degraded) },
+          capabilities: full.capabilities,
+          integrity: { ok: full.integrity?.ok ?? false },
+          auditChainOk: full.auditChainOk,
+          profile: full.profile, loopbackOnly: true,
+        });
+      }
+      return send(res, 200, full);
     }
     if (method === "GET" && api[0] === "metrics") {
+      requireAdminRead(principal); // SEC-001: quota snapshots + audit head = audit-adjacent
       const byStatus = db.prepare("SELECT status, COUNT(*) n FROM ioais_tasks GROUP BY status").all();
       const quota = db.prepare("SELECT * FROM ioais_quota_snapshots ORDER BY captured_at DESC LIMIT 10").all();
       return send(res, 200, { tasksByStatus: byStatus, auditHead: headHash(db), audit: verifyChain(db), integrity: integrityReport(db), latestQuota: quota });
     }
-    if (method === "GET" && api[0] === "roles") return send(res, 200, { roles: listRoles() });
-    if (method === "GET" && api[0] === "agents") return send(res, 200, { agents: listAgents(db) });
+    if (method === "GET" && api[0] === "roles") { requireAuth(principal); return send(res, 200, { roles: listRoles() }); }
+    if (method === "GET" && api[0] === "agents") { requireAuth(principal); return send(res, 200, { agents: listAgents(db) }); }
 
     // ---- tasks
     if (api[0] === "tasks" && method === "GET" && api.length === 1) {
+      requireAuth(principal); // SEC-001: task list is data-bearing
       const out = await adapter.listTasks({ status: url.searchParams.get("status") || undefined, limit: Number(url.searchParams.get("limit") ?? 50), cursor: Number(url.searchParams.get("cursor") ?? 0) });
       return send(res, 200, out);
     }
@@ -183,6 +223,7 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
     if (api[0] === "tasks" && api[1]) {
       const taskId = decodeURIComponent(api[1]);
       if (method === "GET" && api.length === 2) {
+        requireAuth(principal); // SEC-001: task detail is data-bearing
         const task = await adapter.getTask(taskId);
         if (!task) throw new HttpError(404, "PLAN_INVALID", "task not found");
         return send(res, 200, {
@@ -201,7 +242,9 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
         }
         case "dispatch": {
           const lease = leases.get(taskId); if (!lease) throw new HttpError(400, "LEASE_LOST", "no server-side lease — claim first");
-          return send(res, 200, await adapter.dispatch(lease, { providerId: body.providerId ?? null, modelId: body.modelId ?? null, independenceDomainId: body.independenceDomainId ?? null }, idem(body)));
+          // SEC-002 (OA-3): pass the server-resolved principal to the adapter
+          // boundary so dispatch is re-checked there (defense in depth).
+          return send(res, 200, await adapter.dispatch(lease, { providerId: body.providerId ?? null, modelId: body.modelId ?? null, independenceDomainId: body.independenceDomainId ?? null, actor: { actorId: principal.actorId, roles: principal.roles } }, idem(body)));
         }
         case "evidence": {
           const lease = leases.get(taskId); if (!lease) throw new HttpError(400, "LEASE_LOST", "no server-side lease — claim first");
@@ -269,6 +312,7 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
 
     // ---- providers / domains / quota (read views over real registries)
     if (api[0] === "providers" && method === "GET") {
+      requireAdminRead(principal); // SEC-001: includes quota snapshots (audit-adjacent)
       return send(res, 200, {
         providers: db.prepare("SELECT * FROM ioais_providers").all(),
         models: db.prepare("SELECT * FROM ioais_models").all(),
@@ -278,37 +322,60 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
     }
 
     // ---- memory & knowledge
+    // DATA-005 (OA-3): uniform retrieval filtering at the route boundary —
+    // authenticated principal + sensitivity ceiling by role tier (ceiling roles
+    // read all baseline classes; others capped at INTERNAL). Note: baseline
+    // schema has no quarantine/stale state columns; those filters exist in the
+    // v1 retrieval layer (tested) and are not expressible here without schema
+    // changes (migrations 0001–0009 immutable). Knowledge retrieval applies a
+    // trust floor by tier: ceiling roles see all grades; others require >= reviewed.
     if (api[0] === "memory") {
       if (method === "GET" && api.length === 1) {
+        const ceiling = memoryCeiling(principal);
+        const maxRank = SENS_RANK[ceiling];
         const q = url.searchParams.get("q");
         const items = q ? searchMemory(db, q) : listMemories(db, { status: url.searchParams.get("status") ?? "active" });
-        return send(res, 200, { items });
+        return send(res, 200, { items: items.filter((i) => (SENS_RANK[i.sensitivity_class] ?? 9) <= maxRank) });
       }
       if (method === "POST" && api.length === 1) {
         return send(res, 201, createMemory(db, { title: body.title, body: body.body, kind: body.kind ?? "note", provenance: body.provenance ?? { source: "ui" }, sensitivityClass: body.sensitivityClass ?? "INTERNAL", retentionClass: body.retentionClass ?? "project", actor: principal.actorId, role: actorFor(principal, body.actorRole).role }));
       }
       const mid = decodeURIComponent(api[1] ?? "");
       if (method === "GET" && api.length === 2) {
+        const ceiling = memoryCeiling(principal);
         const item = inspectMemory(db, mid, { includeRevisions: true });
         if (!item) throw new HttpError(404, "PLAN_INVALID", "memory not found");
+        if ((SENS_RANK[item.sensitivity_class] ?? 9) > SENS_RANK[ceiling]) throw new HttpError(403, "RBAC_DENIED", "memory sensitivity exceeds this principal's retrieval ceiling");
         return send(res, 200, { item, chain: verifyMemoryChain(db, mid), deletion: ledger ? deletionState(db, ledger, mid) : null });
       }
       if (method === "POST" && api[2] === "correct") return send(res, 200, correctMemory(db, mid, { title: body.title, body: body.body, actor: principal.actorId, role: actorFor(principal, body.actorRole).role, provenance: body.provenance }));
       if (method === "POST" && api[2] === "archive") return send(res, 200, archiveMemory(db, mid, { actor: principal.actorId, role: actorFor(principal, body.actorRole).role, reason: body.reason ?? "archived via UI" }));
       if (method === "POST" && api[2] === "tombstone") { needLedger(); return send(res, 200, tombstoneMemory(db, ledger, mid, { actor: principal.actorId, role: actorFor(principal, "owner").role, backupBoundaryGeneration: body.backupBoundaryGeneration ?? "ui", reason: body.reason ?? "tombstoned via UI" })); }
       if (method === "POST" && api[2] === "purge") { needLedger(); return send(res, 200, purgeMemory(db, ledger, mid, { actor: principal.actorId, role: actorFor(principal, "owner").role, approvedBy: principal.actorId })); }
-      if (method === "GET" && api[2] === "export") return send(res, 200, exportMemory(db, mid, { actor: principal.actorId, role: principal.roles[0] }));
+      if (method === "GET" && api[2] === "export") {
+        const ceiling = memoryCeiling(principal);
+        const item = inspectMemory(db, mid, { includeRevisions: false });
+        if (item && (SENS_RANK[item.sensitivity_class] ?? 9) > SENS_RANK[ceiling]) throw new HttpError(403, "RBAC_DENIED", "memory sensitivity exceeds this principal's retrieval ceiling");
+        return send(res, 200, exportMemory(db, mid, { actor: principal.actorId, role: principal.roles[0] }));
+      }
     }
     if (api[0] === "knowledge") {
-      if (method === "GET") return send(res, 200, { results: retrieveKnowledge(db, url.searchParams.get("q") ?? "", { limit: Number(url.searchParams.get("limit") ?? 10) }) });
-      if (method === "POST" && api[1] === "ingest") return send(res, 201, ingestModelOutput(db, { uri: body.uri, content: body.content, actor: body.actorId ?? "ui-operator" }));
-      if (method === "POST" && api[2] === "verify") return send(res, 200, verifyKnowledgeSource(db, decodeURIComponent(api[1]), { actor: body.actorId ?? "ui-operator", evidenceRef: body.evidenceRef, toTrust: body.toTrust ?? "trusted" }));
-      if (method === "POST" && api[1] === "source") return send(res, 201, registerKnowledgeSource(db, { uri: body.uri, title: body.title ?? null, content: body.content, trustGrade: body.trustGrade ?? "untrusted", actor: body.actorId ?? "ui-operator" }));
+      if (method === "GET") {
+        requireAuth(principal); // SEC-001 + DATA-005: retrieval requires authentication
+        const ceilingRoles = principal.roles.some((r) => FULL_MEMORY_READ_ROLES.includes(r));
+        return send(res, 200, { results: retrieveKnowledge(db, url.searchParams.get("q") ?? "", { limit: Number(url.searchParams.get("limit") ?? 10), minTrust: ceilingRoles ? null : "reviewed" }) });
+      }
+      // SEC-003 (OA-3): actor is the server-resolved principal, never body.actorId
+      // (anonymous is already rejected by the mutation auth gate above).
+      if (method === "POST" && api[1] === "ingest") return send(res, 201, ingestModelOutput(db, { uri: body.uri, content: body.content, actor: principal.actorId }));
+      if (method === "POST" && api[2] === "verify") return send(res, 200, verifyKnowledgeSource(db, decodeURIComponent(api[1]), { actor: principal.actorId, evidenceRef: body.evidenceRef, toTrust: body.toTrust ?? "trusted" }));
+      if (method === "POST" && api[1] === "source") return send(res, 201, registerKnowledgeSource(db, { uri: body.uri, title: body.title ?? null, content: body.content, trustGrade: body.trustGrade ?? "untrusted", actor: principal.actorId }));
     }
 
     // ---- benchmarks / CIE
     if (api[0] === "benchmarks") {
       if (method === "GET" && api[1] === "summary") {
+        requireAuth(principal); // SEC-001: benchmark results are data-bearing
         const suite = url.searchParams.get("suite") ?? "tierA-core";
         return send(res, 200, { summary: summarizeRuns(db, suite), fixtureSetHash: FIXTURE_SET_HASH, fixtureCount: FIXTURES.length });
       }
@@ -323,36 +390,37 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
       if (method === "POST" && api[1] === "regression") return send(res, 200, checkRegression(db, { suite: body.suite ?? "tierA-core", tolerance: body.tolerance ?? 0.02 }));
     }
     if (api[0] === "gaps") {
-      if (method === "GET" && api.length === 1) return send(res, 200, { gaps: listGaps(db, url.searchParams.get("status") || undefined) });
+      if (method === "GET" && api.length === 1) { requireAuth(principal); return send(res, 200, { gaps: listGaps(db, url.searchParams.get("status") || undefined) }); }
       if (method === "POST" && api.length === 1) {
         const g = registerGap(db, { category: body.category, rootCauseClass: body.rootCauseClass, title: body.title, severity: body.severity ?? "medium", evidenceRefs: body.evidenceRefs, hypothesis: body.hypothesis, metric: body.metric, failureThreshold: body.failureThreshold, rollbackPlan: body.rollbackPlan, actor: body.actorId ?? "ui-operator" });
         return send(res, 201, g);
       }
       const gid = decodeURIComponent(api[1] ?? "");
-      if (method === "GET" && api.length === 2) return send(res, 200, { gap: getGap(db, gid), experiments: listExperiments(db, gid) });
+      if (method === "GET" && api.length === 2) { requireAuth(principal); return send(res, 200, { gap: getGap(db, gid), experiments: listExperiments(db, gid) }); }
       if (method === "POST" && api[2] === "transition") return send(res, 200, transitionGap(db, gid, body.to, { actor: body.actorId ?? "ui-operator", securityCleared: Boolean(body.securityCleared), ownerApprovedBy: body.ownerApprovedBy ?? null }));
       if (method === "POST" && api[2] === "experiments") return send(res, 201, recordExperiment(db, { gapId: gid, hypothesis: body.hypothesis, fixtureSetHash: body.fixtureSetHash ?? FIXTURE_SET_HASH, metric: body.metric, threshold: body.threshold, result: body.result, decision: body.decision, actor: body.actorId ?? "ui-operator" }));
     }
 
     // ---- ecosystem (Module 23)
     if (api[0] === "technologies") {
-      if (method === "GET") return send(res, 200, { technologies: listTechnologies(db, url.searchParams.get("status") || undefined) });
+      if (method === "GET") { requireAuth(principal); return send(res, 200, { technologies: listTechnologies(db, url.searchParams.get("status") || undefined) }); }
       if (method === "POST" && api[1] === "discover") return send(res, 201, importDiscoveredTechnologies(db, body.candidates ?? [], { actor: body.actorId ?? "ui-operator" }));
       const tid = decodeURIComponent(api[1] ?? "");
       if (method === "POST" && api[2] === "transition") return send(res, 200, transitionTechnology(db, tid, body.to, { licenseReviewed: Boolean(body.licenseReviewed) }));
       if (method === "POST" && api[2] === "security") return send(res, 200, setSecurityStatus(db, tid, body.status));
-      if (method === "GET" && api.length === 2) return send(res, 200, { technology: getTechnology(db, tid), cieEligibility: evaluateTechnologyForGap(db, tid) });
+      if (method === "GET" && api.length === 2) { requireAuth(principal); return send(res, 200, { technology: getTechnology(db, tid), cieEligibility: evaluateTechnologyForGap(db, tid) }); }
     }
 
     // ---- audit & checkpoints
     if (api[0] === "audit" && method === "GET") {
+      requireAdminRead(principal); // SEC-001: audit log + head = audit-adjacent
       if (api[1] === "verify") return send(res, 200, verifyChain(db));
       const limit = Math.min(Number(url.searchParams.get("limit") ?? 50), 200);
       const rows = db.prepare("SELECT * FROM ioais_audit_log ORDER BY seq DESC LIMIT ?").all(limit);
       return send(res, 200, { rows, head: headHash(db), chain: verifyChain(db) });
     }
     if (api[0] === "checkpoints") {
-      if (method === "GET") return send(res, 200, { checkpoints: db.prepare("SELECT * FROM ioais_checkpoints ORDER BY created_at DESC LIMIT 20").all() });
+      if (method === "GET") { requireAdminRead(principal); return send(res, 200, { checkpoints: db.prepare("SELECT * FROM ioais_checkpoints ORDER BY created_at DESC LIMIT 20").all() }); }
       if (method === "POST") {
         if (!keysDir) throw new HttpError(503, "NOT_CONFIGURED", "checkpoint signing keys not configured on this server");
         const keys = ensureKeyPair(keysDir);

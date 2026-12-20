@@ -65,6 +65,15 @@ export function effectiveIndependence(db, producerDomainId, verifierDomainId) {
 }
 
 // ---- Quota ledger ($0, fail-closed)
+// AI-003 (OA-3): quota consumption runs inside a write transaction with the
+// remaining-check re-read INSIDE the transaction, so two concurrent consumers
+// cannot both pass on a stale read (race → exactly one succeeds; the loser
+// gets QUOTA_EXHAUSTED). Snapshot rows stay append-only.
+function txQuota(db, fn) {
+  db.exec("BEGIN IMMEDIATE");
+  try { const r = fn(); db.exec("COMMIT"); return r; }
+  catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
+}
 export function recordQuotaSnapshot(db, q, now = Date.now()) {
   const id = `qs-${randomUUID()}`;
   db.prepare(`INSERT INTO ioais_quota_snapshots VALUES (?,?,?,?,?,?,?,?,?,?)`)
@@ -77,11 +86,13 @@ export function latestQuota(db, providerId, modelId) {
     : db.prepare("SELECT * FROM ioais_quota_snapshots WHERE provider_id=? ORDER BY captured_at DESC LIMIT 1").get(providerId);
 }
 export function consumeQuota(db, providerId, modelId, calls, now = Date.now()) {
-  const cur = latestQuota(db, providerId, modelId);
-  if (!cur) throw err("NO_FREE_PROVIDER_AVAILABLE", `no quota snapshot for ${providerId}`);
-  const remaining = cur.remaining - calls;
-  if (remaining < 0) throw err("QUOTA_EXHAUSTED", `${providerId} quota exhausted`);
-  return recordQuotaSnapshot(db, { providerId, modelId, windowStart: cur.window_start, resetAt: cur.reset_at, used: cur.used + calls, limit: cur["limit"], remaining, source: "dispatch" }, now);
+  return txQuota(db, () => {
+    const cur = latestQuota(db, providerId, modelId);
+    if (!cur) throw err("NO_FREE_PROVIDER_AVAILABLE", `no quota snapshot for ${providerId}`);
+    const remaining = cur.remaining - calls;
+    if (remaining < 0) throw err("QUOTA_EXHAUSTED", `${providerId} quota exhausted`);
+    return recordQuotaSnapshot(db, { providerId, modelId, windowStart: cur.window_start, resetAt: cur.reset_at, used: cur.used + calls, limit: cur["limit"], remaining, source: "dispatch" }, now);
+  });
 }
 
 // Eligibility: registered + free-verified provider + free-eligible model + egress + quota.
