@@ -500,3 +500,80 @@ If/when verification is needed, inspect and document:
 7. A safe migration/exit procedure that preserves all work in GitHub and approved durable storage.
 
 No account changes, provisioning, paid activation, payment-method changes, staging writes, production changes, or destructive actions are authorized by this status update.
+
+
+## 15. Render Free — reusable temporary OpenCode App Server (2026-12-20)
+
+### 15.1 User decision and role
+
+The user has decided to retain and use Render Free rather than discard the
+free-tier offer. Its authoritative classification is:
+
+**Render Free = reusable temporary OpenCode App Server.**
+
+It may be reused for bounded temporary server access, short-term continuity,
+integration/connection checks, recovery exercises, and (after all applicable
+security and recovery gates pass) temporary live/production-support use.
+It is **not** the permanent Session 1 production host and does not satisfy
+the permanent 24/7 production requirement. Temporary production-support
+use must not be confused with final production release or an authoritative
+stateful deployment.
+
+### 15.2 Render resource state
+
+A Render Blueprint was created in the connected Render workspace:
+
+- Blueprint name: `OpenCode App Server - Temporary Free`
+- Blueprint ID: `exs-dcjt1556e07s73e4hch0`
+- Planned sync ID: `exe-dcjt15d6e07s73e4hd50`
+- Repository: `XuQ-Official-Organization/OpenCode`
+- Branch / source commit: `feat/remote-coordinator` /
+  `849421a8f3a7b5e58c660b6fe0b715ad2b8e5079`
+- Blueprint path: `render.yaml`
+- Plan: Render Free web service
+- Auto-sync: disabled
+- Existing resources: create new (no existing Render resource adopted)
+
+The first sync plan succeeded and proposes one Free web service. **The
+sync has not been approved or applied; no Render service or deployment
+exists yet.** The plan is intentionally held before deployment while
+critical recovery/security findings and the required external authority,
+peer, and secret configuration are unresolved. The Blueprint is retained
+as the reusable deployment definition; do not create duplicate services
+for repeated temporary use.
+
+### 15.3 Operating constraints
+
+- Free tier only. No paid upgrade, card/payment-method addition, or billing
+  commitment is authorized.
+- Render Free web services spin down after 15 minutes without inbound
+  traffic and typically take about one minute to wake.
+- The service filesystem is ephemeral. Local SQLite and other local files
+  must be treated as disposable; never make Render the sole or authoritative
+  copy of task/session state, credentials, logs, checkpoints, or backups.
+- Required durable state must live on independently qualified storage and
+  have a tested export/restore path. A successful Render restart alone is
+  not evidence of recovery.
+- Keep the service behind the authenticated ingress design in
+  `RENDER_FREE_DEPLOYMENT.md`; do not expose the OpenCode daemon directly.
+- The free service may be temporarily used as a live endpoint only after
+  boot authority, peer recovery, ingress authentication, secrets, and
+  rollback have passed their qualification gates. It remains temporary
+  and replaceable even during such use.
+- Do not represent it as always-on, guaranteed 24/7, or final production
+  infrastructure.
+
+### 15.4 Current status and next gate
+
+- Render workspace: connected.
+- Reusable Blueprint: created; plan successful.
+- Render service/deployment: not created; sync not approved.
+- Temporary classification: user-approved and authoritative.
+- Paid use: prohibited.
+- Next gate: resolve and verify the critical boot-recovery, independent
+  failover, checkpoint evidence, snapshot filesystem safety, and timeout
+  cancellation findings; qualify D1/peer authority and secret configuration;
+  then review and explicitly apply the Free sync when the deployment is safe.
+- The existing Instabox.gg endpoint remains the user's current temporary
+  OpenCode server until a later cutover is deliberately completed and
+  verified. Creating this Blueprint does not change that connection.
