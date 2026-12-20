@@ -169,3 +169,20 @@ test("runtime refuses an authority epoch that changes during asynchronous provid
   assert.equal(f.running, false);
   assert.equal(f.runtime.state, "STOPPED");
 });
+
+
+test("runtime waits for monitor quiescence before draining federation bridge", async () => {
+  const order = [];
+  const f = fixture({
+    monitor: {
+      async stopAndWait() { order.push("monitor-quiescent"); return { stopped: true }; },
+    },
+    bridge: {
+      async drain() { order.push("bridge-drained"); return { pending: 0, errors: [] }; },
+    },
+  });
+  assert.equal((await f.runtime.start()).started, true);
+  const result = await f.runtime.stop();
+  assert.equal(result.stopped, true);
+  assert.deepEqual(order, ["monitor-quiescent", "bridge-drained"]);
+});
