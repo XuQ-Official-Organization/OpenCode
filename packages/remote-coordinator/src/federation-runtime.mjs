@@ -122,7 +122,10 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
     if (state === "STOPPED") return { stopped: false, reason: "already-stopped" };
     if (state === "STOPPING") return { stopped: false, reason: "lifecycle-transition-in-progress" };
     state = "STOPPING";
-    try { monitor.stop(); } catch { /* still drain queued bridge operations */ }
+    try {
+      if (typeof monitor.stopAndWait === "function") await monitor.stopAndWait();
+      else monitor.stop();
+    } catch { /* still drain queued bridge operations */ }
     let drained;
     try { drained = await bridge.drain(); }
     catch { drained = { pending: null, errors: [{ reason: "bridge-drain-failed" }] }; }
