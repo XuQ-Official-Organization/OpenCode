@@ -16,6 +16,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openV1Store } from "../src/v1-store.mjs";
 import { createFacadeServer, listenFacade } from "../src/v1-facade-server.mjs";
+import { createQuotaBucket } from "../src/v1-gateway.mjs";
+import { borrowLiveAdapter } from "../src/v1-credential-bridge.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -30,7 +32,36 @@ if (process.env.IOAIS_FACADE_LIVE_CONFIG) {
 }
 
 const { db } = openV1Store({ path: dbPath });
-const server = createFacadeServer({ db, liveConfig, identityKey: process.env.IOAIS_FACADE_IDENTITY ?? "aetherx" });
+
+// Credential bridge (owner-chosen "borrow" path): IOAIS_FACADE_CREDENTIALS is a
+// JSON map { "<credentialId>": { providerId, baseUrl, model, zeroCostVerified?, quotaLimit? } }.
+// Values are read read-only into adapter memory ONLY (masked; fingerprint logged,
+// never the key). zeroCostVerified defaults false → $0 fail-closed until attested.
+const credConfig = process.env.IOAIS_FACADE_CREDENTIALS ? JSON.parse(process.env.IOAIS_FACADE_CREDENTIALS) : {};
+const credDb = process.env.IOAIS_CREDENTIAL_DB ?? "/data/home/.local/share/opencode/opencode.db";
+const borrowedAdapters = {};
+for (const [credentialId, cfg] of Object.entries(credConfig)) {
+  try {
+    const { adapter, meta } = borrowLiveAdapter({ dbPath: credDb, credentialId, providerId: cfg.providerId, baseUrl: cfg.baseUrl, model: cfg.model, zeroCostVerified: Boolean(cfg.zeroCostVerified), fetchImpl: cfg.fetchImpl ?? null });
+    borrowedAdapters[meta.providerId] = adapter;
+    // Model-specific quota bucket: eligibility looks up buckets by the adapter's
+    // modelId (the "*" bucket only matches modelId-less adapters).
+    if (cfg.model) {
+      const existing = db.prepare("SELECT 1 FROM ioais_v1_quota_buckets WHERE provider_id=? AND model_id=?").get(meta.providerId, cfg.model);
+      if (!existing) {
+        const nowMs = Date.now();
+        createQuotaBucket(db, { providerId: meta.providerId, modelId: cfg.model, resetAt: nowMs + 86_400_000, limit: Number(cfg.quotaLimit ?? 100), now: nowMs });
+        console.log(`quota bucket: ${meta.providerId}/${cfg.model} limit=${cfg.quotaLimit ?? 100} (daily window; restart resets — known limitation)`);
+      }
+    }
+    console.log(`borrowed credential ${meta.credentialId} (${meta.label ?? "unlabeled"}) → ${meta.providerId} fingerprint=${meta.fingerprint.slice(0, 8)}… zeroCost=${meta.zeroCostVerified}`);
+  } catch (e) {
+    console.error(`credential bridge error for ${credentialId}: ${e.message}`);
+    process.exit(2);
+  }
+}
+
+const server = createFacadeServer({ db, adapters: borrowedAdapters, liveConfig, identityKey: process.env.IOAIS_FACADE_IDENTITY ?? "aetherx" });
 listenFacade(server, port).then(({ port: p }) => {
   const info = server.facadeInfo();
   console.log(`AétherX gateway listening on http://127.0.0.1:${p}/v1/chat/completions (loopback only)`);
