@@ -261,6 +261,7 @@ export function createProviderRecord(entry, evidence = {}, overrides = {}) {
     documentedLimits: entry.documentedLimits || null,
     sleepBehavior: entry.sleepBehavior || "unknown",
     evidenceLevel: entry.evidenceLevel || "L1",
+    availability: entry.availability || "unknown",
     signupUrl: entry.signupUrl || null,
     cardRequired: Boolean(entry.cardRequired),
     trialCredits: Boolean(entry.trialCredits),
