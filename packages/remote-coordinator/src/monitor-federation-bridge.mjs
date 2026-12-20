@@ -28,6 +28,10 @@ export function createMonitorFederationBridge({ federation, onError } = {}) {
     let task;
     task = Promise.resolve()
       .then(action)
+      .then((result) => {
+        if (result && result.ok === false) throw new Error("federation-operation-rejected");
+        return result;
+      })
       .catch(() => {
         const safeError = { providerId, operation, reason: "federation-event-failed" };
         errors.push(safeError);
