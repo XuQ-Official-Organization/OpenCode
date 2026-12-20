@@ -257,3 +257,47 @@ test("peer recovery adapter rejects invalid source epochs before creating backup
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+test("peer recovery adapter never overwrites or removes a pre-existing deterministic staging path", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opencode-peer-federation-collision-"));
+  try {
+    const source = join(dir, "source.sqlite");
+    const workDir = join(dir, "backups");
+    const snapshotId = "collision-check";
+    makeDb(source, "collision-safety");
+    const peerNode = identity("provider-recovery", "recovery");
+    const localNode = identity("provider-source", "source");
+    const existing = join(workDir, `${snapshotId}.peer.enc.json`);
+    const marker = "pre-existing-staging-content";
+    await import("node:fs").then(({ mkdirSync }) => mkdirSync(workDir, { recursive: true }));
+    writeFileSync(existing, marker);
+    const adapter = createPeerRecoverySnapshotAdapter({
+      sourceDbPath: source,
+      workDir,
+      key: randomBytes(32),
+      peer: memoryPeer(peerNode.id),
+      localNode,
+      peerNode,
+      writerWorkerId: "worker-source",
+      now: () => 2000,
+      verifyDurability: async () => ({
+        providerId: peerNode.id,
+        volumeId: "volume-collision-test",
+        persistent: true,
+        survivedRestart: true,
+        verifiedAt: 1500,
+      }),
+    });
+    const result = await adapter.snapshot({
+      sourceProviderId: localNode.id,
+      targetProviderId: peerNode.id,
+      sourceEpoch: 2,
+      snapshotId,
+    });
+    assert.equal(result.ok, true);
+    assert.equal(readFileSync(existing, "utf8"), marker);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
