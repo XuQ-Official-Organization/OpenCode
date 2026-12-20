@@ -402,7 +402,8 @@ export function createFederation({
         return { promoted: false, reason: "old-writer-resolution-failed" };
       }
       if (!oldWorker || typeof oldWorker.worker_id !== "string" || oldWorker.worker_id.length === 0
-        || (cur.writer_worker_id && cur.writer_worker_id !== oldWorker.worker_id)) {
+        || cur.writer_worker_id !== oldWorker.worker_id
+        || !Number.isSafeInteger(cur.lease_expires_at) || cur.lease_expires_at <= 0) {
         emit({ type: "failover-failed", reason: "old-writer-not-enrolled-or-stale", at: now() });
         return { promoted: false, reason: "old-writer-not-enrolled-or-stale" };
       }
