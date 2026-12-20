@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { openV1MemoryStore, seedOwnerPrincipal, verifyAuditChainV1 } from "../src/v1-store.mjs";
 import { createSession, admitMessage } from "../src/v1-sessions.mjs";
 import { enqueueTask } from "../src/v1-runtime.mjs";
-import { createTokenBucket, refillBucket, tryConsume, paceProviderCall, planAnytimeAnswer } from "../src/v1-pacing.mjs";
+import { createTokenBucket, refillBucket, tryConsume, paceProviderCall, planAnytimeAnswer, planSpeculativePreFetch } from "../src/v1-pacing.mjs";
 import { validateChatCompletionRequest, validateChatCompletionResponse, toIoaisDispatchRequest } from "../src/v1-openai-facade.mjs";
 import { exportSessionTraces, verifyTraceExport, sessionToOtelSpans } from "../src/v1-otel-export.mjs";
 
@@ -37,6 +37,17 @@ test("pacing: provider call denial audited (fail-closed)", () => {
   assert.throws(() => paceProviderCall(db, { providerId: "p1", bucket: b, now: NOW }), { code: "RATE_LIMITED" });
   const denials = db.prepare("SELECT COUNT(*) AS c FROM ioais_v1_audit WHERE action='pacing.call' AND decision='paced'").get();
   assert.equal(Number(denials.c), 1);
+});
+
+test("pacing: speculative pre-fetch is read-only and never executes", () => {
+  const plan = planSpeculativePreFetch({ question: "analyze gradient descent convergence", knownContextRefs: ["ctx-1"], maxItems: 3 });
+  assert.equal(plan.executed, false);
+  assert.ok(plan.speculative_reads.length >= 1);
+  assert.ok(plan.speculative_reads.every((r) => r.kind === "context_lookup"));
+  assert.equal(plan.known_context_prefetch.length, 1);
+  assert.ok(plan.policy.includes("read_only"));
+  assert.throws(() => planSpeculativePreFetch({ question: "" }), { code: "VALIDATION_ERROR" });
+  assert.throws(() => planSpeculativePreFetch({ question: "q", maxItems: 99 }), { code: "VALIDATION_ERROR" });
 });
 
 test("pacing: anytime-answer plans baseline-first with bounded deepening", () => {

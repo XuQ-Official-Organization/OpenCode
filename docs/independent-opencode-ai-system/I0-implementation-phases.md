@@ -213,6 +213,32 @@ Built and tested this cycle (npm test 198/198; target harness 268/270 stable ×3
 - FIX: TC-FR-ADM-001-BND flaky false-positive (raw Date.now() contains "500"
   ~1% of runs); generated_at excluded from substring check, intent preserved.
 
+## v1.2 batches 1–3 + research archive (ALL locally buildable wishlist items complete)
+
+- Batch 1 (6b6eba8): `v1-pacing.mjs` (token-bucket pacing, anytime-answer
+  policy, read-only speculative pre-fetch contracts), `v1-openai-facade.mjs`
+  (chat-completions contract validation, cost_usd=0 enforced), `v1-otel-export.mjs`
+  (OTel-shaped local trace export + digest manifests)
+- Batch 2 (6b6eba8) + migration 0015: `v1-a2a-contracts.mjs` (delegation/
+  critique/bid/conflict + dry-run preview contracts), `v1-response-cache.mjs`
+  (deterministic normalized + prefix reuse), `v1-workflow-builder.mjs`
+  (declarative DAG → existing task-graph API), `v1-rag-tuning.mjs` (citation
+  hit-rates + deterministic suggestions)
+- Batch 3 (51fd95f) + migration 0016: `v1-causal-trace.mjs` (causal chains +
+  counterfactual replay, heuristic-labeled), `v1-constraint-checker.mjs`
+  (bounded deterministic finite-domain solver), `v1-hybrid-retrieval.mjs`
+  (feature-hashing local embeddings + lexical hybrid, privacy filters intact),
+  `v1-heldout-generator.mjs` (arena-miss → fresh held-out cases, saturation
+  retirement); rolling suite gained `abuse-catch` kind
+- Research archive: `RESEARCH_ATCM0_EDGE_NATIVE_MESH.md` — owner-provided
+  ATCM-0 blueprint archived verbatim with provenance header + honest Session 2
+  mapping (local equivalents vs owner-gated external stack)
+- FEATURE_ROADMAP.md: ALL 🔨 PLAN items now ✅; remaining statuses are only
+  blocked (owner/external/$0/app) or research-scale future batches
+- Final verification: CHECK_OK; npm test 223/223; target harness 268/270
+  stable ×3; evidence 270/270 valid, 0 secret hits; migrations 0001–0015
+  immutable, 0016 forward-only
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.

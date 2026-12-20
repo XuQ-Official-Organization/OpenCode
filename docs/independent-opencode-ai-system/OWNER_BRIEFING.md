@@ -11,7 +11,7 @@ by executed runs; nothing is claimed without evidence. Branch:
 | Check | Result | Command |
 |---|---|---|
 | Target contract harness | **268/270 passed, 0 failed, 2 owner-gated blocked** (stable ×3 runs) | `node scripts/run-target-tests.mjs` |
-| Unit tests | **198/198 passed** (v1.0 100 + strengthening 41 + v1.2 57) | `npm test` |
+| Unit tests | **223/223 passed** (v1.0 100 + strengthening 41 + v1.2 82) | `npm test` |
 | Syntax check | **CHECK_OK** | `npm run check` |
 | Evidence artifacts | **270/270 valid** (module validator, digest-clean, 0 secret hits) | `node scripts/validate-evidence.mjs` |
 | Tier-A benchmark | **15 runs, pass rate 1.0, generalization 1.0, 0 persistent failures** | `node scripts/benchmark-strengthen.mjs` |
@@ -78,6 +78,19 @@ The 2 blocked target cases are genuinely owner-gated (device capture):
 21. **Trace replay** (`v1-trace-replay.mjs`) — time-travel debugger + continuity checks
 22. **Tiered routing** (`v1-tiered-routing.mjs`) + **efficiency/crypto agility**
     (`v1-efficiency.mjs`)
+23. **Batch 1–3**: token-bucket pacing + anytime-answer + pre-fetch contracts
+    (`v1-pacing`), OpenAI-compatible facade (`v1-openai-facade`), OTel trace
+    export (`v1-otel-export`), A2A negotiation + dry-run previews
+    (`v1-a2a-contracts`), deterministic response cache (`v1-response-cache`),
+    zero-code workflow builder (`v1-workflow-builder`), RAG citation tuning
+    (`v1-rag-tuning`), causal trace analysis (`v1-causal-trace`), bounded
+    constraint solver (`v1-constraint-checker`), hybrid retrieval
+    (`v1-hybrid-retrieval`), held-out task evolution (`v1-heldout-generator`)
+24. **Research archive**: `RESEARCH_ATCM0_EDGE_NATIVE_MESH.md` — owner-provided
+    ATCM-0 blueprint (edge-native test-time compute mesh), archived verbatim
+    with provenance + mapping to verified local modules. Its own boundary
+    condition matches our honesty policy: no $0 stack universally surpasses
+    frontier models; test-time compute amplifies existing capability.
 
 ## 3. What ONLY you can do (the complete owner list)
 
@@ -128,7 +141,7 @@ git log --oneline feat/ioais-baseline-v1   # v1.0→v1.2 series, clean tree
 
 - Branch `feat/ioais-baseline-v1`, working tree clean; 18 commits on top of
   baseline `bc5c4ea` (v1.0 target system → v1.1 strengthening → v1.2 wishlist rounds)
-- Baseline (commit `bc5c4ea`) untouched; migrations 0001–0013 immutable;
-  0014 added forward-only
+- Baseline (commit `bc5c4ea`) untouched; migrations 0001–0015 immutable;
+  0016 added forward-only
 - Nothing pushed (remote push is owner-gated)
 - Session 1 / Session 3 workspaces untouched

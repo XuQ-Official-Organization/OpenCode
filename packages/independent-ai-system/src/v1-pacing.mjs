@@ -38,6 +38,22 @@ export function paceProviderCall(db, { providerId, bucket, cost = 1, now = Date.
   return res;
 }
 
+// Speculative pre-fetching (§31): deterministic read-only preparation
+// suggestions while the user formulates follow-ups. Contract-only: proposals
+// are never executed here; execution requires the owner-approved sandbox
+// (FEATURE_ROADMAP owner action #8). Writes are never speculated.
+export function planSpeculativePreFetch({ question, knownContextRefs = [], maxItems = 5 } = {}) {
+  if (!question || typeof question !== "string") throw v1Error("VALIDATION_ERROR", "question required");
+  if (!Number.isInteger(maxItems) || maxItems < 0 || maxItems > 20) throw v1Error("VALIDATION_ERROR", "maxItems must be 0..20");
+  const terms = question.toLowerCase().split(/\s+/).filter((t) => t.length >= 3).slice(0, maxItems);
+  return {
+    policy: "read_only speculation; no writes; execution requires owner-approved sandbox",
+    speculative_reads: terms.map((t) => ({ kind: "context_lookup", term: t })),
+    known_context_prefetch: knownContextRefs.slice(0, maxItems).map((r) => ({ kind: "context_reuse", ref: redactSafe(String(r), { maxLen: 100 }) })),
+    executed: false,
+  };
+}
+
 // Anytime-answer policy: a fast baseline (cheap deterministic strategy) is
 // committed first; deeper multi-pass refinement follows only within budget
 // caps. Returns an ordered plan — never a silent downgrade, never unbounded.
