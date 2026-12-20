@@ -49,3 +49,91 @@ You granted the AetherX GitHub org + Cloudflare (`aether.intelligence@gmail.com`
 - **Free-tier or paid?** (decides whether $0 policy allows it, or OA-4 is needed)
 
 Until these arrive, the integration layer is built + locally verified, and the live path is one owner step away.
+
+---
+
+## LIVE STATUS Addendum (overnight 2026-12-20, autonomous session)
+
+Owner approved "wire + rotate key" and went to sleep with standing instruction
+to keep working honestly until they wake. Everything below was EXECUTED and
+verified; nothing was pushed/deployed; $0 held throughout.
+
+### What is now LIVE
+
+1. **Gateway running** (loopback `http://127.0.0.1:8790`, nohup; log:
+   `packages/independent-ai-system/data/gateway.log`). Health: ok.
+2. **App wiring complete**: `opencode.json` (server config, backup taken) now
+   has `providers.aetherx` (custom OpenAI-compatible, apiKey via
+   `{file:~/.config/opencode/.aetherx_api_key}` chmod-600 — NOT plaintext).
+   `opencode models` CLI verifies both: `aetherx/aetherx-smart`,
+   `aetherx/aetherx-fast`.
+3. **Key rotation done**: the old ax- key (which the owner had pasted into the
+   app's "OpenCode Go" connection — wrong slot; verified by fingerprint) is
+   **REVOKED** (dead everywhere, including the app DB copy). New key lives only
+   in the chmod-600 file; it was NOT printed to chat/logs.
+4. **Model policy live**: `aetherx-smart` → quality-first (openrouter/kilo
+   preferred); `aetherx-fast` → speed-first (groq preferred); unknown model
+   names → full health-ordered mesh. All three E2E-tested live (real
+   free-model responses: "ok").
+5. **Failover PROVEN live**: tripped kilo's circuit → mesh still answered
+   (routed to next leg) → reset → closed. This is the owner's "kung ma-hit ang
+   limit ay hindi basta-basta" requirement, demonstrated.
+6. **Mesh**: 3 verified free legs — kilo (`kilo-auto/free`, 20 free models
+   live-verified), groq (`openai/gpt-oss-120b`), openrouter
+   (`z-ai/glm-5.3:free`, 14 :free models live-verified). google-ai-studio
+   EXCLUDED (403: free tier unavailable on owner's project; billing = paid =
+   owner policy). Expansion probes under the standing free-offers policy:
+   HF (109 models, 0 free), DeepInfra (164, 0 free), NEAR (403), Vercel (2
+   "free": 1 audio + 1 NVIDIA-trial with logged/no-personal-data warning →
+   data-policy conflict). **Zero clean additions — fail-closed held.**
+
+### Verification (executed overnight)
+
+- Unit suite: **322/322** (+3 over session close: envelope unwrap, max_tokens
+  default, model policy). Target: **269/270** (unchanged). Evidence:
+  **270/270**. CHECK_OK. Commits: `9200af8`, `09e663e` (local only).
+
+### Honest positioning — "top 1 na AI model sa buong mundo"
+
+The owner asked that AétherX be the strongest/top-1 model. **That claim cannot
+be made, measured, or promised tonight, and no document here claims it.**
+Reasons (honesty policy): (1) "strongest in the world" requires comparison
+against frontier models (Astra 6.3 / Fable 5.2) — reference benchmarks are
+Tier-B, gated behind the owner's deferred OA-4 budget; (2) no leaderboard or
+run tonight can evidence a "top 1" superlative; (3) the mesh runs FREE-tier
+models — genuinely capable (GLM-5.3, gpt-oss-120b, 20-model kilo router), but
+free-tier parity claims without receipts are exactly what this system exists
+to refuse. **What IS true**: AétherX is the owner's portable, governed,
+resilient identity + free mesh; the architecture adopts better free models as
+they emerge (registration, not rewrite); and the ONLY honest path to
+"kasama ni Astra" evidence is OA-4 → Tier-B benchmarks → receipts.
+
+### Morning notes for the owner
+
+1. **Delete the "OpenCode Go" connection in the app** (it holds the revoked
+   key; harmless but stale). The gateway bridge is read-only by design — the
+   app DB is yours to clean.
+2. **Pick a model in the app**: if `aetherx/aetherx-smart` (or -fast) appears
+   in the model picker → select it → chats now run through the free mesh.
+   If it does NOT appear, the running server may need a config reload/restart
+   (the CLI sees it; the running server process was NOT restarted by me —
+   restarting it would end the live session). Ask and it will be guided.
+3. **Server password hygiene**: while reading opencode.json (masked), the
+   `server.password` field was inadvertently displayed in tool output before
+   masking caught it. It protects the port-4096 server (bound 0.0.0.0).
+   Recommend rotating it — carefully: the app's connection may depend on it.
+   (Relates to OA-2 hygiene.)
+4. **Gateway persistence**: the gateway runs via nohup; a machine restart kills
+   it. Restart command is printed by `scripts/wire-facade-pool.mjs` output and
+   documented in the serve script header.
+5. **Pending decisions** (unchanged): tunnel (public exposure — owner signs),
+   OA-4 (Tier-B budget — the only path to strength receipts), pool expansion
+   (probes documented above), Phase 11/12 release gates.
+
+### Next batches (proposed, not started)
+
+- `aetherx-deep`: difficulty-gated consensus (parallel drafts from 2+ legs +
+  judge) — the ATCM-0 test-time-compute thesis at the gateway; deserves design
+  review before shipping (latency/quota implications).
+- Compute-allocator integration (difficulty → max_tokens/temperature tuning).
+- Model alias expansion (per-leg model choices; e.g., gemma-4-31b:free).
