@@ -213,3 +213,9 @@ This is lifecycle-library hardening only. The helper remains dependency-injected
 A further shutdown review found that treating monitor-stop or bridge-drain errors as best-effort could mark the runtime STOPPED while observations were still arriving or queued. The lifecycle now requires a monitor with stopAndWait() before startup. Stop does not drain the bridge or report STOPPED if monitor quiescence cannot be confirmed; it also refuses STOPPED when bridge drain is incomplete or fails. The runtime remains STOPPING in those cases, blocks restart, and permits a later stop() retry. Concurrent stop calls share one in-flight stop operation.
 
 Regression tests cover unsupported monitor quiescence, monitor-stop failure, incomplete bridge drain, and successful retry after a transient stop failure. These are local lifecycle-contract tests; they do not prove remote worker termination, provider fencing, or cross-provider authority.
+
+### Unified quiescence-and-drain gate for all lifecycle exits (2026-12-20)
+
+The startup-refusal and partial-start cleanup paths now use the same quiesce-and-drain gate as normal shutdown. A runtime may enter STOPPED only after stopAndWait() confirms the monitor is quiescent and bridge.drain() confirms zero pending work. A nonzero pending count, drain exception, or monitor quiescence failure leaves the lifecycle in STOPPING and blocks restart; a later stop() call can retry. Concurrent stop calls share the active stop promise.
+
+A regression test verifies that a monitor startup exception followed by a bridge drain reporting pending work does not falsely produce STOPPED. This is local lifecycle correctness evidence only, not remote process termination or provider-level failover evidence.
