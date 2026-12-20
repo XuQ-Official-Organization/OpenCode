@@ -191,3 +191,11 @@ A further integration test uses the actual `D1Ledger` class with the repository'
 The lifecycle verifier now prefers `D1Ledger.getWriterAuthority(now)` when that method is available. This read checks the writer epoch, lease expiry, matching worker enrollment, and revocation status together; a missing/expired/revoked writer is rejected before provider mapping. The verifier still re-reads authority after asynchronous provider-to-worker resolution and compares epoch, writer identity, and lease timestamp to reject mixed-time startup state. Generic ledger fixtures without the stronger method retain the `getEpoch()` + active-provider-resolution fallback.
 
 The D1Ledger integration test now asserts that a revoked worker is rejected by the stronger authority query. The transport remains a local SQLite-backed D1 contract double (L2/local evidence), not a live Cloudflare D1 or distributed contention test. This lifecycle helper is still not wired into CLI `serve`.
+
+### Monitor shutdown quiescence before federation bridge drain (2026-12-20)
+
+A shutdown race was identified in the lifecycle boundary: monitor.stop() clears the interval but does not wait for a probe tick that was already in flight. That tick can still deliver observations to the federation bridge after bridge.drain() has returned, leaving asynchronous federation work unaccounted for during shutdown.
+
+The monitor now exposes stopAndWait(). It first stops future interval scheduling, then awaits the currently active tick (if any). createFederationRuntime.stop() uses this stronger method when available and only drains the bridge after the monitor has become quiescent. A compatibility fallback retains stop() for injected monitor implementations without stopAndWait().
+
+Regression coverage holds a probe open while shutdown begins and verifies that stopAndWait() does not resolve until the final observation has been delivered. This closes the local monitor/bridge ordering race; it does not establish provider-level shutdown, remote process fencing, or live failover. The change remains L2/local test evidence until the full CI workflow passes on the exact final HEAD.
