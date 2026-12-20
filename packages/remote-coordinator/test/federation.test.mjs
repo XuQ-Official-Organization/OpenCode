@@ -716,3 +716,36 @@ test("federation: failed restore proof compensates epoch and fences intermediate
   assert.equal(epoch, 7);
   assert.equal(fed.getWriter(), "rollback-primary");
 });
+
+test("federation: promotion refuses standby in the same failure domain before epoch CAS", async () => {
+  const ledger = makeLedger({ epoch: 3 });
+  const fed = createTestFederation({ ledger });
+  fed.registerProvider({ record: makeRecord("ind-primary"), role: "primary", node: makeNode("ind-primary") });
+  fed.registerProvider({
+    record: makeRecord("ind-standby", { hostId: "host-ind-primary" }),
+    role: "standby", node: makeNode("ind-standby", { hostId: "host-ind-primary" }),
+  });
+  await fed.providerEvent("ind-standby", "healthy");
+  fed.setQuotaSample("ind-standby", 1, 100);
+  const result = await fed.providerEvent("ind-primary", "unavailable");
+  assert.equal(result.promoted, false);
+  assert.equal(result.reason, "standby-not-independent");
+  assert.equal(ledger.getEpoch().epoch, 3, "independence must be checked before epoch CAS");
+});
+
+test("federation: { ok: true } alone is not recovery replication evidence", async () => {
+  const ledger = makeLedger({ epoch: 3 });
+  const fed = createTestFederation({ ledger });
+  fed.registerProvider({ record: makeRecord("rep-primary"), role: "primary", node: makeNode("rep-primary") });
+  fed.registerProvider({ record: makeRecord("rep-standby"), role: "standby", node: makeNode("rep-standby") });
+  fed.registerProvider({
+    record: makeRecord("rep-recovery"), role: "recovery", node: makeNode("rep-recovery"),
+    adapter: { health: async () => true, snapshot: async () => ({ ok: true }) },
+  });
+  await fed.providerEvent("rep-standby", "healthy");
+  fed.setQuotaSample("rep-standby", 1, 100);
+  const result = await fed.providerEvent("rep-primary", "unavailable");
+  assert.equal(result.promoted, true);
+  assert.equal(result.replication.replicated, 0);
+  assert.equal(result.replication.errors[0].reason, "snapshot-evidence-incomplete");
+});
