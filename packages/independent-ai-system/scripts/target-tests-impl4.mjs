@@ -1026,7 +1026,11 @@ export function buildTests4(ctx) {
   // TC-FR-ADM-001-BND: Component unavailable during diagnostics; response reports degraded/unknown for that component without 500 or fabricated health
   tests['TC-FR-ADM-001-BND'] = (db) => {
     const diag = queryDiagnostics(db, { principalId: OWNER, now: NOW, components: { "nonexistent-component": true }, unavailable: ["nonexistent-component"] });
-    const diagStr = JSON.stringify(diag);
+    // Exclude the raw epoch timestamp (generated_at) from the substring check:
+    // Date.now() digits can coincidentally contain "500" (~1% of runs), which
+    // is not a reported HTTP status. All other fields stay strictly checked.
+    const { generated_at: _ts, ...rest } = diag;
+    const diagStr = JSON.stringify(rest);
     if (diagStr.includes("500") || diagStr.includes("Internal Server Error")) throw new Error("diagnostics should not report 500 for unavailable component");
     return { status: 'passed' };
   };
