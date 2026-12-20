@@ -418,7 +418,7 @@ export async function runBootRecovery({
           authority.writerWorkerId !== expectedWriterWorkerId) {
         throw new CheckpointError("peer authority does not exactly match current D1 writer and fencing epoch", "peer-authority-d1-mismatch");
       }
-      if (await verifyWriterAuthority({ signal }) !== true) {
+      if (await verifyWriterAuthority() !== true) {
         throw new CheckpointError("live D1 writer authority could not be verified; local boot refused", "writer-authority-changed");
       }
     }
