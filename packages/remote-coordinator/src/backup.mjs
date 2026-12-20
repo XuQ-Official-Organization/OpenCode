@@ -29,8 +29,15 @@ export function snapshotSqlite(sourcePath, destPath) {
   if (sourceStat.isSymbolicLink() || !sourceStat.isFile()) {
     throw new Error("snapshot source must be a regular non-symlink file");
   }
-  if (existsSync(destPath)) {
-    const destStat = lstatSync(destPath);
+  let destStat = null;
+  try {
+    // lstat (not existsSync) also detects dangling symlinks, which existsSync
+    // deliberately reports as absent.
+    destStat = lstatSync(destPath);
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  if (destStat) {
     if (destStat.isSymbolicLink() || !destStat.isFile()) {
       throw new Error("snapshot destination must not be a symlink or non-file");
     }
