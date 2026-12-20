@@ -442,6 +442,7 @@ test("runBootRecovery verifies live D1 and peer authority before keeping a valid
   const base = new MemoryStore();
   const calls = [];
   const store = {
+    supportsFencingAuthority: true,
     putObject: base.putObject.bind(base),
     getObject: base.getObject.bind(base),
     headObject: base.headObject.bind(base),
