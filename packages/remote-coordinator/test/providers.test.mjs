@@ -32,6 +32,16 @@ test("providers catalog: every entry has required fields and assignable free cla
   }
 });
 
+test("providers catalog: Render Free is temporary ingress only, never persistent daemon compute", () => {
+  const render = PROVIDER_CATALOG.find((e) => e.id === "render.com");
+  assert.ok(render);
+  assert.deepEqual([...render.capabilities], ["webhookIngress"]);
+  assert.equal(render.sleepBehavior, "idle-spin-down");
+  assert.equal(render.cardRequired, false);
+  assert.equal(render.trialCredits, false);
+  assert.match(render.notes, /NOT qualified.*daemon.*worker.*writer.*standby.*recovery.*backup/i);
+});
+
 test("providers catalog: cloudflare excluded R2 note present, card-free D1 entry exists", () => {
   const cf = PROVIDER_CATALOG.find((e) => e.id === "cloudflare.com");
   assert.ok(cf, "cloudflare.com catalog entry must exist");
