@@ -148,12 +148,14 @@ export function createPeerRecoverySnapshotAdapter({
           at - durabilityProof.verifiedAt > maxProofAgeMs) {
         throw new Error("peer recovery snapshot requires recent persistent-volume restart proof");
       }
-      const manifest = await backupToPeer({
-        sourceDbPath, workDir, key, peer, localNode, peerNode, snapshotId,
-        writerWorkerId, fencingEpoch: sourceEpoch, now: at,
-      });
-      const restorePath = join(workDir, `.restore-verify-${randomUUID()}.sqlite`);
+      const payloadPath = join(workDir, `${snapshotId}.peer.enc.json`);
+      let restorePath = null;
       try {
+        const manifest = await backupToPeer({
+          sourceDbPath, workDir, key, peer, localNode, peerNode, snapshotId,
+          writerWorkerId, fencingEpoch: sourceEpoch, now: at,
+        });
+        restorePath = join(workDir, `.restore-verify-${randomUUID()}.sqlite`);
         const restored = await restoreFromPeer({
           peer, localNode, peerNode, manifest, key, targetDbPath: restorePath,
         });
@@ -181,9 +183,14 @@ export function createPeerRecoverySnapshotAdapter({
           },
         };
       } finally {
-        rmSync(restorePath, { force: true });
-        rmSync(`${restorePath}-wal`, { force: true });
-        rmSync(`${restorePath}-shm`, { force: true });
+        if (restorePath) {
+          rmSync(restorePath, { force: true });
+          rmSync(`${restorePath}-wal`, { force: true });
+          rmSync(`${restorePath}-shm`, { force: true });
+        }
+        // The remote ciphertext has already been read back and verified;
+        // remove its local staging copy on both success and failure.
+        rmSync(payloadPath, { force: true });
       }
     },
   });
