@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -190,6 +190,69 @@ test("peer recovery adapter refuses missing or stale persistent-volume restart p
       sourceEpoch: 1,
       snapshotId: "stale-proof",
     }), /persistent-volume restart proof/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("peer recovery adapter rejects traversal snapshot IDs before cleanup can touch outside files", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opencode-peer-federation-path-"));
+  try {
+    const source = join(dir, "source.sqlite");
+    const workDir = join(dir, "backups");
+    const sentinel = join(dir, "sentinel.txt");
+    makeDb(source, "path-safety");
+    writeFileSync(sentinel, "preserve-this-file");
+    const peerNode = identity("provider-recovery", "recovery");
+    const localNode = identity("provider-source", "source");
+    const adapter = createPeerRecoverySnapshotAdapter({
+      sourceDbPath: source,
+      workDir,
+      key: randomBytes(32),
+      peer: memoryPeer(peerNode.id),
+      localNode,
+      peerNode,
+      writerWorkerId: "worker-source",
+      verifyDurability: async () => {
+        throw new Error("durability check must not run for an invalid snapshot ID");
+      },
+    });
+    await assert.rejects(() => adapter.snapshot({
+      sourceProviderId: localNode.id,
+      targetProviderId: peerNode.id,
+      sourceEpoch: 1,
+      snapshotId: "../sentinel.txt",
+    }), /safe single path segment/);
+    assert.equal(readFileSync(sentinel, "utf8"), "preserve-this-file");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("peer recovery adapter rejects invalid source epochs before creating backup paths", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "opencode-peer-federation-epoch-"));
+  try {
+    const source = join(dir, "source.sqlite");
+    makeDb(source, "epoch-safety");
+    const peerNode = identity("provider-recovery", "recovery");
+    const localNode = identity("provider-source", "source");
+    const adapter = createPeerRecoverySnapshotAdapter({
+      sourceDbPath: source,
+      workDir: join(dir, "backups"),
+      key: randomBytes(32),
+      peer: memoryPeer(peerNode.id),
+      localNode,
+      peerNode,
+      writerWorkerId: "worker-source",
+      verifyDurability: async () => null,
+    });
+    await assert.rejects(() => adapter.snapshot({
+      sourceProviderId: localNode.id,
+      targetProviderId: peerNode.id,
+      sourceEpoch: -1,
+      snapshotId: "invalid-epoch",
+    }), /sourceEpoch must be a non-negative safe integer/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
