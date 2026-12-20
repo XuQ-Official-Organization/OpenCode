@@ -33,3 +33,4 @@ export { createGitHubEventRouter, extractTaskAssociation } from "./adapters/gith
 export { buildCloudflaredConfig, buildOpenTunnelPlan, buildDnsPlan, buildRateLimitPlan, INGRESS_PORT, DAEMON_PORT, DEFAULT_TUNNEL_ORIGIN } from "./tunnel-config.mjs";
 export { buildDeploymentPlan, TARGET_ACCOUNT_ID, PROTECTED_RESOURCE_NAMES, ENVIRONMENT_APPROVALS } from "./deploy-plan.mjs";
 export { runCheckpoint, runBootRecovery, runBestEffortCheckpoint, planBootRecovery, probeLocalLedger, CheckpointError, CHECKPOINT_PAYLOAD_KEY, CHECKPOINT_MANIFEST_KEY } from "./checkpoint.mjs";
+export { createFederationRuntime } from "./federation-runtime.mjs";
