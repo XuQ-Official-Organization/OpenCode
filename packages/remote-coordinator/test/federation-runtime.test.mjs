@@ -85,10 +85,27 @@ test("runtime drains bridge on stop and re-verifies authority on restart", async
   assert.equal((await f.runtime.start()).started, true);
 });
 
-test("runtime contains monitor startup failures", async () => {
-  const f = fixture({ monitor: { start() { throw new Error("secret"); }, stop() { return { stopped: true }; } } });
+test("runtime contains monitor startup failures and drains partial-start work", async () => {
+  const order = [];
+  const f = fixture({
+    monitor: {
+      start() { throw new Error("secret"); },
+      stopAndWait() { order.push("monitor-quiescent"); return { stopped: true }; },
+    },
+    bridge: { async drain() { order.push("bridge-drained"); return { pending: 0, errors: [] }; } },
+  });
   assert.equal((await f.runtime.start()).reason, "monitor-start-failed");
   assert.equal(f.runtime.state, "STOPPED");
+  assert.deepEqual(order, ["monitor-quiescent", "bridge-drained"]);
+});
+
+test("runtime resets lifecycle when an injected authority accessor unexpectedly throws", async () => {
+  const f = fixture({ federation: { providerIds() { throw new Error("internal"); } } });
+  const result = await f.runtime.start();
+  assert.equal(result.started, false);
+  assert.equal(result.reason, "runtime-authority-verification-failed");
+  assert.equal(f.runtime.state, "STOPPED");
+  assert.equal(f.running, false);
 });
 
 
