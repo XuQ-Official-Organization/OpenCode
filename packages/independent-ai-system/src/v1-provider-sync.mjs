@@ -29,9 +29,16 @@ import { registerProvider, markProviderFailure } from "./v1-gateway.mjs";
 // registration additionally requires an owner attestation (below).
 export const FREE_TIER_CANDIDATES = [
   { providerId: "groq", displayName: "Groq free tier", sourceRefs: ["https://console.groq.com/docs/rate-limits"], regions: ["global"], dataClasses: ["D0_PUBLIC", "D1_INTERNAL"], capabilities: ["text"], models: [{ modelId: "openai/gpt-oss-120b", capabilities: ["text"], dataClassMax: "INTERNAL" }] },
-  { providerId: "openrouter", displayName: "OpenRouter :free models", sourceRefs: ["https://openrouter.ai/models?max_price=0"], regions: ["global"], dataClasses: ["D0_PUBLIC", "D1_INTERNAL"], capabilities: ["text"], models: [{ modelId: ":free pool", capabilities: ["text"], dataClassMax: "INTERNAL" }] },
+  // OpenRouter free model IDs drift; the wired one was live-verified 2026-12-20
+  // via the public catalog (https://openrouter.ai/api/v1/models, 14 :free models).
+  { providerId: "openrouter", displayName: "OpenRouter :free models", sourceRefs: ["https://openrouter.ai/models?max_price=0", "https://openrouter.ai/api/v1/models (live-verified 2026-12-20)"], regions: ["global"], dataClasses: ["D0_PUBLIC", "D1_INTERNAL"], capabilities: ["text"], models: [{ modelId: "z-ai/glm-5.3:free", capabilities: ["text"], dataClassMax: "INTERNAL" }] },
   { providerId: "cloudflare-workers-ai", displayName: "Cloudflare Workers AI free tier", sourceRefs: ["https://developers.cloudflare.com/workers-ai/platform/pricing/"], regions: ["global"], dataClasses: ["D0_PUBLIC", "D1_INTERNAL"], capabilities: ["text"], models: [{ modelId: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", capabilities: ["text"], dataClassMax: "INTERNAL" }] },
   { providerId: "google-ai-studio", displayName: "Google AI Studio free tier", sourceRefs: ["https://ai.google.dev/gemini-api/docs/pricing"], regions: ["global"], dataClasses: ["D0_PUBLIC", "D1_INTERNAL"], capabilities: ["text"], models: [{ modelId: "gemini-2.5-flash", capabilities: ["text"], dataClassMax: "INTERNAL" }] },
+  // Kilo: live-verified 2026-12-20 via the public catalog
+  // (https://ai-gateway.kilo.ai/api/v1/models — no auth; 20 free models incl. kilo-auto/free).
+  // NOTE: NVIDIA free endpoints via Kilo are trial-only + logged (kilo.ai docs warning) —
+  // avoid nvidia/* free model ids; kilo-auto/free routes across free candidates.
+  { providerId: "kilo", displayName: "Kilo Gateway free models", sourceRefs: ["https://kilo.ai/gateway", "https://kilo.ai/docs/gateway/models-and-providers", "https://ai-gateway.kilo.ai/api/v1/models (live-verified 2026-12-20)"], regions: ["global"], dataClasses: ["D0_PUBLIC", "D1_INTERNAL"], capabilities: ["text"], models: [{ modelId: "kilo-auto/free", capabilities: ["text"], dataClassMax: "INTERNAL" }] },
 ];
 
 const FINGERPRINT_RE = /^[a-f0-9]{16,}$/;

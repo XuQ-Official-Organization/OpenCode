@@ -18,6 +18,7 @@ import { defineIdentity } from "../src/v1-identity.mjs";
 const NOW = 1_800_000_000_000;
 const OWNER = "principal-owner";
 const FAKE_VALUE = "fake-secret-value-XYZ-do-not-log";
+const ENVELOPE_INNER = "fake-envelope-inner-key-do-not-log";
 
 function makeFakeStore() {
   const d = mkdtempSync(join(tmpdir(), "ioais-creds-"));
@@ -26,6 +27,8 @@ function makeFakeStore() {
   db.exec(`CREATE TABLE credential (id TEXT PRIMARY KEY, integration_id TEXT, label TEXT NOT NULL, value TEXT NOT NULL, connector_id TEXT, method_id TEXT, active INTEGER, time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL)`);
   db.prepare("INSERT INTO credential VALUES ('cred-1','openrouter-like','My Free Key',?,NULL,NULL,1,?,?)").run(FAKE_VALUE, NOW, NOW);
   db.prepare("INSERT INTO credential VALUES ('cred-2',NULL,'inactive one','fake-secret-2-inactive',NULL,NULL,0,?,?)").run(NOW, NOW);
+  // JSON-envelope credential (the app store's real format: {"type":...,"key":...})
+  db.prepare("INSERT INTO credential VALUES ('cred-3','groq-like','Envelope Key',?,NULL,NULL,1,?,?)").run(JSON.stringify({ type: "api_key", key: ENVELOPE_INNER }), NOW, NOW);
   db.close();
   return { d, p };
 }
@@ -34,14 +37,30 @@ test("inspect: metadata only — the value column can never leak (structural)", 
   const { d, p } = makeFakeStore();
   try {
     const rows = inspectCredentials({ dbPath: p });
-    assert.equal(rows.length, 2);
+    assert.equal(rows.length, 3);
     const blob = JSON.stringify(rows);
     assert.ok(!blob.includes(FAKE_VALUE), "inspection must never contain secret values");
     assert.ok(!blob.includes("fake-secret-2-inactive"));
+    assert.ok(!blob.includes(ENVELOPE_INNER), "inspection must never contain envelope contents");
     const active = rows.find((r) => r.id === "cred-1");
     assert.equal(active.label, "My Free Key");
     assert.equal(active.active, true);
     assert.equal(rows.find((r) => r.id === "cred-2").active, false);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test("borrow: JSON-envelope values are unwrapped to the inner key (app store format)", () => {
+  const { d, p } = makeFakeStore();
+  try {
+    const b = borrowCredential({ dbPath: p, credentialId: "cred-3" });
+    assert.equal(b.apiKey, ENVELOPE_INNER, "envelope unwrapped to inner key");
+    assert.equal(b.fingerprint, fingerprintValue(ENVELOPE_INNER), "fingerprint computed over the INNER key");
+    // raw-value credentials still pass through unchanged
+    const raw = borrowCredential({ dbPath: p, credentialId: "cred-1" });
+    assert.equal(raw.apiKey, FAKE_VALUE);
+    // authSource fingerprints use the unwrapped key too (consistent with sync)
+    const src = credentialAuthSource({ dbPath: p, mapping: { "cred-3": "groq" } });
+    assert.equal(src.list()[0].keyFingerprint, fingerprintValue(ENVELOPE_INNER));
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 

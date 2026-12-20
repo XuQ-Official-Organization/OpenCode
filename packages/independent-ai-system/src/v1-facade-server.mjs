@@ -114,7 +114,10 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
     messages.push({ role: "user", content: dispatchReq.prompt });
     const request = { messages, prompt: dispatchReq.prompt };
     if (dispatchReq.temperature !== undefined) request.temperature = dispatchReq.temperature;
-    if (dispatchReq.maxTokens !== undefined) request.max_tokens = dispatchReq.maxTokens;
+    // Default max_tokens: reasoning models (e.g. gpt-oss, GLM) can burn a tiny
+    // budget on internal reasoning → empty content → contract rejection. 1024
+    // is a sane chat default; explicit client values always win.
+    request.max_tokens = dispatchReq.maxTokens ?? 1024;
     let result;
     try {
       result = await runUtakDispatch(db, { request, identityKey, providerHints: registeredProviderIds(), adapters: adapterMap, dataClass: defaultDataClass, now, actor });

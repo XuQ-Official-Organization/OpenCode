@@ -11,7 +11,7 @@
 //                         "apiKeyEnv":"IOAIS_UPSTREAM_X_KEY","zeroCostVerified":true}}
 //   IOAIS_UPSTREAM_*_KEY     upstream provider keys (read at startup; never stored in
 //                         repo/DB/logs; missing env → that provider fails closed)
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openV1Store } from "../src/v1-store.mjs";

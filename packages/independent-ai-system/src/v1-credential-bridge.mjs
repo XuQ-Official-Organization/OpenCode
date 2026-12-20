@@ -48,6 +48,25 @@ export function fingerprintValue(value) {
 }
 
 /**
+ * extractKey — the app credential store wraps secrets in a JSON envelope
+ * {"type": ..., "key": ...} (structure verified 2026-12-20; values never
+ * inspected/logged). Unwrap to the raw key when present; otherwise pass the
+ * raw value through (plain-key stores keep working).
+ */
+export function extractKey(rawValue) {
+  const s = String(rawValue ?? "");
+  if (!s) return s;
+  const trimmed = s.trimStart();
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(s);
+      if (parsed && typeof parsed === "object" && typeof parsed.key === "string" && parsed.key) return parsed.key;
+    } catch { /* not JSON — fall through to raw */ }
+  }
+  return s;
+}
+
+/**
  * borrowCredential — read one active credential's value INTO MEMORY for direct
  * adapter construction. Returns { credentialId, label, fingerprint, apiKey }.
  * Callers must pass apiKey straight to an adapter and never log/store it.
@@ -59,7 +78,9 @@ export function borrowCredential({ dbPath, credentialId } = {}) {
     const row = db.prepare("SELECT id,label,value,active FROM credential WHERE id=?").get(credentialId);
     if (!row) throw v1Error("NOT_FOUND", "credential not found");
     if (!row.active) throw v1Error("POLICY_DENIED", "credential is not active");
-    return { credentialId: row.id, label: row.label ?? null, fingerprint: fingerprintValue(row.value), apiKey: row.value };
+    const key = extractKey(row.value);
+    if (!key) throw v1Error("POLICY_DENIED", "credential carries no usable key");
+    return { credentialId: row.id, label: row.label ?? null, fingerprint: fingerprintValue(key), apiKey: key };
   } finally { db.close(); }
 }
 
@@ -80,7 +101,9 @@ export function credentialAuthSource({ dbPath, mapping = {} } = {}) {
         try { row = db.prepare("SELECT value FROM credential WHERE id=? AND active=1").get(credentialId); }
         finally { db.close(); }
         if (!row) continue; // inactive/missing → excluded (fail-closed)
-        out.push({ providerId, keyFingerprint: fingerprintValue(row.value) });
+        const key = extractKey(row.value);
+        if (!key) continue;
+        out.push({ providerId, keyFingerprint: fingerprintValue(key) });
       }
       return out;
     },

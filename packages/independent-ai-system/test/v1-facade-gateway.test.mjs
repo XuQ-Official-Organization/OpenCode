@@ -32,7 +32,7 @@ function spyAdapter(providerId, { failWith = null } = {}) {
     conformance: { streaming: false, tool_call: false, structured_output: false, cancellation: true, usage: true },
     captured,
     async dispatch(request = {}) {
-      captured.push({ messages: Array.isArray(request.messages) ? request.messages.map((m) => ({ role: m.role, content: String(m.content).slice(0, 300) })) : null });
+      captured.push({ messages: Array.isArray(request.messages) ? request.messages.map((m) => ({ role: m.role, content: String(m.content).slice(0, 300) })) : null, max_tokens: request.max_tokens });
       if (failWith) throw failWith;
       return { status: "completed", output: "AétherX says hello", tool_calls: [], usage: { tokens: { in: 5, out: 7 }, latency_ms: 1, cost_must_be_zero: true, cost_usd: 0 }, finish_reason: "stop", provenance: { adapter: "test" } };
     },
@@ -137,6 +137,18 @@ test("facade: client system message is preserved AFTER the identity prompt", asy
     assert.match(msgs[0].content, /You are AétherX\./, "identity first");
     assert.equal(msgs[1].content, "client rules here", "client system preserved");
     assert.equal(msgs[2].role, "user");
+  } finally { s.server.close(); }
+});
+
+test("facade: max_tokens default applied (reasoning-model safety); explicit value wins", async () => {
+  const s = await startServer();
+  try {
+    const noMt = await chat(s.base, { model: "m", messages: [{ role: "user", content: "hi" }] }, s.key.key);
+    assert.equal(noMt.status, 200);
+    assert.equal(s.spy.captured.at(-1).max_tokens, 1024, "default applied when client omits max_tokens");
+    const withMt = await chat(s.base, { model: "m", messages: [{ role: "user", content: "hi" }], max_tokens: 64 }, s.key.key);
+    assert.equal(withMt.status, 200);
+    assert.equal(s.spy.captured.at(-1).max_tokens, 64, "explicit client value wins");
   } finally { s.server.close(); }
 });
 
