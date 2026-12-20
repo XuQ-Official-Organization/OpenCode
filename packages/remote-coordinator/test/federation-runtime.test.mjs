@@ -70,6 +70,13 @@ test("runtime refuses monitor entries absent from federation registry", async ()
   assert.equal(f.running, false);
 });
 
+test("runtime refuses startup when the authoritative writer is not monitored", async () => {
+  const f = fixture({ monitor: { providerIds() { return ["provider-b"]; } } });
+  assert.equal((await f.runtime.start()).reason, "writer-provider-not-monitored");
+  assert.equal(f.running, false);
+  assert.equal(f.runtime.state, "STOPPED");
+});
+
 test("runtime drains bridge on stop and re-verifies authority on restart", async () => {
   const f = fixture(); assert.equal((await f.runtime.start()).started, true);
   const stopped = await f.runtime.stop();
