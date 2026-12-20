@@ -42,6 +42,19 @@ test("providers catalog: Render Free is temporary ingress only, never persistent
   assert.match(render.notes, /NOT qualified.*daemon.*worker.*writer.*standby.*recovery.*backup/i);
 });
 
+test("providers catalog: Railway Free is card-free but sleep-limited and temporary", () => {
+  const railway = PROVIDER_CATALOG.find((e) => e.id === "railway.app");
+  assert.ok(railway);
+  assert.equal(railway.cardRequired, false);
+  assert.equal(railway.trialCredits, false);
+  assert.equal(railway.freeClass, "B");
+  assert.equal(railway.sleepBehavior, "idle-sleep");
+  assert.ok(railway.capabilities.has("persistentDisk"));
+  assert.ok(!railway.capabilities.has("longLivedDaemon"));
+  assert.match(railway.documentedLimits, /\$5 monthly usage credit/i);
+  assert.match(railway.notes, /NOT qualified.*continuous 24\/7 writer\/standby/i);
+});
+
 test("providers catalog: cloudflare excluded R2 note present, card-free D1 entry exists", () => {
   const cf = PROVIDER_CATALOG.find((e) => e.id === "cloudflare.com");
   assert.ok(cf, "cloudflare.com catalog entry must exist");
