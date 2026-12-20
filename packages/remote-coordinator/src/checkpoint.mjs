@@ -413,9 +413,9 @@ export async function runBootRecovery({
           !Number.isSafeInteger(authority.fencingEpoch) || authority.fencingEpoch < 0) {
         throw new CheckpointError("peer writer authority is missing or malformed; local boot refused", "peer-authority-missing");
       }
-      if (authority.fencingEpoch > expectedFencingEpoch ||
-          (authority.fencingEpoch === expectedFencingEpoch && authority.writerWorkerId !== expectedWriterWorkerId)) {
-        throw new CheckpointError("peer authority is ahead of or conflicts with current D1 authority", "peer-authority-d1-mismatch");
+      if (authority.fencingEpoch !== expectedFencingEpoch ||
+          authority.writerWorkerId !== expectedWriterWorkerId) {
+        throw new CheckpointError("peer authority does not exactly match current D1 writer and fencing epoch", "peer-authority-d1-mismatch");
       }
       if (await verifyWriterAuthority() !== true) {
         throw new CheckpointError("live D1 writer authority could not be verified; local boot refused", "writer-authority-changed");
