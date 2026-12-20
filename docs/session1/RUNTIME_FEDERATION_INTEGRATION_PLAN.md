@@ -92,3 +92,33 @@ Catalog status should remain `UNVERIFIED` and availability should be marked paus
 - Live external provider resources: none created for this Session 1 test path.
 - Android app connection: not yet tested against a qualified endpoint.
 - Latest CI must be read from GitHub Actions for the exact branch head; prior successful jobs on earlier commits do not qualify a newer commit.
+
+
+## 7. Initial external-provider validation scope — exactly three
+
+User decision (2026-12-20): begin with **exactly three external providers** for the first end-to-end multi-provider validation. Do not expand the provider set until the complete Session 1 flow is demonstrated working. Additional providers may be evaluated only after that acceptance gate.
+
+Initial test set:
+
+| Provider | Initial purpose | Qualification boundary |
+|---|---|---|
+| InstaBox | Existing temporary OpenCode endpoint; baseline for real OpenCode Android app connectivity and reconnect behavior | Existing endpoint only. Do not use artificial keepalive or bypass platform idle/cooldown rules. Its current endpoint status does not prove it can act as an independent standby or durable authority. |
+| Render | Temporary free-tier compute / HTTP wake-on-request adapter test | Temporary/reusable test candidate only. Sleeping and ephemeral storage disqualify it from sole writer, standby, authority, or recovery-storage roles unless separately proven otherwise. |
+| Railway | Temporary compute and persistent-volume adapter test | Candidate only; verify current free limits, sleep behavior, volume semantics, and actual API permissions before qualification. No resource is created by this scope decision. |
+
+Deplexo is **not** in the initial three: new purchases are paused and its free memory limit is restrictive. It remains catalog research only. Do not add Zeabur, Koyeb, or other providers during the initial validation cycle.
+
+### Three-provider acceptance gates
+
+1. **Adapter contract:** each selected provider can be discovered/read and reports truthful capability/availability data; unsupported actions fail explicitly.
+2. **Runtime registration:** exactly the three selected providers can be registered through the actual runtime composition path; no catalog-only or mock registration is counted.
+3. **Health and quota:** live, timestamped health/quota evidence reaches the monitor-to-federation bridge; stale or missing evidence fails closed.
+4. **Placement:** worker tasks are placed only on currently qualified providers; the authoritative OpenCode server remains on exactly one ledger-confirmed writer.
+5. **Fencing and failover:** demonstrate old-writer exclusion, durable epoch CAS, candidate restore, proof-backed ingress cutover, and safe rollback. A simulated test-proof callback is not live-provider evidence.
+6. **Recovery:** verify encrypted checkpoint/snapshot lineage, read-back, restore, and recovery role behavior using actual permitted provider operations.
+7. **Android:** connect the OpenCode Android app through one stable logical endpoint; verify authentication, streaming/SSE or WebSocket behavior as applicable, reconnect after a provider transition, and session continuity.
+8. **Evidence report:** classify each result by evidence level and explicitly list failed/unavailable capabilities. Do not call multi-provider support complete if only health probes or simulated failover pass.
+
+### Approval boundary
+
+This scope decision authorizes planning, source changes, tests, and read-only inspection only. It does **not** authorize creation of Render/Railway resources, InstaBox configuration changes, staging writes, secrets, or deployments. Before any such action, request approval for the exact provider and operation. Keep all three providers temporary test candidates until the complete Session 1 acceptance gates pass; only then consider adding providers or assigning durable production roles.
