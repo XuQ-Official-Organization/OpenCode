@@ -50,6 +50,9 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
     if (!Array.isArray(monitored) || monitored.some((id) => !ids.includes(id))) {
       return { ok: false, reason: "monitor-provider-not-enrolled-in-federation" };
     }
+    if (typeof monitor.stopAndWait !== "function") {
+      return { ok: false, reason: "monitor-quiescence-unsupported" };
+    }
     const matches = [];
     for (const id of ids) {
       let worker;
@@ -105,11 +108,14 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
         // A monitor that was already running is not safe to adopt implicitly:
         // establish quiescence and drain its observations before refusing.
         try {
-          if (typeof monitor.stopAndWait === "function") await monitor.stopAndWait();
-          else monitor.stop();
-        } catch { /* retain STOPPING below if quiescence cannot be proven */ }
-        try { await bridge.drain(); } catch { /* refusal remains fail-closed */ }
-        state = "STOPPED";
+          await monitor.stopAndWait();
+          await bridge.drain();
+          state = "STOPPED";
+        } catch {
+          state = "STOPPING";
+          emit({ type: "runtime-stop-unconfirmed", reason: "startup-rejection-cleanup-failed", at: now() });
+          return { started: false, reason: "startup-rejection-cleanup-failed" };
+        }
         emit({ type: "runtime-start-refused", reason: "monitor-start-rejected", at: now() });
         return { started: false, reason: "monitor-start-rejected" };
       }
@@ -121,11 +127,16 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
       // failed. Quiesce that work and drain any observations before refusing
       // readiness; do not leave background bridge work behind.
       try {
-        if (typeof monitor.stopAndWait === "function") await monitor.stopAndWait();
-        else monitor.stop();
-      } catch { /* continue to drain bridge work */ }
-      try { await bridge.drain(); } catch { /* startup remains refused */ }
-      state = "STOPPED"; lastAuthority = null;
+        await monitor.stopAndWait();
+        await bridge.drain();
+        state = "STOPPED";
+      } catch {
+        state = "STOPPING";
+        lastAuthority = null;
+        emit({ type: "runtime-stop-unconfirmed", reason: "startup-cleanup-failed", at: now() });
+        return { started: false, reason: "startup-cleanup-failed" };
+      }
+      lastAuthority = null;
       emit({ type: "runtime-start-refused", reason: "monitor-start-failed", at: now() });
       return { started: false, reason: "monitor-start-failed" };
     }
@@ -144,16 +155,7 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
     if (state === "STOPPING") return { stopped: false, reason: "lifecycle-transition-in-progress" };
     state = "STOPPING";
     try {
-      if (typeof monitor.stopAndWait === "function") {
-        await monitor.stopAndWait();
-      } else {
-        // Legacy monitors cannot prove that an active tick has completed.
-        // Stop scheduling but retain STOPPING rather than drain prematurely.
-        monitor.stop();
-        state = "STOPPING";
-        emit({ type: "runtime-stop-unconfirmed", reason: "monitor-quiescence-unavailable", at: now() });
-        return { stopped: false, reason: "monitor-quiescence-unavailable" };
-      }
+      await monitor.stopAndWait();
     } catch {
       // Do not drain or report STOPPED while observations may still arrive.
       state = "STOPPING";
