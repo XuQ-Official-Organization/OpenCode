@@ -41,14 +41,23 @@ const T = 1_700_000_000_000;
 
 function makeLedger({ epoch = 0, writerWorkerId = "p1" } = {}) {
   let currentEpoch = epoch;
+  let currentWriterWorkerId = writerWorkerId;
+  let currentLeaseExpiresAt = Number.MAX_SAFE_INTEGER;
   return {
     // Positive failover fixtures start with an explicit, enrolled writer lease.
-    // Tests that exercise absent authority override this fixture deliberately.
-    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: writerWorkerId, lease_expires_at: Number.MAX_SAFE_INTEGER }),
+    // Every successful epoch CAS must atomically advance both writer identity
+    // and lease metadata, just like the durable ledger contract.
+    getEpoch: () => ({
+      epoch: currentEpoch,
+      writer_worker_id: currentWriterWorkerId,
+      lease_expires_at: currentLeaseExpiresAt,
+    }),
     getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: (expected, writerId, leaseExpiresAt, now) => {
       if (expected !== currentEpoch) return { ok: false, changes: 0, epoch: currentEpoch };
       currentEpoch = expected + 1;
+      currentWriterWorkerId = writerId;
+      currentLeaseExpiresAt = leaseExpiresAt;
       return { ok: true, changes: 1, epoch: currentEpoch };
     },
   };
