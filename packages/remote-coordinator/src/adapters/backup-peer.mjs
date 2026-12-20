@@ -88,23 +88,23 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
     authenticated: true,
     peerId,
     supportsFencingAuthority,
-    async putObject(key, bytes, meta) {
+    async putObject(key, bytes, meta, { signal } = {}) {
       if (!Buffer.isBuffer(bytes) && !(bytes instanceof Uint8Array)) {
         throw new TypeError("peer putObject requires byte payload");
       }
       const namespacedKey = namespace(key);
       try {
-        await transport.put(namespacedKey, bytes, { authorization, meta });
+        await transport.put(namespacedKey, bytes, { authorization, meta, signal });
       } catch (e) {
         throw wrapTransportError("put", e);
       }
       return { ok: true, size: bytes.length };
     },
-    async headObject(key) {
+    async headObject(key, { signal } = {}) {
       const namespacedKey = namespace(key);
       let result;
       try {
-        result = await transport.head(namespacedKey, { authorization });
+        result = await transport.head(namespacedKey, { authorization, signal });
       } catch (e) {
         throw wrapTransportError("head", e);
       }
@@ -117,7 +117,7 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
       }
       throw new PeerBackupError("peer-node head returned a malformed result");
     },
-    async compareAndSwapObject(key, bytes, expectedEtag) {
+    async compareAndSwapObject(key, bytes, expectedEtag, { signal } = {}) {
       if (!Buffer.isBuffer(bytes) && !(bytes instanceof Uint8Array)) {
         throw new TypeError("peer compareAndSwapObject requires byte payload");
       }
@@ -129,7 +129,7 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
       }
       const namespacedKey = namespace(key);
       try {
-        const result = await transport.putConditional(namespacedKey, bytes, { authorization, ifMatch: expectedEtag });
+        const result = await transport.putConditional(namespacedKey, bytes, { authorization, ifMatch: expectedEtag, signal });
         if (!result || result.ok !== true) return { ok: false };
         if (typeof result.etag !== "string" || !/^"[0-9a-f]{64}"$/.test(result.etag)) {
           throw new PeerBackupError("peer conditional write returned a malformed ETag");
@@ -139,11 +139,11 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
         throw wrapTransportError("conditional-put", e);
       }
     },
-    async getObject(key) {
+    async getObject(key, { signal } = {}) {
       const namespacedKey = namespace(key);
       let result;
       try {
-        result = await transport.get(namespacedKey, { authorization });
+        result = await transport.get(namespacedKey, { authorization, signal });
       } catch (e) {
         throw wrapTransportError("get", e);
       }
@@ -153,9 +153,9 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
       throw new PeerBackupError("peer-node get returned a non-byte result");
     },
     ...(supportsFencingAuthority ? {
-      async getAuthority() {
+      async getAuthority({ signal } = {}) {
         let result;
-        try { result = await transport.getAuthority({ authorization }); }
+        try { result = await transport.getAuthority({ authorization, signal }); }
         catch (e) { throw wrapTransportError("get-authority", e); }
         if (result === null || result === undefined) return null;
         if (typeof result.writerWorkerId !== "string" || !Number.isSafeInteger(result.fencingEpoch) || result.fencingEpoch < 0) {
@@ -163,9 +163,9 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
         }
         return result;
       },
-      async advanceAuthority({ writerWorkerId, fencingEpoch, now = Date.now() } = {}) {
+      async advanceAuthority({ writerWorkerId, fencingEpoch, now = Date.now() } = {}, { signal } = {}) {
         let result;
-        try { result = await transport.advanceAuthority({ writerWorkerId, fencingEpoch, now }, { authorization }); }
+        try { result = await transport.advanceAuthority({ writerWorkerId, fencingEpoch, now }, { authorization, signal }); }
         catch (e) { throw wrapTransportError("advance-authority", e); }
         if (!result || result.ok !== true || !result.authority ||
             result.authority.writerWorkerId !== writerWorkerId ||
@@ -174,9 +174,9 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
         }
         return result;
       },
-      async getCheckpointManifest() {
+      async getCheckpointManifest({ signal } = {}) {
         let result;
-        try { result = await transport.getCheckpointManifest({ authorization }); }
+        try { result = await transport.getCheckpointManifest({ authorization, signal }); }
         catch (e) { throw wrapTransportError("get-checkpoint-manifest", e); }
         if (result === null || result === undefined) return null;
         if (!result.manifest || typeof result.etag !== "string" || !/^"[0-9a-f]{64}"$/.test(result.etag)) {
@@ -184,13 +184,13 @@ export function createPeerNodeStore({ transport, peerId, authHeader } = {}) {
         }
         return { manifest: result.manifest, etag: result.etag };
       },
-      async publishCheckpointManifest(manifest, expectedEtag = null) {
+      async publishCheckpointManifest(manifest, expectedEtag = null, { signal } = {}) {
         if (expectedEtag !== null && (typeof expectedEtag !== "string" || !/^"[0-9a-f]{64}"$/.test(expectedEtag))) {
           throw new TypeError("peer manifest publication requires a strong ETag or null");
         }
         let result;
         try {
-          result = await transport.publishCheckpointManifest({ manifest, expectedEtag }, { authorization });
+          result = await transport.publishCheckpointManifest({ manifest, expectedEtag }, { authorization, signal });
         } catch (e) { throw wrapTransportError("publish-checkpoint-manifest", e); }
         if (!result || result.ok !== true || typeof result.etag !== "string" || !/^"[0-9a-f]{64}"$/.test(result.etag)) {
           throw new PeerBackupError("peer checkpoint manifest publication was not confirmed");
