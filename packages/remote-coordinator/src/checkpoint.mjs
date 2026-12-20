@@ -53,14 +53,22 @@ export class CheckpointError extends Error {
  */
 function abortable(signal, promise) {
   if (!signal) return promise;
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => {
-      const rejectOnAbort = () => reject(new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout"));
-      signal.addEventListener("abort", rejectOnAbort, { once: true });
-      if (signal.aborted) rejectOnAbort();
-    }),
-  ]);
+  if (signal.aborted) {
+    return Promise.reject(new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout"));
+  }
+  return new Promise((resolvePromise, rejectPromise) => {
+    const cleanup = () => signal.removeEventListener("abort", rejectOnAbort);
+    const rejectOnAbort = () => {
+      cleanup();
+      rejectPromise(new CheckpointError("best-effort checkpoint timed out", "checkpoint-timeout"));
+    };
+    signal.addEventListener("abort", rejectOnAbort, { once: true });
+    Promise.resolve(promise).then(
+      (value) => { cleanup(); resolvePromise(value); },
+      (error) => { cleanup(); rejectPromise(error); },
+    );
+    if (signal.aborted) rejectOnAbort();
+  });
 }
 
 /**
