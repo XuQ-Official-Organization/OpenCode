@@ -168,8 +168,8 @@ data = restore point before the change, corrupt locals quarantined).
 
 ## Gates before this can run
 
-1. User creates the Render account (ordinary sign-up; confirm no card is
-   demanded) — account-creation authorization.
+1. Render workspace is already connected; the reusable Blueprint exists
+   and its first sync is awaiting review/approval. No service is deployed.
 2. Peer node RUNNING the implemented `/objects` receiver on a qualified
    host (loopback bind behind tunnel/ingress) + dashboard secrets
    (`COORD_PEER_*`).
