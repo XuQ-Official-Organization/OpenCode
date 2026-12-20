@@ -733,6 +733,41 @@ test("federation: promotion refuses standby in the same failure domain before ep
   assert.equal(ledger.getEpoch().epoch, 3, "independence must be checked before epoch CAS");
 });
 
+test("federation: recovery replication is stamped with the promoted writer epoch", async () => {
+  const ledger = makeLedger({ epoch: 3 });
+  let received = null;
+  const fed = createTestFederation({ ledger });
+  fed.registerProvider({ record: makeRecord("epoch-primary"), role: "primary", node: makeNode("epoch-primary") });
+  fed.registerProvider({ record: makeRecord("epoch-standby"), role: "standby", node: makeNode("epoch-standby") });
+  fed.registerProvider({
+    record: makeRecord("epoch-recovery"), role: "recovery", node: makeNode("epoch-recovery"),
+    adapter: {
+      health: async () => true,
+      snapshot: async (input) => {
+        received = input;
+        return {
+          ok: true,
+          sourceProviderId: input.sourceProviderId,
+          targetProviderId: input.targetProviderId,
+          sourceEpoch: input.sourceEpoch,
+          snapshotId: input.snapshotId,
+          sha256: "d".repeat(64),
+          encrypted: true,
+          durable: true,
+          readBackVerified: true,
+          restoreVerified: true,
+        };
+      },
+    },
+  });
+  await fed.providerEvent("epoch-standby", "healthy");
+  fed.setQuotaSample("epoch-standby", 1, 100);
+  const result = await fed.providerEvent("epoch-primary", "unavailable");
+  assert.equal(result.promoted, true);
+  assert.equal(result.epoch, 4);
+  assert.equal(received.sourceEpoch, 4);
+});
+
 test("federation: { ok: true } alone is not recovery replication evidence", async () => {
   const ledger = makeLedger({ epoch: 3 });
   const fed = createTestFederation({ ledger });
