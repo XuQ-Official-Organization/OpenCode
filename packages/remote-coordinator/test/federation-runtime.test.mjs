@@ -130,3 +130,22 @@ test("runtime verifies real D1Ledger writer mapping and fails closed after worke
   assert.equal(f.running, false);
   d1.close();
 });
+
+
+test("runtime refuses an authority epoch that changes during asynchronous provider resolution", async () => {
+  let reads = 0;
+  const f = fixture({ ledger: {
+    async getEpoch() {
+      reads += 1;
+      return reads === 1
+        ? { epoch: 7, writer_worker_id: "worker-a", lease_expires_at: T + 60_000 }
+        : { epoch: 8, writer_worker_id: "worker-b", lease_expires_at: T + 60_000 };
+    },
+  } });
+  const result = await f.runtime.start();
+  assert.equal(reads, 2);
+  assert.equal(result.started, false);
+  assert.equal(result.reason, "writer-authority-changed-during-verification");
+  assert.equal(f.running, false);
+  assert.equal(f.runtime.state, "STOPPED");
+});
