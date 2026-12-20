@@ -1,6 +1,6 @@
 {
   "capture_id": "OA-1-PIN-CAPTURE",
-  "status": "STAGE 1 COMPLETE + CONFIRMED; STAGE 2: PIN-007 recorded (auto-connect), 008 deferred (rationale documented), 009/010/011 recorded; 012 pending (final question)",
+  "status": "CAPTURE COMPLETE: Stage 1 6/6 confirmed; Stage 2 - 007/009/010/011/012 recorded, 008 deferred (documented). Consolidation: PIN_RECORD file created. Protocol-level pins NOT captured (wire claims not made).",
   "started": "2026-12-20",
   "stage2_connection": {
     "status": "LIVE - prerequisite met",
@@ -44,7 +44,8 @@
       "value": "beta (owner opted into beta program)",
       "sanitized": true,
       "capture_date": "2026-12-20",
-      "source": "owner report: 'joined pala ako sa beta'"
+      "source": "owner report: 'joined pala ako sa beta'",
+      "note": ""
     },
     "PIN-006": {
       "value": "Google Play Store",
@@ -83,8 +84,11 @@
       "source": "owner report (verbatim uncertainty preserved - not overstated)"
     },
     "PIN-012": {
-      "value": null,
-      "status": "PENDING - Stage 2 (permission prompt behavior)"
+      "value": "no permission prompt observed during the entire capture period, despite extensive agent tool operations (commands, file edits, git commits) in this session",
+      "sanitized": true,
+      "capture_date": "2026-12-20",
+      "source": "owner explicit report: 'Walang lumabas na ganyan o nag pop up'",
+      "context": "Permission-prompt UI is built-in app behavior (listing: 'respond when your agent needs permission'), not owner-customizable. No prompts appeared because the current server configuration is permissive toward agent tool operations in this session - recorded as observed, not as absence of the feature."
     }
   },
   "reconciliation": {
@@ -102,7 +106,12 @@
   "stage2_plan": "Behavioral PINs 007-012 captured when the app is connected to a live server (Instabox now, or Session 1 24/7 server later). Owner is guided ONE PIN AT A TIME - no bundling, no terminal/adb required.",
   "sanitization_rule": "No pairing codes, QR content, tokens, or credentials ever recorded. Owner provides descriptions or screenshots with secrets redacted only.",
   "pending_actions": [
-    "PIN-012 permission prompts (final Stage 2 question)",
-    "Then: consolidate, update pin records, run compat checks + full suite, honest unlock report"
-  ]
+    "Owner decision: accept documented PIN-008 deferral (enables honest UX-001 re-scope) or defer until Session 1 24/7 server",
+    "Then: target test updates + suite re-run + honest unlock report"
+  ],
+  "target_app_confirmation": {
+    "value": "Official OpenCode app by Anomaly Innovations, Inc. from Google Play Store - owner explicitly confirmed this is the target ('okay na ako sa OpenCode App na galing sa playstore yung kay anomaly')",
+    "captured": "2026-12-20",
+    "note": "Clone ambiguity eliminated: no third-party clients in scope."
+  }
 }

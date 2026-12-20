@@ -1,0 +1,108 @@
+{
+  "pin_record_id": "PIN-OPENCODE-ANDROID-2026-12-20",
+  "status": "DEVICE CAPTURE COMPLETE (identity + behavioral); PROTOCOL-LEVEL PINS NOT CAPTURED",
+  "captured": "2026-12-20",
+  "capture_method": "owner-guided UI observation, one question at a time, natural language; server-side context from Instabox OpenCode server logs (read-only); owner uncertainty preserved verbatim, never overstated",
+  "target_app_confirmed": {
+    "title": "OpenCode",
+    "package": "ai.opencode.mobilecode",
+    "developer": "Anomaly Innovations, Inc.",
+    "source": "Google Play Store",
+    "channel": "beta",
+    "version_name": "0.9.11",
+    "version_code": "not exposed in UI (valid record per checklist)",
+    "owner_statement": "Owner explicitly confirmed the official Play Store Anomaly app as the target; no clones in scope"
+  },
+  "identity_pins": {
+    "PIN-001": {
+      "value": "OpenCode",
+      "confidence": "high",
+      "source": "owner + verified listing"
+    },
+    "PIN-002": {
+      "value": "ai.opencode.mobilecode",
+      "confidence": "high",
+      "source": "verified official listing + owner install statement; device share-link confirmation not performed (listing authoritative)"
+    },
+    "PIN-003": {
+      "value": "0.9.11",
+      "confidence": "high",
+      "source": "owner device report, re-confirmed post-update"
+    },
+    "PIN-004": {
+      "value": "not exposed in UI",
+      "confidence": "recorded",
+      "source": "checklist: valid record"
+    },
+    "PIN-005": {
+      "value": "beta",
+      "confidence": "high",
+      "source": "owner statement (Play beta program)"
+    },
+    "PIN-006": {
+      "value": "Google Play Store",
+      "confidence": "high",
+      "source": "owner statement"
+    }
+  },
+  "behavioral_pins": {
+    "PIN-007": {
+      "value": "auto-connect on launch; connection persists across restarts; no manual pairing during capture window; initial pairing outside window",
+      "confidence": "medium (behavior observed; manual flow not re-displayed)",
+      "deferral": "pairing re-display skipped - connection-settings risk to live session"
+    },
+    "PIN-008": {
+      "value": null,
+      "confidence": "not captured",
+      "status": "DEFERRED - dummy-URL error test risks live session; optional later; documented, never forced"
+    },
+    "PIN-009": {
+      "value": "normal session behavior; no anomalies; owner actively conversing with agent through connected app",
+      "confidence": "high"
+    },
+    "PIN-010": {
+      "value": "tool activity indicators displayed - 'ran command' observed while agent executed commands",
+      "confidence": "medium-high",
+      "note": "owner uncertain if update-related; matches listing claim 'Review tool activity'"
+    },
+    "PIN-011": {
+      "value": "streaming: incremental text appearance ('paunti-unti', 'dahan-dahan'); no blocking observed",
+      "confidence": "medium - owner uncertainty preserved verbatim",
+      "reconnect": "not tested (optional)"
+    },
+    "PIN-012": {
+      "value": "no permission prompt observed during capture period despite extensive agent tool operations",
+      "confidence": "high (owner explicit)",
+      "context": "prompt UI is built-in app behavior; absence reflects permissive server configuration in this session, not a missing feature"
+    }
+  },
+  "protocol_level_pins": {
+    "api_schema_digest": "NOT CAPTURED - UI-level capture cannot establish wire schema",
+    "route_inventory": "NOT CAPTURED - requires protocol-level evidence",
+    "status": "pending future protocol capture (e.g., server-side API observation against OpenCode 2.6.4). Until then: NO wire-level compatibility claims are made."
+  },
+  "server_context": {
+    "temporary_server": "Instabox",
+    "opencode_version": "2.6.4 (channel=latest)",
+    "session1_24_7_server": "planned later; owner will notify when ready (OA-10 deferred by owner choice)"
+  },
+  "compatibility_checks": {
+    "observed_or_run": [
+      "session behavior",
+      "tool-activity/message behavior",
+      "streaming",
+      "permission-prompt behavior (none observed)",
+      "version/channel identity",
+      "server-side health+version"
+    ],
+    "not_applicable_pending_protocol_capture": [
+      "handshake schema",
+      "route inventory",
+      "schema-digest drift detection",
+      "error contract (PIN-008 deferred)",
+      "reconnect behavior"
+    ],
+    "honesty": "checks requiring wire-protocol evidence are marked not-applicable - never faked, never claimed"
+  },
+  "sanitization": "No pairing codes, QR content, tokens, or credentials captured at any point (rule enforced throughout capture)"
+}
