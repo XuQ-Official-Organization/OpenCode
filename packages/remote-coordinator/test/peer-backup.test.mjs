@@ -167,7 +167,7 @@ test("peer recovery adapter refuses missing or stale persistent-volume restart p
       writerWorkerId: "worker-source",
       now: () => 100_000_000,
     };
-    const missing = createPeerRecoverySnapshotAdapter(base);
+    const missing = createPeerRecoverySnapshotAdapter({ ...base, verifyDurability: async () => null });
     await assert.rejects(() => missing.snapshot({
       sourceProviderId: base.localNode.id,
       targetProviderId: peerNode.id,
