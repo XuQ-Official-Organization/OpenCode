@@ -16,9 +16,28 @@ export function createMonitorFederationBridge({ federation, onError } = {}) {
   if (onError !== undefined && typeof onError !== "function") {
     throw new TypeError("onError must be a function");
   }
+  if (typeof federation.setQuotaSample !== "function") {
+    throw new TypeError("federation with setQuotaSample(providerId, used, limit) is required");
+  }
 
   const pending = new Set();
   const errors = [];
+  const lastObservationAt = new Map();
+
+  function schedule(providerId, operation, action) {
+    let task;
+    task = Promise.resolve()
+      .then(action)
+      .catch(() => {
+        const safeError = { providerId, operation, reason: "federation-event-failed" };
+        errors.push(safeError);
+        try { onError?.(safeError); } catch { /* diagnostics must not break monitoring */ }
+        return { ok: false, ...safeError };
+      })
+      .finally(() => pending.delete(task));
+    pending.add(task);
+    return task;
+  }
 
   function handleAlert(alert) {
     if (!alert || alert.type !== "provider-circuit-transition") {
@@ -30,18 +49,31 @@ export function createMonitorFederationBridge({ federation, onError } = {}) {
     const event = CIRCUIT_EVENT[alert.to];
     if (!event) return { forwarded: false, reason: "unknown-circuit-state" };
 
-    let task;
-    task = Promise.resolve()
-      .then(() => federation.providerEvent(alert.providerId, event))
-      .catch((error) => {
-        const safeError = { providerId: alert.providerId, event, reason: "federation-event-failed" };
-        errors.push(safeError);
-        try { onError?.(safeError); } catch { /* diagnostics must not break monitoring */ }
-        return { ok: false, ...safeError };
-      })
-      .finally(() => pending.delete(task));
-    pending.add(task);
+    schedule(alert.providerId, event, () => federation.providerEvent(alert.providerId, event));
     return { forwarded: true, providerId: alert.providerId, event };
+  }
+
+  function handleObservation(observation) {
+    if (!observation || typeof observation.providerId !== "string" || observation.providerId.trim() === "") {
+      return { forwarded: false, reason: "invalid-provider-id" };
+    }
+    if (!Number.isSafeInteger(observation.at) || observation.at < 0) {
+      return { forwarded: false, reason: "invalid-observation-time" };
+    }
+    const previousAt = lastObservationAt.get(observation.providerId);
+    if (previousAt !== undefined && observation.at <= previousAt) {
+      return { forwarded: false, reason: "stale-observation" };
+    }
+    lastObservationAt.set(observation.providerId, observation.at);
+
+    // Missing/unmeasurable quota is deliberately sent as invalid numeric
+    // evidence so federation.setQuotaSample() moves the provider to
+    // UNAVAILABLE instead of retaining a stale previously assignable quota.
+    const used = observation.quota && Number.isFinite(observation.quota.used) ? observation.quota.used : Number.NaN;
+    const limit = observation.quota && Number.isFinite(observation.quota.limit) ? observation.quota.limit : Number.NaN;
+    schedule(observation.providerId, "quota-sample", () =>
+      federation.setQuotaSample(observation.providerId, used, limit));
+    return { forwarded: true, providerId: observation.providerId, operation: "quota-sample" };
   }
 
   async function drain() {
@@ -49,5 +81,5 @@ export function createMonitorFederationBridge({ federation, onError } = {}) {
     return { pending: pending.size, errors: [...errors] };
   }
 
-  return { handleAlert, drain, errors: () => [...errors] };
+  return { handleAlert, handleObservation, drain, errors: () => [...errors] };
 }
