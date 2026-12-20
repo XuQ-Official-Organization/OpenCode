@@ -161,8 +161,7 @@ enabled permanently.
 
 Continuity is best-effort within documented free limits: idle spin-down
 with ~1-minute wake, possible suspension at monthly caps, unverified
-512 MB daemon footprint. No uptime claim is made until staging evidence
-exists. Rollback: code via dashboard redeploy of the previous commit
+512 MB daemon footprint. No always-on or permanent-production uptime claim is made. Render Free is a reusable temporary host only; temporary live use requires separate qualification evidence. Rollback: code via dashboard redeploy of the previous commit
 (`autoDeploy: false`); state via last verified checkpoint (rollback of
 data = restore point before the change, corrupt locals quarantined).
 
