@@ -250,3 +250,15 @@ test("runtime can retry stop after monitor quiescence becomes available", async 
   assert.equal((await f.runtime.stop()).stopped, true);
   assert.equal(f.runtime.state, "STOPPED");
 });
+
+
+test("runtime refuses STOPPED after partial startup when bridge still has pending work", async () => {
+  const f = fixture({
+    monitor: { start() { throw new Error("start-after-scheduling"); } },
+    bridge: { async drain() { return { pending: 1, errors: [] }; } },
+  });
+  const result = await f.runtime.start();
+  assert.equal(result.started, false);
+  assert.equal(result.reason, "bridge-drain-incomplete");
+  assert.equal(f.runtime.state, "STOPPING");
+});
