@@ -1,193 +1,214 @@
 {
-  "generated_at": "2026-12-20T07:07:20.616Z",
+  "generated_at": "2026-12-20T07:45:20.713Z",
   "db_path": "/data/tmp/opencode/s2/impl-v1/packages/independent-ai-system/data/owner-queue.sqlite",
   "summary": {
-    "generated_at": 1797750440616,
-    "pending_total": 8,
+    "generated_at": 1797752720713,
+    "pending_total": 9,
     "pending_by_kind": {
-      "device_capture": 1,
       "credential_rotation": 1,
-      "deploy_approval": 1,
+      "device_capture": 1,
+      "approval_decision": 3,
       "policy_decision": 2,
-      "budget_approval": 1,
-      "approval_decision": 2
+      "deploy_approval": 1,
+      "budget_approval": 1
     },
     "pending_by_urgency": {
       "critical": 0,
       "high": 2,
-      "normal": 6,
+      "normal": 7,
       "low": 0
     },
     "pending_approvals": 0,
     "active_emergency_stops": 0,
     "items": [
       {
-        "id": "owner-e8a8ea5b-e33a-438d-b0d9-ba6468109fdf",
-        "kind": "device_capture",
-        "title": "[seed] PIN-001..012 real-device capture of the exact pinned OpenCode Android build",
-        "urgency": "high",
-        "created_at": 1797750440616
-      },
-      {
-        "id": "owner-ee0bb93f-f087-4fd2-854c-a3305dbabec8",
+        "id": "owner-566f510e-f389-4489-8959-8ba2af1bf65a",
         "kind": "credential_rotation",
         "title": "[seed] Decide rotation of previously exposed credentials",
         "urgency": "high",
-        "created_at": 1797750440616
+        "created_at": 1797752720713
       },
       {
-        "id": "owner-0dd17d1a-f0ab-435a-a727-048084dd927a",
-        "kind": "deploy_approval",
-        "title": "[seed] Authorize staging writes / production deployment (Phase 12)",
-        "urgency": "normal",
-        "created_at": 1797750440616
+        "id": "owner-7301ef10-a478-486a-98b0-f52b38b141e2",
+        "kind": "device_capture",
+        "title": "[seed] PIN-001..012 real-device capture of the exact pinned OpenCode Android build",
+        "urgency": "high",
+        "created_at": 1797752720713
       },
       {
-        "id": "owner-4c616d01-32c7-44c8-acb7-48ad64676d29",
-        "kind": "policy_decision",
-        "title": "[seed] Select no-card host/storage/backup topology and approve Q6 capacity/SLO/RPO/RTO measurement",
-        "urgency": "normal",
-        "created_at": 1797750440616
-      },
-      {
-        "id": "owner-73a65138-55b7-43ab-b733-e9b229e5d02d",
-        "kind": "budget_approval",
-        "title": "[seed] Authorize budget for Tier-B reference benchmarks (vs Astra 6.3 / Fable 5.2)",
-        "urgency": "normal",
-        "created_at": 1797750440616
-      },
-      {
-        "id": "owner-828a2de5-7294-4f84-a757-e5dd4a617aa5",
+        "id": "owner-1f5d994f-aed1-4edc-8e8f-dbbcd6faaeae",
         "kind": "approval_decision",
         "title": "[seed] Approve or deny external MCP server execution",
         "urgency": "normal",
-        "created_at": 1797750440616
+        "created_at": 1797752720713
       },
       {
-        "id": "owner-8ec994b5-7e67-47e3-9ac4-129df0223075",
-        "kind": "approval_decision",
-        "title": "[seed] Approve execution sandbox for live six-gate pipeline runners (typecheck/test/code execution)",
+        "id": "owner-293925bb-9685-4ca3-9dc3-8bac2a99718e",
+        "kind": "policy_decision",
+        "title": "[seed] Select no-card host/storage/backup topology and approve Q6 capacity/SLO/RPO/RTO measurement",
         "urgency": "normal",
-        "created_at": 1797750440616
+        "created_at": 1797752720713
       },
       {
-        "id": "owner-ce8f27f8-5f20-4950-bc18-1fc25f7ca835",
+        "id": "owner-4ebd9b50-d617-4edd-a030-fa82b1d9de29",
+        "kind": "deploy_approval",
+        "title": "[seed] Authorize staging writes / production deployment (Phase 12)",
+        "urgency": "normal",
+        "created_at": 1797752720713
+      },
+      {
+        "id": "owner-8dd3a3d7-8a75-4a99-9608-f19698955938",
+        "kind": "budget_approval",
+        "title": "[seed] Authorize budget for Tier-B reference benchmarks (vs Astra 6.3 / Fable 5.2)",
+        "urgency": "normal",
+        "created_at": 1797752720713
+      },
+      {
+        "id": "owner-d6a03e74-17f6-4741-9f00-7f1804b1463f",
+        "kind": "approval_decision",
+        "title": "[seed] Phase 10 live Session 1 wire: resolve gates G2 (qualified node) + G3 (staging accounts/credentials) + U4 (identity) and approve external-profile integration",
+        "urgency": "normal",
+        "created_at": 1797752720713
+      },
+      {
+        "id": "owner-e57951bd-b8db-4268-8b3d-a67b0030127b",
         "kind": "policy_decision",
         "title": "[seed] Approve recovery of original Session 2 workspace (missing/archived)",
         "urgency": "normal",
-        "created_at": 1797750440616
+        "created_at": 1797752720713
+      },
+      {
+        "id": "owner-eef1613a-e6a2-4b73-9e12-b0b01eb16b3b",
+        "kind": "approval_decision",
+        "title": "[seed] Approve execution sandbox for live six-gate pipeline runners (typecheck/test/code execution)",
+        "urgency": "normal",
+        "created_at": 1797752720713
       }
     ]
   },
   "queue": [
     {
-      "id": "owner-e8a8ea5b-e33a-438d-b0d9-ba6468109fdf",
-      "kind": "device_capture",
-      "title": "[seed] PIN-001..012 real-device capture of the exact pinned OpenCode Android build",
-      "detail_json": "{\"unblocks\":[\"TC-FR-PRV-008-POS\",\"TC-NFR-UX-001-POS\"],\"captures\":[\"client_package\",\"client_version\",\"client_build\",\"channel\",\"server_version\",\"plugin_version\",\"api_schema_digest\"]}",
-      "evidence_refs_json": "[\"EV-NFR-COMP-001-BND\",\"EV-NFR-UX-001-POS\"]",
-      "urgency": "high",
-      "status": "pending",
-      "created_at": 1797750440616,
-      "updated_at": 1797750440616,
-      "resolved_at": null,
-      "resolution": null,
-      "resolved_by": null
-    },
-    {
-      "id": "owner-ee0bb93f-f087-4fd2-854c-a3305dbabec8",
+      "id": "owner-566f510e-f389-4489-8959-8ba2af1bf65a",
       "kind": "credential_rotation",
       "title": "[seed] Decide rotation of previously exposed credentials",
       "detail_json": "{\"reason\":\"Prior credential-output exposure decision is owner-gated; rotation must never be automated without owner approval\"}",
       "evidence_refs_json": "[]",
       "urgency": "high",
       "status": "pending",
-      "created_at": 1797750440616,
-      "updated_at": 1797750440616,
+      "created_at": 1797752720713,
+      "updated_at": 1797752720713,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null
     },
     {
-      "id": "owner-0dd17d1a-f0ab-435a-a727-048084dd927a",
-      "kind": "deploy_approval",
-      "title": "[seed] Authorize staging writes / production deployment (Phase 12)",
-      "detail_json": "{\"reason\":\"Production deployment and staging writes require separate explicit owner authorization per action\"}",
-      "evidence_refs_json": "[\"EV-NFR-COST-001-POS\"]",
-      "urgency": "normal",
+      "id": "owner-7301ef10-a478-486a-98b0-f52b38b141e2",
+      "kind": "device_capture",
+      "title": "[seed] PIN-001..012 real-device capture of the exact pinned OpenCode Android build",
+      "detail_json": "{\"unblocks\":[\"TC-FR-PRV-008-POS\",\"TC-NFR-UX-001-POS\"],\"captures\":[\"client_package\",\"client_version\",\"client_build\",\"channel\",\"server_version\",\"plugin_version\",\"api_schema_digest\"]}",
+      "evidence_refs_json": "[\"EV-NFR-COMP-001-BND\",\"EV-NFR-UX-001-POS\"]",
+      "urgency": "high",
       "status": "pending",
-      "created_at": 1797750440616,
-      "updated_at": 1797750440616,
+      "created_at": 1797752720713,
+      "updated_at": 1797752720713,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null
     },
     {
-      "id": "owner-4c616d01-32c7-44c8-acb7-48ad64676d29",
-      "kind": "policy_decision",
-      "title": "[seed] Select no-card host/storage/backup topology and approve Q6 capacity/SLO/RPO/RTO measurement",
-      "detail_json": "{\"reason\":\"Numeric capacity/SLO/RPO/RTO and topology require external/topology evidence; local drills only under $0 policy\"}",
-      "evidence_refs_json": "[\"EV-NFR-PERF-001-POS\"]",
-      "urgency": "normal",
-      "status": "pending",
-      "created_at": 1797750440616,
-      "updated_at": 1797750440616,
-      "resolved_at": null,
-      "resolution": null,
-      "resolved_by": null
-    },
-    {
-      "id": "owner-73a65138-55b7-43ab-b733-e9b229e5d02d",
-      "kind": "budget_approval",
-      "title": "[seed] Authorize budget for Tier-B reference benchmarks (vs Astra 6.3 / Fable 5.2)",
-      "detail_json": "{\"reason\":\"Paid reference benchmarks blocked by $0 mandatory-spend policy; superiority claims require executed benchmark evidence\"}",
-      "evidence_refs_json": "[\"EV-NFR-PERF-002-NEG\"]",
-      "urgency": "normal",
-      "status": "pending",
-      "created_at": 1797750440616,
-      "updated_at": 1797750440616,
-      "resolved_at": null,
-      "resolution": null,
-      "resolved_by": null
-    },
-    {
-      "id": "owner-828a2de5-7294-4f84-a757-e5dd4a617aa5",
+      "id": "owner-1f5d994f-aed1-4edc-8e8f-dbbcd6faaeae",
       "kind": "approval_decision",
       "title": "[seed] Approve or deny external MCP server execution",
       "detail_json": "{\"reason\":\"External MCP execution disabled pending separate owner approval ($0/fail-closed policy)\"}",
       "evidence_refs_json": "[]",
       "urgency": "normal",
       "status": "pending",
-      "created_at": 1797750440616,
-      "updated_at": 1797750440616,
+      "created_at": 1797752720713,
+      "updated_at": 1797752720713,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null
     },
     {
-      "id": "owner-8ec994b5-7e67-47e3-9ac4-129df0223075",
-      "kind": "approval_decision",
-      "title": "[seed] Approve execution sandbox for live six-gate pipeline runners (typecheck/test/code execution)",
-      "detail_json": "{\"reason\":\"v1.2 patch pipeline runners are injectable and fail closed; live code-execution gates need explicit owner approval per the original constraint\",\"unblocks\":[\"live typecheck/test runners\",\"AST parser integration\",\"solver/CAS integration\"]}",
-      "evidence_refs_json": "[]",
+      "id": "owner-293925bb-9685-4ca3-9dc3-8bac2a99718e",
+      "kind": "policy_decision",
+      "title": "[seed] Select no-card host/storage/backup topology and approve Q6 capacity/SLO/RPO/RTO measurement",
+      "detail_json": "{\"reason\":\"Numeric capacity/SLO/RPO/RTO and topology require external/topology evidence; local drills only under $0 policy\"}",
+      "evidence_refs_json": "[\"EV-NFR-PERF-001-POS\"]",
       "urgency": "normal",
       "status": "pending",
-      "created_at": 1797750440616,
-      "updated_at": 1797750440616,
+      "created_at": 1797752720713,
+      "updated_at": 1797752720713,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null
     },
     {
-      "id": "owner-ce8f27f8-5f20-4950-bc18-1fc25f7ca835",
+      "id": "owner-4ebd9b50-d617-4edd-a030-fa82b1d9de29",
+      "kind": "deploy_approval",
+      "title": "[seed] Authorize staging writes / production deployment (Phase 12)",
+      "detail_json": "{\"reason\":\"Production deployment and staging writes require separate explicit owner authorization per action\"}",
+      "evidence_refs_json": "[\"EV-NFR-COST-001-POS\"]",
+      "urgency": "normal",
+      "status": "pending",
+      "created_at": 1797752720713,
+      "updated_at": 1797752720713,
+      "resolved_at": null,
+      "resolution": null,
+      "resolved_by": null
+    },
+    {
+      "id": "owner-8dd3a3d7-8a75-4a99-9608-f19698955938",
+      "kind": "budget_approval",
+      "title": "[seed] Authorize budget for Tier-B reference benchmarks (vs Astra 6.3 / Fable 5.2)",
+      "detail_json": "{\"reason\":\"Paid reference benchmarks blocked by $0 mandatory-spend policy; superiority claims require executed benchmark evidence\"}",
+      "evidence_refs_json": "[\"EV-NFR-PERF-002-NEG\"]",
+      "urgency": "normal",
+      "status": "pending",
+      "created_at": 1797752720713,
+      "updated_at": 1797752720713,
+      "resolved_at": null,
+      "resolution": null,
+      "resolved_by": null
+    },
+    {
+      "id": "owner-d6a03e74-17f6-4741-9f00-7f1804b1463f",
+      "kind": "approval_decision",
+      "title": "[seed] Phase 10 live Session 1 wire: resolve gates G2 (qualified node) + G3 (staging accounts/credentials) + U4 (identity) and approve external-profile integration",
+      "detail_json": "{\"reason\":\"Per BLOCKERS_AND_APPROVALS.md + MASTER_CHECKLIST.md (audit/SESSION1_GATES.md): ExternalAdapter stays fail-closed and refuses dispatch without G2/G3/U4 + separate owner approval. Session 1 code stays untouched until then. Compatibility at code/schema level is already proven (additive migrations, zero Session 1 file modifications, 100/100 baseline tests pass with all v1 migrations applied).\",\"gates\":[\"G2\",\"G3\",\"U4\"],\"reference\":\"audit/SESSION1_GATES.md\"}",
+      "evidence_refs_json": "[\"EV-NFR-COMP-001-BND\"]",
+      "urgency": "normal",
+      "status": "pending",
+      "created_at": 1797752720713,
+      "updated_at": 1797752720713,
+      "resolved_at": null,
+      "resolution": null,
+      "resolved_by": null
+    },
+    {
+      "id": "owner-e57951bd-b8db-4268-8b3d-a67b0030127b",
       "kind": "policy_decision",
       "title": "[seed] Approve recovery of original Session 2 workspace (missing/archived)",
       "detail_json": "{\"reason\":\"Original Session 2 workspace recovery needs owner approval; no deletion or wholesale rewrite without it\"}",
       "evidence_refs_json": "[]",
       "urgency": "normal",
       "status": "pending",
-      "created_at": 1797750440616,
-      "updated_at": 1797750440616,
+      "created_at": 1797752720713,
+      "updated_at": 1797752720713,
+      "resolved_at": null,
+      "resolution": null,
+      "resolved_by": null
+    },
+    {
+      "id": "owner-eef1613a-e6a2-4b73-9e12-b0b01eb16b3b",
+      "kind": "approval_decision",
+      "title": "[seed] Approve execution sandbox for live six-gate pipeline runners (typecheck/test/code execution)",
+      "detail_json": "{\"reason\":\"v1.2 patch pipeline runners are injectable and fail closed; live code-execution gates need explicit owner approval per the original constraint\",\"unblocks\":[\"live typecheck/test runners\",\"AST parser integration\",\"solver/CAS integration\"]}",
+      "evidence_refs_json": "[]",
+      "urgency": "normal",
+      "status": "pending",
+      "created_at": 1797752720713,
+      "updated_at": 1797752720713,
       "resolved_at": null,
       "resolution": null,
       "resolved_by": null

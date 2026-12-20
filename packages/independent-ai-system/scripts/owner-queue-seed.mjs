@@ -77,6 +77,12 @@ const SEEDS = [
     detail: { reason: "v1.2 patch pipeline runners are injectable and fail closed; live code-execution gates need explicit owner approval per the original constraint", unblocks: ["live typecheck/test runners", "AST parser integration", "solver/CAS integration"] },
     evidenceRefs: [],
   },
+  {
+    kind: "approval_decision", urgency: "normal",
+    title: "[seed] Phase 10 live Session 1 wire: resolve gates G2 (qualified node) + G3 (staging accounts/credentials) + U4 (identity) and approve external-profile integration",
+    detail: { reason: "Per BLOCKERS_AND_APPROVALS.md + MASTER_CHECKLIST.md (audit/SESSION1_GATES.md): ExternalAdapter stays fail-closed and refuses dispatch without G2/G3/U4 + separate owner approval. Session 1 code stays untouched until then. Compatibility at code/schema level is already proven (additive migrations, zero Session 1 file modifications, 100/100 baseline tests pass with all v1 migrations applied).", gates: ["G2", "G3", "U4"], reference: "audit/SESSION1_GATES.md" },
+    evidenceRefs: ["EV-NFR-COMP-001-BND"],
+  },
 ];
 
 let enqueued = 0;
