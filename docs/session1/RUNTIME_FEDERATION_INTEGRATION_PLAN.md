@@ -207,3 +207,9 @@ An additional lifecycle audit found that createFederationRuntime.start() entered
 If monitor startup throws after it has begun scheduling work, startup cleanup now waits for monitor quiescence and drains bridge work before returning refusal. Regression tests cover an unexpected provider-registry accessor exception and verify the order monitor-quiescent → bridge-drained on partial startup failure.
 
 This is lifecycle-library hardening only. The helper remains dependency-injected and is not wired into CLI serve; it does not establish provider API qualification, live D1 contention safety, or real failover.
+
+### Fail-closed stop confirmation and retryable lifecycle shutdown (2026-12-20)
+
+A further shutdown review found that treating monitor-stop or bridge-drain errors as best-effort could mark the runtime STOPPED while observations were still arriving or queued. The lifecycle now requires a monitor with stopAndWait() before startup. Stop does not drain the bridge or report STOPPED if monitor quiescence cannot be confirmed; it also refuses STOPPED when bridge drain is incomplete or fails. The runtime remains STOPPING in those cases, blocks restart, and permits a later stop() retry. Concurrent stop calls share one in-flight stop operation.
+
+Regression tests cover unsupported monitor quiescence, monitor-stop failure, incomplete bridge drain, and successful retry after a transient stop failure. These are local lifecycle-contract tests; they do not prove remote worker termination, provider fencing, or cross-provider authority.
