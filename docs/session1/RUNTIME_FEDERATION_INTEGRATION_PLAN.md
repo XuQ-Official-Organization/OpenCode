@@ -143,3 +143,10 @@ Before requesting any user action, provide one short provider-specific checklist
 
 Qualification decision: keep the initial set capped at these three. If one fails the signup/billing rule or cannot satisfy its assigned technical acceptance gates, mark it NOT QUALIFIED and continue testing the remaining eligible members; do not silently substitute a fourth provider. Reconsider expansion only after the Session 1 end-to-end acceptance report is complete.
 
+### Runtime bridge implementation status (2026-12-20)
+
+A first isolated runtime bridge now exists at `packages/remote-coordinator/src/monitor-federation-bridge.mjs`. It maps monitor circuit transitions to federation health events (OPEN → unavailable, HALF_OPEN → degraded, CLOSED → healthy), ignores unrelated or malformed alerts, tracks asynchronous forwarding, and emits secret-safe diagnostics if federation event handling fails. Focused tests cover all three mappings, ignored inputs, draining, and error containment.
+
+This is an implementation component only. It is **not yet imported by the CLI `serve` lifecycle**, does not register external provider adapters, does not sample/forward quota measurements, and does not create a durable federation runtime. The existing `serve` path still starts a local monitor for `daemon-local` and authenticated ingress without composing `createFederation()`. Therefore no actual CLI federation, provider failover, or external-provider qualification is claimed.
+
+Next source work remains: (1) define an explicit dependency-injected runtime composition boundary requiring durable authority and real promotion proof; (2) extend monitor observation delivery so quota samples—not just quota-state transitions—can be forwarded accurately; (3) wire the bridge into the real CLI lifecycle with teardown and fail-closed startup; (4) add CLI-level tests proving the composed path. Never use an in-memory test ledger or synthetic promotion proof in the production composition.
