@@ -228,6 +228,36 @@ test("facade: model policy orders providers (preferred first); unknown model →
   } finally { server.close(); }
 });
 
+test("facade: difficulty-tiered max_tokens (allocator integration); long multi-turn prompts earn headroom", async () => {
+  const s = await startServer();
+  try {
+    const long = "x".repeat(5000);
+    const res = await chat(s.base, { model: "m", messages: [{ role: "system", content: "sys" }, { role: "user", content: long }, { role: "assistant", content: long }, { role: "user", content: long }] }, s.key.key);
+    assert.equal(res.status, 200);
+    const mt = s.spy.captured.at(-1).max_tokens;
+    assert.ok(mt > 1024, `long multi-turn prompt should earn >1024 headroom, got ${mt}`);
+    assert.ok([2048, 4096].includes(mt), `tiered budget, got ${mt}`);
+    // short prompt stays at the light tier default
+    const short = await chat(s.base, { model: "m", messages: [{ role: "user", content: "hi" }] }, s.key.key);
+    assert.equal(short.status, 200);
+    assert.equal(s.spy.captured.at(-1).max_tokens, 1024);
+  } finally { s.server.close(); }
+});
+
+test("facade: /health reports mesh state (providers, circuits, degradation tier)", async () => {
+  const s = await startServer();
+  try {
+    const res = await fetch(`${s.base}/health`);
+    assert.equal(res.status, 200);
+    const j = await res.json();
+    assert.equal(j.status, "ok");
+    assert.ok(j.mesh, "mesh visibility present");
+    assert.equal(j.mesh.providers, 1, "test server has one provider");
+    assert.ok(typeof j.mesh.degradation === "string");
+    assert.ok(["full_mesh", "degraded_single_or_few_legs", "full_outage_queued_degraded"].includes(j.mesh.degradation));
+  } finally { s.server.close(); }
+});
+
 test("facade: revoked key → 401 immediately", async () => {
   const s = await startServer();
   try {

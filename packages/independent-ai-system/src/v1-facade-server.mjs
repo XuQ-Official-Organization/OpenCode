@@ -30,6 +30,14 @@ import { verifyApiKey } from "./v1-api-keys.mjs";
 import { createTokenBucket, tryConsume } from "./v1-pacing.mjs";
 import { runUtakDispatch } from "./v1-utak-dispatch.mjs";
 import { createLiveGatewayAdapter } from "./v1-live-adapter.mjs";
+import { getCircuitState } from "./v1-resilience.mjs";
+import { scoreTaskDifficulty, tierForScore } from "./v1-compute-allocator.mjs";
+
+// Difficulty-tiered generation budget (v1-compute-allocator integration):
+// reasoning models need headroom (a tiny budget burns on internal reasoning →
+// empty content → contract rejection, observed live 2026-12-20). Longer or
+// multi-turn prompts earn more headroom; explicit client values always win.
+const TIER_MAX_TOKENS = { light: 1024, standard: 2048, heavy: 4096 };
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 const MAX_BODY = 1024 * 1024; // 1 MiB
@@ -123,10 +131,19 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
     messages.push({ role: "user", content: dispatchReq.prompt });
     const request = { messages, prompt: dispatchReq.prompt };
     if (dispatchReq.temperature !== undefined) request.temperature = dispatchReq.temperature;
-    // Default max_tokens: reasoning models (e.g. gpt-oss, GLM) can burn a tiny
-    // budget on internal reasoning → empty content → contract rejection. 1024
-    // is a sane chat default; explicit client values always win.
-    request.max_tokens = dispatchReq.maxTokens ?? 1024;
+    // Generation budget: explicit client value wins; otherwise difficulty-tiered
+    // via the compute allocator (signals: message count as criteria proxy +
+    // total length + data class; capability "text").
+    let budgetTier = null;
+    if (dispatchReq.maxTokens !== undefined) {
+      request.max_tokens = dispatchReq.maxTokens;
+    } else {
+      const totalChars = messages.reduce((a, m) => a + String(m.content ?? "").length, 0);
+      const score = scoreTaskDifficulty({ criteriaCount: messages.length * 2, dataClass: defaultDataClass, capability: "text", textLength: totalChars });
+      const tier = tierForScore(score);
+      budgetTier = tier.tier;
+      request.max_tokens = TIER_MAX_TOKENS[tier.tier] ?? 1024;
+    }
     let result;
     // Model policy: preferred providers first (health-filtered downstream);
     // unknown models fall back to the full health-ordered mesh.
@@ -164,7 +181,7 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
       appendAuditV1(db, { actor, role: "gateway", action: "facade.request", targetRef: key.keyId, decision: "response_rejected", detail: { model: body.model, code: e.code ?? "VALIDATION_ERROR" }, ts: now });
       return send(res, 502, errBody(String(e.code ?? "RESPONSE_INVALID"), "provider response rejected by $0/contract guards", "server_error"));
     }
-    appendAuditV1(db, { actor, role: "gateway", action: "facade.request", targetRef: key.keyId, decision: "completed", detail: { model: body.model, providerId: result.provider_id, identityVersion: result.identity?.version ?? null, tokens: resp.usage.total_tokens }, ts: now });
+    appendAuditV1(db, { actor, role: "gateway", action: "facade.request", targetRef: key.keyId, decision: "completed", detail: { model: body.model, providerId: result.provider_id, identityVersion: result.identity?.version ?? null, budgetTier, tokens: resp.usage.total_tokens }, ts: now });
     return send(res, 200, resp);
   }
 
@@ -173,7 +190,18 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
     const url = new URL(req.url, "http://127.0.0.1");
     Promise.resolve().then(async () => {
       if (req.method === "GET" && url.pathname === "/health") {
-        return send(res, 200, { status: "ok", gateway: "aetherx", loopbackOnly: true, streaming: false });
+        // Read-only mesh visibility (supplement #4: graceful-degradation tiers):
+        // live providers + circuit states, so clients (and the morning check)
+        // can see degradation without touching dispatch.
+        const liveProviders = db.prepare("SELECT provider_id FROM ioais_v1_providers WHERE status NOT IN ('suspended','disqualified','retired') ORDER BY provider_id").all().map((r) => r.provider_id);
+        const circuits = {};
+        for (const pid of liveProviders) {
+          const s = getCircuitState(db, { providerId: pid, now });
+          if (s) circuits[pid] = s.state;
+        }
+        const openLegs = liveProviders.filter((p) => (circuits[p] ?? "closed") !== "open").length;
+        const degradation = openLegs === 0 ? "full_outage_queued_degraded" : openLegs < liveProviders.length ? "degraded_single_or_few_legs" : "full_mesh";
+        return send(res, 200, { status: "ok", gateway: "aetherx", loopbackOnly: true, streaming: false, mesh: { providers: liveProviders.length, circuits, openLegs, degradation } });
       }
       if (req.method === "GET" && url.pathname === "/v1/models") {
         const token = bearerToken(req);
