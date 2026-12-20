@@ -55,6 +55,15 @@ test("providers catalog: Railway Free is card-free but sleep-limited and tempora
   assert.match(railway.notes, /NOT qualified.*continuous 24\/7 writer\/standby/i);
 });
 
+test("providers catalog: Koyeb Free is not pre-qualified as daemon or recovery compute", () => {
+  const koyeb = PROVIDER_CATALOG.find((e) => e.id === "koyeb.com");
+  assert.ok(koyeb);
+  assert.ok(!koyeb.capabilities.has("longLivedDaemon"));
+  assert.ok(!koyeb.capabilities.has("persistentDisk"));
+  assert.equal(koyeb.sleepBehavior, "unknown");
+  assert.match(koyeb.notes, /Do not qualify.*writer.*standby.*recovery.*worker/i);
+});
+
 test("providers catalog: cloudflare excluded R2 note present, card-free D1 entry exists", () => {
   const cf = PROVIDER_CATALOG.find((e) => e.id === "cloudflare.com");
   assert.ok(cf, "cloudflare.com catalog entry must exist");
@@ -84,6 +93,14 @@ test("assignableCatalogEntries: excludes card-required and trial-credit provider
   // Render and Koyeb (card-free) should appear; any card-required provider must not.
   const ids = entries.map((e) => e.id);
   assert.ok(ids.includes("render.com") || ids.includes("koyeb.com"), "at least one known card-free compute provider should be assignable");
+});
+
+test("assignableCatalogEntries: structurally rejects every forbidden or unknown class", () => {
+  const synthetic = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "Z"].map((freeClass) => ({
+    id: freeClass, freeClass, cardRequired: false, trialCredits: false,
+  }));
+  assert.deepEqual(assignableCatalogEntries(synthetic).map((e) => e.freeClass), ["A", "B", "C", "D"]);
+  assert.deepEqual(assignableCatalogEntries(null), []);
 });
 
 test("assignableCatalogEntries: excludes forbidden free classes E/G/H/I", () => {
