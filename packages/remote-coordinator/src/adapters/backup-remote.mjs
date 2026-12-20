@@ -154,11 +154,15 @@ export function createPeerRecoverySnapshotAdapter({
           at - durabilityProof.verifiedAt > maxProofAgeMs) {
         throw new Error("peer recovery snapshot requires recent persistent-volume restart proof");
       }
-      const payloadPath = join(workDir, `${snapshotId}.peer.enc.json`);
+      mkdirSync(workDir, { recursive: true });
+      // Each invocation owns a fresh private staging directory. Never clean up
+      // a caller-selected deterministic path that might predate this snapshot.
+      const stagingDir = join(workDir, `.peer-recovery-${randomUUID()}`);
+      mkdirSync(stagingDir);
       let restorePath = null;
       try {
         const manifest = await backupToPeer({
-          sourceDbPath, workDir, key, peer, localNode, peerNode, snapshotId,
+          sourceDbPath, workDir: stagingDir, key, peer, localNode, peerNode, snapshotId,
           writerWorkerId, fencingEpoch: sourceEpoch, now: at,
         });
         restorePath = join(workDir, `.restore-verify-${randomUUID()}.sqlite`);
@@ -194,9 +198,8 @@ export function createPeerRecoverySnapshotAdapter({
           rmSync(`${restorePath}-wal`, { force: true });
           rmSync(`${restorePath}-shm`, { force: true });
         }
-        // The remote ciphertext has already been read back and verified;
-        // remove its local staging copy on both success and failure.
-        rmSync(payloadPath, { force: true });
+        // Remove only this invocation's uniquely owned staging directory.
+        rmSync(stagingDir, { recursive: true, force: true });
       }
     },
   });
