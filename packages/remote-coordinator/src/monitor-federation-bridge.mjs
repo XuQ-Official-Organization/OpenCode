@@ -61,7 +61,7 @@ export function createMonitorFederationBridge({ federation, onError } = {}) {
       return { forwarded: false, reason: "invalid-observation-time" };
     }
     const previousAt = lastObservationAt.get(observation.providerId);
-    if (previousAt !== undefined && observation.at <= previousAt) {
+    if (previousAt !== undefined && observation.at < previousAt) {
       return { forwarded: false, reason: "stale-observation" };
     }
     lastObservationAt.set(observation.providerId, observation.at);
