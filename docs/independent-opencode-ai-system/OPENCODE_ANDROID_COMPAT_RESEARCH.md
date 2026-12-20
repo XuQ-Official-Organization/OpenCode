@@ -80,6 +80,15 @@ is invented.
   accessible source build"), none are pinned; the official listing above is
   the compatibility target.
 
+## Addendum (2026-12-20, OA-1 Stage 1 capture)
+
+Owner confirmed from device: **beta channel, versionName 0.9.11** (Play beta
+program). The store page researched above reflects the **stable** listing
+(updated 2026-12-11). Owner device values are authoritative for pin records;
+the compatibility pins will record the exact beta build in use
+(`ai.opencode.mobilecode` @ 0.9.11, beta). Build parity between the stable
+store page and the owner's beta build is unverified and not claimed.
+
 ## Impact on Session 2 Status
 
 - The companion-app + pairing-code + server-side-provider + permission-prompt

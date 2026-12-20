@@ -1,6 +1,6 @@
 {
   "capture_id": "OA-1-PIN-CAPTURE",
-  "status": "IN PROGRESS (Stage 1 of 2)",
+  "status": "STAGE 1 COMPLETE (6/6 identity pins recorded); Stage 2 behavioral pending connected live server",
   "started": "2026-12-20",
   "target_app": {
     "title": "OpenCode",
@@ -11,9 +11,9 @@
   "pins": {
     "PIN-001": { "value": "OpenCode", "sanitized": true, "capture_date": "2026-12-20", "source": "owner statement + verified official listing" },
     "PIN-002": { "value": "ai.opencode.mobilecode", "sanitized": true, "capture_date": "2026-12-20", "source": "verified official listing; optional device share-link confirmation pending" },
-    "PIN-003": { "value": null, "status": "PENDING - single question asked: Settings > Apps > OpenCode > Version number" },
-    "PIN-004": { "value": null, "status": "pending (typically not exposed in UI; 'not exposed' is a valid record)" },
-    "PIN-005": { "value": null, "status": "pending (regular Play Store listing = stable; owner confirmation pending)" },
+    "PIN-003": { "value": "0.9.11", "sanitized": true, "capture_date": "2026-12-20", "source": "owner report from device (Settings > Apps > OpenCode > Version)" },
+    "PIN-004": { "value": "not exposed in UI", "sanitized": true, "capture_date": "2026-12-20", "source": "valid record per checklist (versionCode typically not shown in phone UI); versionName 0.9.11 recorded at PIN-003" },
+    "PIN-005": { "value": "beta (owner opted into beta program)", "sanitized": true, "capture_date": "2026-12-20", "source": "owner report: 'joined pala ako sa beta'" },
     "PIN-006": { "value": "Google Play Store", "sanitized": true, "capture_date": "2026-12-20", "source": "owner statement" },
     "PIN-007": { "value": null, "status": "PENDING - Stage 2 (pairing screen description; code/QR NEVER captured)" },
     "PIN-008": { "value": null, "status": "PENDING - Stage 2 (dummy-server error behavior)" },
@@ -21,6 +21,11 @@
     "PIN-010": { "value": null, "status": "PENDING - Stage 2 (message behavior)" },
     "PIN-011": { "value": null, "status": "PENDING - Stage 2 (streaming + reconnect)" },
     "PIN-012": { "value": null, "status": "PENDING - Stage 2 (permission prompt behavior)" }
+  },
+  "reconciliation": {
+    "store_listing": "Stable store page researched 2026-12-20: updated 2026-12-11 (see OPENCODE_ANDROID_COMPAT_RESEARCH.md)",
+    "owner_device": "beta channel, versionName 0.9.11 (owner report 2026-12-20)",
+    "note": "Owner's device is ground truth for pins; the store page reflects the stable channel. Build parity between store page and the owner's beta build is unverified. Pin manifest will record beta 0.9.11 as the pinned build - exact-build fidelity is the purpose of capture."
   },
   "server_context": {
     "temporary_server": "Instabox (owner's interim setup while awaiting Session 1 / 24-7 customized server)",
