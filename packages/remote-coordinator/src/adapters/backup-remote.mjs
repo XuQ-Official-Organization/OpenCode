@@ -136,6 +136,12 @@ export function createPeerRecoverySnapshotAdapter({
   }
   return Object.freeze({
     async snapshot({ sourceProviderId, targetProviderId, sourceEpoch, snapshotId } = {}) {
+      // Validate path-bearing input before deriving any cleanup or staging path.
+      // The finally block runs even when backupToPeer rejects malformed input.
+      safeSnapshotId(snapshotId);
+      if (!Number.isSafeInteger(sourceEpoch) || sourceEpoch < 0) {
+        throw new TypeError("peer recovery snapshot sourceEpoch must be a non-negative safe integer");
+      }
       if (sourceProviderId !== localNode?.id || targetProviderId !== peerNode?.id) {
         throw new Error("peer recovery snapshot provider identity mismatch");
       }
