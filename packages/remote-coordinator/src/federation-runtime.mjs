@@ -85,6 +85,18 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
       writerWorkerId: row.writer_worker_id, leaseExpiresAt: row.lease_expires_at };
   }
 
+  async function quiesceAndDrain() {
+    try { await monitor.stopAndWait(); }
+    catch { return { ok: false, reason: "monitor-quiescence-failed" }; }
+    let drained;
+    try { drained = await bridge.drain(); }
+    catch { return { ok: false, reason: "bridge-drain-failed" }; }
+    if (!drained || drained.pending !== 0) {
+      return { ok: false, reason: "bridge-drain-incomplete" };
+    }
+    return { ok: true, drained };
+  }
+
   async function start() {
     if (state === "RUNNING") return { started: false, reason: "already-running" };
     if (state === "STARTING" || state === "STOPPING") return { started: false, reason: "lifecycle-transition-in-progress" };
@@ -107,15 +119,13 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
       if (result?.started !== true) {
         // A monitor that was already running is not safe to adopt implicitly:
         // establish quiescence and drain its observations before refusing.
-        try {
-          await monitor.stopAndWait();
-          await bridge.drain();
-          state = "STOPPED";
-        } catch {
+        const cleanup = await quiesceAndDrain();
+        if (!cleanup.ok) {
           state = "STOPPING";
-          emit({ type: "runtime-stop-unconfirmed", reason: "startup-rejection-cleanup-failed", at: now() });
-          return { started: false, reason: "startup-rejection-cleanup-failed" };
+          emit({ type: "runtime-stop-unconfirmed", reason: cleanup.reason, at: now() });
+          return { started: false, reason: cleanup.reason };
         }
+        state = "STOPPED";
         emit({ type: "runtime-start-refused", reason: "monitor-start-rejected", at: now() });
         return { started: false, reason: "monitor-start-rejected" };
       }
@@ -126,16 +136,14 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
       // start() may have scheduled a tick before a later startup operation
       // failed. Quiesce that work and drain any observations before refusing
       // readiness; do not leave background bridge work behind.
-      try {
-        await monitor.stopAndWait();
-        await bridge.drain();
-        state = "STOPPED";
-      } catch {
+      const cleanup = await quiesceAndDrain();
+      if (!cleanup.ok) {
         state = "STOPPING";
         lastAuthority = null;
-        emit({ type: "runtime-stop-unconfirmed", reason: "startup-cleanup-failed", at: now() });
-        return { started: false, reason: "startup-cleanup-failed" };
+        emit({ type: "runtime-stop-unconfirmed", reason: cleanup.reason, at: now() });
+        return { started: false, reason: cleanup.reason };
       }
+      state = "STOPPED";
       lastAuthority = null;
       emit({ type: "runtime-start-refused", reason: "monitor-start-failed", at: now() });
       return { started: false, reason: "monitor-start-failed" };
@@ -157,29 +165,15 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
     if (stopInFlight) return stopInFlight;
     stopInFlight = (async () => {
       state = "STOPPING";
-      try {
-        await monitor.stopAndWait();
-      } catch {
-        // Do not drain or report STOPPED while observations may still arrive.
+      const cleanup = await quiesceAndDrain();
+      if (!cleanup.ok) {
         state = "STOPPING";
-        emit({ type: "runtime-stop-unconfirmed", reason: "monitor-quiescence-failed", at: now() });
-        return { stopped: false, reason: "monitor-quiescence-failed" };
-      }
-      let drained;
-      try { drained = await bridge.drain(); }
-      catch {
-        state = "STOPPING";
-        emit({ type: "runtime-stop-unconfirmed", reason: "bridge-drain-failed", at: now() });
-        return { stopped: false, reason: "bridge-drain-failed" };
-      }
-      if (!drained || drained.pending !== 0) {
-        state = "STOPPING";
-        emit({ type: "runtime-stop-unconfirmed", reason: "bridge-drain-incomplete", at: now() });
-        return { stopped: false, reason: "bridge-drain-incomplete" };
+        emit({ type: "runtime-stop-unconfirmed", reason: cleanup.reason, at: now() });
+        return { stopped: false, reason: cleanup.reason };
       }
       state = "STOPPED"; lastAuthority = null;
-      emit({ type: "runtime-stopped", at: now(), bridgeErrors: Array.isArray(drained.errors) ? drained.errors.length : null });
-      return { stopped: true, bridge: drained };
+      emit({ type: "runtime-stopped", at: now(), bridgeErrors: Array.isArray(cleanup.drained.errors) ? cleanup.drained.errors.length : null });
+      return { stopped: true, bridge: cleanup.drained };
     })();
     try { return await stopInFlight; } finally { stopInFlight = null; }
   }
