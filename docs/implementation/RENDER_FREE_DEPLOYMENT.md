@@ -1,12 +1,46 @@
 # Render Free Deployment Blueprint (Session 1)
 
-**Status:** blueprint only — nothing applied, no Render account exists yet.
-Creating the account and applying the blueprint are external writes that
-require the account owner's explicit authorization (the user signs up in
-the dashboard; passwords/keys are never shared in chat). Evidence level:
-L2 local (checkpoint module + tests) against official Render documentation
-fetched 2026-12-16. No real deployment, daemon run, or peer transfer is
+**Status (2026-12-20):** Render account/workspace is connected. The reusable
+Render Blueprint **OpenCode App Server - Temporary Free** has been created
+and its first sync planned, but the sync has **not** been approved or applied.
+No Render service has been created or deployed. Blueprint ID:
+`exs-dcjt1556e07s73e4hch0`; planned sync:
+`exe-dcjt15d6e07s73e4hd50`. The plan targets the Free web-service tier and
+uses `feat/remote-coordinator` at commit
+`849421a8f3a7b5e58c660b6fe0b715ad2b8e5079`. Evidence level remains design /
+local-test evidence only; no real Render daemon run or peer transfer is
 claimed.
+
+## Operating classification — reusable temporary host only
+
+Render Free is retained as a **reusable temporary OpenCode App Server**.
+It is not discarded simply because its free instance sleeps or has an
+ephemeral filesystem. The same Render service/Blueprint may be reused for
+bounded periods of access, temporary live operation, integration checks,
+recovery exercises, and short-term continuity. Avoid creating duplicate
+services for each use; retain and reuse this one service when it is qualified.
+
+It may serve as a **temporary live/production-support endpoint** only after
+the security, ingress, authority, and recovery gates below pass, and only
+while the user accepts its free-tier limitations. "Temporary production
+use" does not make Render the permanent Session 1 production host, does not
+make it an authoritative data store, and does not satisfy the final 24/7
+production-release requirement. It must remain replaceable and disposable.
+
+Rules:
+- Free plan only. No paid upgrade, payment-method addition, or billing
+  commitment.
+- Expect automatic spin-down after 15 minutes without inbound traffic and
+  approximately one minute to wake.
+- Treat the filesystem as disposable. Never keep the only copy of SQLite,
+  task state, credentials, checkpoints, or other required data on Render.
+- Keep authoritative state and verified backups on independently qualified
+  durable systems; verify restore after Render restarts/redeploys.
+- Use authenticated ingress and keep origin credentials out of the Android
+  client. Do not expose the OpenCode daemon directly.
+- Do not apply/deploy the planned sync until critical recovery/security
+  findings and required environment values have been resolved and reviewed.
+- Do not claim always-on uptime or permanent production readiness.
 
 ## Why this shape
 
@@ -139,4 +173,4 @@ data = restore point before the change, corrupt locals quarantined).
 2. Peer node RUNNING the implemented `/objects` receiver on a qualified
    host (loopback bind behind tunnel/ingress) + dashboard secrets
    (`COORD_PEER_*`).
-3. G3 staging approval; Phase 4 Android wake/reconnect verification.
+3. Temporary-host qualification: resolve critical boot-recovery, failover, checkpoint-evidence, snapshot-safety, and timeout-cancellation findings; verify external D1/peer authority and secret handling; then complete Android wake/reconnect and recovery tests. Do not label this Render resource as staging.
