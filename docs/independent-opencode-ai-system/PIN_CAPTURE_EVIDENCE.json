@@ -1,0 +1,34 @@
+{
+  "capture_id": "OA-1-PIN-CAPTURE",
+  "status": "IN PROGRESS (Stage 1 of 2)",
+  "started": "2026-12-20",
+  "target_app": {
+    "title": "OpenCode",
+    "package": "ai.opencode.mobilecode",
+    "developer": "Anomaly Innovations, Inc.",
+    "source": "Google Play Store"
+  },
+  "pins": {
+    "PIN-001": { "value": "OpenCode", "sanitized": true, "capture_date": "2026-12-20", "source": "owner statement + verified official listing" },
+    "PIN-002": { "value": "ai.opencode.mobilecode", "sanitized": true, "capture_date": "2026-12-20", "source": "verified official listing; optional device share-link confirmation pending" },
+    "PIN-003": { "value": null, "status": "PENDING - single question asked: Settings > Apps > OpenCode > Version number" },
+    "PIN-004": { "value": null, "status": "pending (typically not exposed in UI; 'not exposed' is a valid record)" },
+    "PIN-005": { "value": null, "status": "pending (regular Play Store listing = stable; owner confirmation pending)" },
+    "PIN-006": { "value": "Google Play Store", "sanitized": true, "capture_date": "2026-12-20", "source": "owner statement" },
+    "PIN-007": { "value": null, "status": "PENDING - Stage 2 (pairing screen description; code/QR NEVER captured)" },
+    "PIN-008": { "value": null, "status": "PENDING - Stage 2 (dummy-server error behavior)" },
+    "PIN-009": { "value": null, "status": "PENDING - Stage 2 (session list; requires connected live server)" },
+    "PIN-010": { "value": null, "status": "PENDING - Stage 2 (message behavior)" },
+    "PIN-011": { "value": null, "status": "PENDING - Stage 2 (streaming + reconnect)" },
+    "PIN-012": { "value": null, "status": "PENDING - Stage 2 (permission prompt behavior)" }
+  },
+  "server_context": {
+    "temporary_server": "Instabox (owner's interim setup while awaiting Session 1 / 24-7 customized server)",
+    "opencode_server_version": "2.6.4 (channel=latest; found server-side in ~/.local/share/opencode/log/opencode.log, role=cli, 2026-12-20)",
+    "pty_component": "0.6.1-601fc891dd061e87",
+    "android_client_records_in_server_logs": "none found (android log hits were internal ripgrep platform errors, not the owner's app)",
+    "note": "Server-side finding; recorded as compatibility context, not a PIN substitute"
+  },
+  "stage2_plan": "Behavioral PINs 007-012 captured when the app is connected to a live server (Instabox now, or Session 1 24/7 server later). Owner is guided ONE PIN AT A TIME - no bundling, no terminal/adb required.",
+  "sanitization_rule": "No pairing codes, QR content, tokens, or credentials ever recorded. Owner provides descriptions or screenshots with secrets redacted only."
+}
