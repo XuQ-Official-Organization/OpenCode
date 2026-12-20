@@ -44,6 +44,20 @@ export const PROVIDER_CAPABILITIES = new Set([
  */
 export const PROVIDER_CATALOG = [
   {
+    id: "deplexo.com",
+    name: "Deplexo Free",
+    signupUrl: "https://deplexo.com/free-hosting",
+    cardRequired: false,
+    trialCredits: false,
+    regions: ["EU (France)"],
+    freeClass: "B",
+    capabilities: new Set(["longLivedDaemon", "persistentDisk", "noSleep", "webhookIngress"]),
+    documentedLimits: "One app per account; 0.25 shared CPU, 128 MB RAM, 250 MB app data disk, 100 build minutes/month, 100 GB monthly transfer; no idle sleep; persistent /data volume survives restarts/replacements on the same worker",
+    sleepBehavior: "never",
+    evidenceLevel: "L1",
+    notes: "Promising temporary always-on compute candidate only. Official docs permit long-running containers and provide a persistent /data volume, but the 128 MB RAM / 0.25 shared CPU limit may be insufficient for the pinned OpenCode runtime. The volume is tied to one worker and is not shared across independent apps/regions. Must pass real architecture/runtime, memory, persistence-after-restart, and independent failure-domain tests before any writer, standby, or recovery qualification.",
+  },
+  {
     id: "render.com",
     name: "Render Free",
     signupUrl: "https://render.com/docs/free",
