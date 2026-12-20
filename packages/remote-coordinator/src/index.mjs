@@ -24,7 +24,7 @@ export { D1Ledger } from "./adapters/d1-ledger.mjs";
 export { SCHEMA_STATEMENTS } from "./ledger.mjs";
 export { evaluateNodeQualification, canServeRole, planNodeDrain, NODE_ROLES } from "./compute.mjs";
 export { createLedgerBackedDaemonHandler } from "./daemon-stub.mjs";
-export { backupToR2, restoreFromR2, backupToPeer, restoreFromPeer } from "./adapters/backup-remote.mjs";
+export { backupToR2, restoreFromR2, backupToPeer, restoreFromPeer, createPeerRecoverySnapshotAdapter } from "./adapters/backup-remote.mjs";
 export { createPeerNodeStore, PeerBackupError } from "./adapters/backup-peer.mjs";
 export { createPeerNodeServer, createHttpPeerTransport, DEFAULT_PEER_MAX_BYTES } from "./adapters/peer-node-server.mjs";
 export { createGitHubAppBroker, createAppJwt, verifyAppJwt, BrokerError } from "./adapters/github-app-broker.mjs";
