@@ -1,6 +1,15 @@
 # UTAK — Model Provider Onboarding PLAN (plan mode; execution gated)
 
-**Status: PLAN ONLY — nothing executed, no accounts, no credentials, no spend.**
+> **UPDATE 2026-12-20:** Owner named the provider **AétherX** (one API key, to be
+> connected via `/connect`). The integration layer is BUILT + locally verified:
+> `src/v1-live-adapter.mjs` (live OpenAI-compatible gateway adapter, fail-closed,
+> $0 policy preserved, 13 synthetic tests). AétherX is undocumented (no public
+> API found) → base URL/format/free-tier status need owner confirmation, and the
+> key is not connected yet, so **live validation is PENDING**. See
+> `UTAK_AETHERX_INTEGRATION.md` for status, the $0-policy tension, GitHub/
+> Cloudflare access reality, and the runbook. U0a–U0d below still govern.
+
+**Status: PLAN + integration layer built; live validation PENDING (no key, provider undocumented).**
 Companion to `SESSION2_CLOSURE_REPORT.md`. Owner's stated goal: connect a real
 model provider ("utak") and pursue — with evidence — being competitive against
 frontier models (Astra 6.3 et al.) over time.
