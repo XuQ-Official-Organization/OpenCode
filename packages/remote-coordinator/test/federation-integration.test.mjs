@@ -160,7 +160,7 @@ test("integration: failover fail-closed when standby is also exhausted", async (
 
 test("integration: failover fail-closed when fencing CAS fails", async (t) => {
   const ledger = {
-    getEpoch: () => ({ epoch: 7, writer_worker_id: null, lease_expires_at: null }),
+    getEpoch: () => ({ epoch: 7, writer_worker_id: "p1", lease_expires_at: Number.MAX_SAFE_INTEGER }),
     getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: () => ({ ok: false, changes: 0, epoch: 7 }),
   };
