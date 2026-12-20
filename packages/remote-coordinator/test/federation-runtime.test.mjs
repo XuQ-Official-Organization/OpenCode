@@ -138,7 +138,8 @@ test("runtime verifies real D1Ledger writer mapping and fails closed after worke
     "revoked worker must no longer resolve as an active provider identity");
   const refused = await f.runtime.start();
   assert.equal(refused.started, false);
-  assert.equal(refused.reason, "writer-identity-ambiguous-or-unmapped");
+  assert.equal(refused.reason, "writer-authority-missing-or-expired",
+    "D1Ledger's atomic authority read must reject a revoked writer before provider resolution");
   assert.equal(f.running, false);
   d1.close();
 });
