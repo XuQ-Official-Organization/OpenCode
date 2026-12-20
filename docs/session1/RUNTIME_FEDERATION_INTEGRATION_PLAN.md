@@ -184,3 +184,10 @@ Focused tests cover valid authority, missing/expired/unavailable authority, ambi
 The runtime lifecycle verifier now performs a second durable `getEpoch()` read after asynchronous provider-to-worker resolution. Startup is refused if the epoch, writer identity, or lease timestamp changed during verification, or if the lease expired before the second read. This prevents startup from accepting a mixed-time authority snapshot. A regression test changes the durable epoch between the two reads and asserts that the monitor never starts.
 
 A further integration test uses the actual `D1Ledger` class with the repository's local SQLite-backed D1 transport contract double. It verifies startup against enrolled provider/worker records and refusal after the writer worker is revoked. This is L2/local SQL-contract evidence only. It is not a live Cloudflare D1 consistency/concurrency test and does not qualify distributed writer contention. Workflow runs for intermediate commits may be cancelled when newer commits supersede them; only a completed green run attached to the exact final HEAD counts as CI acceptance.
+
+
+### Stronger durable writer-authority read (2026-12-20)
+
+The lifecycle verifier now prefers `D1Ledger.getWriterAuthority(now)` when that method is available. This read checks the writer epoch, lease expiry, matching worker enrollment, and revocation status together; a missing/expired/revoked writer is rejected before provider mapping. The verifier still re-reads authority after asynchronous provider-to-worker resolution and compares epoch, writer identity, and lease timestamp to reject mixed-time startup state. Generic ledger fixtures without the stronger method retain the `getEpoch()` + active-provider-resolution fallback.
+
+The D1Ledger integration test now asserts that a revoked worker is rejected by the stronger authority query. The transport remains a local SQLite-backed D1 contract double (L2/local evidence), not a live Cloudflare D1 or distributed contention test. This lifecycle helper is still not wired into CLI `serve`.
