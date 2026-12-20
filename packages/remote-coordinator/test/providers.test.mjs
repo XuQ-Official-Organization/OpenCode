@@ -48,6 +48,7 @@ test("providers catalog: Deplexo Free is an unverified always-on candidate with 
   assert.match(deplexo.notes, /may be insufficient.*OpenCode runtime/i);
   const record = createProviderRecord(deplexo);
   assert.equal(record.qualification, "UNVERIFIED");
+  assert.equal(record.availability, "paused-new-purchases");
 });
 
 test("providers catalog: Render Free is temporary ingress only, never persistent daemon compute", () => {
