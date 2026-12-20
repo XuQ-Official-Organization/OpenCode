@@ -1,6 +1,6 @@
 {
   "capture_id": "OA-1-PIN-CAPTURE",
-  "status": "STAGE 1 COMPLETE (6/6, PIN-003 version re-confirmation pending post-update); STAGE 2 IN PROGRESS (009+010+011 recorded, 007/008/012 remain)",
+  "status": "STAGE 1 COMPLETE + CONFIRMED (6/6, PIN-003 version ambiguity resolved); STAGE 2 IN PROGRESS (009/010/011 recorded; 007/008/012 remain)",
   "started": "2026-12-20",
   "stage2_connection": {
     "status": "LIVE - prerequisite met",
@@ -31,8 +31,8 @@
       "value": "0.9.11",
       "sanitized": true,
       "capture_date": "2026-12-20",
-      "source": "owner report from device (Settings > Apps > OpenCode > Version)",
-      "caveat": "Owner reported installing an app update the same day ('may update pala ang app kaya sinabay ko na') - 0.9.11 may be the PRE-update version. Post-update version confirmation PENDING; pins must record the exact build in use."
+      "source": "owner device report, RE-CONFIRMED post-update: '0.9.11 ang current o latest pagkatapos kong i-update' (2026-12-20)",
+      "status": "CONFIRMED - 0.9.11 is the current post-update version on beta channel; earlier pre/post-update caveat resolved by owner re-confirmation; device is ground truth (Play web listing does not expose versionName)"
     },
     "PIN-004": {
       "value": "not exposed in UI",
@@ -99,9 +99,8 @@
   "stage2_plan": "Behavioral PINs 007-012 captured when the app is connected to a live server (Instabox now, or Session 1 24/7 server later). Owner is guided ONE PIN AT A TIME - no bundling, no terminal/adb required.",
   "sanitization_rule": "No pairing codes, QR content, tokens, or credentials ever recorded. Owner provides descriptions or screenshots with secrets redacted only.",
   "pending_actions": [
-    "Confirm post-update app version with owner (one question)",
-    "PIN-007 pairing flow",
-    "PIN-008 server-connection error behavior",
-    "PIN-012 permission prompts"
+    "PIN-007 pairing flow (how owner connected app to server - QR scan vs manual entry; NEVER capture codes/addresses)",
+    "PIN-008 server-connection error behavior (defer: dummy-URL test may disrupt live session - optional later)",
+    "PIN-012 permission prompts (seen or not during capture period)"
   ]
 }
