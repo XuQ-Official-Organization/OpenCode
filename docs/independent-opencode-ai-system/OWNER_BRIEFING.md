@@ -92,7 +92,7 @@ The 2 blocked target cases are genuinely owner-gated (device capture):
     condition matches our honesty policy: no $0 stack universally surpasses
     frontier models; test-time compute amplifies existing capability.
 
-## 3. What ONLY you can do (the complete owner list — 9 actions)
+## 3. What ONLY you can do (the complete owner list — 10 actions)
 
 From `docs/independent-opencode-ai-system/OWNER_QUEUE.json` (also queryable via
 `ownerWakeSummary`):
@@ -108,6 +108,7 @@ From `docs/independent-opencode-ai-system/OWNER_QUEUE.json` (also queryable via
 | 7 | **No-card topology + Q6 capacity/SLO/RPO/RTO approval** | normal | Numeric capacity claims need real topology measurement |
 | 8 | **Execution sandbox approval** (live typecheck/test runners for the six-gate pipeline; external toolchains like real AST parsers/solvers) | normal | Pipeline currently runs with injectable runners; live code-execution gates need explicit approval per the original constraint |
 | 9 | **Phase 10 live Session 1 wire**: resolve gates G2 (qualified node) + G3 (staging accounts/credentials) + U4 (identity) and approve external-profile integration | normal | ExternalAdapter stays fail-closed without G2/G3/U4 + owner approval (audit/SESSION1_GATES.md). Code/schema compatibility is ALREADY proven locally: zero Session 1 file modifications, additive-only migrations, 100/100 baseline tests pass with all v1 migrations applied |
+| 10 | **Baseline security-fix batch approval**: SEC-001 (GET route authz), SEC-002 (adapter RBAC), SEC-003 (knowledge body.actorId), SEC-004 (UI innerHTML XSS), AI-003 (quota tx + propagation), AI-004 (full-context egress), WRK-002 (admission cap), WRK-003 (single-tx plan), DATA-005 (retrieval filtering) | high | All reproduced with cited file:line paths in AUDIT_RECONCILIATION_AND_READINESS.md; fixes need baseline tracked-file changes which preservation rules forbid without explicit approval. v1-layer mitigations for AI-003/AI-004/WRK-002/WRK-003/SEC-005 already tested |
 
 ## 4. What is NOT claimed (honest limitations)
 

@@ -239,6 +239,26 @@ Built and tested this cycle (npm test 198/198; target harness 268/270 stable ×3
   stable ×3; evidence 270/270 valid, 0 secret hits; migrations 0001–0015
   immutable, 0016 forward-only
 
+## Master Prompt §21 reconciliation (2026-12-20)
+
+- State revalidated: repo/branch/HEAD/tree/migrations confirmed; merge-base
+  with recorded checkpoint `bc5c4ea` verified (no divergence).
+- All 20 audit findings (SEC-001..005, AI-001..005, WRK-001..005, DATA-001..005)
+  reconciled read-only with cited file:line evidence → `AUDIT_RECONCILIATION_AND_READINESS.md`.
+  Tally: 12 reproduced (incl. partial), 6 v1-mitigated (tested), 1 gated-by-design,
+  1 valid-by-design. Baseline-change cluster → owner action #10.
+- Counts reconciled exactly: 90 requirements (69 FR + 21 NFR), 270 test cases,
+  268 executed passes, 2 honest-blocked, 270/270 evidence artifacts.
+- Baseline v1.0 approval (planning closure `29e532e`) + I0 coding authorization
+  (continuous owner direction this session) confirmed in the report.
+- OpenCode Android compat research (§5) completed read-only:
+  `OPENCODE_ANDROID_COMPAT_RESEARCH.md` — official listing verified
+  (`ai.opencode.mobilecode`, Anomaly Innovations Inc., companion app for
+  OpenCode V2 servers, pairing-code connection, updated Dec 11 2026);
+  websearch provider was payment-gated (402) and NOT used per $0 policy.
+- STRICT STATUS: **B. OWNER ACTIONS REMAIN — NOT PRODUCTION RELEASED**
+  (10 owner actions queued; none performed without approval).
+
 ## Honest status
 268 of 270 target cases executed successfully against the local v1 store with real
 assertions (synthetic fixtures, fresh isolated store per case, $0 spend). 0 failed.

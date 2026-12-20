@@ -83,6 +83,12 @@ const SEEDS = [
     detail: { reason: "Per BLOCKERS_AND_APPROVALS.md + MASTER_CHECKLIST.md (audit/SESSION1_GATES.md): ExternalAdapter stays fail-closed and refuses dispatch without G2/G3/U4 + separate owner approval. Session 1 code stays untouched until then. Compatibility at code/schema level is already proven (additive migrations, zero Session 1 file modifications, 100/100 baseline tests pass with all v1 migrations applied).", gates: ["G2", "G3", "U4"], reference: "audit/SESSION1_GATES.md" },
     evidenceRefs: ["EV-NFR-COMP-001-BND"],
   },
+  {
+    kind: "approval_decision", urgency: "high",
+    title: "[seed] Approve baseline security-fix batch: SEC-001 (GET route authz), SEC-002 (adapter RBAC), SEC-003 (knowledge body.actorId), SEC-004 (UI innerHTML XSS), AI-003 (quota tx + error propagation), AI-004 (full-context egress), WRK-002 (admission cap), WRK-003 (single-tx plan), DATA-005 (retrieval filtering)",
+    detail: { reason: "All findings REPRODUCED with cited file:line paths in docs/independent-opencode-ai-system/AUDIT_RECONCILIATION_AND_READINESS.md. Fixes require modifying baseline tracked files (server.mjs, adapter.mjs, registry.mjs, orchestrator.mjs, ui/index.html) which the session preservation rule forbids without explicit owner approval. v1-layer mitigations for AI-003/AI-004/WRK-002/WRK-003/SEC-005 are already implemented and tested; the baseline fixes close the legacy paths for deployments still using them.", findings: ["SEC-001", "SEC-002", "SEC-003", "SEC-004", "AI-003", "AI-004", "WRK-002", "WRK-003", "DATA-005"], reference: "docs/independent-opencode-ai-system/AUDIT_RECONCILIATION_AND_READINESS.md" },
+    evidenceRefs: ["EV-NFR-SEC-001-POS", "EV-NFR-SEC-004-NEG"],
+  },
 ];
 
 let enqueued = 0;
