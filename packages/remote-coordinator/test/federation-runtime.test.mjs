@@ -24,6 +24,7 @@ function fixture(overrides = {}) {
   const monitor = {
     start() { running = true; return { started: true }; },
     stop() { running = false; return { stopped: true }; },
+    async stopAndWait() { running = false; return { stopped: true }; },
     providerIds() { return ["provider-a", "provider-b"]; },
     snapshot() { return { running }; },
     ...overrides.monitor,
