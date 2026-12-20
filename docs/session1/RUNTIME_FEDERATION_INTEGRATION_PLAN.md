@@ -122,3 +122,24 @@ Deplexo is **not** in the initial three: new purchases are paused and its free m
 ### Approval boundary
 
 This scope decision authorizes planning, source changes, tests, and read-only inspection only. It does **not** authorize creation of Render/Railway resources, InstaBox configuration changes, staging writes, secrets, or deployments. Before any such action, request approval for the exact provider and operation. Keep all three providers temporary test candidates until the complete Session 1 acceptance gates pass; only then consider adding providers or assigning durable production roles.
+
+### Signup, billing, and setup eligibility rule
+
+The three-provider list is a candidate test scope, not a promise that all three qualify. A provider may enter the live test only when its setup is limited to:
+
+- ordinary account sign-up/sign-in (or reuse of an account/endpoint that already exists);
+- a small, documented configuration step such as setting an app start command, health path, environment variable names, or an endpoint URL;
+- user-controlled creation of credentials where strictly necessary, stored only in the provider's secret manager and never pasted into chat or committed to Git.
+
+Exclude a provider from this initial cycle if it requires a payment card, paid subscription, paid trial, billing activation, mandatory paid credits, paid identity verification, or a commitment that can incur charges. Free-tier limits and suspension/sleep behavior must be documented before use. No artificial keepalive, activity spoofing, or bypass of provider idle/cooldown policies is allowed.
+
+Provider-specific application:
+
+- **InstaBox:** reuse the user's existing temporary endpoint only if it remains accessible under its normal platform rules. Do not create another account or attempt to defeat inactivity, runtime, or cooldown limits. Treat it as the real-client connectivity/reconnect baseline; it is not automatically a provider-control adapter, independent failure domain, durable authority, or failover target.
+- **Render:** retain the existing unapplied reusable Blueprint plan. A user-approved account sign-in and minimal dashboard configuration may be needed later; no Blueprint sync, service creation, secrets entry, or deploy occurs without separate explicit approval. Free-tier temporary compute only.
+- **Railway:** retain the existing empty project/environment. Sign-in and minimal project configuration may be acceptable, but creating a service/volume, attaching a repository, staging changes, setting variables, or deploying is a separate resource write and requires explicit approval. Verify current Free plan eligibility and billing/card requirements at the time of setup; exclude it if the no-card/no-paid-commitment condition is not met.
+
+Before requesting any user action, provide one short provider-specific checklist containing the exact signup/configuration steps, required non-secret values, secret names (not values), free-tier constraints, and rollback/removal path. Ask only for the action that cannot be completed through existing read-only integrations. The user should not have to repeat prior account setup or research already recorded here.
+
+Qualification decision: keep the initial set capped at these three. If one fails the signup/billing rule or cannot satisfy its assigned technical acceptance gates, mark it NOT QUALIFIED and continue testing the remaining eligible members; do not silently substitute a fourth provider. Reconsider expansion only after the Session 1 end-to-end acceptance report is complete.
+
