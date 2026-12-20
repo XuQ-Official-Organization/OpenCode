@@ -78,3 +78,55 @@ test("runtime contains monitor startup failures", async () => {
   assert.equal((await f.runtime.start()).reason, "monitor-start-failed");
   assert.equal(f.runtime.state, "STOPPED");
 });
+
+
+// Exercise the runtime boundary against the real D1Ledger implementation.
+// The transport below is a local SQLite-backed D1 contract double (L2 only).
+import { DatabaseSync } from "node:sqlite";
+import { D1Ledger } from "../src/adapters/d1-ledger.mjs";
+
+function localD1() {
+  const db = new DatabaseSync(":memory:");
+  const run = (sql, params = []) => {
+    const read = /^\\s*(SELECT|WITH)/i.test(sql);
+    if (read) return { results: db.prepare(sql).all(...params), meta: { changes: 0 } };
+    const result = db.prepare(sql).run(...params);
+    return { results: [], meta: { changes: Number(result.changes) } };
+  };
+  return {
+    async query(sql, params = []) { return run(sql, params); },
+    async batch(statements) {
+      db.exec("BEGIN");
+      try {
+        const results = statements.map((s) => run(s.sql, s.params ?? []));
+        db.exec("COMMIT");
+        return results;
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    },
+    close() { db.close(); },
+  };
+}
+
+test("runtime verifies real D1Ledger writer mapping and fails closed after worker revocation", async () => {
+  const d1 = localD1();
+  const ledger = new D1Ledger(d1);
+  await ledger.init();
+  await ledger.enrollWorker({ workerId: "worker-a", providerId: "provider-a", kind: "primary", arch: "arm64", now: T });
+  await ledger.enrollWorker({ workerId: "worker-b", providerId: "provider-b", kind: "standby", arch: "x64", now: T });
+  await d1.query(
+    "UPDATE writer_epoch SET epoch=?, writer_worker_id=?, lease_expires_at=?, updated_at=? WHERE id=1",
+    [7, "worker-a", T + 60_000, T],
+  );
+  const f = fixture({ ledger });
+  assert.equal((await f.runtime.start()).started, true);
+  await f.runtime.stop();
+  await ledger.revokeWorker("worker-a", T + 1);
+  const refused = await f.runtime.start();
+  assert.equal(refused.started, false);
+  assert.equal(refused.reason, "writer-identity-ambiguous-or-unmapped");
+  assert.equal(f.running, false);
+  d1.close();
+});
