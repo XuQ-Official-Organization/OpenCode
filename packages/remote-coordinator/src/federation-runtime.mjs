@@ -50,12 +50,6 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
     if (!Array.isArray(monitored) || monitored.some((id) => !ids.includes(id))) {
       return { ok: false, reason: "monitor-provider-not-enrolled-in-federation" };
     }
-    // The authoritative writer itself must be monitored. Monitoring only a
-    // standby while leaving the active writer unobserved cannot support safe
-    // runtime readiness, even when the writer identity is otherwise valid.
-    if (!monitored.includes(matches[0])) {
-      return { ok: false, reason: "writer-provider-not-monitored" };
-    }
     const matches = [];
     for (const id of ids) {
       let worker;
@@ -64,6 +58,12 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
       if (worker?.worker_id === row.writer_worker_id) matches.push(id);
     }
     if (matches.length !== 1) return { ok: false, reason: "writer-identity-ambiguous-or-unmapped" };
+    // The authoritative writer itself must be monitored. Monitoring only a
+    // standby while leaving the active writer unobserved cannot support safe
+    // runtime readiness, even when the writer identity is otherwise valid.
+    if (!monitored.includes(matches[0])) {
+      return { ok: false, reason: "writer-provider-not-monitored" };
+    }
     if (federation.getWriter() !== matches[0]) return { ok: false, reason: "federation-writer-does-not-match-ledger" };
 
     // Re-read after provider resolution: epoch or lease may have changed while
