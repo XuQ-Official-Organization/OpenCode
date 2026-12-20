@@ -500,7 +500,7 @@ export function createFederation({
       cp.role = "primary"; cp.qualifiedAt = now(); cp.failedAt = null;
 
       // Replicate latest checkpoint to recovery peers for durability.
-      const replication = await replicateToRecovery(candidate, cur.epoch);
+      const replication = await replicateToRecovery(candidate, epochResult.epoch);
 
       emit({
         type: "failover-completed",
