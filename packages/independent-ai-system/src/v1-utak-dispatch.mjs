@@ -30,6 +30,9 @@ const HARD_STOP_CODES = new Set([
   "COST_VIOLATION", "SECRET_REJECTED", "PROVIDER_PROTOCOL_ERROR",
   "PAID_PROVIDER_REJECTED", "BILLING_PROHIBITED", "DATA_CLASS_BLOCKED", "RBAC_DENIED",
 ]);
+// Skip-and-try-next codes (provider/qualification state, not a hard policy stop
+// and not a health signal — no circuit pollution):
+const SKIP_CODES = new Set(["QUOTA_EXHAUSTED", "NO_FREE_PROVIDER_AVAILABLE", "QUALIFICATION_REQUIRED"]);
 
 function attachIdentity(request, rendered) {
   const orig = Array.isArray(request.messages) && request.messages.length
@@ -92,8 +95,8 @@ export async function runUtakDispatch(db, {
         }
         if (HEALTH_ERROR_CODES.has(code)) recordProviderOutcome(db, { providerId: pid, success: false, config: circuitConfig, now, actor, role: "gateway" });
         attempts.push({ provider_id: pid, attempted: true, failed: code });
-        if (!HEALTH_ERROR_CODES.has(code) && code !== "QUOTA_EXHAUSTED") throw e; // unexpected: fail closed
-        // health error or quota → try the next candidate
+        if (!HEALTH_ERROR_CODES.has(code) && !SKIP_CODES.has(code)) throw e; // unexpected: fail closed
+        // health error, quota, or qualification state → try the next candidate
       }
     }
     audit("queued_degraded", { attempts: attempts.length, no_paid_fallback: true });
