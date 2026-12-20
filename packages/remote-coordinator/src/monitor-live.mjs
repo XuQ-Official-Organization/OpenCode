@@ -416,6 +416,19 @@ export function createMonitor({
     return { stopped: wasRunning };
   }
 
+  /**
+   * Stop scheduling ticks and wait for the current probe cycle to finish.
+   * This is required before draining asynchronous observation consumers:
+   * otherwise an in-flight tick could enqueue bridge work after the drain.
+   */
+  async function stopAndWait() {
+    const result = stop();
+    if (tickInFlight) {
+      try { await tickInFlight; } catch { /* tick failures are fail-closed */ }
+    }
+    return result;
+  }
+
   /** Current snapshot without probing: derive from last recorded probes. */
   function snapshot() {
     const at = now();
@@ -447,7 +460,7 @@ export function createMonitor({
   /** Providers registered (ids only). */
   function providerIds() { return [...providers.keys()]; }
 
-  return { registerProvider, observeProvider, tick, start, stop, snapshot, alerts, providerIds, get intervalMs() { return intervalMs; }, get ttlMs() { return ttlMs; } };
+  return { registerProvider, observeProvider, tick, start, stop, stopAndWait, snapshot, alerts, providerIds, get intervalMs() { return intervalMs; }, get ttlMs() { return ttlMs; } };
 }
 
 export { DEFAULT_PROBE_INTERVAL_MS, DEFAULT_HEALTH_TTL_MS, DEFAULT_CIRCUIT_FAILURE_THRESHOLD, DEFAULT_CIRCUIT_COOLDOWN_MS };
