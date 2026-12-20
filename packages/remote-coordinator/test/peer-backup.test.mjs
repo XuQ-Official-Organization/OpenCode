@@ -109,13 +109,13 @@ test("peer recovery adapter emits federation evidence only after durable proof a
       peerNode,
       writerWorkerId: "worker-source",
       now: () => 2000,
-      durabilityProof: {
+      verifyDurability: async () => ({
         providerId: peerNode.id,
         volumeId: "railway-volume-verified",
         persistent: true,
         survivedRestart: true,
         verifiedAt: 1500,
-      },
+      }),
     });
     const evidence = await adapter.snapshot({
       sourceProviderId: localNode.id,
@@ -176,13 +176,13 @@ test("peer recovery adapter refuses missing or stale persistent-volume restart p
     }), /persistent-volume restart proof/);
     const stale = createPeerRecoverySnapshotAdapter({
       ...base,
-      durabilityProof: {
+      verifyDurability: async () => ({
         providerId: peerNode.id,
         volumeId: "old-volume",
         persistent: true,
         survivedRestart: true,
         verifiedAt: 1,
-      },
+      }),
     });
     await assert.rejects(() => stale.snapshot({
       sourceProviderId: base.localNode.id,
