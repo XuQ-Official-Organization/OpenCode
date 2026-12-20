@@ -226,3 +226,157 @@ Done means the full approved blueprint is implemented through verified productio
 ## 11. Explicit non-authorization clause
 
 This document is a planning artifact. Until the owner explicitly approves Baseline v1.0 and the adaptation plan and separately authorizes implementation, no coding, test execution on existing branches, migration, provider connection, credential action, external execution, PR update/merge, staging or production action is authorized.
+
+
+---
+
+## 12. Mandatory addendum — Full repository audit findings and production-completion directive (2026-12-20)
+
+This section supplements and takes precedence over any earlier generic or stale statement in this prompt where the two conflict. It does not waive owner approval gates.
+
+### 12.1 Client baseline — latest OpenCode Android Play Store release
+
+The owner's selected client is the **latest stable OpenCode Android app available on Google Play Store at the time of implementation**, published by developer **Anomaly**. Do not ask the owner to provide a version number as a prerequisite for planning.
+
+At I0/I1, the implementation agent must independently capture and record:
+- official Google Play listing URL, app title, developer identity, package/application ID;
+- latest stable version/build/versionCode visible in the Play listing and, where available, installed device app information;
+- release channel and capture date/time;
+- corresponding official Anomaly mobile source repository release/tag/commit, if published;
+- matching OpenCode server version, API/OpenAPI schema, event/SSE contracts, plugin/extension interfaces and compatibility matrix;
+- any mismatch between Play Store binary and public source/release artifacts.
+
+Use the newest stable Play Store release, not a stale remembered version, archived Android repository version, beta, preview or guessed version. Do not silently pin an older client to simplify implementation. If the Play Store binary's exact source/build cannot be matched, treat source parity as unknown and establish black-box protocol fixtures through owner-authorized safe device testing. Do not claim exact source equivalence.
+
+The target remains backend-first integration with the existing Android app. Do not build a replacement native client or modify the Play Store app unless the owner separately changes that scope. The client version is a compatibility input, not an instruction to upgrade or alter the owner's device.
+
+### 12.2 Confirmed implementation audit findings — mandatory remediation
+
+The following findings were observed in the read-only inspection of implementation baseline `feat/independent-ai-system-v11` at `bc5c4ea444c5dcb4d847fd24d648134a754cb853`. They are audit findings requiring reproduction, severity confirmation and closure evidence; do not assume a finding is fixed merely because a related module exists.
+
+**Security and authorization**
+1. SEC-001: protected GET/read routes in `src/server.mjs` do not consistently authenticate/authorize requests. Audit every route, including tasks, evidence, memory, knowledge, provider/quota, audit and checkpoint reads.
+2. SEC-002: centralized RBAC is not consistently enforced at HTTP and adapter operation boundaries. Establish deny-by-default authorization for every read/write/dispatch/claim/evidence/approval operation.
+3. SEC-003: routes accept caller-supplied `actorId` in some knowledge/CIE flows. Derive identity only from authenticated principal; require independent verifier authorization and provenance.
+4. SEC-004: UI uses `innerHTML` with stored or externally influenced values. Replace unsafe rendering or apply context-correct sanitization; add CSP and UI injection tests.
+5. SEC-005: knowledge retrieval does not consistently enforce the permission helper at the retrieval boundary. Enforce tenant/owner/sensitivity/access filters before any result leaves storage.
+6. Review CSRF, origin validation, session/token lifecycle, rate limits, input bounds, SSRF, filesystem path traversal, secret redaction, audit integrity and dependency/supply-chain exposure across the complete attack surface. Do not assume the initial five findings exhaust security risk.
+
+**AI provider and privacy**
+7. AI-001: `reasoning-live.mjs` constructs routes/prompts but does not establish actual model inference. Implement real inference only after owner-authorized provider onboarding; mock contract conformance must be complete first.
+8. AI-002: provider eligibility/quota seed records are static and cannot establish current terms, region, no-card eligibility, privacy suitability, model availability or quota. Add expiring evidence-backed qualification and fail-closed revalidation.
+9. AI-003: quota checking/consumption is not an atomic reservation lifecycle; consumption errors must not be swallowed. Implement reservation, commit/release, idempotency, reconciliation and concurrency safety.
+10. AI-004: egress checks do not yet prove classification of the complete assembled outbound payload. Classify prompt, memory, retrieved knowledge, attachments, repository content, tool payloads and metadata at the final gateway boundary; bind approval to exact provider/model/endpoint/task/payload digest and expiry.
+11. AI-005: independence cannot be inferred from missing shared-infrastructure signals. Represent unknown as unknown and require positive evidence for every independence dimension used in a claim.
+
+**Workforce and orchestration**
+12. WRK-001: existing role profiles/dynamic registration do not by themselves satisfy the 1,000+ versioned logical-agent catalog requirement. Implement profile versioning, capability schema, lifecycle, governance, search, evaluation and bounded instantiation.
+13. WRK-002: configured `maxParallelTasks` is not sufficient proof of enforced concurrency. Enforce admission limits atomically at scheduler/lease boundaries, including global, provider, project and resource budgets.
+14. WRK-003: DAG task creation and dependency updates are separate operations and use unstable/random idempotency. Implement transactional plan creation, stable request/plan identity, deterministic idempotency and crash recovery.
+15. WRK-004: implement workspace/file collision detection and conflict resolution before parallel workers mutate shared project state.
+16. WRK-005: reconcile legacy task states with the canonical target lifecycle, including planning, approval, pause, verify, partial, expiry and unknown outcome semantics. Preserve historical state/data and use forward-only migrations.
+
+**OpenCode integration**
+17. The existing Termux adapter's health probe is not proof of OpenCode session/message dispatch integration. Implement actual compatible session/message admission, identity mapping, event projection, REST snapshot reconciliation, SSE reconnect/resync, permissions/forms, cancellation, attachments and error semantics against the captured latest stable client/server contracts.
+18. External adapter remains fail-closed until separately authorized. Do not expose the loopback-only admin server publicly; create a distinct authenticated integration boundary with pairing/device controls and explicit network threat model.
+19. Never invent API routes, SSE event names, schemas or plugin hooks. Pin official contracts, retain fixtures and gate experimental routes.
+
+**Data, memory, backup and recovery**
+20. Existing migrations 0001–0009 are historical immutable baseline. Target physical schema must be added through reviewed forward-only migrations; resolve the held WIP migration collision without merging unreviewed DDL.
+21. DATA-002: backup snapshot and deletion-ledger watermark ordering can create a race where a deletion is not in the snapshot but is skipped during restore replay. Design a consistent backup generation boundary and prove it with concurrency/crash tests.
+22. DATA-003: harden restore target identity, overwrite protection, generation checks, integrity verification, deletion replay ordering and quarantine-before-serving.
+23. DATA-004/005: implement category-specific retention, deletion, access filtering and provenance consistently across memory, knowledge, attachments, logs, backups and exports. No indefinite retention by accidental default.
+24. Verify encryption/key custody and recovery design before any production data is stored; never invent recovery guarantees.
+
+**Reasoning, benchmarks and learning**
+25. Heuristic intent/reasoning/planning modules must not represent assumptions as resolved facts. Preserve uncertainty, ask/queue for owner decision when material, and validate intent before plan admission.
+26. Tier-A deterministic fixtures validate deterministic behavior only; do not describe them as model-quality, real-world statistical or competitive superiority evidence.
+27. Paid reference inference remains prohibited under the $0 baseline. Tier-B remains blocked unless the owner explicitly changes that policy.
+28. Continuous improvement must be evidence-based, reversible, license/security/privacy reviewed and unable to self-approve policy changes, provider activation, tools or external execution.
+
+### 12.3 Audit-to-implementation remediation register
+
+Create stable issue IDs for each finding above (SEC-001..005, AI-001..005, WRK-001..005, DATA-002..005 and OpenCode integration items). For each issue record:
+- reproduction steps and affected commit/blob/line references;
+- severity and exploit/failure scenario;
+- affected requirement, contract, test and release gate;
+- disposition: FIX, MITIGATE, ACCEPT (owner only), or NOT REPRODUCIBLE (with proof);
+- implementation commit and regression test IDs;
+- evidence artifact digest and independent reviewer;
+- residual risk and owner action, if any.
+
+The current audit is source-inspection evidence, not a substitute for reproducing each finding in an isolated environment. New findings discovered during full audit/testing must be added without a fixed count limit.
+
+### 12.4 Execute through the full release objective — no artificial stopping at internal completion
+
+The implementation program's objective is **complete production release of the full approved Session 2 scope**, not merely a completed codebase, green CI, staging deployment, or an owner-action checklist.
+
+After explicit I0 authorization, continue through every safe, authorized, non-owner-gated implementation, integration, test, documentation, security, staging-preparation and release-readiness task. Do not stop simply because a phase report says "implementation complete" while later safe work remains.
+
+At every owner gate:
+- finish all independent work that does not require that owner action;
+- prepare an exact, minimal owner action packet with purpose, account/service, evidence, risks, cost/privacy impact, steps and rollback/revocation path;
+- mark only that dependency BLOCKED;
+- continue all other non-dependent work safely;
+- never simulate, bypass or infer the approval.
+
+The final handoff target is reached only when either:
+A. production release and post-deployment verification are complete with evidence for the exact immutable release; or
+B. every technically feasible, internally controllable task is complete and the **only remaining blockers are explicitly enumerated owner-only actions** (for example account signup/terms acceptance, device test authorization, secure secret entry, staging-write approval, PR merge approval, production deployment approval, or final owner acceptance).
+
+Case B must be titled **OWNER ACTIONS REMAIN — NOT PRODUCTION RELEASED**. It must include exact owner steps, why the agent cannot perform them, prerequisite evidence, safe state while waiting and the precise continuation instruction. Never call Case B "100% production released" or "production complete".
+
+Owner-only approvals remain separate and action-specific. Approval to start coding is not approval to connect providers, use credentials, write staging, modify production, merge a PR or deploy.
+
+### 12.5 Mandatory audit corrections to the earlier phase plan
+
+- I0 must include a fresh repository/branch/commit/PR inventory and confirm no concurrent conflicting changes before creating a new implementation branch.
+- I1 must close SEC-001..005 and contract/schema foundations before remote exposure or sensitive data is enabled.
+- I2 must target the latest stable Play Store client and its matching server/API/event contract; no stale-version shortcut.
+- I3 must close the complete outbound-payload egress boundary, exact-action approval binding, atomic quota lifecycle, scheduler concurrency and transactional DAG creation.
+- I4 must close the full 1,000+ logical profile catalog, memory/knowledge authorization, attachment lifecycle, backup/deletion consistency and adversarial security tests.
+- I5 must not begin until owner explicitly approves the exact staging environment and writes. If staging is not approved, complete all staging-independent verification and prepare a reproducible owner-run package.
+- I6 provider/host onboarding is late and owner-gated. No-card, no-billing and privacy qualification must be rechecked using current official terms and owner's actual region/account.
+- I7 must include complete audit-finding closure, all mandatory Q/G gate evidence, SBOM/license/cost/secret checks, rollback and owner action packet.
+- I8/I9 remain exact-action owner-gated. Never perform production database/config/secrets changes, PR merge or deployment without explicit approval.
+
+### 12.6 Current audit status — baseline, not release status
+
+At the time this addendum was authored:
+- implementation baseline: `feat/independent-ai-system-v11`, `bc5c4ea444c5dcb4d847fd24d648134a754cb853`;
+- PR #7 open and unmerged;
+- configured CI workflow run `49820256397` completed successfully, including `npm run check`, `npm test` and Tier-A evidence report;
+- CI success does not close the source-inspection findings or prove target product acceptance;
+- no live provider inference, staging, production deployment or real-device acceptance was performed by this audit;
+- planning baseline is available for owner review; explicit approval and I0 authorization remain absent.
+
+Revalidate all branch SHAs, PR state, workflow runs, dependencies, provider terms, Play Store version and release artifacts at the actual execution date. Do not rely on this dated snapshot.
+
+### 12.7 Scope freeze and controlled change
+
+Once the owner approves Baseline v1.0 and authorizes I0, treat the approved requirements, journeys, contracts, security/privacy policies and release criteria as the frozen implementation baseline. No scope reduction, silent omission or convenience-based substitution is allowed. Technical discoveries must be handled through documented change control:
+- classify as defect, compatibility discovery, external dependency change, security issue or genuinely new requirement;
+- explain impact and alternatives;
+- preserve the original requirement and history;
+- select the safest compatible remediation;
+- request owner input only where the decision is material and cannot be resolved under delegated technical authority;
+- continue unaffected work.
+
+"Fixed scope" means no arbitrary scope reduction; it does not prohibit necessary security fixes, compatibility corrections or evidence-backed technical changes.
+
+### 12.8 Final handoff requirement
+
+The final report must include:
+1. exact release artifact ID, commit and digest;
+2. complete 90-requirement traceability and actual pass/blocked status;
+3. actual executed test/evidence inventory, including negative and boundary cases;
+4. audit-finding remediation register and independent review;
+5. exact latest Play Store client and server compatibility evidence;
+6. provider/host no-card and no-billing qualification evidence or explicit owner blockers;
+7. security/privacy, data deletion, backup/restore, recovery and cost evidence;
+8. Q0–Q9 and G1–G7 results;
+9. rollback/incident/operations runbooks and monitoring state;
+10. exact remaining owner-only actions, if any;
+11. unambiguous status: PRODUCTION RELEASED AND VERIFIED, or OWNER ACTIONS REMAIN — NOT PRODUCTION RELEASED.
+
+No other status may be described as full production completion.
