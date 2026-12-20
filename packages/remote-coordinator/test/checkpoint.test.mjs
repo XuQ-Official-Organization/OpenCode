@@ -435,3 +435,50 @@ test("runBestEffortCheckpoint falls back to default budget on invalid timeoutMs"
     assert.equal(r.ok, true, `timeoutMs=${String(timeoutMs)}`);
   }
 });
+
+test("runBootRecovery verifies live D1 and peer authority before keeping a valid local ledger", async (t) => {
+  const path = tmpLedger(t);
+  seedLedger(path);
+  const base = new MemoryStore();
+  const calls = [];
+  const store = {
+    supportsFencingAuthority: true,
+    putObject: base.putObject.bind(base),
+    getObject: base.getObject.bind(base),
+    headObject: base.headObject.bind(base),
+    compareAndSwapObject: base.compareAndSwapObject.bind(base),
+    async getAuthority() { calls.push("peer-authority"); return { writerWorkerId: "writer-a", fencingEpoch: 4 }; },
+    async getCheckpointManifest() { return null; },
+    async advanceAuthority() { return { ok: true }; },
+    async publishCheckpointManifest() { return { ok: true }; },
+  };
+  const ok = await runBootRecovery({
+    ledgerPath: path, store, key: KEY, requirePeerAuthority: true,
+    expectedWriterWorkerId: "writer-a", expectedFencingEpoch: 4,
+    verifyWriterAuthority: async () => { calls.push("d1-authority"); return true; },
+  });
+  assert.equal(ok.action, "keep-local");
+  assert.deepEqual(calls, ["peer-authority", "d1-authority"]);
+  await assert.rejects(runBootRecovery({
+    ledgerPath: path, store, key: KEY, requirePeerAuthority: true,
+    expectedWriterWorkerId: "writer-a", expectedFencingEpoch: 4,
+    verifyWriterAuthority: async () => false,
+  }), (e) => e instanceof CheckpointError && e.code === "writer-authority-changed");
+});
+
+test("runBestEffortCheckpoint timeout returns promptly without aborting a caller-owned signal", async (t) => {
+  const path = tmpLedger(t);
+  seedLedger(path);
+  const external = new AbortController();
+  const hangingStore = {
+    async headObject() { return null; },
+    async putObject() { return new Promise(() => {}); },
+    async getObject() { return null; },
+    async compareAndSwapObject() { return { ok: false }; },
+  };
+  const result = await runBestEffortCheckpoint({
+    ledgerPath: path, store: hangingStore, key: KEY, timeoutMs: 50, signal: external.signal,
+  });
+  assert.deepEqual(result, { ok: false, reason: "checkpoint-timeout" });
+  assert.equal(external.signal.aborted, false);
+});

@@ -402,9 +402,24 @@ export function createFederation({
         return { promoted: false, reason: "old-writer-resolution-failed" };
       }
       if (!oldWorker || typeof oldWorker.worker_id !== "string" || oldWorker.worker_id.length === 0
-        || (cur.writer_worker_id && cur.writer_worker_id !== oldWorker.worker_id)) {
+        || cur.writer_worker_id !== oldWorker.worker_id
+        || !Number.isSafeInteger(cur.lease_expires_at) || cur.lease_expires_at <= 0) {
         emit({ type: "failover-failed", reason: "old-writer-not-enrolled-or-stale", at: now() });
         return { promoted: false, reason: "old-writer-not-enrolled-or-stale" };
+      }
+
+      // A fencing epoch cannot make two hosts in one failure domain independent.
+      // Unknown, shared, or malformed failure-domain evidence must block promotion
+      // before the durable epoch is advanced.
+      let independent = false;
+      try {
+        independent = areIndependent(providers.get(oldWriterId).record, providers.get(candidate).record) === true;
+      } catch {
+        independent = false;
+      }
+      if (!independent) {
+        emit({ type: "failover-failed", reason: "standby-not-independent", at: now(), oldWriterId, candidate });
+        return { promoted: false, reason: "standby-not-independent" };
       }
 
       let epochResult;
@@ -486,7 +501,7 @@ export function createFederation({
       cp.role = "primary"; cp.qualifiedAt = now(); cp.failedAt = null;
 
       // Replicate latest checkpoint to recovery peers for durability.
-      const replication = await replicateToRecovery(candidate, cur.epoch);
+      const replication = await replicateToRecovery(candidate, epochResult.epoch);
 
       emit({
         type: "failover-completed",
@@ -552,8 +567,18 @@ export function createFederation({
           sourceEpoch,
           snapshotId: `ckpt-${sourceEpoch}-${now()}`,
         });
-        if (!result || result.ok !== true) {
-          errors.push({ target: rid, reason: "snapshot-not-ok", detail: result });
+        const evidenceValid = result && result.ok === true &&
+          result.sourceProviderId === sourceProviderId &&
+          result.targetProviderId === rid &&
+          result.sourceEpoch === sourceEpoch &&
+          typeof result.snapshotId === "string" && result.snapshotId.length > 0 &&
+          /^[a-f0-9]{64}$/i.test(result.sha256 ?? "") &&
+          result.encrypted === true &&
+          result.durable === true &&
+          result.readBackVerified === true &&
+          result.restoreVerified === true;
+        if (!evidenceValid) {
+          errors.push({ target: rid, reason: "snapshot-evidence-incomplete" });
           continue;
         }
         replicated += 1;

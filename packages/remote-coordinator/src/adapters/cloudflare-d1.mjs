@@ -35,10 +35,15 @@ export function createD1Adapter({ accountId, databaseId, apiToken, fetchImpl = f
   }
   const url = `${String(baseUrl).replace(/\/$/, "")}/accounts/${accountId}/d1/database/${databaseId}/query`;
 
-  async function request(payload, { idempotent = false, retries = 2, retryDelayMs = 250 } = {}) {
+  async function request(payload, { idempotent = false, retries = 2, retryDelayMs = 250, signal } = {}) {
     let lastErr;
     for (let attempt = 0; attempt <= (idempotent ? retries : 0); attempt++) {
+      if (signal?.aborted) {
+        throw new D1AdapterError("D1 request cancelled", { kind: "NETWORK" });
+      }
       const ctrl = new AbortController();
+      const abortFromCaller = () => ctrl.abort();
+      signal?.addEventListener("abort", abortFromCaller, { once: true });
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
         const res = await fetchImpl(url, {
@@ -53,7 +58,6 @@ export function createD1Adapter({ accountId, databaseId, apiToken, fetchImpl = f
         // Keep the timeout armed while the response body is read: headers
         // arriving on time must not let a stalled body hang indefinitely.
         const body = await res.json().catch(() => null);
-        clearTimeout(timer);
         if (!res.ok || body?.success === false) {
           // Upstream error text is provider-controlled: redact before it can
           // reach logs/reports via this error's message.
@@ -62,17 +66,18 @@ export function createD1Adapter({ accountId, databaseId, apiToken, fetchImpl = f
         }
         return body.result;
       } catch (e) {
-        clearTimeout(timer);
         // Redact message AND the retained cause: a raw cause error object
         // would re-leak the same text to anyone logging err.cause.
         lastErr = e instanceof D1AdapterError ? e : new D1AdapterError(redactSecrets(String(e?.message ?? e)), {
           kind: e?.name === "AbortError" ? "NETWORK" : classifyFailure(e),
           cause: Object.assign(new Error(redactSecrets(String(e?.message ?? e))), { name: e?.name ?? "Error" }),
         });
-        if (!idempotent || attempt >= retries) throw lastErr;
-        // Exponential backoff for idempotent retries (health/read probes):
-        // delay doubles per attempt instead of hammering a struggling API.
+        if (signal?.aborted || !idempotent || attempt >= retries) throw lastErr;
+        // Exponential backoff for idempotent health/read probes.
         await sleep(retryDelayMs * 2 ** attempt);
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", abortFromCaller);
       }
     }
     throw lastErr;

@@ -17,6 +17,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Ledger } from "../src/ledger.mjs";
 import { createFederation, FEDERATION_ROLES } from "../src/federation.mjs";
+import { createMonitorFederationBridge } from "../src/monitor-federation-bridge.mjs";
 
 
 // L2-only proof fixture. Production must supply a real adapter that verifies
@@ -77,6 +78,7 @@ test("wiring: monitor alert -> federation providerEvent triggers fenced failover
   const ledger = new Ledger(":memory:");
   ledger.enrollWorker({ workerId: "p1", providerId: "p1", kind: "primary", arch: "x64", now: T });
   ledger.enrollWorker({ workerId: "p2", providerId: "p2", kind: "standby", arch: "x64", now: T });
+  ledger.incrementEpoch(0, "p1", Number.MAX_SAFE_INTEGER, T); // establish durable initial writer authority
   const fed = createTestFederation({ ledger });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
@@ -84,29 +86,24 @@ test("wiring: monitor alert -> federation providerEvent triggers fenced failover
   fed.setQuotaSample("p2", 10, 100);
   assert.equal(fed.getWriter(), "p1");
 
-  // Monitor with a prober that flips p1 to unhealthy. Alert sink drives
-  // federation.providerEvent("p1", "unavailable") -> failover.
-  let alert = null;
+  // Exercise the production bridge contract: monitor transitions and
+  // timestamped observations flow through the same adapter used by runtime.
+  const bridge = createMonitorFederationBridge({ federation: fed });
   const prober = { probe: async () => ({ ok: false, status: null, latencyMs: null, error: "connect ECONNREFUSED" }) };
-  const store = createProbeStore();
   const monitor = createMonitor({
-    prober, store, intervalMs: 50, ttlMs: 5 * 60 * 1000,
+    prober, store: createProbeStore(), intervalMs: 50, ttlMs: 5 * 60 * 1000,
     circuitFailureThreshold: 1, circuitCooldownMs: 1000,
-    onAlert: (a) => { alert = a; },
+    onAlert: (alert) => { bridge.handleAlert(alert); },
+    onObservation: (observation) => { bridge.handleObservation(observation); },
   });
   monitor.registerProvider({ providerId: "p1", probeUrl: "http://127.0.0.1:1/healthz" });
 
   await monitor.tick();
-  assert.ok(alert, "monitor emitted an alert on provider failure");
-  // Wire: on alert for provider-unavailable -> federation providerEvent
-  if (alert.type === "provider-circuit-transition" && alert.from === "CLOSED" && alert.to === "OPEN") {
-    const r = await fed.providerEvent("p1", "unavailable");
-    assert.equal(r.promoted, true);
-    assert.equal(r.newPrimary, "p2");
-    assert.equal(r.oldPrimary, "p1");
-    assert.equal(fed.getWriter(), "p2");
-    assert.equal(fed.getProviderState("p2").role, "primary");
-  }
+  const drained = await bridge.drain();
+  assert.equal(drained.pending, 0);
+  assert.deepEqual(drained.errors, []);
+  assert.equal(fed.getWriter(), "p2");
+  assert.equal(fed.getProviderState("p2").role, "primary");
   ledger.close();
 });
 
@@ -117,21 +114,20 @@ test("wiring: monitor quota sample -> federation.setQuotaSample (separate from h
   fed.providerEvent("p1", "healthy");
   assert.equal(fed.getProviderState("p1").quota, "UNAVAILABLE"); // healthy does NOT set quota
 
-  // Monitor quota observable -> federation setQuotaSample
-  let sampled = null;
+  // Full observation bridge forwards quota measurements even when the
+  // derived quota state has not changed since the previous tick.
+  const bridge = createMonitorFederationBridge({ federation: fed });
+  const quotaObservable = createQuotaObservable({ getUsed: () => 900, getLimit: () => 1000 });
   const monitor = createMonitor({
     prober: { probe: async () => ({ ok: true, status: 200 }) },
     store: createProbeStore(),
     intervalMs: 50, ttlMs: 5 * 60 * 1000,
-    quotaObservables: new Map([["p1", createQuotaObservable({ getUsed: () => 900, getLimit: () => 1000 })]]),
-    onAlert: (a) => { if (a.type === "provider-quota-transition") sampled = a; },
+    onAlert: (alert) => { bridge.handleAlert(alert); },
+    onObservation: (observation) => { bridge.handleObservation(observation); },
   });
-  monitor.registerProvider({ providerId: "p1", probeUrl: "http://127.0.0.1:1/healthz", quotaObservable: createQuotaObservable({ getUsed: () => 900, getLimit: () => 1000 }) });
+  monitor.registerProvider({ providerId: "p1", probeUrl: "http://127.0.0.1:1/healthz", quotaObservable });
   await monitor.tick();
-  // Wire: on provider-quota-transition -> federation.setQuotaSample(providerId, used, limit)
-  if (sampled) {
-    fed.setQuotaSample("p1", 900, 1000);
-  }
+  await bridge.drain();
   assert.equal(fed.getProviderState("p1").quota, "CRITICAL"); // 900/1000 = 0.9 >= 0.85
   // Health remains true (separate dimension).
   assert.equal(fed.getProviderState("p1").health, true);
@@ -168,6 +164,7 @@ test("wiring: writer unhealthy -> server workload degraded (fail closed, no sile
   // when promoteStandby writes writer_worker_id=candidate.
   ledger.enrollWorker({ workerId: "p1", providerId: "p1", kind: "primary", arch: "x64", now: T });
   ledger.enrollWorker({ workerId: "p2", providerId: "p2", kind: "standby", arch: "x64", now: T });
+  ledger.incrementEpoch(0, "p1", Number.MAX_SAFE_INTEGER, T); // establish durable initial writer authority
   const fed = createTestFederation({ ledger, schedulerPlacement: evaluatePlacement });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
@@ -241,6 +238,7 @@ test("wiring: full composed stack - monitor alert causes failover, workload rero
   const ledger = new Ledger(":memory:");
   ledger.enrollWorker({ workerId: "p1", providerId: "p1", kind: "primary", arch: "x64", now: T });
   ledger.enrollWorker({ workerId: "p2", providerId: "p2", kind: "standby", arch: "x64", now: T });
+  ledger.incrementEpoch(0, "p1", Number.MAX_SAFE_INTEGER, T); // establish durable initial writer authority
   const fed = createTestFederation({ ledger, schedulerPlacement: evaluatePlacement });
   fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
   fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });

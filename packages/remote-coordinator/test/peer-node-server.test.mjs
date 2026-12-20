@@ -257,6 +257,29 @@ test("createHttpPeerTransport validates baseUrl and maps 404 -> null", async (t)
   assert.equal(await transport.head("peer/p1/missing.bin", { authorization: AUTH.authorization }), null);
 });
 
+test("peer store forwards AbortSignal to HTTP transport and cancels the request", async () => {
+  let receivedSignal = null;
+  const transport = createHttpPeerTransport({
+    baseUrl: "http://127.0.0.1:1",
+    fetchImpl: async (_url, options) => {
+      receivedSignal = options.signal;
+      return new Promise((_, reject) => {
+        options.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      });
+    },
+  });
+  const store = createPeerNodeStore({
+    peerId: "peer-cancel-test",
+    authHeader: AUTH.authorization,
+    transport,
+  });
+  const controller = new AbortController();
+  const pending = store.putObject("backups/test.enc", Buffer.from("ciphertext"), {}, { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(pending, (error) => error?.name === "PeerBackupError");
+  assert.equal(receivedSignal, controller.signal);
+});
+
 test("CLI peer-node: starts loopback, serves objects, exits 0 on SIGTERM", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "coord-peer-cli-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

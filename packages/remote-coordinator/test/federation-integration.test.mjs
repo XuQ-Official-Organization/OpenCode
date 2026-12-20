@@ -39,14 +39,25 @@ import { evaluatePlacement } from "../src/scheduler.mjs";
 
 const T = 1_700_000_000_000;
 
-function makeLedger({ epoch = 0 } = {}) {
+function makeLedger({ epoch = 0, writerWorkerId = "p1" } = {}) {
   let currentEpoch = epoch;
+  let currentWriterWorkerId = writerWorkerId;
+  let currentLeaseExpiresAt = Number.MAX_SAFE_INTEGER;
   return {
-    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: null, lease_expires_at: null }),
+    // Positive failover fixtures start with an explicit, enrolled writer lease.
+    // Every successful epoch CAS must atomically advance both writer identity
+    // and lease metadata, just like the durable ledger contract.
+    getEpoch: () => ({
+      epoch: currentEpoch,
+      writer_worker_id: currentWriterWorkerId,
+      lease_expires_at: currentLeaseExpiresAt,
+    }),
     getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: (expected, writerId, leaseExpiresAt, now) => {
       if (expected !== currentEpoch) return { ok: false, changes: 0, epoch: currentEpoch };
       currentEpoch = expected + 1;
+      currentWriterWorkerId = writerId;
+      currentLeaseExpiresAt = leaseExpiresAt;
       return { ok: true, changes: 1, epoch: currentEpoch };
     },
   };
@@ -158,7 +169,7 @@ test("integration: failover fail-closed when standby is also exhausted", async (
 
 test("integration: failover fail-closed when fencing CAS fails", async (t) => {
   const ledger = {
-    getEpoch: () => ({ epoch: 7, writer_worker_id: null, lease_expires_at: null }),
+    getEpoch: () => ({ epoch: 7, writer_worker_id: "p1", lease_expires_at: Number.MAX_SAFE_INTEGER }),
     getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: () => ({ ok: false, changes: 0, epoch: 7 }),
   };
@@ -217,7 +228,7 @@ test("integration: provider replacement transfers roles and workloads", (t) => {
 });
 
 test("integration: workload placement goes to writer primary only", async (t) => {
-  const ledger = makeLedger({ epoch: 3 });
+  const ledger = makeLedger({ epoch: 3, writerWorkerId: "p3" });
   const fed = createTestFederation({ ledger, schedulerPlacement: evaluatePlacement });
   // Register providers without a primary → no writer → server workload degraded.
   fed.registerProvider({ ...makeProvider({ id: "p1", role: "worker" }) });

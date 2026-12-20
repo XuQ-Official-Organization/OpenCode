@@ -496,3 +496,76 @@ test("createHealthProber: sends configured daemon auth header and rejects CRLF i
   assert.equal(seen.headers.authorization, "Basic b3BlbmNvZGU6c2VjcmV0");
   assert.throws(() => createHealthProber({ headers: { authorization: "Basic bad\r\nInjected: yes" } }), /safe string header/);
 });
+
+test("createMonitor: emits complete timestamped observations on every tick, not only transitions", async () => {
+  let used = 20;
+  const observations = [];
+  const m = createMonitor({
+    prober: { probe: async () => ({ ok: true, status: 200, latencyMs: 4 }) },
+    store: createProbeStore(),
+    now: () => 1234,
+    onObservation: (observation) => observations.push(observation),
+  });
+  m.registerProvider({
+    providerId: "provider-a",
+    probeUrl: "http://provider.invalid/healthz",
+    quotaObservable: createQuotaObservable({ getUsed: () => used, getLimit: () => 100 }),
+  });
+
+  await m.tick();
+  used = 25;
+  await m.tick();
+
+  assert.equal(observations.length, 2);
+  assert.deepEqual(observations.map((o) => o.at), [1234, 1234]);
+  assert.deepEqual(observations.map((o) => o.quota), [
+    { used: 20, limit: 100 },
+    { used: 25, limit: 100 },
+  ]);
+  assert.ok(observations.every((o) => o.providerId === "provider-a" && o.healthy === true));
+  assert.ok(observations.every((o) => o.circuit.state === "CLOSED"));
+});
+
+test("createMonitor: observation consumer errors never break health ticks", async () => {
+  const m = createMonitor({
+    prober: { probe: async () => ({ ok: true, status: 200 }) },
+    store: createProbeStore(),
+    onObservation: () => { throw new Error("consumer-down"); },
+  });
+  m.registerProvider({ providerId: "provider-a", probeUrl: "http://provider.invalid/healthz" });
+  const tick = await m.tick();
+  assert.equal(tick.health.state, "HEALTHY");
+});
+
+
+
+test("createMonitor: stopAndWait waits for an in-flight tick before returning", async () => {
+  let release;
+  let calls = 0;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const observations = [];
+  const m = createMonitor({
+    prober: { probe: async () => {
+      calls += 1;
+      await gate;
+      return { ok: true, status: 200 };
+    } },
+    store: createProbeStore(),
+    intervalMs: 60_000,
+    onObservation: (observation) => observations.push(observation),
+  });
+  m.registerProvider({ providerId: "provider-a", probeUrl: "http://provider.invalid/healthz" });
+  assert.deepEqual(m.start(), { started: true });
+  await Promise.resolve();
+  assert.equal(calls, 1);
+
+  let stopped = false;
+  const stopping = m.stopAndWait().then((result) => { stopped = true; return result; });
+  await Promise.resolve();
+  assert.equal(stopped, false, "stopAndWait must wait for the active probe cycle");
+  release();
+  assert.deepEqual(await stopping, { stopped: true });
+  assert.equal(stopped, true);
+  assert.equal(observations.length, 1, "the final in-flight observation must be delivered before drain");
+  assert.deepEqual(m.stop(), { stopped: false });
+});

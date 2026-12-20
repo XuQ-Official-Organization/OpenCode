@@ -28,8 +28,8 @@ export class D1Ledger {
     return { ok: true, statements: SCHEMA_STATEMENTS.length };
   }
 
-  async #q(sql, params = []) {
-    return this.d1.query(sql, params);
+  async #q(sql, params = [], opts = {}) {
+    return this.d1.query(sql, params, opts);
   }
 
   async audit(at, actor, event, { taskId = null, workerId = null, epoch = null, detail = null } = {}) {
@@ -83,7 +83,7 @@ export class D1Ledger {
    * operations. A missing, expired, malformed, or revoked writer is not
    * authority. This method is read-only and never initializes or mutates D1.
    */
-  async getWriterAuthority(now = Date.now()) {
+  async getWriterAuthority(now = Date.now(), { signal } = {}) {
     if (!Number.isSafeInteger(now) || now < 0) throw new TypeError("now must be a non-negative safe integer");
     const { results } = await this.#q(
       `SELECT e.epoch, e.writer_worker_id, e.lease_expires_at,
@@ -91,6 +91,7 @@ export class D1Ledger {
          FROM writer_epoch e
          LEFT JOIN workers w ON w.worker_id=e.writer_worker_id
         WHERE e.id=1`,
+      [], { signal },
     );
     const row = results?.[0];
     if (!row ||

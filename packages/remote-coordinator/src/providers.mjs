@@ -44,6 +44,21 @@ export const PROVIDER_CAPABILITIES = new Set([
  */
 export const PROVIDER_CATALOG = [
   {
+    id: "deplexo.com",
+    name: "Deplexo Free",
+    signupUrl: "https://deplexo.com/free-hosting",
+    cardRequired: false,
+    trialCredits: false,
+    regions: ["EU (France)"],
+    freeClass: "B",
+    capabilities: new Set(["longLivedDaemon", "persistentDisk", "noSleep", "webhookIngress"]),
+    documentedLimits: "One app per account; 0.25 shared CPU, 128 MB RAM, 250 MB app data disk, 100 build minutes/month, 100 GB monthly transfer; no idle sleep; persistent /data volume survives restarts/replacements on the same worker",
+    sleepBehavior: "never",
+    evidenceLevel: "L1",
+    availability: "paused-new-purchases",
+    notes: "New purchases are currently paused per the official plans page. Promising temporary always-on compute candidate only. Official docs permit long-running containers and provide a persistent /data volume, but the 128 MB RAM / 0.25 shared CPU limit may be insufficient for the pinned OpenCode runtime. The volume is tied to one worker and is not shared across independent apps/regions. Must pass real architecture/runtime, memory, persistence-after-restart, and independent failure-domain tests before any writer, standby, or recovery qualification.",
+  },
+  {
     id: "render.com",
     name: "Render Free",
     signupUrl: "https://render.com/docs/free",
@@ -51,11 +66,25 @@ export const PROVIDER_CATALOG = [
     trialCredits: false,
     regions: ["oregon (us-west-1)", "ohio (us-east-1)"],
     freeClass: "B",
-    capabilities: new Set(["longLivedDaemon", "persistentDisk", "webhookIngress"]),
+    capabilities: new Set(["webhookIngress"]),
     documentedLimits: "512 MB RAM, spins down after inactivity, ephemeral filesystem on redeploy, 100 GB bandwidth/mo",
     sleepBehavior: "idle-spin-down",
     evidenceLevel: "L1",
-    notes: "Spin-down and ephemeral FS make it unsuitable as a standalone 24/7 writer; qualifies as worker/backup only when paired with cross-provider checkpoint replication.",
+    notes: "Temporary HTTP ingress / wake-on-request test target only. Free service sleeps after inactivity and its filesystem is ephemeral; it is NOT qualified for the OpenCode daemon, worker execution, writer, standby, recovery, or backup-storage roles.",
+  },
+  {
+    id: "railway.app",
+    name: "Railway Free",
+    signupUrl: "https://docs.railway.com/pricing/free-plan",
+    cardRequired: false,
+    trialCredits: false,
+    regions: ["provider-selected (Free plan)"],
+    freeClass: "B",
+    capabilities: new Set(["persistentDisk", "webhookIngress"]),
+    documentedLimits: "$5 monthly usage credit, up to 1 vCPU and 0.5 GB RAM per service, one 0.5 GB volume; services sleep after 5-10 minutes without outbound traffic and wake on request; usage stops when monthly credits are exhausted",
+    sleepBehavior: "idle-sleep",
+    evidenceLevel: "L1",
+    notes: "Temporary wake-on-request compute and persistent-volume test candidate only. The Free plan is $0 with no card, but it sleeps when idle and has only a 0.5 GB volume; it is NOT qualified for continuous 24/7 writer/standby roles under the current no-sleep qualification gate. Do not rely on the one-time Trial grant or upgrade to Hobby.",
   },
   {
     id: "koyeb.com",
@@ -65,11 +94,11 @@ export const PROVIDER_CATALOG = [
     trialCredits: false,
     regions: ["multiple (see docs)"],
     freeClass: "B",
-    capabilities: new Set(["longLivedDaemon", "webhookIngress"]),
+    capabilities: new Set(["webhookIngress"]),
     documentedLimits: "1 Nanos service, shared CPU, limited RAM, no persistent disk on free tier",
     sleepBehavior: "unknown",
     evidenceLevel: "L1",
-    notes: "No persistent disk on free tier — cannot be primary (writer) without external checkpoint storage; qualifies as worker/recovery.",
+    notes: "No persistent disk on the free tier and idle/sleep behavior is not sufficiently verified. Do not qualify for writer, standby, recovery, or worker execution until real node-level persistence, daemon permission, no-sleep behavior, and runtime evidence are independently verified.",
   },
   {
     id: "pythonanywhere.com",
@@ -190,10 +219,12 @@ export const PROVIDER_CATALOG = [
  * \$0 policy: freeClass must not be in STRICT_FORBIDDEN_CLASSES and the
  * entry must not require a card or trial credits.
  */
-export function assignableCatalogEntries() {
-  return PROVIDER_CATALOG.filter((e) =>
-    !e.cardRequired && !e.trialCredits && e.freeClass &&
-    !/^[EI]$/.test(e.freeClass) // E, G, H, I forbidden (G/H covered by pattern too)
+export function assignableCatalogEntries(catalog = PROVIDER_CATALOG) {
+  if (!Array.isArray(catalog)) return [];
+  return catalog.filter((e) =>
+    e && typeof e === "object" &&
+    !e.cardRequired && !e.trialCredits &&
+    typeof e.freeClass === "string" && /^[A-D]$/.test(e.freeClass)
   );
 }
 
@@ -230,6 +261,7 @@ export function createProviderRecord(entry, evidence = {}, overrides = {}) {
     documentedLimits: entry.documentedLimits || null,
     sleepBehavior: entry.sleepBehavior || "unknown",
     evidenceLevel: entry.evidenceLevel || "L1",
+    availability: entry.availability || "unknown",
     signupUrl: entry.signupUrl || null,
     cardRequired: Boolean(entry.cardRequired),
     trialCredits: Boolean(entry.trialCredits),

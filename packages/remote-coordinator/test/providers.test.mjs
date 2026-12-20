@@ -32,6 +32,57 @@ test("providers catalog: every entry has required fields and assignable free cla
   }
 });
 
+test("providers catalog: Deplexo Free is an unverified always-on candidate with strict resource caveats", () => {
+  const deplexo = PROVIDER_CATALOG.find((e) => e.id === "deplexo.com");
+  assert.ok(deplexo);
+  assert.equal(deplexo.cardRequired, false);
+  assert.equal(deplexo.trialCredits, false);
+  assert.equal(deplexo.freeClass, "B");
+  assert.equal(deplexo.sleepBehavior, "never");
+  assert.equal(deplexo.availability, "paused-new-purchases");
+  assert.ok(deplexo.capabilities.has("longLivedDaemon"));
+  assert.ok(deplexo.capabilities.has("persistentDisk"));
+  assert.ok(deplexo.capabilities.has("noSleep"));
+  assert.match(deplexo.documentedLimits, /128 MB RAM/i);
+  assert.match(deplexo.documentedLimits, /250 MB app data disk/i);
+  assert.match(deplexo.notes, /may be insufficient.*OpenCode runtime/i);
+  const record = createProviderRecord(deplexo);
+  assert.equal(record.qualification, "UNVERIFIED");
+  assert.equal(record.availability, "paused-new-purchases");
+});
+
+test("providers catalog: Render Free is temporary ingress only, never persistent daemon compute", () => {
+  const render = PROVIDER_CATALOG.find((e) => e.id === "render.com");
+  assert.ok(render);
+  assert.deepEqual([...render.capabilities], ["webhookIngress"]);
+  assert.equal(render.sleepBehavior, "idle-spin-down");
+  assert.equal(render.cardRequired, false);
+  assert.equal(render.trialCredits, false);
+  assert.match(render.notes, /NOT qualified.*daemon.*worker.*writer.*standby.*recovery.*backup/i);
+});
+
+test("providers catalog: Railway Free is card-free but sleep-limited and temporary", () => {
+  const railway = PROVIDER_CATALOG.find((e) => e.id === "railway.app");
+  assert.ok(railway);
+  assert.equal(railway.cardRequired, false);
+  assert.equal(railway.trialCredits, false);
+  assert.equal(railway.freeClass, "B");
+  assert.equal(railway.sleepBehavior, "idle-sleep");
+  assert.ok(railway.capabilities.has("persistentDisk"));
+  assert.ok(!railway.capabilities.has("longLivedDaemon"));
+  assert.match(railway.documentedLimits, /\$5 monthly usage credit/i);
+  assert.match(railway.notes, /NOT qualified.*continuous 24\/7 writer\/standby/i);
+});
+
+test("providers catalog: Koyeb Free is not pre-qualified as daemon or recovery compute", () => {
+  const koyeb = PROVIDER_CATALOG.find((e) => e.id === "koyeb.com");
+  assert.ok(koyeb);
+  assert.ok(!koyeb.capabilities.has("longLivedDaemon"));
+  assert.ok(!koyeb.capabilities.has("persistentDisk"));
+  assert.equal(koyeb.sleepBehavior, "unknown");
+  assert.match(koyeb.notes, /Do not qualify.*writer.*standby.*recovery.*worker/i);
+});
+
 test("providers catalog: cloudflare excluded R2 note present, card-free D1 entry exists", () => {
   const cf = PROVIDER_CATALOG.find((e) => e.id === "cloudflare.com");
   assert.ok(cf, "cloudflare.com catalog entry must exist");
@@ -63,6 +114,14 @@ test("assignableCatalogEntries: excludes card-required and trial-credit provider
   assert.ok(ids.includes("render.com") || ids.includes("koyeb.com"), "at least one known card-free compute provider should be assignable");
 });
 
+test("assignableCatalogEntries: structurally rejects every forbidden or unknown class", () => {
+  const synthetic = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "Z"].map((freeClass) => ({
+    id: freeClass, freeClass, cardRequired: false, trialCredits: false,
+  }));
+  assert.deepEqual(assignableCatalogEntries(synthetic).map((e) => e.freeClass), ["A", "B", "C", "D"]);
+  assert.deepEqual(assignableCatalogEntries(null), []);
+});
+
 test("assignableCatalogEntries: excludes forbidden free classes E/G/H/I", () => {
   const entries = assignableCatalogEntries();
   for (const e of entries) {
@@ -87,7 +146,9 @@ test("createProviderRecord: builds registry-shaped record from catalog entry", (
   assert.equal(rec.qualification, "UNVERIFIED");
   assert.equal(rec.freeClass, "B");
   assert.ok(rec.capabilities instanceof Set);
-  assert.ok(rec.capabilities.has("longLivedDaemon"));
+  assert.ok(rec.capabilities.has("webhookIngress"));
+  assert.ok(!rec.capabilities.has("longLivedDaemon"));
+  assert.ok(!rec.capabilities.has("persistentDisk"));
   assert.equal(rec.catalogId, "render.com");
   assert.equal(rec.cardRequired, false);
   assert.equal(rec.trialCredits, false);

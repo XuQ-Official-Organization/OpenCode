@@ -183,10 +183,10 @@ async function main() {
     return new D1Ledger(createD1Adapter({ accountId, databaseId, apiToken }));
   }
 
-  async function checkpointWriterAuthority() {
+  async function checkpointWriterAuthority({ signal } = {}) {
     try {
       const ledger = createCheckpointAuthorityLedger();
-      const authority = await ledger.getWriterAuthority(Date.now());
+      const authority = await ledger.getWriterAuthority(Date.now(), { signal });
       if (!authority) fail(2, { ok: false, reason: "Cloudflare D1 has no active, enrolled writer with an unexpired lease; checkpoint operation refused" });
       return authority;
     } catch {
@@ -205,8 +205,8 @@ async function main() {
         ledgerPath: dbPath, store, key,
         writerWorkerId: authority.writerWorkerId,
         fencingEpoch: authority.fencingEpoch,
-        verifyWriterAuthority: async () => {
-          const current = await checkpointWriterAuthority();
+        verifyWriterAuthority: async ({ signal } = {}) => {
+          const current = await checkpointWriterAuthority({ signal });
           return current.writerWorkerId === authority.writerWorkerId &&
             current.fencingEpoch === authority.fencingEpoch &&
             current.leaseExpiresAt > Date.now();
@@ -223,8 +223,8 @@ async function main() {
       // restored. Reconcile the current D1 writer with peer authority, then
       // publish a fresh checkpoint at that epoch before the daemon starts.
       const authority = await checkpointWriterAuthority();
-      const verifyWriterAuthority = async () => {
-        const current = await checkpointWriterAuthority();
+      const verifyWriterAuthority = async ({ signal } = {}) => {
+        const current = await checkpointWriterAuthority({ signal });
         return current.writerWorkerId === authority.writerWorkerId &&
           current.fencingEpoch === authority.fencingEpoch &&
           current.leaseExpiresAt > Date.now();
@@ -488,8 +488,16 @@ async function main() {
       // Start the periodic monitor loop after ingress is bound.
       void monitor.start();
     } catch (e) {
+      // Roll back every partially-created ingress resource before returning
+      // control to the operator. A failed monitor start can happen after the
+      // listener has already bound successfully.
+      if (monitor) {
+        try { await monitor.stopAndWait(); } catch { /* continue rollback */ }
+      }
+      if (ingress) {
+        try { await ingress.close(); } catch { /* continue rollback */ }
+      }
       await sup.stop();
-      if (monitor) monitor.stop();
       fail(1, { ok: false, reason: "ingress-start-failed", detail: redactSecrets(String(e?.message ?? e)) });
     }
     out({ ok: true, command: "serve", pid: started.pid, port, version: plan.version, ingressPort: boundPort, tls: !!tls });
@@ -511,8 +519,8 @@ async function main() {
           ledgerPath: checkpoint.ledgerPath, store: checkpoint.store, key: checkpoint.key,
           writerWorkerId: authority.writerWorkerId,
           fencingEpoch: authority.fencingEpoch,
-          verifyWriterAuthority: async () => {
-            const current = await checkpoint.authorityLedger.getWriterAuthority(Date.now());
+          verifyWriterAuthority: async ({ signal } = {}) => {
+            const current = await checkpoint.authorityLedger.getWriterAuthority(Date.now(), { signal });
             return !!current &&
               current.writerWorkerId === authority.writerWorkerId &&
               current.fencingEpoch === authority.fencingEpoch &&
@@ -533,8 +541,12 @@ async function main() {
       if (shuttingDown) return;
       shuttingDown = true;
       if (cpTimer) clearInterval(cpTimer);
-      if (monitor) monitor.stop();
-      try { await ingress.close(); } catch { /* ignore */ }
+      // Quiesce health probes before closing ingress or the daemon they probe.
+      if (monitor) {
+        try { await monitor.stopAndWait(); }
+        catch { out({ ok: false, command: "monitor-shutdown", reason: "quiescence-unconfirmed" }); }
+      }
+      try { await ingress.close(); } catch { /* continue daemon shutdown */ }
       await runCp("shutdown");
       // Never exit while the daemon child may still be alive: await the
       // supervisor's confirmed stop, and report unconfirmed exit as failure.

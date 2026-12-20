@@ -24,7 +24,7 @@ export { D1Ledger } from "./adapters/d1-ledger.mjs";
 export { SCHEMA_STATEMENTS } from "./ledger.mjs";
 export { evaluateNodeQualification, canServeRole, planNodeDrain, NODE_ROLES } from "./compute.mjs";
 export { createLedgerBackedDaemonHandler } from "./daemon-stub.mjs";
-export { backupToR2, restoreFromR2, backupToPeer, restoreFromPeer } from "./adapters/backup-remote.mjs";
+export { backupToR2, restoreFromR2, backupToPeer, restoreFromPeer, createPeerRecoverySnapshotAdapter } from "./adapters/backup-remote.mjs";
 export { createPeerNodeStore, PeerBackupError } from "./adapters/backup-peer.mjs";
 export { createPeerNodeServer, createHttpPeerTransport, DEFAULT_PEER_MAX_BYTES } from "./adapters/peer-node-server.mjs";
 export { createGitHubAppBroker, createAppJwt, verifyAppJwt, BrokerError } from "./adapters/github-app-broker.mjs";
@@ -33,3 +33,4 @@ export { createGitHubEventRouter, extractTaskAssociation } from "./adapters/gith
 export { buildCloudflaredConfig, buildOpenTunnelPlan, buildDnsPlan, buildRateLimitPlan, INGRESS_PORT, DAEMON_PORT, DEFAULT_TUNNEL_ORIGIN } from "./tunnel-config.mjs";
 export { buildDeploymentPlan, TARGET_ACCOUNT_ID, PROTECTED_RESOURCE_NAMES, ENVIRONMENT_APPROVALS } from "./deploy-plan.mjs";
 export { runCheckpoint, runBootRecovery, runBestEffortCheckpoint, planBootRecovery, probeLocalLedger, CheckpointError, CHECKPOINT_PAYLOAD_KEY, CHECKPOINT_MANIFEST_KEY } from "./checkpoint.mjs";
+export { createFederationRuntime } from "./federation-runtime.mjs";

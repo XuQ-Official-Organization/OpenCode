@@ -7,7 +7,31 @@
 
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
-import { readFileSync, writeFileSync, existsSync, renameSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, renameSync, rmSync, lstatSync } from "node:fs";
+import { resolve, parse, sep } from "node:path";
+
+function assertNoSymlinkAncestors(path) {
+  const absolute = resolve(path);
+  const root = parse(absolute).root;
+  const parts = absolute.slice(root.length).split(sep).filter(Boolean);
+  let current = root;
+  // Check parent components only; the leaf is checked with lstat by the caller.
+  for (const part of parts.slice(0, -1)) {
+    current = current === root ? root + part : current + sep + part;
+    let stat;
+    try { stat = lstatSync(current); }
+    catch (error) {
+      if (error?.code === "ENOENT") return;
+      throw error;
+    }
+    if (stat.isSymbolicLink()) {
+      throw new Error("snapshot paths must not traverse symbolic-link directories");
+    }
+    if (!stat.isDirectory()) {
+      throw new Error("snapshot path ancestors must be directories");
+    }
+  }
+}
 
 export function sha256Hex(buf) {
   return createHash("sha256").update(buf).digest("hex");
@@ -15,8 +39,38 @@ export function sha256Hex(buf) {
 
 /** Consistent snapshot of a SQLite file via VACUUM INTO (never a live copy). */
 export function snapshotSqlite(sourcePath, destPath) {
+  if (typeof sourcePath !== "string" || typeof destPath !== "string" || !sourcePath || !destPath) {
+    throw new TypeError("snapshot source and destination paths are required");
+  }
+  const sourceResolved = resolve(sourcePath);
+  const destResolved = resolve(destPath);
+  assertNoSymlinkAncestors(sourceResolved);
+  assertNoSymlinkAncestors(destResolved);
+  if (sourceResolved === destResolved) {
+    throw new Error("snapshot source and destination must be different paths");
+  }
   if (!existsSync(sourcePath)) throw new Error(`snapshot source not found: ${sourcePath}`);
-  if (existsSync(destPath)) rmSync(destPath);
+  const sourceStat = lstatSync(sourcePath);
+  if (sourceStat.isSymbolicLink() || !sourceStat.isFile()) {
+    throw new Error("snapshot source must be a regular non-symlink file");
+  }
+  let destStat = null;
+  try {
+    // lstat (not existsSync) also detects dangling symlinks, which existsSync
+    // deliberately reports as absent.
+    destStat = lstatSync(destPath);
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  if (destStat) {
+    if (destStat.isSymbolicLink() || !destStat.isFile()) {
+      throw new Error("snapshot destination must not be a symlink or non-file");
+    }
+    if (sourceStat.dev === destStat.dev && sourceStat.ino === destStat.ino) {
+      throw new Error("snapshot source and destination refer to the same file");
+    }
+    throw new Error("snapshot destination already exists; refusing destructive replacement");
+  }
   const db = new DatabaseSync(sourcePath, { readOnly: true });
   try {
     db.exec(`VACUUM INTO '${destPath.replaceAll("'", "''")}'`);

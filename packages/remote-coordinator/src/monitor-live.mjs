@@ -219,6 +219,7 @@ export function createQuotaObservable({ getUsed, getLimit } = {}) {
  *   ttlMs: number (default DEFAULT_PROBE_TTL_MS)
  *   now: () => number (default Date.now)
  *   onAlert: (alert) => void (optional; called synchronously on transitions)
+ *   onObservation: (snapshot) => void (optional; called once per provider per completed tick)
  *   circuitFailureThreshold / circuitCooldownMs: passed to evaluateCircuitBreaker
  *   quotaObservables: Map providerId -> createQuotaObservable()
  */
@@ -230,6 +231,7 @@ export function createMonitor({
   ttlMs = DEFAULT_PROBE_TTL_MS,
   now = Date.now,
   onAlert,
+  onObservation,
   circuitFailureThreshold = DEFAULT_CIRCUIT_FAILURE_THRESHOLD,
   circuitCooldownMs = DEFAULT_CIRCUIT_COOLDOWN_MS,
   quotaObservables = new Map(),
@@ -244,6 +246,7 @@ export function createMonitor({
   if (!Number.isFinite(ttlMs) || ttlMs < 0) throw new TypeError("ttlMs must be a finite non-negative number");
   if (typeof now !== "function") throw new TypeError("now must be a function");
   if (onAlert !== undefined && typeof onAlert !== "function") throw new TypeError("onAlert must be a function");
+  if (onObservation !== undefined && typeof onObservation !== "function") throw new TypeError("onObservation must be a function");
   if (!Number.isFinite(circuitFailureThreshold) || circuitFailureThreshold < 1) throw new TypeError("circuitFailureThreshold must be >= 1");
   if (!Number.isFinite(circuitCooldownMs) || circuitCooldownMs < 0) throw new TypeError("circuitCooldownMs must be >= 0");
   if (!(quotaObservables instanceof Map)) throw new TypeError("quotaObservables must be a Map");
@@ -364,6 +367,22 @@ export function createMonitor({
       if (prevCircuit !== undefined && prevCircuit !== s.circuit.state) {
         emit({ type: "provider-circuit-transition", providerId: s.providerId, from: prevCircuit, to: s.circuit.state, at, reason: s.circuit.reason });
       }
+      // Deliver the full, timestamped observation independently of transition
+      // alerts. Quota samples must reach federation even when quota state did
+      // not change; otherwise the federation can retain stale quota evidence.
+      if (onObservation) {
+        try {
+          onObservation({
+            providerId: s.providerId,
+            at: s.probe.at,
+            healthy: s.probe.healthy === true,
+            quota: s.probe.quota ? { ...s.probe.quota } : null,
+            quotaState: s.quotaState,
+            circuit: { ...s.circuit },
+            state: { ...s.state },
+          });
+        } catch { /* observation consumers must never break monitoring */ }
+      }
       prev.lastState = s.state;
       prev.lastCircuit = s.circuit;
     }
@@ -397,6 +416,19 @@ export function createMonitor({
     return { stopped: wasRunning };
   }
 
+  /**
+   * Stop scheduling ticks and wait for the current probe cycle to finish.
+   * This is required before draining asynchronous observation consumers:
+   * otherwise an in-flight tick could enqueue bridge work after the drain.
+   */
+  async function stopAndWait() {
+    const result = stop();
+    if (tickInFlight) {
+      try { await tickInFlight; } catch { /* tick failures are fail-closed */ }
+    }
+    return result;
+  }
+
   /** Current snapshot without probing: derive from last recorded probes. */
   function snapshot() {
     const at = now();
@@ -428,7 +460,7 @@ export function createMonitor({
   /** Providers registered (ids only). */
   function providerIds() { return [...providers.keys()]; }
 
-  return { registerProvider, observeProvider, tick, start, stop, snapshot, alerts, providerIds, get intervalMs() { return intervalMs; }, get ttlMs() { return ttlMs; } };
+  return { registerProvider, observeProvider, tick, start, stop, stopAndWait, snapshot, alerts, providerIds, get intervalMs() { return intervalMs; }, get ttlMs() { return ttlMs; } };
 }
 
 export { DEFAULT_PROBE_INTERVAL_MS, DEFAULT_HEALTH_TTL_MS, DEFAULT_CIRCUIT_FAILURE_THRESHOLD, DEFAULT_CIRCUIT_COOLDOWN_MS };

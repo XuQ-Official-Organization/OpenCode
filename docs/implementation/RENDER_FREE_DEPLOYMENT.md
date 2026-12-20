@@ -63,10 +63,14 @@ Official Render Free facts that drive the design:
    an enrolled, non-revoked writer with a currently unexpired lease before
    restore. The D1 read uses the Node REST adapter; it does not initialize
    or mutate the database:
-   - local ledger valid → `keep-local` (never downgraded);
-   - local missing/corrupt + verified checkpoint on peer → restore
-     (corrupt file quarantined to `<ledger>.corrupt-<ts>`, never deleted;
-     bytes must pass GCM + sha256 + size checks, then re-probe valid);
+   - local ledger valid → keep it only after the live peer writer authority
+     exactly matches the expected D1 writer ID and fencing epoch, and an
+     independent live D1 writer-authority recheck succeeds; if either source
+     is unavailable, malformed, stale, or mismatched, refuse boot;
+   - local missing/corrupt + verified checkpoint on peer → restore only after
+     peer and D1 authority checks; corrupt file is quarantined to
+     `<ledger>.corrupt-<ts>`, never deleted; bytes must pass GCM + sha256 +
+     size checks, then re-probe valid;
    - neither → refuse (exit ≠ 0, service does not start). The blueprint
      deliberately does **not** pass `--allow-bootstrap`.
 2. `serve --binary ./.runtime/opencode-bin …` — supervisor preflight
@@ -106,13 +110,16 @@ enabled permanently.
   `checkpoints/latest.manifest.json` under the peer's `peer/<peerId>/`
   namespace) → read-back decrypt+hash verification. A checkpoint that
   fails read-back is never reported as taken.
-- **Boot** (`checkpoint-boot`): requires the same D1 environment flags
-  only when a complete remote checkpoint is present and must be restored.
-  A valid local ledger is kept without D1 access. If there is no remote
-  checkpoint, the explicit bootstrap policy is evaluated separately.
-  A partial checkpoint (payload without manifest or vice versa) is
-  treated as corruption and refuses boot rather than falling through to bootstrap.
-  The accepted writer identity/epoch must exactly match the checkpoint manifest.
+- **Boot** (`checkpoint-boot`): production boot requires live peer
+  authority plus an independent D1 writer-authority recheck even when the
+  local SQLite ledger is structurally valid; local integrity is not proof of
+  current writer ownership. For a remote restore, the peer authority, D1
+  writer ID/epoch, and checkpoint manifest lineage must all agree. Any
+  missing, unavailable, malformed, expired, stale, or mismatched authority
+  refuses boot. A partial checkpoint (payload without manifest or vice versa)
+  is treated as corruption and refuses boot rather than falling through to
+  bootstrap. The accepted writer identity/epoch must exactly match the
+  checkpoint manifest.
 - **Triggers:** manual CLI (`checkpoint-take`); automatic in `serve`
   via `--checkpoint-ledger … --checkpoint-key-env … --peer-url-env …
   --peer-token-env … --peer-id … --d1-account-id-env …
