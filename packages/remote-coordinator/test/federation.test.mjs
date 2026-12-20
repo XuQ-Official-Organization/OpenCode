@@ -41,10 +41,10 @@ const T = 1_700_000_000_000;
 
 // ---------- test doubles ----------
 
-function makeLedger({ epoch = 0 } = {}) {
+function makeLedger({ epoch = 0, writerWorkerId = "p1" } = {}) {
   let currentEpoch = epoch;
   return {
-    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: null, lease_expires_at: null }),
+    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: writerWorkerId, lease_expires_at: T + 60_000 }),
     getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: (expected, writerId, leaseExpiresAt, now) => {
       if (expected !== currentEpoch) return { ok: false, changes: 0, epoch: currentEpoch };
@@ -54,10 +54,10 @@ function makeLedger({ epoch = 0 } = {}) {
   };
 }
 
-function makeFailingLedger({ epoch = 0 } = {}) {
+function makeFailingLedger({ epoch = 0, writerWorkerId = "p1" } = {}) {
   let currentEpoch = epoch;
   return {
-    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: null, lease_expires_at: null }),
+    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: writerWorkerId, lease_expires_at: T + 60_000 }),
     getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: () => ({ ok: false, changes: 0, epoch: currentEpoch }),
   };
@@ -596,7 +596,7 @@ test("federation: failover lease expiry and checkpoint IDs use injected clock", 
   let observed;
   const clock = () => T + 1234;
   const ledger = {
-    getEpoch: () => ({ epoch: 4, writer_worker_id: null, lease_expires_at: null }),
+    getEpoch: () => ({ epoch: 4, writer_worker_id: "clock-primary", lease_expires_at: T + 60_000 }),
     getWorkerForProvider: (providerId) => ({ worker_id: providerId, provider_id: providerId }),
     incrementEpoch: (expected, writerId, leaseExpiresAt, at) => {
       observed = { expected, writerId, leaseExpiresAt, at };
@@ -638,7 +638,7 @@ test("federation: promotion resolves provider ID to enrolled worker ID before D1
 
 
 test("federation: failover refuses without real promotion proof provider before epoch CAS", async () => {
-  const ledger = makeLedger({ epoch: 9 });
+  const ledger = makeLedger({ epoch: 9, writerWorkerId: "proof-primary" });
   const fed = createFederation({ ledger });
   fed.registerProvider({ record: makeRecord("proof-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("proof-primary") });
   fed.registerProvider({ record: makeRecord("proof-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("proof-standby") });
@@ -653,7 +653,7 @@ test("federation: failover refuses without real promotion proof provider before 
 });
 
 test("federation: invalid restore lineage proof never announces the standby as writer", async () => {
-  const ledger = makeLedger({ epoch: 3 });
+  const ledger = makeLedger({ epoch: 3, writerWorkerId: "lineage-primary" });
   const fed = createFederation({ ledger, promotionProof: async ({ oldWorkerId, sourceEpoch, newEpoch, at }) => ({
     leaseExpiredOrRevoked: true, leaseExpiredOrRevokedAt: at,
     guardProof: true, guardProofAt: at,
@@ -680,7 +680,7 @@ test("federation: failed restore proof compensates epoch and fences intermediate
   let epoch = 5;
   const writes = [];
   const ledger = {
-    getEpoch: () => ({ epoch, writer_worker_id: null, lease_expires_at: null }),
+    getEpoch: () => ({ epoch, writer_worker_id: "worker-rollback-primary", lease_expires_at: T + 60_000 }),
     getWorkerForProvider: (providerId) => ({ worker_id: `worker-${providerId}`, provider_id: providerId }),
     incrementEpoch: (expected, workerId, leaseExpiresAt, at) => {
       if (expected !== epoch) return { ok: false, epoch };
@@ -718,7 +718,7 @@ test("federation: failed restore proof compensates epoch and fences intermediate
 });
 
 test("federation: promotion refuses standby in the same failure domain before epoch CAS", async () => {
-  const ledger = makeLedger({ epoch: 3 });
+  const ledger = makeLedger({ epoch: 3, writerWorkerId: "ind-primary" });
   const fed = createTestFederation({ ledger });
   fed.registerProvider({ record: makeRecord("ind-primary"), role: "primary", node: makeNode("ind-primary") });
   fed.registerProvider({
@@ -734,7 +734,7 @@ test("federation: promotion refuses standby in the same failure domain before ep
 });
 
 test("federation: recovery replication is stamped with the promoted writer epoch", async () => {
-  const ledger = makeLedger({ epoch: 3 });
+  const ledger = makeLedger({ epoch: 3, writerWorkerId: "epoch-primary" });
   let received = null;
   const fed = createTestFederation({ ledger });
   fed.registerProvider({ record: makeRecord("epoch-primary"), role: "primary", node: makeNode("epoch-primary") });
@@ -769,7 +769,7 @@ test("federation: recovery replication is stamped with the promoted writer epoch
 });
 
 test("federation: { ok: true } alone is not recovery replication evidence", async () => {
-  const ledger = makeLedger({ epoch: 3 });
+  const ledger = makeLedger({ epoch: 3, writerWorkerId: "rep-primary" });
   const fed = createTestFederation({ ledger });
   fed.registerProvider({ record: makeRecord("rep-primary"), role: "primary", node: makeNode("rep-primary") });
   fed.registerProvider({ record: makeRecord("rep-standby"), role: "standby", node: makeNode("rep-standby") });
