@@ -204,3 +204,32 @@ test("runtime waits for monitor quiescence before draining federation bridge", a
   assert.equal(result.stopped, true);
   assert.deepEqual(order, ["monitor-quiescent", "bridge-drained"]);
 });
+
+
+test("runtime refuses monitors that cannot prove quiescent shutdown", async () => {
+  const f = fixture({ monitor: { stopAndWait: undefined } });
+  const result = await f.runtime.start();
+  assert.equal(result.started, false);
+  assert.equal(result.reason, "monitor-quiescence-unsupported");
+  assert.equal(f.runtime.state, "STOPPED");
+  assert.equal(f.running, false);
+});
+
+test("runtime remains STOPPING when monitor quiescence cannot be confirmed", async () => {
+  const f = fixture({ monitor: { async stopAndWait() { throw new Error("probe-still-active"); } } });
+  assert.equal((await f.runtime.start()).started, true);
+  const result = await f.runtime.stop();
+  assert.equal(result.stopped, false);
+  assert.equal(result.reason, "monitor-quiescence-failed");
+  assert.equal(f.runtime.state, "STOPPING");
+  assert.equal(f.drained, 0, "bridge must not drain while observations may still arrive");
+});
+
+test("runtime remains STOPPING when bridge drain is incomplete", async () => {
+  const f = fixture({ bridge: { async drain() { return { pending: 1, errors: [] }; } } });
+  assert.equal((await f.runtime.start()).started, true);
+  const result = await f.runtime.stop();
+  assert.equal(result.stopped, false);
+  assert.equal(result.reason, "bridge-drain-incomplete");
+  assert.equal(f.runtime.state, "STOPPING");
+});
