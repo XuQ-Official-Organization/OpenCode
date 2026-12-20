@@ -79,11 +79,11 @@ export const PROVIDER_CATALOG = [
     trialCredits: false,
     regions: ["multiple (see docs)"],
     freeClass: "B",
-    capabilities: new Set(["longLivedDaemon", "webhookIngress"]),
+    capabilities: new Set(["webhookIngress"]),
     documentedLimits: "1 Nanos service, shared CPU, limited RAM, no persistent disk on free tier",
     sleepBehavior: "unknown",
     evidenceLevel: "L1",
-    notes: "No persistent disk on free tier — cannot be primary (writer) without external checkpoint storage; qualifies as worker/recovery.",
+    notes: "No persistent disk on the free tier and idle/sleep behavior is not sufficiently verified. Do not qualify for writer, standby, recovery, or worker execution until real node-level persistence, daemon permission, no-sleep behavior, and runtime evidence are independently verified.",
   },
   {
     id: "pythonanywhere.com",
@@ -204,10 +204,12 @@ export const PROVIDER_CATALOG = [
  * \$0 policy: freeClass must not be in STRICT_FORBIDDEN_CLASSES and the
  * entry must not require a card or trial credits.
  */
-export function assignableCatalogEntries() {
-  return PROVIDER_CATALOG.filter((e) =>
-    !e.cardRequired && !e.trialCredits && e.freeClass &&
-    !/^[EI]$/.test(e.freeClass) // E, G, H, I forbidden (G/H covered by pattern too)
+export function assignableCatalogEntries(catalog = PROVIDER_CATALOG) {
+  if (!Array.isArray(catalog)) return [];
+  return catalog.filter((e) =>
+    e && typeof e === "object" &&
+    !e.cardRequired && !e.trialCredits &&
+    typeof e.freeClass === "string" && /^[A-D]$/.test(e.freeClass)
   );
 }
 
