@@ -4,6 +4,27 @@
 · **Scope:** read-only reconciliation against current source + existing evidence.
 Every disposition below cites the file/line inspected or the executed test.
 
+## Verification Addendum (Final Audit Reconciliation prompt §4–§6)
+
+- **STEP 1 resolved:** `afd5e97` = full SHA `afd5e97a3cf38695d300a6a8614233bedb47eb94`
+  = branch HEAD at verification; merge-base with baseline `bc5c4ea444c5dcb4d847fd24d648134a754cb853` exact; tree clean.
+- **Commit-count reconciliation (no silent history change):** the §1 table below
+  recorded "23 commits" — accurate at that document's writing time. Two commits
+  followed (`f388422` reconciliation docs, `afd5e97` handoff/staging-prep),
+  bringing the verified count to **25**. Both numbers are preserved here as
+  written; the authoritative live value is `git rev-list --count bc5c4ea..HEAD`.
+- **PR state (GitHub read-only):** PR #7 **OPEN, UNMERGED** — head
+  `feat/independent-ai-system-v11` @ `bc5c4ea`, base `main`. PRs #1–7 all open;
+  no merges. Session 2 branch never pushed (owner-gated) — hence the short SHA
+  was unresolvable via the GitHub interface; it exists locally (full SHA above).
+- **CI state:** no accessible check-run evidence via connected tools; no CI
+  claim made. Executed local verification stands: CHECK_OK, npm test 223/223,
+  target 268/270 (0 failed, 2 owner-gated), evidence 270/270 valid / 0 secret hits.
+- **Distinctions preserved (§6):** 223/223 unit ≠ 270/270 target; 268/270 ≠ all
+  target passed; 270/270 evidence ≠ production acceptance; clean tree ≠ deployed
+  correctness; local implementation ≠ staging/production behavior; no CI ≠
+  independent security review (Phase 11 BLOCKED: independent reviewer required).
+
 ---
 
 ## 1. State Revalidation (§4) — verified this turn

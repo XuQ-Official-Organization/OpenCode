@@ -94,6 +94,14 @@ The 2 blocked target cases are genuinely owner-gated (device capture):
 
 ## 3. What ONLY you can do (the complete owner list — 10 actions)
 
+> Full 9-field detail per action (decision, why-owner-only, evidence,
+> dependencies, risk-if-delayed, safest default, expected outcome, next step):
+> `OWNER_ACTIONS_REGISTER.md`. Single next decision presented: **OA-1 PIN
+> capture** (checklist: `PIN_CAPTURE_CHECKLIST.md`). Baseline fix batch spec:
+> `BASELINE_FIX_BATCH_SPEC.md`. Phase 11: BLOCKED — independent reviewer
+> required (`PHASE11_REVIEWER_PACKAGE.md`). Phase 12 package prepared
+> (`PHASE12_PRODUCTION_PACKAGE.md`).
+
 From `docs/independent-opencode-ai-system/OWNER_QUEUE.json` (also queryable via
 `ownerWakeSummary`):
 

@@ -3,6 +3,36 @@
 **Date:** 2026-12-20 · **Branch:** `feat/ioais-baseline-v1` · **Baseline:** `bc5c4ea` (merge-base verified, zero divergence)
 **STRICT STATUS (§19): B. OWNER ACTIONS REMAIN — NOT PRODUCTION RELEASED**
 
+## §20 Verification Addendum (Final Audit Reconciliation prompt)
+
+Per the follow-up master prompt §4/§20, the handoff now records:
+
+1. **Repository and branch:** `XuQ-Official-Organization/OpenCode`, branch `feat/ioais-baseline-v1`
+2. **Full verified commit SHA:** `afd5e97a3cf38695d300a6a8614233bedb47eb94` (resolved via `git rev-parse afd5e97^{commit}`; confirmed = branch HEAD at verification time). Authoritative current value: `git rev-parse HEAD` (doc-update commits advance it).
+3. **Baseline and merge-base:** `bc5c4ea444c5dcb4d847fd24d648134a754cb853` (merge-base = exact)
+4. **Commit count:** 25 at verification HEAD (authoritative: `git rev-list --count bc5c4ea..HEAD`)
+5. **Working-tree state:** clean (0 uncommitted)
+6. **PR state:** PR #7 verified via GitHub read-only — **OPEN, UNMERGED**, head `feat/independent-ai-system-v11` @ `bc5c4ea`, base `main`. Session 2 branch exists ONLY locally (never pushed — push/merge owner-gated). This is why the short SHA could not resolve through the GitHub interface: it was never pushed, and it DOES exist locally (full SHA above). No merges occurred (PRs #1–7 all open).
+7. **CI state:** no accessible CI check-run evidence via connected tools (no GitHub check-run tool available; local executed verification stands: CHECK_OK, 223/223, 268/270, evidence 270/270). No CI claim is made.
+8. **Implementation inventory:** 43 v1 modules + baseline; 16 migrations
+9. **Requirement coverage:** 90 reqs (69 FR + 21 NFR) × 3 variants = 270 TCs
+10. **Test results:** 268 passed / 0 failed / 2 owner-gated blocked; 223/223 unit
+11. **Evidence validation:** 270/270 valid, 0 digest errors, 0 secret hits
+12. **Audit findings:** 20 reconciled (12 reproduced incl. partial, 6 v1-mitigated tested, 1 gated-by-design, 1 valid-by-design) — `AUDIT_RECONCILIATION_AND_READINESS.md`
+13. **Security review status:** Phase 11 **BLOCKED: INDEPENDENT REVIEWER REQUIRED** (`PHASE11_REVIEWER_PACKAGE.md` prepared; no self-certification)
+14. **Android compatibility:** research-verified listing (`ai.opencode.mobilecode`, Anomaly Innovations, companion app, Dec 11 2026); wire pins pending OA-1 (`PIN_CAPTURE_CHECKLIST.md` prepared)
+15. **Provider qualification:** zero onboarded (owner-gated); fail-closed machinery tested
+16. **Workforce & orchestration:** verified (catalog 1000+, ceilings, leases, six-gate pipeline, golden path)
+17. **Database & migrations:** 16 forward-only, checksum-verified; DATA dispositions in reconciliation
+18. **Staging prep:** complete, no staging writes (`STAGING_READINESS_PREP.md`); Phase 12 package prepared (`PHASE12_PRODUCTION_PACKAGE.md`)
+19. **Independent review:** not performed (blocked — reviewer required)
+20. **Ten owner actions:** `OWNER_QUEUE.json` + `OWNER_ACTIONS_REGISTER.md` (9-field detail each); single next decision = OA-1
+21. **Production readiness:** prepared, NOT authorized, NOT deployed
+22. **Rollback & recovery:** DR-tested (backup restore, migration halt, emergency stop)
+23. **Known limitations:** roadmap blocked lists + reconciliation §5 + compat unknowns
+24. **Exact next steps:** OA-1 device capture → pin records → 12 checks → target re-run; OA-3 baseline fix batch (spec ready in `BASELINE_FIX_BATCH_SPEC.md`)
+25. **Final release decision:** **NOT RELEASED — Status B** (owner actions remain)
+
 ---
 
 ## §14 Progress Checklist by Dimension
