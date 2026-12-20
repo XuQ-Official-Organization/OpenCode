@@ -86,7 +86,14 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
     if (state === "RUNNING") return { started: false, reason: "already-running" };
     if (state === "STARTING" || state === "STOPPING") return { started: false, reason: "lifecycle-transition-in-progress" };
     state = "STARTING";
-    const authority = await verifyAuthority();
+    let authority;
+    try {
+      authority = await verifyAuthority();
+    } catch {
+      // A malformed injected dependency or unexpected synchronous accessor
+      // failure must not strand the lifecycle in STARTING.
+      authority = { ok: false, reason: "runtime-authority-verification-failed" };
+    }
     if (!authority.ok) {
       state = "STOPPED"; lastAuthority = null;
       emit({ type: "runtime-start-refused", reason: authority.reason, at: now() });
@@ -103,7 +110,14 @@ export function createFederationRuntime({ ledger, federation, monitor, bridge, n
       emit({ type: "runtime-started", epoch: authority.epoch, writerProviderId: authority.writerProviderId, at: now() });
       return { started: true, authority };
     } catch {
-      try { monitor.stop(); } catch { /* keep startup failure fail-closed */ }
+      // start() may have scheduled a tick before a later startup operation
+      // failed. Quiesce that work and drain any observations before refusing
+      // readiness; do not leave background bridge work behind.
+      try {
+        if (typeof monitor.stopAndWait === "function") await monitor.stopAndWait();
+        else monitor.stop();
+      } catch { /* continue to drain bridge work */ }
+      try { await bridge.drain(); } catch { /* startup remains refused */ }
       state = "STOPPED"; lastAuthority = null;
       emit({ type: "runtime-start-refused", reason: "monitor-start-failed", at: now() });
       return { started: false, reason: "monitor-start-failed" };
