@@ -127,9 +127,10 @@ export async function restoreFromPeer({ peer, localNode, peerNode, manifest, key
  */
 export function createPeerRecoverySnapshotAdapter({
   sourceDbPath, workDir, key, peer, localNode, peerNode, writerWorkerId,
-  durabilityProof, now = Date.now, maxProofAgeMs = 7 * 24 * 60 * 60 * 1000,
+  verifyDurability, now = Date.now, maxProofAgeMs = 7 * 24 * 60 * 60 * 1000,
 } = {}) {
   if (typeof now !== "function") throw new TypeError("peer recovery adapter requires a clock");
+  if (typeof verifyDurability !== "function") throw new TypeError("peer recovery adapter requires a provider durability verifier");
   if (!Number.isSafeInteger(maxProofAgeMs) || maxProofAgeMs <= 0) {
     throw new TypeError("peer recovery adapter maxProofAgeMs must be a positive integer");
   }
@@ -139,6 +140,7 @@ export function createPeerRecoverySnapshotAdapter({
         throw new Error("peer recovery snapshot provider identity mismatch");
       }
       const at = now();
+      const durabilityProof = await verifyDurability({ providerId: targetProviderId, sourceProviderId, at });
       if (!durabilityProof || durabilityProof.providerId !== targetProviderId ||
           durabilityProof.persistent !== true || durabilityProof.survivedRestart !== true ||
           typeof durabilityProof.volumeId !== "string" || durabilityProof.volumeId.length === 0 ||
