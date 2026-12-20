@@ -93,3 +93,18 @@ test("monitor bridge requires quota sampling capability", () => {
   }), /setQuotaSample/);
 });
 
+test("monitor bridge reports rejected federation results without exposing provider errors", async () => {
+  const bridge = createMonitorFederationBridge({
+    federation: {
+      providerEvent: async () => ({ ok: false, reason: "provider-not-found" }),
+      setQuotaSample: () => ({ ok: false, reason: "provider-not-found" }),
+    },
+  });
+  bridge.handleAlert({ type: "provider-circuit-transition", providerId: "missing", to: "OPEN" });
+  bridge.handleObservation({ providerId: "missing", at: 200, quota: { used: 1, limit: 10 } });
+  const result = await bridge.drain();
+  assert.equal(result.errors.length, 2);
+  assert.ok(result.errors.every((e) => e.reason === "federation-event-failed"));
+  assert.equal(JSON.stringify(result).includes("provider-not-found"), false);
+});
+
