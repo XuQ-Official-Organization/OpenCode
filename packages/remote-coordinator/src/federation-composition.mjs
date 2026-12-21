@@ -7,7 +7,8 @@
 import { createFederation } from "./federation.mjs";
 import { createMonitorFederationBridge } from "./monitor-federation-bridge.mjs";
 import { createFederationRuntime } from "./federation-runtime.mjs";
-import { validateProviderRecord } from "./registry.mjs";
+import { eligibleProviders, validateProviderRecord } from "./registry.mjs";
+import { canServeRole } from "./compute.mjs";
 
 function validateProbeUrl(value) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError("provider probeUrl is required");
@@ -84,6 +85,14 @@ export function createFederationComposition({
     if (definition.role === "primary") primaryCount += 1;
     if (!["primary", "standby", "recovery", "worker"].includes(definition.role)) {
       throw new TypeError("each provider requires one explicit federation role");
+    }
+    const workloadForRole = { primary: "server", standby: "server", recovery: "recovery", worker: "worker" }[definition.role];
+    if (eligibleProviders([definition.record], workloadForRole).length !== 1) {
+      throw new TypeError("provider record is not verified and cost-policy eligible for its assigned role");
+    }
+    const roleQualification = canServeRole(definition.node, definition.role);
+    if (!roleQualification.ok) {
+      throw new TypeError("provider node does not meet measured compute and persistence requirements for its assigned role");
     }
     return {
       ...definition,
