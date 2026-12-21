@@ -9,7 +9,7 @@
     "developer": "Anomaly Innovations, Inc.",
     "source": "Google Play Store",
     "channel": "beta",
-    "version_name": "0.9.11",
+    "version_name": "0.9.13",
     "version_code": "not exposed in UI (valid record per checklist)",
     "owner_statement": "Owner explicitly confirmed the official Play Store Anomaly app as the target; no clones in scope"
   },
@@ -25,9 +25,9 @@
       "source": "verified official listing + owner install statement; device share-link confirmation not performed (listing authoritative)"
     },
     "PIN-003": {
-      "value": "0.9.11",
+      "value": "0.9.13",
       "confidence": "high",
-      "source": "owner device report, re-confirmed post-update"
+      "source": "owner device report 2026-12-21 (beta tester, Play Store, Anomaly); supersedes 0.9.11 captured 2026-12-20 after app update"
     },
     "PIN-004": {
       "value": "not exposed in UI",
@@ -104,5 +104,9 @@
     ],
     "honesty": "checks requiring wire-protocol evidence are marked not-applicable - never faked, never claimed"
   },
-  "sanitization": "No pairing codes, QR content, tokens, or credentials captured at any point (rule enforced throughout capture)"
+  "sanitization": "No pairing codes, QR content, tokens, or credentials captured at any point (rule enforced throughout capture)",
+  "owner_update_2026_12_21": {
+    "statement": "0.9.13 beta tester ako sa playstore kay anomaly",
+    "effect": "PIN-003 version_name 0.9.11 -> 0.9.13; PIN-005 beta and PIN-006 Google Play Store re-confirmed; all other pins unchanged; PIN-008 still deferred-documented; protocol-level pins still not captured"
+  }
 }

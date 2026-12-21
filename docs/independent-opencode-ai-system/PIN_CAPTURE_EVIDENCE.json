@@ -28,11 +28,11 @@
       "source": "verified official listing; optional device share-link confirmation pending"
     },
     "PIN-003": {
-      "value": "0.9.11",
+      "value": "0.9.13",
       "sanitized": true,
-      "capture_date": "2026-12-20",
-      "source": "owner device report, RE-CONFIRMED post-update: '0.9.11 ang current o latest pagkatapos kong i-update' (2026-12-20)",
-      "status": "CONFIRMED - 0.9.11 is the current post-update version on beta channel; earlier pre/post-update caveat resolved by owner re-confirmation; device is ground truth (Play web listing does not expose versionName)"
+      "capture_date": "2026-12-21",
+      "source": "owner device report 2026-12-21: '0.9.13 beta tester ako sa playstore kay anomaly'; prior capture 0.9.11 on 2026-12-20 superseded by app update",
+      "status": "CONFIRMED (owner device report) - beta channel; device is ground truth"
     },
     "PIN-004": {
       "value": "not exposed in UI",
@@ -112,5 +112,6 @@
     "value": "Official OpenCode app by Anomaly Innovations, Inc. from Google Play Store - owner explicitly confirmed this is the target ('okay na ako sa OpenCode App na galing sa playstore yung kay anomaly')",
     "captured": "2026-12-20",
     "note": "Clone ambiguity eliminated: no third-party clients in scope."
-  }
+  },
+  "owner_update_2026_12_21": "Owner device report 2026-12-21: app updated to 0.9.13, beta tester via Play Store (Anomaly). PIN-003 superseded 0.9.11 (2026-12-20) -> 0.9.13; channel/source unchanged (beta/Play Store). No other PIN values changed; PIN-008 remains deferred-documented; protocol-level pins remain not captured."
 }
