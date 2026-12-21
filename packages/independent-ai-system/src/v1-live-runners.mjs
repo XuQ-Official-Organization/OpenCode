@@ -106,11 +106,22 @@ export function probePrlimit() {
 }
 
 export function probeNetworkIsolation() {
-  if (_unshareNetOk === null) {
-    try { _unshareNetOk = spawnSync("unshare", ["-n", "true"], { encoding: "utf8" }).status === 0; }
-    catch { _unshareNetOk = false; }
+  return probeNetworkIsolationMode() !== null;
+}
+
+let _unshareNetMode = undefined;
+// Prefer plain `unshare -n` (needs CAP_SYS_ADMIN); fall back to the
+// user-namespace form `unshare -Urn` which unprivileged users can use
+// (verified live 2026-12-21 on this VM: uid 1000, `-n` denied, `-Urn` OK).
+export function probeNetworkIsolationMode() {
+  if (_unshareNetMode === undefined) {
+    try {
+      if (spawnSync("unshare", ["-n", "true"], { encoding: "utf8" }).status === 0) _unshareNetMode = "-n";
+      else if (spawnSync("unshare", ["-Urn", "true"], { encoding: "utf8" }).status === 0) _unshareNetMode = "-Urn";
+      else _unshareNetMode = null;
+    } catch { _unshareNetMode = null; }
   }
-  return _unshareNetOk;
+  return _unshareNetMode;
 }
 
 export function scanWorkdirEscapes(work, { skipTop = ["node_modules"] } = {}) {
@@ -253,6 +264,7 @@ export function createLiveRunners(config = {}) {
     nodeModules = true,
     expectedEnvFingerprint = null,
     retainOnFailure = false,
+    enforceEnvPin = false,
     limits = {},
     networkIsolation = "best-effort",
   } = config;
@@ -263,13 +275,15 @@ export function createLiveRunners(config = {}) {
   mkdirSync(baseDir, { recursive: true });
 
   // P14 honesty matrix (probed once per runner set, reported on every result)
-  const netAvailable = probeNetworkIsolation();
+  const netMode = probeNetworkIsolationMode();
+  const netAvailable = netMode !== null;
   const networkEnforced = netAvailable;
   const limitsRequested = limits?.cpuSeconds != null || limits?.fileSizeBytes != null;
   const prlimitOk = limitsRequested ? probePrlimit() : false;
   const isolationInfo = {
     network: networkEnforced ? "enforced" : "unavailable-fallback",
     enforced: networkEnforced,
+    via: netMode,
     mode: networkIsolation,
     limitsApplied: {
       cpuSeconds: limits?.cpuSeconds ?? null,
@@ -285,13 +299,13 @@ export function createLiveRunners(config = {}) {
       if (limits.fileSizeBytes != null) flags.push(`--fsize=${limits.fileSizeBytes}`);
       eff = { command: "prlimit", args: [...flags, eff.command, ...eff.args] };
     }
-    if (networkEnforced) eff = { command: "unshare", args: ["-n", eff.command, ...eff.args] };
+    if (networkEnforced) eff = { command: "unshare", args: [netMode, eff.command, ...eff.args] };
     return eff;
   };
 
   const make = (gate) => ({ patch }) => {
     const cmd = commands[gate];
-    const manifest = buildRunManifest({ cmd: cmd?.command ? cmd : null, timeoutMs, baselineDir, limits: isolationInfo.limitsApplied, network: { mode: networkIsolation, enforced: networkEnforced } });
+    const manifest = buildRunManifest({ cmd: cmd?.command ? cmd : null, timeoutMs, baselineDir, limits: isolationInfo.limitsApplied, network: { mode: networkIsolation, enforced: networkEnforced, via: netMode } });
     const envFingerprint = manifestFingerprint(manifest);
     const attach = (r) => {
       const out = { ...r, manifest, envFingerprint, isolation: isolationInfo };
@@ -310,6 +324,14 @@ export function createLiveRunners(config = {}) {
     }
     if (limitsRequested && !prlimitOk) {
       return attach({ passed: false, code: "SANDBOX_CONTROL_UNAVAILABLE", message: "resource limits requested but prlimit is unavailable; fail-closed (P14)" });
+    }
+    // P5 enforce-pin phase: drift vs the pinned fingerprint REFUSES the run
+    // before anything executes (warn-only remains the default).
+    if (enforceEnvPin && expectedEnvFingerprint != null) {
+      const drift = checkManifestDrift(manifest, expectedEnvFingerprint);
+      if (drift.drift) {
+        return attach({ passed: false, code: "ENV_DRIFT_REFUSED", message: `environment drift refused (enforce-pin): expected ${String(drift.expected).slice(0, 12)}… actual ${String(drift.actual).slice(0, 12)}…${drift.changedKeys.length ? ` changedKeys=[${drift.changedKeys.join(",")}]` : ""}` });
+      }
     }
     let work = null;
     let retained = false;

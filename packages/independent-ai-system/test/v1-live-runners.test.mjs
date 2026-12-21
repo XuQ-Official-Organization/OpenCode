@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync, symlinkSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createLiveRunners, buildRunManifest, manifestFingerprint, checkManifestDrift, removeRetainedWorkdir, scanWorkdirEscapes, probeNetworkIsolation, probePrlimit } from "../src/v1-live-runners.mjs";
+import { createLiveRunners, buildRunManifest, manifestFingerprint, checkManifestDrift, removeRetainedWorkdir, scanWorkdirEscapes, probeNetworkIsolation, probeNetworkIsolationMode, probePrlimit } from "../src/v1-live-runners.mjs";
 import { openV1MemoryStore, seedOwnerPrincipal } from "../src/v1-store.mjs";
 import { enqueueTask, claimNextTask } from "../src/v1-runtime.mjs";
 import { runPatchPipeline } from "../src/v1-patch-pipeline.mjs";
@@ -368,7 +368,9 @@ test("P14 network honesty: required mode enforces or refuses fail-closed; best-e
     if (available) {
       assert.equal(out.passed, true, JSON.stringify(out.message));
       assert.equal(out.isolation.network, "enforced");
+      assert.equal(out.isolation.via, probeNetworkIsolationMode(), "enforcement mechanism recorded (plain -n or userns -Urn)");
       assert.equal(out.manifest.network.enforced, true);
+      assert.equal(out.manifest.network.via, probeNetworkIsolationMode());
     } else {
       assert.equal(out.passed, false);
       assert.equal(out.code, "SANDBOX_CONTROL_UNAVAILABLE");
@@ -379,5 +381,25 @@ test("P14 network honesty: required mode enforces or refuses fail-closed; best-e
     assert.equal(out2.passed, true);
     assert.equal(out2.isolation.network, available ? "enforced" : "unavailable-fallback", "fallback is flagged, never silent");
     assert.equal(out2.isolation.mode, "best-effort");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("P5 enforce-pin: drift refuses before execution (ENV_DRIFT_REFUSED); matching pin runs", () => {
+  const { root, baseline } = makeFixture();
+  try {
+    const plain = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s1") });
+    const ref = plain.tests({ taskId: "pin-ref", patch: goodPatch });
+    assert.equal(ref.passed, true, JSON.stringify(ref.message ?? ""));
+
+    const enforcing = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s2"), timeoutMs: 999_000, expectedEnvFingerprint: ref.envFingerprint, enforceEnvPin: true });
+    const refused = enforcing.tests({ taskId: "pin-refuse", patch: goodPatch });
+    assert.equal(refused.passed, false);
+    assert.equal(refused.code, "ENV_DRIFT_REFUSED");
+    assert.equal(refused.envDrift.drift, true);
+
+    const pinned = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s3"), expectedEnvFingerprint: ref.manifest, enforceEnvPin: true });
+    const ok = pinned.tests({ taskId: "pin-ok", patch: goodPatch });
+    assert.equal(ok.passed, true, JSON.stringify(ok.message ?? ""));
+    assert.equal(ok.envDrift.drift, false);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

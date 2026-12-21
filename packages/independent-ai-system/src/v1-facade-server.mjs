@@ -72,6 +72,11 @@ function sendSseChat(res, resp, streamOptions) {
   write({ ...base, choices: [{ index: 0, delta: { role: "assistant" }, finish_reason: null }] });
   const content = choice.message?.content ?? "";
   if (content) write({ ...base, choices: [{ index: 0, delta: { content }, finish_reason: null }] });
+  const toolCalls = choice.message?.tool_calls;
+  if (Array.isArray(toolCalls) && toolCalls.length) {
+    // Buffered tool-call chunk (standard delta.tool_calls shape with index).
+    write({ ...base, choices: [{ index: 0, delta: { tool_calls: toolCalls.map((tc, i) => ({ index: i, id: tc.id, type: tc.type ?? "function", function: tc.function })) }, finish_reason: null }] });
+  }
   write({ ...base, choices: [{ index: 0, delta: {}, finish_reason: choice.finish_reason ?? "stop" }] });
   if (streamOptions?.include_usage) {
     write({ ...base, choices: [], usage: resp.usage });
@@ -147,11 +152,17 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
     }
     // dispatch through the wired utak path (identity + health routing + guards)
     const dispatchReq = toIoaisDispatchRequest(body, { dataClass: defaultDataClass, capability: "text" });
-    const messages = [];
-    if (dispatchReq.system_context) messages.push({ role: "system", content: dispatchReq.system_context });
-    messages.push({ role: "user", content: dispatchReq.prompt });
+    // Full normalized history (system…tool results) goes upstream — multi-turn
+    // and tool-call continuations need it; prompt kept for adapters that
+    // ignore messages. (Previously collapsed to system+last-user only.)
+    const messages = Array.isArray(dispatchReq.messages) && dispatchReq.messages.length
+      ? dispatchReq.messages
+      : [...(dispatchReq.system_context ? [{ role: "system", content: dispatchReq.system_context }] : []), { role: "user", content: dispatchReq.prompt }];
     const request = { messages, prompt: dispatchReq.prompt };
     if (dispatchReq.temperature !== undefined) request.temperature = dispatchReq.temperature;
+    if (Array.isArray(dispatchReq.tools) && dispatchReq.tools.length) request.tools = dispatchReq.tools;
+    if (dispatchReq.tool_choice !== undefined) request.tool_choice = dispatchReq.tool_choice;
+    if (dispatchReq.structured_output_schema) request.structured_output_schema = true;
     // Generation budget: explicit client value wins; otherwise difficulty-tiered
     // via the compute allocator (signals: message count as criteria proxy +
     // total length + data class; capability "text").
@@ -190,19 +201,29 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
       return send(res, 503, errBody("no_free_provider_available", "no eligible free provider right now (tripped/unqualified/exhausted); no paid fallback exists by policy", "server_error"));
     }
     const usage = result.response.usage ?? { tokens: { in: 0, out: 0 } };
+    // Tool calls from the adapter (name+arguments; ids minted when absent)
+    // ride in the standard OpenAI message.tool_calls slot.
+    const toolCalls = (Array.isArray(result.response.tool_calls) ? result.response.tool_calls : []).map((tc) => ({
+      id: tc.id ?? `call_${randomBytes(8).toString("hex")}`,
+      type: "function",
+      function: {
+        name: tc.name ?? tc.function?.name ?? "",
+        arguments: typeof tc.arguments === "string" ? tc.arguments : JSON.stringify(tc.arguments ?? tc.function?.arguments ?? {}),
+      },
+    }));
     const resp = {
       object: "chat.completion",
       id: `chatcmpl-${randomBytes(12).toString("hex")}`,
       created: Math.floor(now / 1000),
       model: body.model,
-      choices: [{ index: 0, message: { role: "assistant", content: result.response.output ?? "" }, finish_reason: result.response.finish_reason ?? "stop" }],
+      choices: [{ index: 0, message: { role: "assistant", content: result.response.output ?? "", ...(toolCalls.length ? { tool_calls: toolCalls } : {}) }, finish_reason: result.response.finish_reason ?? (toolCalls.length ? "tool_calls" : "stop") }],
       usage: { prompt_tokens: usage.tokens?.in ?? 0, completion_tokens: usage.tokens?.out ?? 0, total_tokens: (usage.tokens?.in ?? 0) + (usage.tokens?.out ?? 0) },
     };
     try { validateChatCompletionResponse(resp); } catch (e) {
       appendAuditV1(db, { actor, role: "gateway", action: "facade.request", targetRef: key.keyId, decision: "response_rejected", detail: { model: body.model, code: e.code ?? "VALIDATION_ERROR" }, ts: now });
       return send(res, 502, errBody(String(e.code ?? "RESPONSE_INVALID"), "provider response rejected by $0/contract guards", "server_error"));
     }
-    appendAuditV1(db, { actor, role: "gateway", action: "facade.request", targetRef: key.keyId, decision: "completed", detail: { model: body.model, providerId: result.provider_id, identityVersion: result.identity?.version ?? null, budgetTier, tokens: resp.usage.total_tokens, streamed: body.stream === true }, ts: now });
+    appendAuditV1(db, { actor, role: "gateway", action: "facade.request", targetRef: key.keyId, decision: "completed", detail: { model: body.model, providerId: result.provider_id, identityVersion: result.identity?.version ?? null, budgetTier, toolCalls: toolCalls.length, tokens: resp.usage.total_tokens, streamed: body.stream === true }, ts: now });
     if (body.stream === true) return sendSseChat(res, resp, body.stream_options);
     return send(res, 200, resp);
   }

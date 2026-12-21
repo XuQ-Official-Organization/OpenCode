@@ -61,7 +61,15 @@ export function createLiveGatewayAdapter(config = {}) {
 
   function buildMessages(request = {}) {
     if (Array.isArray(request.messages) && request.messages.length) {
-      return request.messages.map((m) => ({ role: String(m.role ?? "user"), content: typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "") }));
+      return request.messages.map((m) => {
+        const out = { role: String(m.role ?? "user"), content: typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "") };
+        // Forward tool-call history verbatim (continuation rounds need the
+        // assistant tool_calls + matching tool results upstream).
+        if (Array.isArray(m.tool_calls) && m.tool_calls.length) out.tool_calls = m.tool_calls;
+        if (m.tool_call_id) out.tool_call_id = m.tool_call_id;
+        if (m.name) out.name = m.name;
+        return out;
+      });
     }
     const prompt = request.prompt ?? request.input ?? "";
     return [{ role: "user", content: typeof prompt === "string" ? prompt : JSON.stringify(prompt) }];

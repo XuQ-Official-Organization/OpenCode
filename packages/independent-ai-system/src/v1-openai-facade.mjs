@@ -99,6 +99,26 @@ export function toIoaisDispatchRequest(facadeReq, { dataClass = "D1_INTERNAL", c
     model: validated.model, stream: validated.stream,
     dataClass, capability,
     temperature: facadeReq.temperature, maxTokens: facadeReq.max_tokens ?? facadeReq.max_completion_tokens,
-    tools: (facadeReq.tools ?? []).map((t) => t.function.name),
+    // Tool definitions pass through in adapter shape (name/description/
+    // parameters) — previously only names were mapped, which the live
+    // adapter then sent upstream nameless. Full normalized history (with
+    // assistant tool_calls / tool results) is forwarded for continuations.
+    tools: (facadeReq.tools ?? []).map((t) => ({
+      type: "function",
+      function: {
+        name: t.function?.name,
+        description: t.function?.description ?? "",
+        parameters: t.function?.parameters ?? {},
+      },
+    })),
+    tool_choice: facadeReq.tool_choice,
+    structured_output_schema: facadeReq.response_format?.type === "json_object" ? true : undefined,
+    messages: facadeReq.messages.map((m) => {
+      const out = { role: m.role, content: extractText(m.content) };
+      if (Array.isArray(m.tool_calls) && m.tool_calls.length) out.tool_calls = m.tool_calls;
+      if (m.tool_call_id) out.tool_call_id = m.tool_call_id;
+      if (m.name) out.name = m.name;
+      return out;
+    }),
   };
 }

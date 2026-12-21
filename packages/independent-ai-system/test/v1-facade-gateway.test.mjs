@@ -329,6 +329,55 @@ test("facade: reasoning_content echoed by reasoning clients is accepted and neve
   } finally { s.server.close(); }
 });
 
+test("facade: tools pass through to dispatch; tool_calls return in response + streaming; history forwards tool rounds", async () => {
+  const { db } = openV1MemoryStore();
+  seedOwnerPrincipal(db, { principalId: OWNER, now: NOW });
+  defineIdentity(db, { ...AETHERX, actor: OWNER, now: NOW });
+  registerQualified(db, "prov-tools");
+  const key = issueApiKey(db, { name: "k", actor: OWNER, now: NOW });
+  const captured = [];
+  const adapter = {
+    providerId: "prov-tools", modelId: null, adapter_version: "test-1.0.0",
+    conformance: { streaming: false, tool_call: true, structured_output: true, cancellation: true, usage: true },
+    async dispatch(request = {}) {
+      captured.push(request);
+      return { status: "completed", output: "", tool_calls: [{ name: "get_weather", arguments: JSON.stringify({ city: "Manila" }) }], usage: { tokens: { in: 5, out: 7 }, latency_ms: 1, cost_must_be_zero: true, cost_usd: 0 }, finish_reason: "tool_calls", provenance: { adapter: "test" } };
+    },
+  };
+  const server = createFacadeServer({ db, adapters: { "prov-tools": adapter }, identityKey: "aetherx" });
+  const { port } = await listenFacade(server, 0);
+  const base = `http://127.0.0.1:${port}`;
+  const tools = [{ type: "function", function: { name: "get_weather", description: "Get weather", parameters: { type: "object", properties: { city: { type: "string" } } } } }];
+  try {
+    const res = await chat(base, { model: "m", messages: [{ role: "user", content: "weather in Manila?" }], tools }, key.key);
+    assert.equal(res.status, 200, JSON.stringify(res.json ?? {}));
+    assert.equal(captured.at(-1).tools[0].function.name, "get_weather");
+    assert.equal(captured.at(-1).tools[0].function.parameters.properties.city.type, "string");
+    const msg = res.json.choices[0].message;
+    assert.equal(res.json.choices[0].finish_reason, "tool_calls");
+    assert.equal(msg.tool_calls[0].function.name, "get_weather");
+    assert.deepEqual(JSON.parse(msg.tool_calls[0].function.arguments), { city: "Manila" });
+    assert.ok(String(msg.tool_calls[0].id).startsWith("call_"), "tool call id minted");
+
+    const res2 = await chat(base, { model: "m", messages: [
+      { role: "user", content: "weather?" },
+      { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "get_weather", arguments: "{\"city\":\"Manila\"}" } }] },
+      { role: "tool", tool_call_id: "call_1", content: "sunny 30C" },
+      { role: "user", content: "summarize it" },
+    ], tools }, key.key);
+    assert.equal(res2.status, 200);
+    const hist = captured.at(-1).messages;
+    assert.equal(hist.find((m) => m.role === "tool")?.tool_call_id, "call_1", "tool result forwarded");
+    assert.equal(hist.find((m) => m.role === "assistant")?.tool_calls?.[0]?.id, "call_1", "assistant tool_calls forwarded");
+
+    const sres = await fetch(`${base}/v1/chat/completions`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${key.key}` }, body: JSON.stringify({ model: "m", messages: [{ role: "user", content: "weather?" }], tools, stream: true }) });
+    assert.equal(sres.status, 200);
+    const text = await sres.text();
+    assert.ok(text.includes('"tool_calls"'), "streamed tool_calls delta present");
+    assert.ok(text.trimEnd().endsWith("data: [DONE]"));
+  } finally { server.close(); }
+});
+
 test("facade: revoked key → 401 immediately", async () => {
   const s = await startServer();
   try {
