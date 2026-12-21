@@ -115,3 +115,22 @@ for the final Phase 11 decision. No merge/deployment authorized by this
 review. Agent note: the implementing agent cannot satisfy this condition
 by self-execution (already recorded as agent-run); it requires the
 reviewer or another independent executor.
+
+---
+
+## Execution-receipt reassessment (ChatGPT via owner, 2026-12-21)
+
+Reviewer accepted the agent-run output as a valid execution receipt
+(command, working directory, branch `feat/ioais-baseline-v1`, reported
+HEAD `93395be`, executed 2026-12-21T05:24:53Z, exit 0, 16/16 pass,
+SEC-001 + SEC-001b PASS) — explicitly **not** as independent
+reproduction, since the implementing agent executed it.
+
+Updated position: **PASS WITH CONDITIONS — execution receipt accepted;
+independent reproduction remains outstanding.** Remaining checklist:
+independent test reproduction in a reviewer-controlled environment,
+then final reviewer decision. OpenAPI digest remains NOT CAPTURED as a
+documented limitation. No production/merge/deployment approval implied.
+The reviewer also noted `93395be` provenance as latest GitHub commit
+was not yet verified from their side at reassessment time; remote is
+re-verified below by the agent (ls-remote) for the record.
