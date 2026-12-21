@@ -35,10 +35,10 @@
       "status": "CONFIRMED (owner device report) - beta channel; device is ground truth"
     },
     "PIN-004": {
-      "value": "not exposed in UI",
+      "value": "2070",
       "sanitized": true,
-      "capture_date": "2026-12-20",
-      "source": "valid record per checklist (versionCode typically not shown in phone UI); versionName 0.9.11 recorded at PIN-003"
+      "capture_date": "2026-12-21",
+      "source": "owner app diagnostic report header: OpenCode 0.9.13 (2070); supersedes prior not-exposed record"
     },
     "PIN-005": {
       "value": "beta (owner opted into beta program)",
@@ -61,8 +61,10 @@
       "note": "Persisted-connection behavior is itself a valid wire-compatibility pin. Original pairing occurred previously, outside the capture window - recorded as such. Manual pairing-flow re-display DEFERRED: would require touching connection settings, risking the live session; not worth the risk for a tired owner."
     },
     "PIN-008": {
-      "value": null,
-      "status": "DEFERRED (intentional, documented) - dummy-URL error test requires entering server settings, which risks disrupting the live connection; optional later (e.g., when Session 1 24/7 server is ready). Not a failure; not forced."
+      "value": "connection-error contract observed via dummy unreachable server http://127.0.0.1:9 (owner app diagnostic report 2026-12-21T05:00:22Z): Phase=Connect, Attempt=6, ConnectException http://127.0.0.1:9, Resolved address 127.0.0.1, Message: Couldn't reach the OpenCode server (banner: Couldn't connect to Instabox Server); app OpenCode 0.9.13 (2070)",
+      "sanitized": true,
+      "capture_date": "2026-12-21",
+      "source": "owner pasted app diagnostic report (dummy host 127.0.0.1:9 only; no secrets); previously DEFERRED 2026-12-20, now captured"
     },
     "PIN-009": {
       "value": "normal/expected behavior - no changes or anomalies; owner actively conversing with agent through the connected app",
@@ -106,7 +108,7 @@
   "stage2_plan": "Behavioral PINs 007-012 captured when the app is connected to a live server (Instabox now, or Session 1 24/7 server later). Owner is guided ONE PIN AT A TIME - no bundling, no terminal/adb required.",
   "sanitization_rule": "No pairing codes, QR content, tokens, or credentials ever recorded. Owner provides descriptions or screenshots with secrets redacted only.",
   "pending_actions": [
-    "NONE for OA-1 - complete. Optional later: PIN-008 error-contract capture when Session 1 24/7 server ready (never forced)"
+    "NONE for OA-1 - complete. PIN-008 captured 2026-12-21 (owner dummy-server diagnostic report); reconnect (PIN-011 optional) remains not tested"
   ],
   "target_app_confirmation": {
     "value": "Official OpenCode app by Anomaly Innovations, Inc. from Google Play Store - owner explicitly confirmed this is the target ('okay na ako sa OpenCode App na galing sa playstore yung kay anomaly')",
@@ -114,5 +116,6 @@
     "note": "Clone ambiguity eliminated: no third-party clients in scope."
   },
   "owner_update_2026_12_21": "Owner device report 2026-12-21: app updated to 0.9.13, beta tester via Play Store (Anomaly). PIN-003 superseded 0.9.11 (2026-12-20) -> 0.9.13; channel/source unchanged (beta/Play Store). No other PIN values changed; PIN-008 remains deferred-documented; protocol-level pins remain not captured.",
-  "protocol_level_update_2026_12_21": "PARTIAL server-side capture 2026-12-21: OPENCODE_SERVER_ROUTE_INVENTORY.json (45 client-observed /api routes + bundle sha256 digests from served boot.js/app.js/app_bg.wasm at 127.0.0.1:4096, OpenCode 2.6.4). OpenAPI spec digest NOT captured (/openapi.json auth-gated 401). PIN-008 + reconnect remain deferred/not tested. See PIN_RECORD_OPENCODE_ANDROID.json protocol_level_pins."
+  "protocol_level_update_2026_12_21": "PARTIAL server-side capture 2026-12-21: OPENCODE_SERVER_ROUTE_INVENTORY.json (45 client-observed /api routes + bundle sha256 digests from served boot.js/app.js/app_bg.wasm at 127.0.0.1:4096, OpenCode 2.6.4). OpenAPI spec digest NOT captured (/openapi.json auth-gated 401). Reconnect remains not tested. See PIN_RECORD_OPENCODE_ANDROID.json protocol_level_pins.",
+  "owner_update_2026_12_21_pin008": "PIN-008 captured 2026-12-21 via owner dummy-server (127.0.0.1:9) diagnostic report: Phase=Connect, Attempt=6, ConnectException, resolved 127.0.0.1, message Couldn't reach the OpenCode server; app header OpenCode 0.9.13 (2070) also resolves PIN-004 versionCode=2070. Sanitized (dummy host only, no secrets). Behavioral pins now 6/6 recorded."
 }

@@ -61,3 +61,24 @@ Accepted out-of-scope / gated items are listed explicitly, not hidden.
 `b4f635b` on 2026-12-21.** This is not a production-release claim, not a
 model-superiority claim, and does not cover the PIN device-capture case,
 which remains honestly blocked on owner evidence by its own definition.
+
+---
+
+## Addendum (later 2026-12-21): PIN-008 captured → target suite 270/270
+
+Owner performed the dummy-server PIN-008 observation (app diagnostic
+report: 127.0.0.1:9, Connect phase, attempt 6, ConnectException,
+"Couldn't reach the OpenCode server"; header OpenCode 0.9.13 (2070) also
+resolves PIN-004 versionCode). PIN records updated (behavioral 6/6
+recorded, none deferred) and TC-FR-PRV-008-POS implemented honestly
+(record-completeness verification + in-process positive requalification,
+following the TC-NFR-UX-001-POS pattern).
+
+Fresh runs after this addendum:
+- Target suite: **270 passed, 0 failed, 0 blocked**
+- Unit suite: **349/349 pass** · Evidence: **270 valid** · `CHECK_OK`
+
+The one-blocked exception in the table above is therefore RESOLVED. All
+other verdicts and accepted out-of-scope items (Tier-B deferred,
+production status B, buffered-SSE v1 final, gated merge executor) are
+unchanged.

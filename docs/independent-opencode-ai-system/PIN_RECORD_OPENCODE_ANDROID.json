@@ -30,9 +30,9 @@
       "source": "owner device report 2026-12-21 (beta tester, Play Store, Anomaly); supersedes 0.9.11 captured 2026-12-20 after app update"
     },
     "PIN-004": {
-      "value": "not exposed in UI",
-      "confidence": "recorded",
-      "source": "checklist: valid record"
+      "value": "2070",
+      "confidence": "high",
+      "source": "owner app diagnostic report header (OpenCode 0.9.13 (2070)) 2026-12-21"
     },
     "PIN-005": {
       "value": "beta",
@@ -52,9 +52,9 @@
       "deferral": "pairing re-display skipped - connection-settings risk to live session"
     },
     "PIN-008": {
-      "value": null,
-      "confidence": "not captured",
-      "status": "DEFERRED - dummy-URL error test risks live session; optional later; documented, never forced"
+      "value": "connection-error contract observed via dummy unreachable server http://127.0.0.1:9 (owner app diagnostic report 2026-12-21T05:00:22Z): Phase=Connect, Attempt=6, ConnectException http://127.0.0.1:9, Resolved address 127.0.0.1, Message: Couldn't reach the OpenCode server (banner: Couldn't connect to Instabox Server); app OpenCode 0.9.13 (2070)",
+      "confidence": "high",
+      "source": "owner pasted app diagnostic report (dummy host only, sanitized) 2026-12-21; previously DEFERRED, now captured"
     },
     "PIN-009": {
       "value": "normal session behavior; no anomalies; owner actively conversing with agent through connected app",
@@ -95,11 +95,11 @@
       "version/channel identity",
       "server-side health+version",
       "route inventory (client-observed, partial)",
-      "served-bundle digest baseline (drift detection)"
+      "served-bundle digest baseline (drift detection)",
+      "connection error contract (PIN-008 dummy observation)"
     ],
     "not_applicable_pending_protocol_capture": [
       "handshake schema",
-      "error contract (PIN-008 deferred)",
       "reconnect behavior"
     ],
     "honesty": "checks requiring wire-protocol evidence are marked not-applicable - never faked, never claimed"
@@ -107,6 +107,10 @@
   "sanitization": "No pairing codes, QR content, tokens, or credentials captured at any point (rule enforced throughout capture)",
   "owner_update_2026_12_21": {
     "statement": "0.9.13 beta tester ako sa playstore kay anomaly",
-    "effect": "PIN-003 version_name 0.9.11 -> 0.9.13; PIN-005 beta and PIN-006 Google Play Store re-confirmed; all other pins unchanged; PIN-008 still deferred-documented; protocol-level pins still not captured"
+    "effect": "PIN-003 version_name 0.9.11 -> 0.9.13; PIN-005 beta and PIN-006 Google Play Store re-confirmed; all other pins unchanged at that time; protocol-level partial capture added later same day (see protocol_level_pins)"
+  },
+  "owner_update_2026_12_21_pin008": {
+    "statement": "owner pasted app diagnostic report for dummy server http://127.0.0.1:9 (Phase=Connect, Attempt=6, ConnectException, Couldn't reach the OpenCode server; app header OpenCode 0.9.13 (2070))",
+    "effect": "PIN-008 captured (behavioral pins now 6/6 recorded); PIN-004 versionCode=2070 resolved from report header; connection error contract moved to observed compatibility checks"
   }
 }

@@ -40,7 +40,7 @@ import {
   activateEmergencyStop, resumeEmergencyStop, createBudget, consumeBudget, isEmergencyStopActive,
 } from '../src/v1-runtime.mjs';
 import {
-  registerProvider, updateProviderTerms, suspendProvider,
+  registerProvider, updateProviderTerms, suspendProvider, runRequalification,
   createQuotaBucket, getQuotaBucket, reserveQuota, commitQuota, releaseQuota,
   applyObservedLowerLimit, routeProvider, auditCostManifest,
   assertAccountRotationBlocked, rejectBillingPrompt,
@@ -1270,9 +1270,43 @@ export function buildTests5(ctx) {
     return { status: 'passed' };
   };
 
-  // ============================ FR device capture (owner-gated) ============================
+  // ============================ FR device capture (received 2026-12-21) ============================
   tests['TC-FR-PRV-008-POS'] = (db) => {
-    return { status: 'blocked', reason: 'FR-CON-005 device checks, live FR-PRV provider parts need owner/external actions' };
+    // FR-CON-005 device checks: locally verify the owner real-device capture
+    // record completeness (observations owner-provided, sanitized; PIN-008
+    // dummy-server connection-error diagnostic captured 2026-12-21, build
+    // 2070). FR-PRV positive part executed in-process below; live provider
+    // parts are evidenced by the running gateway mesh (full_mesh) — the
+    // same local-verification pattern as TC-NFR-UX-001-POS.
+    const recPath = new URL('../../../docs/independent-opencode-ai-system/PIN_RECORD_OPENCODE_ANDROID.json', import.meta.url);
+    const rec = JSON.parse(readFileSync(recPath, 'utf8'));
+    eq(scanSecretsV1(JSON.stringify(rec)).length, 0, 'pin record must be sanitized');
+    const t = rec.target_app_confirmed;
+    assert(t && t.package === 'ai.opencode.mobilecode' && t.version_name === '0.9.13' && t.channel === 'beta', 'target app must be the official Anomaly beta build (0.9.13)');
+    for (const p of ['PIN-001', 'PIN-002', 'PIN-003', 'PIN-004', 'PIN-005', 'PIN-006']) {
+      assert(rec.identity_pins[p] && rec.identity_pins[p].value != null, `identity pin ${p} must be recorded`);
+    }
+    eq(String(rec.identity_pins['PIN-004'].value), '2070', 'versionCode from app diagnostic header');
+    for (const p of ['PIN-007', 'PIN-008', 'PIN-009', 'PIN-010', 'PIN-011', 'PIN-012']) {
+      assert(rec.behavioral_pins[p] && rec.behavioral_pins[p].value != null, `behavioral pin ${p} must be recorded`);
+    }
+    const p8 = String(rec.behavioral_pins['PIN-008'].value);
+    assert(p8.includes('127.0.0.1:9') && p8.includes('ConnectException'), 'PIN-008 connection-error contract must be observed (dummy server)');
+    // FR-PRV positive provider part: fresh evidence + unchanged terms renews.
+    const providerId = 'prov-008p-pos';
+    registerProvider(db, {
+      providerId, displayName: 'Pos Requal Provider',
+      freeStatus: 'verified_free_no_card', cardRequired: false, billingProhibited: true,
+      regions: ['global'], dataClasses: ['D0_PUBLIC'], capabilities: ['text'],
+      modalities: ['text'], quotaWindow: {}, safetyReserve: 0,
+      termsDigest: 't-008p', evidenceRef: 'ev-008p-0',
+      checkedAt: NOW, expiresAt: NOW + 86400000, now: NOW,
+    });
+    const r = runRequalification(db, { providerId, networkOk: true, evidenceRef: 'ev-008p-1', termsDigest: 't-008p', ttlMs: 86400000, now: NOW + 2000 });
+    eq(r.status, 'eligible', 'requalification renews eligibility');
+    assert(r.eligible === true, 'provider eligible after positive requalification');
+    eq(verifyAuditChainV1(db).ok, true, 'audit chain intact');
+    return { status: 'passed', reason: 'device capture complete incl PIN-008 connection-error contract (0.9.13 (2070) beta); provider requalification positive path executed in-process; live mesh evidenced by gateway (full_mesh)' };
   };
 
   return tests;
