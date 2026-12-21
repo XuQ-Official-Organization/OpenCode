@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createLiveRunners, buildRunManifest, manifestFingerprint, checkManifestDrift } from "../src/v1-live-runners.mjs";
+import { createLiveRunners, buildRunManifest, manifestFingerprint, checkManifestDrift, removeRetainedWorkdir } from "../src/v1-live-runners.mjs";
 import { openV1MemoryStore, seedOwnerPrincipal } from "../src/v1-store.mjs";
 import { enqueueTask, claimNextTask } from "../src/v1-runtime.mjs";
 import { runPatchPipeline } from "../src/v1-patch-pipeline.mjs";
@@ -258,5 +258,24 @@ test("P5 drift: runner results carry manifest+fingerprint; mismatch warns with c
     const d = checkManifestDrift(out.manifest, { ...out.manifest, timeoutMs: 1 });
     assert.equal(d.drift, true);
     assert.deepEqual(d.changedKeys, ["timeoutMs"]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("P3 worktree retention: failed run retains workdir for forensics (retainOnFailure); passing run cleans up; FINALIZING removal works", () => {
+  const { root, baseline } = makeFixture();
+  try {
+    const retaining = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "sandbox"), retainOnFailure: true });
+    const broken = { files: [{ path: "src/math.mjs", content: "export function add(a, b) { return a + b + 1; }\n" }] };
+    const failed = retaining.tests({ taskId: "p3-retain", patch: broken });
+    assert.equal(failed.passed, false);
+    assert.ok(failed.workdirRetained, "failed run retains its workdir");
+    assert.ok(existsSync(join(failed.workdirRetained, "src", "math.mjs")), "retained tree exists on disk");
+    assert.match(readFileSync(join(failed.workdirRetained, "src", "math.mjs"), "utf8"), /a \+ b \+ 1/, "retained tree carries the failing patch");
+    assert.equal(removeRetainedWorkdir(failed.workdirRetained), true, "FINALIZING cleanup");
+    assert.equal(existsSync(failed.workdirRetained), false);
+
+    const ok = retaining.tests({ taskId: "p3-clean", patch: goodPatch });
+    assert.equal(ok.passed, true);
+    assert.equal(ok.workdirRetained, undefined, "passing runs never retain");
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

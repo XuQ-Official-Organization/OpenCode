@@ -147,12 +147,21 @@ function runInSandbox({ work, cmd, timeoutMs, maxOutputBytes }) {
 }
 
 /**
- * createLiveRunners({ baselineDir, commands, timeoutMs, maxOutputBytes, baseDir, nodeModules, expectedEnvFingerprint })
+ * createLiveRunners({ baselineDir, commands, timeoutMs, maxOutputBytes, baseDir, nodeModules, expectedEnvFingerprint, retainOnFailure })
  * commands: { typecheck?: {command, args}, tests?: {command, args}, verifier?: {command, args} }
  * Returns runner functions for runPatchPipeline({ runners }).
  * Every result carries { manifest, envFingerprint } (P5); when
  * expectedEnvFingerprint is set, results also carry envDrift (warn phase).
+ * With retainOnFailure (P3), failed runs keep their workdir and the result
+ * carries workdirRetained; call removeRetainedWorkdir() at FINALIZING.
  */
+
+// FINALIZING cleanup for a retained workdir (P3). Caller-owned path.
+export function removeRetainedWorkdir(workdir) {
+  if (!workdir || typeof workdir !== "string") return false;
+  rmSync(workdir, { recursive: true, force: true });
+  return true;
+}
 export function createLiveRunners(config = {}) {
   const {
     baselineDir = null,
@@ -162,6 +171,7 @@ export function createLiveRunners(config = {}) {
     baseDir = "/data/tmp/opencode/ioais-sandbox",
     nodeModules = true,
     expectedEnvFingerprint = null,
+    retainOnFailure = false,
   } = config;
   if (!baselineDir) throw v1Error("VALIDATION_ERROR", "baselineDir required");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100) throw v1Error("VALIDATION_ERROR", "timeoutMs must be an integer >= 100");
@@ -183,13 +193,22 @@ export function createLiveRunners(config = {}) {
       return attach({ passed: false, code: "RUNNER_NOT_CONFIGURED", message: `gate ${gate}: no whitelisted command configured; fail-closed` });
     }
     let work = null;
+    let retained = false;
     try {
       work = materialize({ patch, baselineDir, baseDir, nodeModules });
-      return attach(runInSandbox({ work, cmd, timeoutMs, maxOutputBytes }));
+      const r = runInSandbox({ work, cmd, timeoutMs, maxOutputBytes });
+      // P3 worktree-per-task slice: on failure the run's workdir can be
+      // RETAINED for forensics/release inspection (workdirRetained) instead
+      // of being deleted; FINALIZING cleanup is removeRetainedWorkdir().
+      if (!r.passed && retainOnFailure) {
+        retained = true;
+        return attach({ ...r, workdirRetained: work });
+      }
+      return attach(r);
     } catch (e) {
       return attach({ passed: false, code: e.code ?? "RUNNER_ERROR", message: redactSafe(String(e.message ?? ""), { maxLen: 200 }) });
     } finally {
-      if (work) { try { rmSync(work, { recursive: true, force: true }); } catch { /* best-effort cleanup */ } }
+      if (work && !retained) { try { rmSync(work, { recursive: true, force: true }); } catch { /* best-effort cleanup */ } }
     }
   };
 

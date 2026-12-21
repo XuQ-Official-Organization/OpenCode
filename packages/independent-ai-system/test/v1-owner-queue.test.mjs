@@ -5,6 +5,7 @@ import { openV1MemoryStore, verifyAuditChainV1 } from "../src/v1-store.mjs";
 import {
   enqueueOwnerAction, listOwnerQueue, resolveOwnerAction, supersedeOwnerAction,
   ownerWakeSummary, verifyOwnerQueueIntegrity,
+  buildEscalationPacket, enqueueEscalationPacket, ESCALATION_PACKET_VERSION,
 } from "../src/v1-owner-queue.mjs";
 
 const NOW = 1_800_000_000_000;
@@ -144,4 +145,33 @@ test("escalation: wake summary reflects auto-enqueued escalations", () => {
   assert.ok(summary.pending_total >= 1);
   assert.equal(summary.active_emergency_stops, 1);
   assert.equal(summary.pending_by_urgency.critical >= 1, true);
+});
+
+// --- P1 escalation packets --------------------------------------------------
+
+test("P1 packet: deterministic pure builder, validation, caps", () => {
+  const input = { kind: "budget_approval", title: "OA-4 Tier-B budget", summary: "Decide cap", evidenceRefs: ["EV-1"], urgency: "high", suggestedActions: ["approve $50", { label: "defer", detail: "keep $0" }], taskRef: "task-9", now: NOW };
+  const a = buildEscalationPacket(input);
+  const b = buildEscalationPacket(input);
+  assert.deepEqual(a, b, "same input → identical packet");
+  assert.equal(a.packetVersion, ESCALATION_PACKET_VERSION);
+  assert.equal(a.suggestedActions[1].detail, "keep $0");
+  assert.throws(() => buildEscalationPacket({ kind: "nope", title: "x" }), { code: "VALIDATION_ERROR" });
+  assert.throws(() => buildEscalationPacket({ kind: "custom", title: "" }), { code: "VALIDATION_ERROR" });
+  const many = buildEscalationPacket({ kind: "custom", title: "t", suggestedActions: Array.from({ length: 20 }, (_, i) => `a${i}`) });
+  assert.equal(many.suggestedActions.length, 8, "suggested actions capped at 8");
+});
+
+test("P1 packet: enqueue persists standardized detail through the queue (audit-chained)", () => {
+  const { db } = setup();
+  const { action, packet } = enqueueEscalationPacket(db, { kind: "policy_decision", title: "Pick tunnel", summary: "Tailscale vs CF", evidenceRefs: ["doc:tunnel"], urgency: "normal", suggestedActions: ["Tailscale"], now: NOW });
+  assert.equal(action.status, "pending");
+  assert.equal(action.kind, "policy_decision");
+  const detail = JSON.parse(action.detail_json);
+  assert.equal(detail.packetVersion, packet.packetVersion);
+  assert.equal(detail.summary, "Tailscale vs CF");
+  assert.deepEqual(detail.suggestedActions, [{ label: "Tailscale" }]);
+  const queued = listOwnerQueue(db, { kind: "policy_decision" });
+  assert.equal(queued.length, 1);
+  assert.equal(verifyAuditChainV1(db).ok, true);
 });

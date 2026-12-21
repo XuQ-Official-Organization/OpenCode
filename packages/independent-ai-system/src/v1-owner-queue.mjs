@@ -114,3 +114,52 @@ export function verifyOwnerQueueIntegrity(db) {
   }
   return { ok: problems.length === 0, problems, items: rows.length };
 }
+
+// --- P1 escalation-packet standard (Batch 1, 2026-12-21) -------------------
+// A packet is the standardized unit of "needs the owner": kind + title +
+// summary + evidence refs + suggested actions. buildEscalationPacket is pure
+// and deterministic (same input → same packet); enqueueEscalationPacket
+// persists it through the normal queue path (audit-chained, fail-closed).
+export const ESCALATION_PACKET_VERSION = 1;
+
+export function buildEscalationPacket({ kind, title, summary = "", evidenceRefs = [], urgency = "normal", suggestedActions = [], taskRef = null, now = null } = {}) {
+  if (!OWNER_ACTION_KINDS.includes(kind)) throw v1Error("VALIDATION_ERROR", `unknown escalation kind ${String(kind).slice(0, 40)}`);
+  if (!title || typeof title !== "string") throw v1Error("VALIDATION_ERROR", "escalation title required");
+  if (!["low", "normal", "high", "critical"].includes(urgency)) throw v1Error("VALIDATION_ERROR", "invalid urgency");
+  const actions = (suggestedActions ?? []).slice(0, 8).map((a) => {
+    if (typeof a === "string") return { label: redactSafe(a, { maxLen: 200 }) };
+    return { label: redactSafe(String(a?.label ?? ""), { maxLen: 200 }), detail: a?.detail ? redactSafe(String(a.detail), { maxLen: 300 }) : undefined };
+  }).filter((a) => a.label);
+  return {
+    packetVersion: ESCALATION_PACKET_VERSION,
+    kind,
+    title: redactSafe(title, { maxLen: 300 }),
+    summary: summary ? redactSafe(String(summary), { maxLen: 1000 }) : "",
+    evidenceRefs: (evidenceRefs ?? []).map((r) => String(r).slice(0, 200)),
+    urgency,
+    suggestedActions: actions,
+    taskRef: taskRef ? String(taskRef).slice(0, 120) : null,
+    createdAt: now,
+  };
+}
+
+export function enqueueEscalationPacket(db, packetInput = {}) {
+  const packet = buildEscalationPacket(packetInput);
+  const action = enqueueOwnerAction(db, {
+    kind: packet.kind,
+    title: packet.title,
+    detail: {
+      packetVersion: packet.packetVersion,
+      summary: packet.summary,
+      suggestedActions: packet.suggestedActions,
+      taskRef: packet.taskRef,
+      createdAt: packet.createdAt,
+    },
+    evidenceRefs: packet.evidenceRefs,
+    urgency: packet.urgency,
+    now: packetInput.now ?? Date.now(),
+    actor: packetInput.actor ?? "system",
+    role: packetInput.role ?? "control-plane",
+  });
+  return { action, packet };
+}

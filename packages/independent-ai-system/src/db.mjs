@@ -51,13 +51,28 @@ export function runMigrations(db, dir = MIGRATIONS_DIR, now = Date.now()) {
   const done = new Set(applied.map((r) => r.version));
   for (const m of migrations) {
     if (done.has(m.version)) continue;
+    // Table-rebuild migrations (header "-- ioais:fk-off") need FK enforcement
+    // OFF *before* BEGIN (PRAGMA foreign_keys is a no-op inside a transaction)
+    // plus a foreign_key_check gate before COMMIT.
+    const fkOff = /--\s*ioais:fk-off/.test(m.sql);
+    if (fkOff) { db.exec("PRAGMA foreign_keys=OFF"); db.exec("PRAGMA legacy_alter_table=ON"); }
     db.exec("BEGIN IMMEDIATE");
     try {
       db.exec(m.sql);
+      if (fkOff) {
+        const violations = db.prepare("PRAGMA foreign_key_check").all();
+        if (violations.length) throw new Error(`foreign_key_check failed after migration ${m.version} (${m.file}): ${violations.length} violation(s)`);
+      }
       db.prepare("INSERT INTO ioais_schema_migrations(version,name,checksum,applied_at) VALUES (?,?,?,?)")
         .run(m.version, m.file, m.checksum, now);
       db.exec("COMMIT");
     } catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
+    finally {
+      if (fkOff) {
+        try { db.exec("PRAGMA legacy_alter_table=OFF"); } catch {}
+        try { db.exec("PRAGMA foreign_keys=ON"); } catch {}
+      }
+    }
   }
   return migrations.map((m) => m.version);
 }
