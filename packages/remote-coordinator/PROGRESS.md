@@ -100,6 +100,23 @@ Components:
 4. D1 epoch authority remains owner `production approved` (G3/G6); not required
    for session snapshots (data replication, not fencing authority).
 
+## Private peer routing correction (implementation branch: fix/session1-private-peer-transport)
+- The peer-node process remains bound to loopback only; Railway's public ingress
+  exposes only the authenticated `/peer/*` proxy route, not the peer listener.
+- Railway's own session snapshot/restore transport is forced to
+  `http://127.0.0.1:4199`; its startup script waits for peer `/livez` readiness
+  before starting session boot, avoiding a startup race.
+- Render's `COORD_SESSION_PEER_URL` must be the Cloudflare Worker endpoint ending
+  in `/peer/`. The HTTP transport now preserves a base path prefix for object,
+  writer-authority, and checkpoint-manifest requests instead of resetting to
+  the origin root.
+- Worker `PEER_AUTH_HEADER` is the raw Railway peer token; the Worker adds the
+  `Bearer ` scheme and injects `x-origin-auth` before proxying to Railway.
+- Added transport path-prefix and Worker authentication regression tests.
+- Status: implementation committed on a separate branch; CI verification
+  pending. No dashboard, secret, Worker, Railway, Render, D1, or production
+  configuration was changed.
+ 
 ## Test totals
 - 818/818 pass (providers, federation, security, registry, compute, fencing,
   checkpoint, monitor-live, monitor-integration, ingress, integration, worker,
