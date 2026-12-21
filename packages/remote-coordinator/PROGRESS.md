@@ -113,12 +113,13 @@ Components:
 - Worker `PEER_AUTH_HEADER` is the raw Railway peer token; the Worker adds the
   `Bearer ` scheme and injects `x-origin-auth` before proxying to Railway.
 - Added transport path-prefix and Worker authentication regression tests.
-- Status: implementation committed on a separate branch; CI verification
-  pending. No dashboard, secret, Worker, Railway, Render, D1, or production
-  configuration was changed.
+- Status: implementation committed on a separate branch; PR CI passed on
+  2026-12-21 (822/822 coordinator tests; Workerd SDK and D1 qualification;
+  Linux ARM64 runtime smoke). No dashboard, secret, Worker, Railway, Render,
+  D1, or production configuration was changed.
  
 ## Test totals
-- 818/818 pass (providers, federation, security, registry, compute, fencing,
+- 822/822 pass on PR #9 CI (providers, federation, security, registry, compute, fencing,
   checkpoint, monitor-live, monitor-integration, ingress, integration, worker,
   session snapshot, and all remaining suites).
 
