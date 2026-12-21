@@ -40,6 +40,7 @@ const { db } = openV1Store({ path: dbPath });
 const credConfig = process.env.IOAIS_FACADE_CREDENTIALS ? JSON.parse(process.env.IOAIS_FACADE_CREDENTIALS) : {};
 const credDb = process.env.IOAIS_CREDENTIAL_DB ?? "/data/home/.local/share/opencode/opencode.db";
 const borrowedAdapters = {};
+const skippedCredentials = [];
 for (const [credentialId, cfg] of Object.entries(credConfig)) {
   try {
     const { adapter, meta } = borrowLiveAdapter({ dbPath: credDb, credentialId, providerId: cfg.providerId, baseUrl: cfg.baseUrl, model: cfg.model, zeroCostVerified: Boolean(cfg.zeroCostVerified), fetchImpl: cfg.fetchImpl ?? null });
@@ -56,9 +57,21 @@ for (const [credentialId, cfg] of Object.entries(credConfig)) {
     }
     console.log(`borrowed credential ${meta.credentialId} (${meta.label ?? "unlabeled"}) → ${meta.providerId} fingerprint=${meta.fingerprint.slice(0, 8)}… zeroCost=${meta.zeroCostVerified}`);
   } catch (e) {
-    console.error(`credential bridge error for ${credentialId}: ${e.message}`);
-    process.exit(2);
+    // Graceful degradation (P19 pattern): one inactive/missing credential
+    // skips its leg with a loud warning instead of killing the gateway.
+    // Observed live 2026-12-21: Kilo credential deactivated in the app →
+    // whole gateway refused to start. Exit only if NO leg could be borrowed
+    // from a non-empty credential config (misconfiguration, fail loud).
+    console.error(`WARNING credential bridge skipped ${credentialId} (${cfg.providerId ?? "?"}): ${e.message} — leg disabled, gateway continues degraded`);
+    skippedCredentials.push({ credentialId, providerId: cfg.providerId ?? null, error: e.message });
   }
+}
+if (Object.keys(credConfig).length > 0 && Object.keys(borrowedAdapters).length === 0) {
+  console.error(`FATAL: ${Object.keys(credConfig).length} credential(s) configured but none could be borrowed — refusing to start an empty gateway`);
+  process.exit(2);
+}
+if (skippedCredentials.length) {
+  console.error(`degraded start: ${skippedCredentials.length} leg(s) skipped [${skippedCredentials.map((s) => s.providerId).join(", ")}]; borrowed legs: [${Object.keys(borrowedAdapters).join(", ")}]`);
 }
 
 const server = createFacadeServer({ db, adapters: borrowedAdapters, liveConfig, identityKey: process.env.IOAIS_FACADE_IDENTITY ?? "aetherx" });

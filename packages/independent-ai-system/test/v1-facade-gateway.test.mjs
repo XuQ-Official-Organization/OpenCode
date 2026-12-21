@@ -214,6 +214,17 @@ test("facade: /v1/models (auth) + /health (open liveness subset) + 404", async (
     const mj = await models.json();
     assert.equal(mj.object, "list");
     assert.ok(mj.data.length >= 1);
+    // Client-facing aliases come first (phone/OpenCode discovery).
+    assert.equal(mj.data[0].id, "aetherx-fast");
+    assert.equal(mj.data[0].owned_by, "aetherx");
+    assert.ok(mj.data.some((m) => m.id === "aetherx-smart"), "smart alias listed");
+    // Friendly root for browsers (tailnet URL opened on a phone).
+    const root = await fetch(`${s.base}/`);
+    assert.equal(root.status, 200);
+    const rj = await root.json();
+    assert.equal(rj.gateway, "aetherx");
+    assert.ok(rj.models.includes("aetherx-smart") && rj.models.includes("aetherx-fast"));
+    assert.equal(rj.endpoints.chatCompletions, "/v1/chat/completions");
     const health = await fetch(`${s.base}/health`);
     assert.equal(health.status, 200);
     const hj = await health.json();

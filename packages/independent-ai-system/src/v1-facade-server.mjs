@@ -211,6 +211,16 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
     const now = Date.now();
     const url = new URL(req.url, "http://127.0.0.1");
     Promise.resolve().then(async () => {
+      if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/v1")) {
+        // Friendly root for humans/browsers (e.g. opening the tailnet URL on
+        // a phone): the API itself lives under /v1; unknown paths still 404.
+        return send(res, 200, {
+          status: "ok", gateway: "aetherx", service: "AétherX OpenAI-compatible facade",
+          models: Object.keys(modelPolicy),
+          endpoints: { health: "/health", models: "/v1/models", chatCompletions: "/v1/chat/completions" },
+          note: "Set your client baseURL to this host + /v1 and use the gateway API key.",
+        });
+      }
       if (req.method === "GET" && url.pathname === "/health") {
         // Read-only mesh visibility (supplement #4: graceful-degradation tiers):
         // live providers + circuit states, so clients (and the morning check)
@@ -230,7 +240,10 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
         const key = token ? verifyApiKey(db, { token, now }) : null;
         if (!key) return send(res, 401, errBody("invalid_api_key", "missing or invalid bearer key", "authentication_error"));
         const rows = db.prepare("SELECT p.provider_id, m.model_id FROM ioais_v1_providers p LEFT JOIN ioais_v1_models m ON m.provider_id = p.provider_id WHERE p.status NOT IN ('suspended','disqualified','retired') ORDER BY p.provider_id").all();
-        const data = rows.map((r) => ({ id: r.model_id ?? r.provider_id, object: "model", owned_by: r.provider_id }));
+        // Aliases FIRST (aetherx-smart/-fast are the client-facing models;
+        // upstream leg models follow for transparency).
+        const aliases = Object.keys(modelPolicy).map((id) => ({ id, object: "model", owned_by: "aetherx" }));
+        const data = [...aliases, ...rows.map((r) => ({ id: r.model_id ?? r.provider_id, object: "model", owned_by: r.provider_id }))];
         return send(res, 200, { object: "list", data });
       }
       if (req.method === "POST" && url.pathname === "/v1/chat/completions") {
