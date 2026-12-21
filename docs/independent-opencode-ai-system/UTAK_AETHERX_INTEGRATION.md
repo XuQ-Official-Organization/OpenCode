@@ -163,3 +163,37 @@ code revert + relaunch; config backup `opencode.json.bak-pre-aetherx-*`).
 Suite: 325/325 unit. **Owner action on wake: retry picking the aetherx models
 in the app picker (may need a list refresh); if the picker still errors,
 restart the app/server config reload — the CLI path is proven.**
+
+---
+
+## TRACK A HARDENING Addendum (2026-12-21 — 4-track batch, owner-approved plan)
+
+Owner approved running four tracks in parallel (hardening + tunnel design +
+OA-4 $0 design + Batch 1 katawan design). Track A executed and re-verified
+live today:
+
+- **Cadence check (new):** `scripts/check-gateway-health.mjs` — read-only
+  `/health` probe. Exit 0 = `full_mesh`, 2 = degraded (up, legs closed),
+  1 = down. Run it daily / on wake (`node scripts/check-gateway-health.mjs`).
+  Today: `status=ok providers=3 openLegs=3 degradation=full_mesh` exit 0.
+- **CLI smoke re-verified (2026-12-21):** `aetherx-fast` → `ok`,
+  `aetherx-smart` → `alive`.
+- **App credentials intact:** kilo/groq/openrouter fingerprints re-checked
+  today via the credential bridge — all UNCHANGED.
+- **Config clean:** `~/.config/opencode/opencode.json` providers = `aetherx`
+  only (package `@opencode/ai/providers/openai-compatible`, settings form).
+  No stale "OpenCode Go" provider entry exists in the config file.
+  **Owner GUI action (only remaining cleanup):** in the app's Connections,
+  delete the old "OpenCode Go" connection (it holds the revoked key —
+  harmless, but stale). Not done via DB surgery on purpose.
+- **Backups/perms verified:** key file and config are mode 600; pre-fix
+  config backups exist (`opencode.json.bak-pre-aetherx-20261220203132`,
+  `opencode.json.bak-pre-aetherx-fix-20261221033037`).
+- **Rollback:** restore either backup over `opencode.json`, restart only the
+  gateway process (`scripts/serve-facade.mjs`); the app server (4096) is
+  never touched by Track A.
+
+**Tracks B–D delivered as design docs (gates unchanged, owner review):**
+`TUNNEL_DESIGN_AND_OPTIONS.md` (pick at gate) ·
+`OA4_EVALUATION_DESIGN_ZERO_BUDGET.md` ($0; Tier-B budget still OA-4-gated) ·
+`BATCH1_KATAWAN_DESIGN_P3_P4_P5_P14.md` (P5→P4→P3→P14, dependency order).
