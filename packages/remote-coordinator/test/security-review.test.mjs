@@ -96,8 +96,10 @@ test("security: secret redaction covers token shapes in all positions", () => {
   }
   // Raw secret material must never appear in output.
   assert.ok(!redactSecrets("password=secret123").includes("secret123"), "raw password leaked");
-    ["ghp_" + "abcdefghijklmnopqrstuvwxyz1234567890", "[REDACTED-GITHUB-TOKEN]"],
-    ["AKIA" + "IOSFODNN7EXAMPLE", "[REDACTED-AWS-KEY-ID]"],
+  const fakeGithubToken = "ghp_" + "abcdefghijklmnopqrstuvwxyz1234567890";
+  const fakeAwsKey = "AKIA" + "IOSFODNN7EXAMPLE";
+  assert.ok(!redactSecrets(fakeGithubToken).includes("ghp_"), "raw github token leaked");
+  assert.ok(!redactSecrets(fakeAwsKey).includes(fakeAwsKey), "raw AWS key leaked");
   // Non-secret identifiers (40-hex commit SHAs) are left untouched.
   assert.equal(redactSecrets("commit 849421a8f3a7b5e58c660b6fe0b715ad2b8e5079"), "commit 849421a8f3a7b5e58c660b6fe0b715ad2b8e5079");
   // Bearer scheme is preserved but token material is redacted.
