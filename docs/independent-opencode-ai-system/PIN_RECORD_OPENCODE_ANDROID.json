@@ -77,9 +77,9 @@
     }
   },
   "protocol_level_pins": {
-    "api_schema_digest": "NOT CAPTURED - UI-level capture cannot establish wire schema",
-    "route_inventory": "NOT CAPTURED - requires protocol-level evidence",
-    "status": "pending future protocol capture (e.g., server-side API observation against OpenCode 2.6.4). Until then: NO wire-level compatibility claims are made."
+    "api_schema_digest": "NOT CAPTURED - /openapi.json exists but is auth-gated (401 to config-password forms tried 2026-12-21: HTTP Basic, Bearer, x-opencode-password); served-bundle sha256 digests recorded instead for drift detection",
+    "route_inventory": "NOT CAPTURED as a server OpenAPI listing (auth-gated); PARTIAL client-observed capture 2026-12-21 (server-side, unauthenticated): 45 /api/* + 22 literal route strings from served bundle in OPENCODE_SERVER_ROUTE_INVENTORY.json with boot.js/app.js/app_bg.wasm sha256 digests",
+    "status": "PARTIAL: route inventory + bundle digests captured 2026-12-21; handshake schema, error contract (PIN-008 deferred) and reconnect remain not captured. No wire-level compatibility claims beyond inventory/digest."
   },
   "server_context": {
     "temporary_server": "Instabox",
@@ -93,12 +93,12 @@
       "streaming",
       "permission-prompt behavior (none observed)",
       "version/channel identity",
-      "server-side health+version"
+      "server-side health+version",
+      "route inventory (client-observed, partial)",
+      "served-bundle digest baseline (drift detection)"
     ],
     "not_applicable_pending_protocol_capture": [
       "handshake schema",
-      "route inventory",
-      "schema-digest drift detection",
       "error contract (PIN-008 deferred)",
       "reconnect behavior"
     ],

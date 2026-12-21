@@ -113,5 +113,6 @@
     "captured": "2026-12-20",
     "note": "Clone ambiguity eliminated: no third-party clients in scope."
   },
-  "owner_update_2026_12_21": "Owner device report 2026-12-21: app updated to 0.9.13, beta tester via Play Store (Anomaly). PIN-003 superseded 0.9.11 (2026-12-20) -> 0.9.13; channel/source unchanged (beta/Play Store). No other PIN values changed; PIN-008 remains deferred-documented; protocol-level pins remain not captured."
+  "owner_update_2026_12_21": "Owner device report 2026-12-21: app updated to 0.9.13, beta tester via Play Store (Anomaly). PIN-003 superseded 0.9.11 (2026-12-20) -> 0.9.13; channel/source unchanged (beta/Play Store). No other PIN values changed; PIN-008 remains deferred-documented; protocol-level pins remain not captured.",
+  "protocol_level_update_2026_12_21": "PARTIAL server-side capture 2026-12-21: OPENCODE_SERVER_ROUTE_INVENTORY.json (45 client-observed /api routes + bundle sha256 digests from served boot.js/app.js/app_bg.wasm at 127.0.0.1:4096, OpenCode 2.6.4). OpenAPI spec digest NOT captured (/openapi.json auth-gated 401). PIN-008 + reconnect remain deferred/not tested. See PIN_RECORD_OPENCODE_ANDROID.json protocol_level_pins."
 }
