@@ -308,6 +308,27 @@ test("apikeys: rotation report flags active keys older than maxAgeDays; revoked 
   assert.throws(() => keyRotationReport(db, { maxAgeDays: 0 }), { code: "VALIDATION_ERROR" });
 });
 
+test("facade: reasoning_content echoed by reasoning clients is accepted and never re-injected (phone 400 regression)", async () => {
+  const s = await startServer();
+  try {
+    const res = await chat(s.base, {
+      model: "m",
+      messages: [
+        { role: "user", content: "hi" },
+        { role: "assistant", content: "hello", reasoning_content: "secret trace must not leak" },
+        { role: "user", content: [{ type: "reasoning", text: "hidden trace" }, { type: "text", text: "Reply ok" }] },
+      ],
+    }, s.key.key);
+    assert.equal(res.status, 200, JSON.stringify(res.json ?? {}));
+    const last = s.spy.captured.at(-1).messages.at(-1);
+    assert.equal(last.content, "Reply ok", "reasoning part excluded from prompt text");
+    assert.ok(!JSON.stringify(s.spy.captured.at(-1)).includes("secret trace"), "reasoning_content never reaches dispatch");
+    // malformed reasoning_content still fails closed
+    const bad = await chat(s.base, { model: "m", messages: [{ role: "assistant", content: "x", reasoning_content: 42 }] }, s.key.key);
+    assert.equal(bad.status, 400);
+  } finally { s.server.close(); }
+});
+
 test("facade: revoked key → 401 immediately", async () => {
   const s = await startServer();
   try {

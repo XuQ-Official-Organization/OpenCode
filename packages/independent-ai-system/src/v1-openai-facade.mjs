@@ -8,7 +8,10 @@ import { v1Error, redactSafe } from "./contracts.mjs";
 export const ALLOWED_ROLES = ["system", "user", "assistant", "tool", "developer"];
 export const FORBIDDEN_FIELDS = ["owner", "isOwner", "ownerId", "owner_id", "principal_kind", "capabilities", "role_override", "actorRole", "actor_role", "sudo", "admin"];
 const REQUEST_FIELDS = new Set(["model", "messages", "temperature", "top_p", "max_tokens", "max_completion_tokens", "stream", "stream_options", "stop", "n", "user", "tools", "tool_choice", "response_format", "seed", "frequency_penalty", "presence_penalty"]);
-const MESSAGE_FIELDS = new Set(["role", "content", "name", "tool_call_id", "tool_calls"]);
+// reasoning_content: echoed by reasoning-model clients (OpenCode/AI SDK send
+// the prior turn's reasoning trace back). Accepted and IGNORED for dispatch
+// (never re-injected into the prompt) — observed live 2026-12-21 phone 400.
+const MESSAGE_FIELDS = new Set(["role", "content", "name", "tool_call_id", "tool_calls", "reasoning_content"]);
 
 function rejectForbiddenFields(obj, path = "$") {
   if (!obj || typeof obj !== "object") return;
@@ -29,6 +32,7 @@ export function validateChatCompletionRequest(body) {
     for (const k of Object.keys(m)) if (!MESSAGE_FIELDS.has(k)) throw v1Error("VALIDATION_ERROR", `unknown message field ${String(k).slice(0, 40)}`);
     if (!ALLOWED_ROLES.includes(m.role)) throw v1Error("VALIDATION_ERROR", `message role ${String(m.role).slice(0, 30)} not allowed`);
     if (typeof m.content !== "string" && m.content !== null && !Array.isArray(m.content)) throw v1Error("VALIDATION_ERROR", "message content must be string/null/array");
+    if (m.reasoning_content !== undefined && m.reasoning_content !== null && typeof m.reasoning_content !== "string") throw v1Error("VALIDATION_ERROR", "reasoning_content must be string/null");
   }
   if (body.temperature !== undefined && (!Number.isFinite(body.temperature) || body.temperature < 0 || body.temperature > 2)) throw v1Error("VALIDATION_ERROR", "temperature must be 0..2");
   if (body.top_p !== undefined && (!Number.isFinite(body.top_p) || body.top_p < 0 || body.top_p > 1)) throw v1Error("VALIDATION_ERROR", "top_p must be 0..1");
@@ -67,12 +71,14 @@ export function validateChatCompletionResponse(resp) {
 }
 
 // Extract plain text from OpenAI message content (string or content-part array).
+// Reasoning/thinking parts are NOT re-injected into the dispatch prompt.
 function extractText(content) {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
     return content.map((part) => {
       if (typeof part === "string") return part;
       if (part && typeof part === "object") {
+        if (part.type === "reasoning" || part.type === "thinking") return "";
         if (typeof part.text === "string") return part.text;
         if (typeof part.content === "string") return part.content;
       }
