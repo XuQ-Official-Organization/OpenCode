@@ -10,8 +10,8 @@
 // Secrets (set via Cloudflare Dashboard → Worker → Settings → Secrets):
 //   COORD_INGRESS_TOKEN  — x-origin-auth header value (matches Render COORD_INGRESS_TOKEN)
 //   DAEMON_AUTH_HEADER   — Basic base64("opencode:<daemon_password>") header
-//   PEER_AUTH_HEADER     — Bearer secret for the authenticated Railway peer node
-//                          (matches Railway PEER_TOKEN / COORD_SESSION_PEER_TOKEN)
+//   PEER_AUTH_HEADER     — raw Railway peer token (matches PEER_TOKEN /
+//                          COORD_SESSION_PEER_TOKEN; Worker adds the Bearer scheme)
 
 // Provider priority order: Main → Backup → additional standbys
 const PROVIDERS = [
@@ -35,11 +35,11 @@ export default {
 
     // Peer-node route: authenticated proxy to the Railway peer node.
     // The peer never binds publicly; /peer/* is the ingress/tunnel route.
-    // Preserve the client's Authorization (Bearer <peer token>) and inject
-    // the origin token; override the daemon auth header with the peer secret.
+    // Inject origin auth and construct the peer Bearer header from the raw
+    // PEER_AUTH_HEADER secret. The peer process itself remains loopback-only.
     if (url.pathname.startsWith("/peer/")) {
-      const peerAuth = env.PEER_AUTH_HEADER;
-      if (!peerAuth) {
+      const peerToken = env.PEER_AUTH_HEADER;
+      if (!peerToken) {
         return new Response(
           JSON.stringify({ error: "peer_route_not_configured" }),
           { status: 502, headers: { "Content-Type": "application/json" } },
@@ -50,7 +50,7 @@ export default {
       peerHeaders.delete("content-length");
       peerHeaders.delete("transfer-encoding");
       if (env.COORD_INGRESS_TOKEN) peerHeaders.set("x-origin-auth", env.COORD_INGRESS_TOKEN);
-      peerHeaders.set("Authorization", peerAuth);
+      peerHeaders.set("Authorization", `Bearer ${peerToken}`);
       const init = { method: request.method, headers: peerHeaders };
       if (request.method !== "GET" && request.method !== "HEAD" && request.body) {
         init.body = request.body;

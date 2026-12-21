@@ -22,12 +22,33 @@ set -euo pipefail
 PEER_PORT="${PEER_PORT:-4199}"
 PEER_DIR="${PEER_DIR:-/data/peer}"
 
+# This service owns its peer node. Its own snapshots/restores must use the
+# private loopback listener directly, never the public Worker/ingress URL.
+export COORD_SESSION_PEER_URL="http://127.0.0.1:${PEER_PORT}"
+
 # 1) Authenticated peer node (loopback only). Restart if it exits.
 node bin/remote-coordinator.mjs peer-node \
   --dir "$PEER_DIR" \
   --peer-token-env PEER_TOKEN \
   --port "$PEER_PORT" &
 PEER_PID=$!
+
+# Do not let session boot/snapshot race the peer listener startup.
+PEER_READY=0
+for _ in $(seq 1 30); do
+  if node -e 'fetch(process.argv[1]).then((r) => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))' \
+    "http://127.0.0.1:${PEER_PORT}/livez"; then
+    PEER_READY=1
+    break
+  fi
+  sleep 1
+done
+if [[ "$PEER_READY" != "1" ]]; then
+  echo "peer-node failed to become ready on loopback" >&2
+  kill "$PEER_PID" 2>/dev/null || true
+  wait "$PEER_PID" 2>/dev/null || true
+  exit 1
+fi
 
 # 2) Session-enabled serve: boot-restore from peer, then daemon + ingress,
 #    periodic + final encrypted session snapshots to the peer.

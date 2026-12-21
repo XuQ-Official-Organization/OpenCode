@@ -352,6 +352,39 @@ test("createHttpPeerTransport validates baseUrl and maps 404 -> null", async (t)
   assert.equal(await transport.head("peer/p1/missing.bin", { authorization: AUTH.authorization }), null);
 });
 
+test("HTTP peer transport preserves a Worker /peer/ base path for object and control routes", async () => {
+  const seen = [];
+  const transport = createHttpPeerTransport({
+    baseUrl: "https://worker.example.test/peer/",
+    fetchImpl: async (url, options = {}) => {
+      const parsed = new URL(url);
+      seen.push({ path: parsed.pathname, method: options.method ?? "GET", authorization: options.headers?.authorization });
+      if (parsed.pathname.endsWith("/authority")) {
+        return new Response(JSON.stringify({ authority: null }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (options.method === "PUT") return new Response(null, { status: 201 });
+      if (options.method === "HEAD") return new Response(null, { status: 200, headers: { "content-length": "3", etag: '"abc"' } });
+      return new Response(Buffer.from("obj"), { status: 200 });
+    },
+  });
+  await transport.put("peer/p1/a.bin", Buffer.from("obj"), { authorization: AUTH.authorization });
+  assert.equal((await transport.get("peer/p1/a.bin", { authorization: AUTH.authorization })).toString(), "obj");
+  assert.deepEqual(await transport.head("peer/p1/a.bin", { authorization: AUTH.authorization }), { size: 3, etag: '"abc"' });
+  assert.equal(await transport.getAuthority({ authorization: AUTH.authorization }), null);
+  assert.deepEqual(seen.map((entry) => entry.path), [
+    "/peer/objects/peer%2Fp1%2Fa.bin",
+    "/peer/objects/peer%2Fp1%2Fa.bin",
+    "/peer/objects/peer%2Fp1%2Fa.bin",
+    "/peer/authority",
+  ]);
+  assert.ok(seen.every((entry) => entry.authorization === AUTH.authorization));
+});
+
+test("HTTP peer transport rejects base URLs with query strings or fragments", () => {
+  assert.throws(() => createHttpPeerTransport({ baseUrl: "https://worker.example.test/peer/?x=1" }), /query or fragment/);
+  assert.throws(() => createHttpPeerTransport({ baseUrl: "https://worker.example.test/peer/#fragment" }), /query or fragment/);
+});
+
 test("CLI peer-node: starts loopback, serves objects, exits 0 on SIGTERM", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "coord-peer-cli-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

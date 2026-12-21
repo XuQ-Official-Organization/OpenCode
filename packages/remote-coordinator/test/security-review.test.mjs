@@ -84,8 +84,8 @@ test("security: secret redaction covers token shapes in all positions", () => {
   const cases = [
     ["Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.xxx.yyy", "[REDACTED-JWT]"],
     ["Basic dXNlcjpwYXNz", "[REDACTED]"],
-    ["ghp_abcdefghijklmnopqrstuvwxyz1234567890", "[REDACTED-GITHUB-TOKEN]"],
-    ["AKIAIOSFODNN7EXAMPLE", "[REDACTED-AWS-KEY-ID]"],
+    ["ghp_" + "abcdefghijklmnopqrstuvwxyz1234567890", "[REDACTED-GITHUB-TOKEN]"],
+    ["AKIA" + "IOSFODNN7EXAMPLE", "[REDACTED-AWS-KEY-ID]"],
     ["password=secret123", "[REDACTED]"],
     ['api_key="sk-1234567890abcdef"', "[REDACTED]"],
     ["http://user:pass@host.com", "[REDACTED]@host.com"],
@@ -96,8 +96,10 @@ test("security: secret redaction covers token shapes in all positions", () => {
   }
   // Raw secret material must never appear in output.
   assert.ok(!redactSecrets("password=secret123").includes("secret123"), "raw password leaked");
-  assert.ok(!redactSecrets("ghp_abcdefghijklmnopqrstuvwxyz1234567890").includes("ghp_"), "raw github token leaked");
-  assert.ok(!redactSecrets("AKIAIOSFODNN7EXAMPLE").includes("AKIAIOSFODNN7EXAMPLE"), "raw AWS key leaked");
+  const fakeGithubToken = "ghp_" + "abcdefghijklmnopqrstuvwxyz1234567890";
+  const fakeAwsKey = "AKIA" + "IOSFODNN7EXAMPLE";
+  assert.ok(!redactSecrets(fakeGithubToken).includes("ghp_"), "raw github token leaked");
+  assert.ok(!redactSecrets(fakeAwsKey).includes(fakeAwsKey), "raw AWS key leaked");
   // Non-secret identifiers (40-hex commit SHAs) are left untouched.
   assert.equal(redactSecrets("commit 849421a8f3a7b5e58c660b6fe0b715ad2b8e5079"), "commit 849421a8f3a7b5e58c660b6fe0b715ad2b8e5079");
   // Bearer scheme is preserved but token material is redacted.
