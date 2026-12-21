@@ -162,3 +162,20 @@ final reviewer decision. No new merge/deploy/production authorization.
 - No new merge/deploy/production authorization at any point.
 - Nothing further to repeat agent-side; forward any real independent
   test output when it exists.
+
+---
+
+## Separate-environment execution reassessment (ChatGPT via owner, 2026-12-21)
+
+Reviewer accepted the second receipt as fresh, separately provisioned
+environment execution evidence (distinct binary opencode-ai@1.19.6,
+verified separate data home via XDG_DATA_HOME, HEAD 806c1ee5, clean
+tree, test-file sha256 recorded, exit 0, 16/16) — stronger than the
+first receipt, with full operator disclosure that the implementing
+agent ran it.
+
+Status remains **PASS WITH CONDITIONS**. Independent reviewer-controlled
+reproduction (a reviewer separate from the implementation, or direct
+reviewer verification of the VM/filesystem/logs) is still outstanding;
+until then no final PASS. No merge/deployment/production authorization
+implied. Nothing further to repeat agent-side.
