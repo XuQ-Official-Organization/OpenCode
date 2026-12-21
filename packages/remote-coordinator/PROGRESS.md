@@ -76,23 +76,28 @@ Components:
   Worker (simple HTTP failover proxy; no D1/federation authority, no failback
   cooldown).
 
-## Owner redeploy steps (session-data auto-sync live wiring)
+## Owner redeploy steps (private peer + session-data auto-sync)
 1. Railway dashboard: attach the 500 MB volume; mount at `/data` only
    (Railway Free allows one volume, one mount path). Both session data
    (`/data/opencode`) and config (`/data/config/opencode`) live under it.
-   Set service variables — COORD_INGRESS_TOKEN,
-   OPENCODE_SERVER_PASSWORD, COORD_SESSION_KEY_B64 (base64 32B),
-   COORD_SESSION_PEER_URL, COORD_SESSION_PEER_TOKEN, PEER_TOKEN,
-   COORD_SESSION_PEER_ID (default peer-node-1). Set Start Command to
+   Set service variables — COORD_INGRESS_TOKEN, OPENCODE_SERVER_PASSWORD,
+   COORD_SESSION_KEY_B64 (base64 32B), COORD_SESSION_PEER_TOKEN,
+   PEER_TOKEN (same value), and COORD_SESSION_PEER_ID (default peer-node-1).
+   Do NOT set Railway COORD_SESSION_PEER_URL: railway-start.sh forces the
+   colocated peer transport to `http://127.0.0.1:4199`. Set Start Command to
    `packages/remote-coordinator/railway-start.sh`.
-3. Render dashboard: set service variables — COORD_SESSION_KEY_B64,
-   COORD_SESSION_PEER_URL, COORD_SESSION_PEER_TOKEN, COORD_SESSION_PEER_ID
-   (default peer-node-1); apply render.yaml (session snapshot flags already
-   in startCommand). Render's /var/data/opencode and /var/config/opencode are
-   ephemeral; boot-restore from the peer repopulates them on every start.
-4. Cloudflare Worker: add PEER_AUTH_HEADER secret (= Railway PEER_TOKEN);
-   redeploy worker-failover.js with the /peer/* route (Railway peer).
-5. D1 epoch authority remains owner `production approved` (G3/G6); not required
+2. Cloudflare Worker: configure COORD_INGRESS_TOKEN and PEER_AUTH_HEADER
+   (same Bearer token as Railway PEER_TOKEN); deploy worker-failover.js with
+   the authenticated `/peer/*` route. The peer process remains loopback-only;
+   the Worker reaches it through Railway's origin-authenticated ingress.
+3. Render dashboard: set COORD_SESSION_KEY_B64 (same as Railway),
+   COORD_SESSION_PEER_URL to the Cloudflare Worker URL ending in `/peer/`
+   (include the trailing slash), COORD_SESSION_PEER_TOKEN (same Bearer token),
+   and COORD_SESSION_PEER_ID (peer-node-1); apply render.yaml. The transport
+   preserves the `/peer/` path prefix so object, authority, and manifest
+   requests reach the Worker peer route. Render's session directories are
+   ephemeral; boot-restore repopulates them from the Railway peer on restart.
+4. D1 epoch authority remains owner `production approved` (G3/G6); not required
    for session snapshots (data replication, not fencing authority).
 
 ## Test totals
