@@ -87,6 +87,7 @@ services:
         sync: false
       - key: COORD_SESSION_KEY_B64
         sync: false
+      # Must be the Worker endpoint ending in /peer/ (path prefix is significant).
       - key: COORD_SESSION_PEER_URL
         sync: false
       - key: COORD_SESSION_PEER_TOKEN
