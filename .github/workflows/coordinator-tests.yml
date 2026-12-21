@@ -41,6 +41,7 @@ jobs:
           OPENCODE_BINARY_SHA256: df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170
         run: |
           tmp="$(mktemp -d)"
+          mkdir -p "${tmp}/extract" "${GITHUB_WORKSPACE}/.runtime"
           curl --fail --silent --show-error --location --retry 2 "${OPENCODE_BINARY_URL}" -o "${tmp}/opencode.tar.gz"
           printf '%s  %s\n' "${OPENCODE_BINARY_SHA256}" "${tmp}/opencode.tar.gz" | sha256sum --check --status
           tar -xzf "${tmp}/opencode.tar.gz" -C "${tmp}/extract"
