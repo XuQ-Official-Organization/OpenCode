@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createLiveRunners } from "../src/v1-live-runners.mjs";
+import { createLiveRunners, buildRunManifest, manifestFingerprint, checkManifestDrift } from "../src/v1-live-runners.mjs";
 import { openV1MemoryStore, seedOwnerPrincipal } from "../src/v1-store.mjs";
 import { enqueueTask, claimNextTask } from "../src/v1-runtime.mjs";
 import { runPatchPipeline } from "../src/v1-patch-pipeline.mjs";
@@ -195,4 +195,68 @@ test("live runners end-to-end: a breaking patch DEAD-LETTERS at the tests gate (
   assert.equal(result.failed_gate, "tests");
   assert.ok(result.dead_letter, "dead-letter record created");
   rmSync(root, { recursive: true, force: true });
+});
+
+// --- P5 (Batch 1): environment parity manifests ---------------------------
+
+test("P5 manifest: deterministic fingerprint; timeout change flips it", () => {
+  const { root, baseline } = makeFixture();
+  try {
+    const a = buildRunManifest({ cmd: baseCommands.tests, timeoutMs: 120_000, baselineDir: baseline });
+    const b = buildRunManifest({ cmd: baseCommands.tests, timeoutMs: 120_000, baselineDir: baseline });
+    assert.equal(manifestFingerprint(a), manifestFingerprint(b));
+    const c = buildRunManifest({ cmd: baseCommands.tests, timeoutMs: 60_000, baselineDir: baseline });
+    assert.notEqual(manifestFingerprint(a), manifestFingerprint(c));
+    assert.deepEqual(a.envKeys, ["HOME", "LANG", "NODE_ENV", "PATH"]);
+    assert.equal(a.lockfileHash, null, "no lockfile in fixture baseline");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("P5 manifest: secret env VALUES never enter the manifest or fingerprint inputs", () => {
+  const { root, baseline } = makeFixture();
+  const prev = process.env.OAIS_P5_CANARY_SECRET;
+  process.env.OAIS_P5_CANARY_SECRET = "canary-value-must-not-leak-9f3b";
+  try {
+    const m = buildRunManifest({ cmd: baseCommands.tests, timeoutMs: 1000, baselineDir: baseline });
+    assert.ok(!JSON.stringify(m).includes("canary-value-must-not-leak-9f3b"), "value absent from manifest");
+    assert.ok(!m.envKeys.includes("OAIS_P5_CANARY_SECRET"), "non-allowlisted key absent");
+  } finally {
+    if (prev === undefined) delete process.env.OAIS_P5_CANARY_SECRET; else process.env.OAIS_P5_CANARY_SECRET = prev;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("P5 manifest: lockfileHash present (64 hex) when package-lock.json exists", () => {
+  const { root, baseline } = makeFixture();
+  try {
+    writeFileSync(join(baseline, "package-lock.json"), "{\"lockfileVersion\":3}\n");
+    const m = buildRunManifest({ cmd: baseCommands.tests, timeoutMs: 1000, baselineDir: baseline });
+    assert.match(m.lockfileHash ?? "", /^[0-9a-f]{64}$/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("P5 drift: runner results carry manifest+fingerprint; mismatch warns with changedKeys (warn phase, run still executes)", () => {
+  const { root, baseline } = makeFixture();
+  try {
+    const plain = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s1") });
+    const out = plain.tests({ taskId: "p5-1", patch: goodPatch });
+    assert.equal(out.passed, true);
+    assert.ok(out.manifest && out.envFingerprint, "manifest + fingerprint attached");
+    assert.equal(manifestFingerprint(out.manifest), out.envFingerprint);
+
+    const drifted = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s2"), timeoutMs: 999_000, expectedEnvFingerprint: out.envFingerprint });
+    const out2 = drifted.tests({ taskId: "p5-2", patch: goodPatch });
+    assert.equal(out2.passed, true, "warn phase: drift does not fail the run");
+    assert.equal(out2.envDrift.drift, true);
+    assert.equal(out2.envDrift.expected, out.envFingerprint);
+
+    const same = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s3"), expectedEnvFingerprint: out.manifest });
+    const out3 = same.tests({ taskId: "p5-3", patch: goodPatch });
+    assert.equal(out3.envDrift.drift, false, "identical manifest → no drift");
+    assert.deepEqual(out3.envDrift.changedKeys, []);
+
+    const d = checkManifestDrift(out.manifest, { ...out.manifest, timeoutMs: 1 });
+    assert.equal(d.drift, true);
+    assert.deepEqual(d.changedKeys, ["timeoutMs"]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

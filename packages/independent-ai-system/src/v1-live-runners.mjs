@@ -17,12 +17,60 @@
 //
 // Runner contract matches runInjectableGate: ({taskId, patch, ...}) =>
 // { passed: true, output } | { passed: false, code, message }.
-import { mkdtempSync, mkdirSync, cpSync, rmSync, existsSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, cpSync, rmSync, existsSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { join, dirname, resolve, isAbsolute } from "node:path";
-import { v1Error, redactSafe, scanSecretsV1 } from "./contracts.mjs";
+import { v1Error, redactSafe, scanSecretsV1, sha256Json } from "./contracts.mjs";
 
 const BASELINE_ENTRIES = ["src", "test", "scripts", "migrations", "package.json", "tsconfig.json"];
+
+// --- P5 environment parity manifests (Batch 1, 2026-12-21; record + warn
+// phase — enforcement pinning is a later owner gate). The manifest records
+// WHICH environment a run happened in, deterministically hashed into an
+// env-fingerprint so drift is visible. Env VALUES are never recorded (keys
+// only): secrets cannot leak into evidence through the manifest.
+export const MANIFEST_VERSION = 1;
+const ENV_KEYS = ["HOME", "LANG", "NODE_ENV", "PATH"];
+
+export function buildRunManifest({ cmd = null, timeoutMs, baselineDir, nodeVersion = process.version, platform = process.platform, arch = process.arch } = {}) {
+  let lockfileHash = null;
+  if (baselineDir) {
+    const lockPath = join(baselineDir, "package-lock.json");
+    if (existsSync(lockPath)) {
+      try { lockfileHash = createHash("sha256").update(readFileSync(lockPath, "utf8")).digest("hex"); } catch { lockfileHash = null; }
+    }
+  }
+  return {
+    manifestVersion: MANIFEST_VERSION,
+    runner: "v1-live-runners",
+    nodeVersion,
+    platform,
+    arch,
+    envKeys: [...ENV_KEYS],
+    command: cmd?.command ?? null,
+    args: cmd?.args ?? [],
+    timeoutMs: timeoutMs ?? null,
+    baselineEntries: baselineDir ? BASELINE_ENTRIES.filter((e) => existsSync(join(baselineDir, e))) : [],
+    lockfileHash,
+  };
+}
+
+export function manifestFingerprint(manifest) {
+  return sha256Json(manifest);
+}
+
+// Drift check (warn phase): expected may be a fingerprint string or a whole
+// manifest. changedKeys lists top-level fields that differ (manifest-object
+// form only). Never throws — drift is reported, not fatal, in this phase.
+export function checkManifestDrift(manifest, expected) {
+  const actual = manifestFingerprint(manifest);
+  if (expected === null || expected === undefined) return { drift: false, expected: null, actual, changedKeys: [] };
+  if (typeof expected === "string") return { drift: expected !== actual, expected, actual, changedKeys: [] };
+  const keys = new Set([...Object.keys(manifest ?? {}), ...Object.keys(expected ?? {})]);
+  const changedKeys = [...keys].filter((k) => sha256Json(manifest?.[k] ?? null) !== sha256Json(expected?.[k] ?? null)).sort();
+  return { drift: changedKeys.length > 0, expected: manifestFingerprint(expected), actual, changedKeys };
+}
 
 function safeWorkPath(workdir, p) {
   const s = String(p ?? "");
@@ -99,9 +147,11 @@ function runInSandbox({ work, cmd, timeoutMs, maxOutputBytes }) {
 }
 
 /**
- * createLiveRunners({ baselineDir, commands, timeoutMs, maxOutputBytes, baseDir, nodeModules })
+ * createLiveRunners({ baselineDir, commands, timeoutMs, maxOutputBytes, baseDir, nodeModules, expectedEnvFingerprint })
  * commands: { typecheck?: {command, args}, tests?: {command, args}, verifier?: {command, args} }
  * Returns runner functions for runPatchPipeline({ runners }).
+ * Every result carries { manifest, envFingerprint } (P5); when
+ * expectedEnvFingerprint is set, results also carry envDrift (warn phase).
  */
 export function createLiveRunners(config = {}) {
   const {
@@ -111,6 +161,7 @@ export function createLiveRunners(config = {}) {
     maxOutputBytes = 20_000,
     baseDir = "/data/tmp/opencode/ioais-sandbox",
     nodeModules = true,
+    expectedEnvFingerprint = null,
   } = config;
   if (!baselineDir) throw v1Error("VALIDATION_ERROR", "baselineDir required");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100) throw v1Error("VALIDATION_ERROR", "timeoutMs must be an integer >= 100");
@@ -119,15 +170,24 @@ export function createLiveRunners(config = {}) {
 
   const make = (gate) => ({ patch }) => {
     const cmd = commands[gate];
+    const manifest = buildRunManifest({ cmd: cmd?.command ? cmd : null, timeoutMs, baselineDir });
+    const envFingerprint = manifestFingerprint(manifest);
+    const attach = (r) => {
+      const out = { ...r, manifest, envFingerprint };
+      if (expectedEnvFingerprint !== null && expectedEnvFingerprint !== undefined) {
+        out.envDrift = checkManifestDrift(manifest, expectedEnvFingerprint);
+      }
+      return out;
+    };
     if (!cmd || !cmd.command || !Array.isArray(cmd.args)) {
-      return { passed: false, code: "RUNNER_NOT_CONFIGURED", message: `gate ${gate}: no whitelisted command configured; fail-closed` };
+      return attach({ passed: false, code: "RUNNER_NOT_CONFIGURED", message: `gate ${gate}: no whitelisted command configured; fail-closed` });
     }
     let work = null;
     try {
       work = materialize({ patch, baselineDir, baseDir, nodeModules });
-      return runInSandbox({ work, cmd, timeoutMs, maxOutputBytes });
+      return attach(runInSandbox({ work, cmd, timeoutMs, maxOutputBytes }));
     } catch (e) {
-      return { passed: false, code: e.code ?? "RUNNER_ERROR", message: redactSafe(String(e.message ?? ""), { maxLen: 200 }) };
+      return attach({ passed: false, code: e.code ?? "RUNNER_ERROR", message: redactSafe(String(e.message ?? ""), { maxLen: 200 }) });
     } finally {
       if (work) { try { rmSync(work, { recursive: true, force: true }); } catch { /* best-effort cleanup */ } }
     }
