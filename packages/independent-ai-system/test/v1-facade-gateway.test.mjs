@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { openV1MemoryStore, seedOwnerPrincipal } from "../src/v1-store.mjs";
 import { registerProvider, createQuotaBucket } from "../src/v1-gateway.mjs";
 import { defineIdentity } from "../src/v1-identity.mjs";
-import { issueApiKey, verifyApiKey, revokeApiKey, listApiKeys } from "../src/v1-api-keys.mjs";
+import { issueApiKey, verifyApiKey, revokeApiKey, listApiKeys, keyRotationReport } from "../src/v1-api-keys.mjs";
 import { createFacadeServer, listenFacade } from "../src/v1-facade-server.mjs";
 import { validateChatCompletionResponse } from "../src/v1-openai-facade.mjs";
 import { v1Error } from "../src/contracts.mjs";
@@ -277,6 +277,24 @@ test("facade: /health reports mesh state (providers, circuits, degradation tier)
     assert.ok(typeof j.mesh.degradation === "string");
     assert.ok(["full_mesh", "degraded_single_or_few_legs", "full_outage_queued_degraded"].includes(j.mesh.degradation));
   } finally { s.server.close(); }
+});
+
+test("apikeys: rotation report flags active keys older than maxAgeDays; revoked keys never due", () => {
+  const { db } = openV1MemoryStore();
+  seedOwnerPrincipal(db, { now: NOW });
+  const DAY = 86_400_000;
+  const old = issueApiKey(db, { name: "old key", actor: OWNER, now: NOW });
+  const fresh = issueApiKey(db, { name: "fresh key", actor: OWNER, now: NOW + 40 * DAY });
+  const gone = issueApiKey(db, { name: "revoked old key", actor: OWNER, now: NOW });
+  revokeApiKey(db, { keyId: gone.id, actor: OWNER, now: NOW + 1 });
+  const report = keyRotationReport(db, { now: NOW + 40 * DAY, maxAgeDays: 30 });
+  assert.equal(report.total, 3);
+  assert.equal(report.active, 2);
+  assert.deepEqual(report.rotationDue.map((k) => k.id), [old.id], "only the aged ACTIVE key is rotation-due");
+  const freshRow = report.keys.find((k) => k.id === fresh.id);
+  assert.equal(freshRow.ageDays, 0);
+  assert.equal(freshRow.rotationDue, false);
+  assert.throws(() => keyRotationReport(db, { maxAgeDays: 0 }), { code: "VALIDATION_ERROR" });
 });
 
 test("facade: revoked key → 401 immediately", async () => {

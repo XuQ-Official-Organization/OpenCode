@@ -197,3 +197,68 @@ live today:
 `TUNNEL_DESIGN_AND_OPTIONS.md` (pick at gate) ·
 `OA4_EVALUATION_DESIGN_ZERO_BUDGET.md` ($0; Tier-B budget still OA-4-gated) ·
 `BATCH1_KATAWAN_DESIGN_P3_P4_P5_P14.md` (P5→P4→P3→P14, dependency order).
+
+---
+
+## FINISH-EVERYTHING Addendum (2026-12-21 — owner: "tapusin mo na lahat, tanungin mo habang ginagawa")
+
+Owner gate answers: Tailscale · OA-4 pilot approved ($0) · Tier-B deferred ·
+P4 queue+state only (no push) · P14 fail-closed · P3 as designed.
+Executed in dependency order, each batch tested + committed:
+
+- **P5 manifests** (`ae6498f`): deterministic run manifests + env
+  fingerprints + warn-on-drift in live runners (record/warn phase).
+- **P1 escalation packets + P3 lifecycle** (`d7b9516`): standardized owner
+  packets; lifecycle v2 states (SCOPING→…→FINALIZING, additive over v1),
+  migration 0020 (fk-off rebuild pattern in the migration runner),
+  worktree retain-on-failure + FINALIZING cleanup.
+- **P14 sandbox depth + contract registry** (`ff2a8c1`): prlimit limits
+  (fail-closed when unavailable), process-group kill (no orphan
+  grandchildren), post-run escape scan, honest network-isolation probe
+  (`unshare -n` is NOT permitted on this VM at uid 1000 — required mode
+  refuses fail-closed; best-effort flags `unavailable-fallback` on every
+  result; enforced automatically where the host permits);
+  `v1-contract-versions` registry (supplement #6).
+- **P4 merge queue + data-terms** (`1b3e112`): queue+state only (lease +
+  fencing, legal edges, MERGED needs approval_ref; this system never
+  pushes); provider data-terms registry seeded UNKNOWN_UNVERIFIED with
+  provenance-required recording (supplement #3).
+- **OA-4 pilot** (`c5195b0`): pre-registered $0 Tier-A+ pilot, 2 runs × 160
+  executions. Headline: correctness-when-answered ~perfect; gateway
+  weakness = availability under free-tier load (503s, circuits tripped);
+  bare-direct failed 40/40 in run-1 conditions (upstream 429). No
+  superiority claim licensed either way. Full report:
+  `OA4_PILOT_REPORT_2026-12-21.md`.
+- **Tailscale installed** (1.106.6, daemon active, TUN present): pending
+  ONLY the owner's interactive login at the printed URL; then
+  `scripts/tailscale-gateway-setup.sh` exposes the gateway to the tailnet
+  via `tailscale serve` (never funnel). Loopback binding unchanged.
+- **DR drill** (`scripts/dr-drill.mjs`, PASS 11 steps 2026-12-21):
+  trip → exclude → half-open → probe-close → re-trip, audit-intact,
+  JSON evidence in `data/`. Cadence: weekly with the health check.
+- **Key rotation tracking** (supplement #5): `keyRotationReport()` flags
+  active keys older than maxAgeDays (default 30) as rotation-due.
+
+**Declared defaults (supplements #7/#9/#10, owner-reviewable):**
+single-operator tenancy (owner_scope already on keys/tasks; multi-tenant
+is future work); autonomy check-in = surface at every batch boundary and
+gate, emergency stop remains the kill switch; residency = task data
+stays on this VM, while prompts sent to free providers may be processed
+and logged by those providers under their (largely unverified — see the
+data-terms registry) terms.
+
+**Still genuinely remaining (not hidden):**
+1. **Owner interactive:** Tailscale login click (+ serve setup run);
+   Phase 11/12 reviewer sign-off (packages exist, signature is yours).
+2. **Owner-gated money:** Tier-B budget (deferred $0 — pilot shows the
+   free mesh's availability limits are the binding constraint today).
+3. **Engineering not done:** true token-by-token streaming (adapters are
+   batch; buffered SSE remains); tool-calls/structured-output end-to-end
+   proof (prompt-based adapters); judge-based routing + per-leg model
+   aliases (still design-review items); P5 enforce-pin phase.
+4. **Host-bound:** P14 network enforcement needs a kernel permitting
+   `unshare -n` (code ready, probe decides); provider pool expansion
+   beyond groq/kilo/openrouter (probes found zero clean additions —
+   retest as free tiers change).
+5. **Blocked target case** TC-FR-PRV-008-POS needs owner/external live
+   device+provider actions.

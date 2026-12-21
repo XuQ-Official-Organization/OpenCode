@@ -70,3 +70,30 @@ export function listApiKeys(db) {
 export function describeKey(row) {
   return redactSafe(`${row.name} (${row.key_prefix}…, ${row.status})`, { maxLen: 120 });
 }
+
+// --- Key rotation lifecycle tracking (supplement #5, Batch 1, 2026-12-21) --
+// Keys carry created_at but no expiry column (by design — expiry is computed
+// from age here, not stored per-key). This report flags ACTIVE keys older
+// than maxAgeDays as rotation-due so cadence is visible instead of relying
+// on memory. Rotation itself = issue new + revoke old (both audited above).
+const DAY_MS = 86_400_000;
+
+export function keyRotationReport(db, { now = Date.now(), maxAgeDays = 30 } = {}) {
+  if (!Number.isInteger(maxAgeDays) || maxAgeDays < 1) throw v1Error("VALIDATION_ERROR", "maxAgeDays must be a positive integer");
+  const rows = listApiKeys(db).map((r) => {
+    const ageDays = Math.max(0, Math.floor((now - r.created_at) / DAY_MS));
+    return {
+      id: r.id, name: r.name, keyPrefix: r.key_prefix, status: r.status,
+      createdAt: r.created_at, ageDays,
+      rotationDue: r.status === "active" && ageDays > maxAgeDays,
+    };
+  });
+  return {
+    generatedAt: now,
+    maxAgeDays,
+    total: rows.length,
+    active: rows.filter((r) => r.status === "active").length,
+    rotationDue: rows.filter((r) => r.rotationDue),
+    keys: rows,
+  };
+}
