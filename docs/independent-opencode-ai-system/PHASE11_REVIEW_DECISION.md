@@ -54,3 +54,40 @@ Conditions 1–2 addressed by the implementing agent in
 `PHASE11_BLOCKER_FOLLOWUP_2026-12-21.md` (SEC-001 endpoint audit +
 protocol inventory reconciliation). Conditions 3–4 (independent
 confirmation + reassessment) remain the reviewer's.
+
+---
+
+## Reassessment (ChatGPT via owner, 2026-12-21 — GitHub inspection)
+
+After inspecting the actual commit `ed87c7e` on GitHub
+(`XuQ-Official-Organization/OpenCode`, branch `feat/ioais-baseline-v1`;
+provenance, frozen target `515a215`, and two follow-up commits ahead
+confirmed by the reviewer):
+
+- SEC-001 source inspection: **PASS** (requireAuth 401 anonymous;
+  requireAdminRead owner/admin; memoryCeiling internal requireAuth;
+  gated task/knowledge/benchmark/gaps/technologies/audit/provider GETs;
+  mutation UI-token gate)
+- SEC-001b test implementation: **PASS — static inspection** (10
+  previously unasserted GET paths, anonymous → 401 expected)
+- Protocol reconciliation: **PASS WITH DOCUMENTED LIMITATION**
+  (45 client / 167 binary / 34 exact / 11 artifacts / 130 binary-only;
+  binary strings ≠ proof of active routes)
+- Health metadata documentation: **CONDITION** (anonymous subset also
+  exposes capabilities/profile/contractVersion/integrity/auditChainOk)
+- OpenAPI digest: **NOT CAPTURED** (documented limitation, preserved)
+- Independent test execution: **PENDING** (reviewer had not re-run)
+
+**Updated decision: PASS WITH CONDITIONS — independent execution and
+documentation correction pending.** Not production-security approval;
+no merge/deployment authorized.
+
+### Condition status after agent follow-up (2026-12-21)
+
+1. Health metadata description corrected (server.mjs comments +
+   follow-up verdict + reconciliation matrix) — **done, this commit**.
+2. Independent SEC-001/SEC-001b execution — **pending reviewer**;
+   agent-run receipt recorded in the follow-up (exit 0, 16/16) for
+   replication.
+3. Execution output/exit status recorded — **done (agent-run)**.
+4. OpenAPI digest preserved as NOT CAPTURED — **unchanged, by design**.

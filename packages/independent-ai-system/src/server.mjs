@@ -95,7 +95,11 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
   // require an authenticated principal (anonymous → 401); metrics/audit-
   // adjacent data (metrics, providers-quota, audit, checkpoints) requires
   // owner/administrator (authenticated-but-insufficient → 403). /api/health
-  // stays open as a liveness subset (no audit/ledger/migration internals).
+  // stays open as a liveness subset exposing only: status, adapter
+  // {status, contractVersion, degraded}, capabilities, integrity.ok,
+  // auditChainOk (boolean — NOT the audit chain/rows), profile, and
+  // loopbackOnly. No audit rows, ledger internals, or migration list.
+  // (Field list corrected 2026-12-21 per Phase 11 reassessment condition.)
   const ADMIN_READ_ROLES = ["owner", "administrator"];
   // DATA-005 (OA-3): retrieval ceiling roles — these principals read all
   // baseline sensitivity classes; other authenticated roles are capped at
@@ -181,8 +185,10 @@ export function createIoaisServer({ store, adapter, ledger = null, keysDir = nul
         migrations: listMigrations().map((m) => m.version),
         profile: adapter.profile, loopbackOnly: true,
       };
-      // SEC-001 (OA-3): anonymous callers get the liveness subset only
-      // (status/readiness booleans; no audit/ledger/migration internals).
+      // SEC-001 (OA-3): anonymous callers get the liveness subset only:
+      // status, adapter {status, contractVersion, degraded}, capabilities,
+      // integrity.ok, auditChainOk (boolean), profile, loopbackOnly.
+      // No audit rows/chain, ledger internals, or migration list.
       if (principal.actorId === "anonymous") {
         return send(res, 200, {
           status: a?.status ?? "unknown",

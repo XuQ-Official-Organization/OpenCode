@@ -30,7 +30,10 @@ Every GET route in `src/server.mjs` was audited against its handler
 
 **Verdict:** no ungated data-bearing GET found. The only anonymous
 responses are the UI shell (`/`) and the health liveness subset
-(booleans/status only, SEC-001 design).
+(status, adapter status/contractVersion/degraded, capabilities,
+integrity.ok, auditChainOk boolean, profile, loopbackOnly — public
+metadata by design, no audit rows/ledger/migrations; field list
+corrected 2026-12-21 per reviewer condition).
 
 **New regression coverage:** `test/oa3-baseline-fixes.test.mjs` SEC-001b
 sweeps the previously unasserted GETs (`/api/me`, task detail, memory
@@ -73,3 +76,30 @@ Re-examine conditions 1–2 against this follow-up (re-run
 decision in `PHASE11_REVIEW_DECISION.md` (conditions 3–4). Target SHA
 remains frozen at `515a215` for the code under review; this follow-up
 adds tests/docs only.
+
+## Execution receipt (agent-run, 2026-12-21 — for reviewer replication)
+
+Command: `node --test test/oa3-baseline-fixes.test.mjs`
+Exit status: **0**
+
+```
+ok 1 - SEC-001: anonymous health is a liveness subset; data GETs require auth; audit-adjacent requires owner/admin
+ok 2 - SEC-001b: remaining data-bearing GETs require auth (anonymous 401) — endpoint sweep
+# tests 16
+# pass 16
+# fail 0
+# duration_ms 616.232324
+```
+
+This receipt is agent-run evidence for the reviewer to replicate
+independently (condition: independent execution remains the reviewer's).
+
+## Documentation correction (reviewer condition, applied 2026-12-21)
+
+Anonymous `/api/health` metadata is now described accurately everywhere
+it appears (`src/server.mjs` comments, this follow-up's verdict,
+`AUDIT_RECONCILIATION_AND_READINESS.md` matrix row): the public subset
+exposes status, adapter `{status, contractVersion, degraded}`,
+`capabilities`, `integrity.ok`, `auditChainOk` (boolean), `profile`,
+and `loopbackOnly`. It does NOT expose audit rows/chain, ledger
+internals, or the migration list. No behavior change.
