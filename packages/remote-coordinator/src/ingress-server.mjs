@@ -26,7 +26,7 @@ function tokenEquals(provided, expected) {
   return timingSafeEqual(a, b);
 }
 
-export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, originAuthToken, daemonAuthHeader, monitorToken, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch, monitor = null, originAuthOptional = false } = {}) {
+export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, originAuthToken, daemonAuthHeader, monitorToken, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch, monitor = null, originAuthOptional = false, peerUpstreamPort = null, peerUpstreamHost = "127.0.0.1", peerMaxBodyBytes = 128 * 1024 * 1024 } = {}) {
   // tls: { key, cert } (PEM strings/Buffers from the node's secret store).
   // When provided, the public side terminates TLS here and forwards plain
   // HTTP to the loopback daemon. Without tls the server is plain HTTP and
@@ -45,6 +45,13 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
   }
   if (!Number.isFinite(healthTimeoutMs) || healthTimeoutMs <= 0) throw new TypeError("healthTimeoutMs must be a positive number");
   if (!Number.isFinite(upstreamTimeoutMs) || upstreamTimeoutMs <= 0) throw new TypeError("upstreamTimeoutMs must be a positive number");
+  if (peerUpstreamPort !== null) {
+    if (!Number.isInteger(peerUpstreamPort) || peerUpstreamPort < 1 || peerUpstreamPort > 65_535) {
+      throw new TypeError("peerUpstreamPort must be an integer 1..65535 when supplied");
+    }
+    if (!LOOPBACK_HOSTS.has(peerUpstreamHost)) throw new TypeError("peerUpstreamHost must be loopback (the peer never binds publicly)");
+  }
+  if (!Number.isFinite(peerMaxBodyBytes) || peerMaxBodyBytes <= 0) throw new TypeError("peerMaxBodyBytes must be a positive number");
   if (!rateLimit || !Number.isFinite(rateLimit.max) || rateLimit.max <= 0 || !Number.isFinite(rateLimit.windowMs) || rateLimit.windowMs <= 0) {
     throw new TypeError("rateLimit.max and rateLimit.windowMs must be positive numbers");
   }
@@ -105,6 +112,85 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     return headers;
   }
 
+  async function proxyUpstream({ targetPort, targetHost = upstreamHost, targetPath, req, res, maxBodyBytes: cap = maxBodyBytes }) {
+    const declared = Number(req.headers["content-length"] ?? 0);
+    if (declared > cap) {
+      res.writeHead(413, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: "payload_too_large", maxBodyBytes: cap }));
+    }
+    let bodyTooLarge = false;
+    const needsBody = !["GET", "HEAD"].includes(req.method);
+    const body = needsBody
+      ? Readable.toWeb(Readable.from((async function* () {
+        let total = 0;
+        for await (const c of req) {
+          total += c.length;
+          if (total > cap) {
+            bodyTooLarge = true;
+            throw new Error("request-body-cap-exceeded");
+          }
+          yield c;
+        }
+      })()))
+      : undefined;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), upstreamTimeoutMs);
+    const onClientClose = () => ctrl.abort();
+    res.once("close", onClientClose);
+    const targetHostForUrl = targetHost === "::1" ? "[::1]" : targetHost;
+    let up;
+    try {
+      up = await fetchImpl(`http://${targetHostForUrl}:${targetPort}${targetPath}`, {
+        method: req.method,
+        headers: forwardedHeaders(req),
+        body,
+        duplex: "half",
+        signal: ctrl.signal,
+      });
+    } catch {
+      clearTimeout(timer);
+      res.off("close", onClientClose);
+      if (!res.writableEnded && !res.destroyed) {
+        res.writeHead(bodyTooLarge ? 413 : 502, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify(bodyTooLarge
+          ? { error: "payload_too_large", maxBodyBytes: cap }
+          : { error: "upstream_unavailable" }));
+      }
+      return;
+    }
+    clearTimeout(timer);
+    const respHeaders = {
+      "Content-Type": up.headers?.get?.("content-type") ?? "application/octet-stream",
+    };
+    const cacheControl = up.headers?.get?.("cache-control");
+    if (cacheControl) respHeaders["Cache-Control"] = cacheControl;
+    try {
+      if (up.body && typeof up.body.getReader === "function") {
+        res.writeHead(up.status, respHeaders);
+        await pipeline(Readable.fromWeb(up.body), res);
+      } else if (up.body && typeof up.body.pipe === "function") {
+        res.writeHead(up.status, respHeaders);
+        await pipeline(up.body, res);
+      } else if (typeof up.arrayBuffer === "function") {
+        const text = Buffer.from(await up.arrayBuffer());
+        res.writeHead(up.status, respHeaders);
+        res.end(text);
+      } else {
+        res.writeHead(up.status, respHeaders);
+        res.end();
+      }
+    } catch {
+      if (!res.headersSent && !res.destroyed && !res.writableEnded) {
+        res.writeHead(502, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "upstream_unavailable" }));
+      } else if (!res.writableEnded) {
+        res.destroy();
+      }
+    } finally {
+      res.off("close", onClientClose);
+    }
+  }
+
   const requestHandler = async (req, res) => {
     // Client aborts surface as stream errors. Capture them at the boundary:
     // an unhandled incoming-message error would otherwise escape as an
@@ -157,6 +243,20 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     if (rateLimited(req.headers["x-client-ip"] ?? req.socket.remoteAddress ?? "unknown")) {
       res.writeHead(429, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ error: "rate_limited" }));
+    }
+    // Peer-node route: authenticated proxy to the loopback peer object store.
+    // The peer never binds publicly, so /peer/* is the ingress/tunnel route.
+    // The client's Authorization header (Bearer <peer token>) is preserved;
+    // the private x-origin-auth is stripped by forwardedHeaders. The leading
+    // /peer/ prefix is stripped before reaching the peer, which routes on
+    // /objects/*, /authority, /checkpoint-manifest.
+    if (peerUpstreamPort !== null && url.pathname.startsWith("/peer/")) {
+      const peerPath = url.pathname.replace(/^\/peer\//, "/") + url.search;
+      await proxyUpstream({
+        targetPort: peerUpstreamPort, targetHost: peerUpstreamHost, targetPath: peerPath,
+        req, res, maxBodyBytes: peerMaxBodyBytes,
+      });
+      return;
     }
     // Proxy to loopback upstream (daemon never binds publicly).
     // Refuse oversized declared payloads immediately. Other request bodies

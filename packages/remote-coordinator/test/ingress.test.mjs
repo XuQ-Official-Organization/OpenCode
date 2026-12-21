@@ -424,3 +424,40 @@ test("ingress: one-time pairing route is forwarded without client Authorization"
     await new Promise((resolve) => upstream.close(resolve));
   }
 });
+
+test("ingress: /peer/* proxies to loopback peer, strips prefix, preserves client Authorization", async () => {
+  const peerToken = "Bearer peer-test-token-0123456789abcdef";
+  const seen = [];
+  const peer = createServer((req, res) => {
+    seen.push({
+      path: req.url,
+      method: req.method,
+      authorization: req.headers.authorization ?? null,
+      originAuth: req.headers["x-origin-auth"] ?? null,
+    });
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+  });
+  await new Promise((resolve) => peer.listen(0, "127.0.0.1", resolve));
+  const peerPort = peer.address().port;
+  const ing = createTestIngressServer({
+    upstreamPort: 4096,
+    peerUpstreamPort: peerPort,
+    peerUpstreamHost: "127.0.0.1",
+  });
+  const port = await ing.listen(0);
+  try {
+    const response = await fetchIngress(`http://127.0.0.1:${port}/peer/objects/sessions/abc.payload.json`, {
+      headers: { Authorization: peerToken },
+    });
+    assert.equal(response.status, 200);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].path, "/objects/sessions/abc.payload.json");
+    assert.equal(seen[0].authorization, peerToken);
+    assert.equal(seen[0].originAuth, null);
+  } finally {
+    await ing.close();
+    peer.closeAllConnections?.();
+    await new Promise((resolve) => peer.close(resolve));
+  }
+});

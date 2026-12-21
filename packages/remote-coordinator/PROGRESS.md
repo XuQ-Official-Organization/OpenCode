@@ -1,0 +1,101 @@
+# PROGRESS — Multi-Provider Architecture Implementation
+
+## Verified State (all tests passing)
+- Commit `241c562` on `feat/remote-coordinator`, pushed to origin
+- Live endpoints: Render ✅, Railway ✅, Cloudflare Worker ✅ (failover script deployed v879df0f0)
+- Android app: connected successfully
+- `providers.mjs`: Render persistentDisk removed, Railway added (500 MB volume), Instabox added (TEMPORARY tier)
+- `src/provider-registry.mjs`: Render=MAIN, Railway=BACKUP, Instabox=TEMPORARY; independence verified (render vs railway = true)
+- `worker-failover.js`: Render → Railway automatic failover with retry + WebSocket passthrough (deployed to Cloudflare)
+- `src/monitor-wire.mjs`: live health prober wiring to federation
+
+## Acceptance Criteria — COMPLETED
+- [x] Render catalog entry corrected (remove persistentDisk — ephemeral FS)
+- [x] Railway added to catalog (card-free, B class, 500 MB persistent volume)
+- [x] Instabox added to catalog + registry (TEMPORARY tier, NOT in Worker failover)
+- [x] Provider records created with tier assignments + independence evidence
+- [x] Worker failover script created and DEPLOYED to Cloudflare (v879df0f0, 100%)
+- [x] Live monitoring health prober wiring created (monitor-wire.mjs)
+- [x] All 243 tests pass (providers 10/10, federation 54/54, security 10/10, registry 18/18, compute 30/30, fencing 21/21, checkpoint 23/23, monitor-live 49/49, monitor-integration 9/9, ingress 12/12, integration 7/7)
+
+## Acceptance Criteria — PENDING (owner/action gated)
+- [ ] D1 ledger wired for epoch authority (G3/G6-gated — owner `production approved`)
+- [ ] Auto-sync: checkpoint replication Render → Railway (peer-node setup)
+- [ ] No card, no production write without explicit `production approved`
+- [ ] Scale to 50+ providers (code ready — provider-registry + Worker PROVIDERS array extensible)
+
+## Session-data auto-sync — IMPLEMENTED (tests passing)
+The OpenCode session database (`opencode.db`) and service config are now snapshotted
+to the authenticated peer node and restored at boot, closing the gap where the
+ledger-only checkpoint did not protect user sessions. Verified end-to-end against
+real OpenCode v2.6.4: create session → stop daemon → snapshot → wipe data/config
+→ boot-restore → restart daemon → same session/messages survive.
+
+Components:
+- `src/session-snapshot.mjs` — consistent SQLite copies via `VACUUM INTO`,
+  gzip + AES-256-GCM archive, immutable payload + latest manifest, read-back
+  verification, safe path extraction, volatile-file exclusion (WAL/shm/log),
+  corrupt-root quarantine, fail-closed boot.
+- `test/session-snapshot.test.mjs` — 8 unit tests (roundtrip, keep-local never
+  downgrades, corrupt quarantine, partial restore, fail-closed bootstrap,
+  tamper refusal, archive traversal/duplicate rejection, size/file limits).
+- `test/session-snapshot-real-daemon.test.mjs` — real OpenCode v2.6.4 daemon
+  create → snapshot → wipe → boot-restore → same session/messages.
+- `bin/remote-coordinator.mjs` — new `session-snapshot` and `session-boot`
+  commands; `serve` gains `--session-data-dir`, `--session-config-dir`,
+  `--session-key-env`, `--session-peer-url-env`, `--session-peer-token-env`,
+  `--session-peer-id`, `--session-peer-port`, `--session-snapshot-every-ms`,
+  `--allow-session-bootstrap`; boot restore runs before daemon start; periodic
+  + final (shutdown) snapshots are best-effort and never block the daemon.
+- `src/ingress-server.mjs` — optional `/peer/*` route proxies to a loopback
+  peer node (`peerUpstreamPort`), preserving the client Authorization header
+  and stripping the private `x-origin-auth`; the `/peer/` prefix is stripped
+  before reaching the peer. Peer host must be loopback by construction.
+- `test/ingress.test.mjs` — new `/peer/*` proxy test (36/36 ingress tests pass).
+- `worker-failover.js` — `/peer/*` route proxies to the Railway peer node with
+  `PEER_AUTH_HEADER` as the Authorization header; provider failover unchanged.
+- `render.yaml` — serve command gains session snapshot flags + env vars
+  (`COORD_SESSION_KEY_B64`, `COORD_SESSION_PEER_URL`, `COORD_SESSION_PEER_TOKEN`,
+  `COORD_SESSION_PEER_ID`).
+- `packages/remote-coordinator/railway-start.sh` — Railway start command:
+  loopback peer node (port 4199) + session-enabled serve.
+
+## Blockers
+- D1 ledger live wiring requires Cloudflare D1 account setup (G3/G6-gated)
+- Railway 500 MB volume must be attached via Railway dashboard (manual)
+- Live wiring/deploy of session snapshots requires owner actions:
+  redeploy Railway with peer-node + session-enabled `serve`, redeploy Render
+  with session peer URL, set secrets/tokens, attach Railway volume, and
+  update/deploy the Worker with a `/peer/*` route.
+- Full live single-writer/fencing/failback is not enforced by the deployed
+  Worker (simple HTTP failover proxy; no D1/federation authority, no failback
+  cooldown).
+
+## Owner redeploy steps (session-data auto-sync live wiring)
+1. Railway dashboard: attach the 500 MB volume; mount at /data and /config.
+2. Railway dashboard: set service variables — COORD_INGRESS_TOKEN,
+   OPENCODE_SERVER_PASSWORD, COORD_SESSION_KEY_B64 (base64 32B),
+   COORD_SESSION_PEER_URL, COORD_SESSION_PEER_TOKEN, PEER_TOKEN,
+   COORD_SESSION_PEER_ID (default peer-node-1). Set Start Command to
+   `packages/remote-coordinator/railway-start.sh`.
+3. Render dashboard: set service variables — COORD_SESSION_KEY_B64,
+   COORD_SESSION_PEER_URL, COORD_SESSION_PEER_TOKEN, COORD_SESSION_PEER_ID
+   (default peer-node-1); apply render.yaml (session snapshot flags already
+   in startCommand). Render's /var/data/opencode and /var/config/opencode are
+   ephemeral; boot-restore from the peer repopulates them on every start.
+4. Cloudflare Worker: add PEER_AUTH_HEADER secret (= Railway PEER_TOKEN);
+   redeploy worker-failover.js with the /peer/* route (Railway peer).
+5. D1 epoch authority remains owner `production approved` (G3/G6); not required
+   for session snapshots (data replication, not fencing authority).
+
+## Test totals
+- 818/818 pass (providers, federation, security, registry, compute, fencing,
+  checkpoint, monitor-live, monitor-integration, ingress, integration, worker,
+  session snapshot, and all remaining suites).
+
+## Provider Tier Assignments (Fixed Selection)
+| Provider | Tier | Federation Role | Capabilities |
+|----------|------|-----------------|--------------|
+| render.com | MAIN | primary | longLivedDaemon, webhookIngress (NO persistentDisk) |
+| railway.app | BACKUP | standby | longLivedDaemon, persistentDisk, webhookIngress |
+| instabox | TEMPORARY | worker | longLivedDaemon (NOT in Worker failover — no public HTTPS) |

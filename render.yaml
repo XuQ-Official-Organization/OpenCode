@@ -44,6 +44,10 @@ services:
     # daemon on loopback :4096 behind the authenticated ingress bound
     # to Render's $PORT. TLS terminates at Render's edge (free HTTPS);
     # the ingress itself needs no --tls-* pair in this topology.
+    # Session-data auto-sync: boot-restore OpenCode data+config from the
+    # authenticated peer before the daemon starts, then periodic + final
+    # encrypted snapshots to the peer so a provider failure never resets
+    # the user's sessions to zero.
     startCommand: >-
       node bin/remote-coordinator.mjs checkpoint-boot .state/ledger.db
       --key-env COORD_CHECKPOINT_KEY_B64 --peer-url-env COORD_PEER_URL
@@ -58,10 +62,18 @@ services:
       --peer-id ${COORD_PEER_ID:-peer-node-1}
       --d1-account-id-env COORD_D1_ACCOUNT_ID --d1-database-id-env COORD_D1_DATABASE_ID
       --d1-token-env COORD_D1_API_TOKEN --checkpoint-every-ms 300000
+      --session-data-dir /var/data/opencode --session-config-dir /var/config/opencode
+      --session-key-env COORD_SESSION_KEY_B64
+      --session-peer-url-env COORD_SESSION_PEER_URL
+      --session-peer-token-env COORD_SESSION_PEER_TOKEN
+      --session-peer-id ${COORD_SESSION_PEER_ID:-peer-node-1}
+      --session-snapshot-every-ms 300000
     envVars:
       - key: NODE_VERSION
         value: "24"
       - key: COORD_PEER_ID
+        value: peer-node-1
+      - key: COORD_SESSION_PEER_ID
         value: peer-node-1
       # Secrets: set in the Render dashboard only, never committed.
       - key: COORD_CHECKPOINT_KEY_B64
@@ -79,4 +91,10 @@ services:
       - key: COORD_D1_DATABASE_ID
         sync: false
       - key: COORD_D1_API_TOKEN
+        sync: false
+      - key: COORD_SESSION_KEY_B64
+        sync: false
+      - key: COORD_SESSION_PEER_URL
+        sync: false
+      - key: COORD_SESSION_PEER_TOKEN
         sync: false

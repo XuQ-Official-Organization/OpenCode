@@ -10,6 +10,9 @@ import {
   runCheckpoint, runBootRecovery, runBestEffortCheckpoint, probeLocalLedger,
   CHECKPOINT_MANIFEST_KEY, CHECKPOINT_PAYLOAD_KEY,
 } from "../src/checkpoint.mjs";
+import {
+  snapshotSessionToPeer, restoreSessionFromPeer, defaultRoots, probeRootState,
+} from "../src/session-snapshot.mjs";
 import { createD1Adapter } from "../src/adapters/cloudflare-d1.mjs";
 import { D1Ledger } from "../src/adapters/d1-ledger.mjs";
 import { createPeerNodeStore } from "../src/adapters/backup-peer.mjs";
@@ -20,7 +23,7 @@ import { createMonitor, createHealthProber, createProbeStore } from "../src/moni
 import { redactSecrets } from "../src/redact.mjs";
 import { spawn } from "node:child_process";
 import { createSecureContext } from "node:tls";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 
 const USAGE = `Usage: remote-coordinator <command> [options]
@@ -32,10 +35,14 @@ Commands:
                                                     Encrypted checkpoint using the live Cloudflare D1 writer authority
   checkpoint-boot <dbPath> --key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID [--d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME] [--allow-bootstrap]
                                                     Keep valid local; otherwise require live D1 writer authority before restore
+  session-snapshot --data-dir PATH --config-dir PATH [--db-path PATH] --key-env NAME --session-peer-url-env NAME --session-peer-token-env NAME --session-peer-id ID [--snapshot-id ID] [--fencing-epoch N]
+                                                    Encrypted OpenCode session snapshot (data+config) to the authenticated peer; read-back verified
+  session-boot --data-dir PATH --config-dir PATH [--db-path PATH] --key-env NAME --session-peer-url-env NAME --session-peer-token-env NAME --session-peer-id ID [--allow-session-bootstrap]
+                                                    Restore session data+config from peer when local is missing/corrupt; fail-closed unless --allow-session-bootstrap
   peer-node --dir PATH --peer-token-env NAME [--d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME] [--port N] [--max-bytes N]
                                                     Authenticated peer object receiver (loopback; checkpoint server side)
   quota --used N --limit N                         Print quota threshold state as JSON
-  serve --binary <path> --port N --origin-auth-token-env NAME [--ingress-port N] [--sha256 HEX] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--monitor-token-env NAME] [--daemon-env-passthrough A,B] [--checkpoint-ledger PATH --checkpoint-key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID --d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME [--checkpoint-every-ms N]]
+  serve --binary <path> --port N --origin-auth-token-env NAME [--ingress-port N] [--sha256 HEX] [--tls-key F --tls-cert F] [--daemon-password-env NAME] [--monitor-token-env NAME] [--daemon-env-passthrough A,B] [--checkpoint-ledger PATH --checkpoint-key-env NAME --peer-url-env NAME --peer-token-env NAME --peer-id ID --d1-account-id-env NAME --d1-database-id-env NAME --d1-token-env NAME [--checkpoint-every-ms N]] [--session-data-dir PATH --session-config-dir PATH --session-key-env NAME --session-peer-url-env NAME --session-peer-token-env NAME --session-peer-id ID [--session-peer-port N] [--session-snapshot-every-ms N] [--allow-session-bootstrap]]
                                                     Preflight-gated daemon serve (refuses without pinned binary; waits for real readiness)
   --help                                           Show this help
 Secrets: supplied via environment variables only. Exit: 0 ok, 2 refusal, 3 usage/secret, 1 error.`;
@@ -170,6 +177,25 @@ async function main() {
     });
   }
 
+  function sessionPeerStore() {
+    const urlEnv = argValue(args, "--session-peer-url-env");
+    const tokenEnv = argValue(args, "--session-peer-token-env");
+    const peerId = argValue(args, "--session-peer-id");
+    const base = urlEnv ? process.env[urlEnv] : undefined;
+    const token = tokenEnv ? process.env[tokenEnv] : undefined;
+    if (!base || !token || !peerId) {
+      fail(3, { ok: false, reason: "session snapshot requires --session-peer-url-env/--session-peer-token-env with env vars set, plus --session-peer-id" });
+    }
+    let transport;
+    try { transport = createHttpPeerTransport({ baseUrl: base }); }
+    catch { fail(3, { ok: false, reason: "--session-peer-url-env value must be a valid http(s) URL" }); }
+    return createPeerNodeStore({
+      peerId,
+      authHeader: `Bearer ${token}`,
+      transport,
+    });
+  }
+
   function createCheckpointAuthorityLedger() {
     const accountEnv = argValue(args, "--d1-account-id-env");
     const databaseEnv = argValue(args, "--d1-database-id-env");
@@ -253,6 +279,59 @@ async function main() {
         checkpointReadBackVerified: checkpoint.readBackVerified,
       });
     }
+    return;
+  }
+
+  if (cmd === "session-snapshot") {
+    const dataDir = argValue(args, "--data-dir");
+    const configDir = argValue(args, "--config-dir");
+    const dbPath = argValue(args, "--db-path");
+    if (!dataDir || !configDir) {
+      fail(3, { ok: false, reason: "session-snapshot requires --data-dir and --config-dir" });
+    }
+    const key = secretKey(argValue(args, "--key-env"));
+    const snapshotId = argValue(args, "--snapshot-id") ?? randomUUID();
+    const fencingEpoch = Number(argValue(args, "--fencing-epoch") ?? 0);
+    if (!Number.isInteger(fencingEpoch) || fencingEpoch < 0) {
+      fail(3, { ok: false, reason: "--fencing-epoch must be a non-negative integer" });
+    }
+    const roots = defaultRoots({ dataDir, configDir, dbPath });
+    const store = sessionPeerStore();
+    const m = await snapshotSessionToPeer({
+      roots, store, key, snapshotId, writerWorkerId: "cli", fencingEpoch,
+    });
+    out({
+      ok: true, command: "session-snapshot", snapshotId: m.snapshotId, takenAt: m.takenAt,
+      writerWorkerId: m.writerWorkerId, fencingEpoch: m.fencingEpoch,
+      payloadKey: m.payloadKey, payloadSha256: m.payloadSha256, payloadSize: m.payloadSize,
+      gzipSha256: m.gzipSha256, gzipSize: m.gzipSize,
+      archiveSha256: m.archiveSha256, archiveSize: m.archiveSize,
+      entryCount: m.entryCount, roots: m.roots, skippedCount: m.skippedCount,
+      readBackVerified: m.readBackVerified,
+    });
+    return;
+  }
+
+  if (cmd === "session-boot") {
+    const dataDir = argValue(args, "--data-dir");
+    const configDir = argValue(args, "--config-dir");
+    const dbPath = argValue(args, "--db-path");
+    if (!dataDir || !configDir) {
+      fail(3, { ok: false, reason: "session-boot requires --data-dir and --config-dir" });
+    }
+    const key = secretKey(argValue(args, "--key-env"));
+    const roots = defaultRoots({ dataDir, configDir, dbPath });
+    const store = sessionPeerStore();
+    const r = await restoreSessionFromPeer({
+      roots, store, key, allowBootstrap: args.includes("--allow-session-bootstrap"),
+    });
+    out({
+      ok: true, command: "session-boot", action: r.action,
+      restoredRoots: r.restoredRoots ?? [], quarantined: r.quarantined ?? [],
+      snapshotId: r.snapshotId ?? null, takenAt: r.takenAt ?? null,
+      writerWorkerId: r.writerWorkerId ?? null, fencingEpoch: r.fencingEpoch ?? null,
+      states: r.states ?? [],
+    });
     return;
   }
 
@@ -411,10 +490,73 @@ async function main() {
     } else if (checkpointEveryMsRaw !== undefined) {
       fail(3, { ok: false, reason: "serve requires the checkpoint flag group with --checkpoint-every-ms" });
     }
+    // Optional session-data auto-sync (data replication, NOT fencing authority):
+    // snapshots OpenCode data+config to the authenticated peer so a provider
+    // failure never resets the user's sessions to zero. All-or-nothing flag
+    // group, validated before preflight/spawn like the rest of the config.
+    const sessionDataDir = argValue(args, "--session-data-dir");
+    const sessionConfigDir = argValue(args, "--session-config-dir");
+    const sessionKeyEnv = argValue(args, "--session-key-env");
+    const sessionPeerUrlEnv = argValue(args, "--session-peer-url-env");
+    const sessionPeerTokenEnv = argValue(args, "--session-peer-token-env");
+    const sessionPeerId = argValue(args, "--session-peer-id");
+    const sessionPeerPortRaw = argValue(args, "--session-peer-port");
+    const sessionSnapshotEveryMsRaw = argValue(args, "--session-snapshot-every-ms");
+    const sessionAllowBootstrap = args.includes("--allow-session-bootstrap");
+    const hasSessionFlags = [sessionDataDir, sessionConfigDir, sessionKeyEnv, sessionPeerUrlEnv, sessionPeerTokenEnv, sessionPeerId, sessionPeerPortRaw, sessionSnapshotEveryMsRaw].some((v) => v !== undefined);
+    let session = null;
+    if (hasSessionFlags) {
+      if (!sessionDataDir || !sessionConfigDir || !sessionKeyEnv || !sessionPeerUrlEnv || !sessionPeerTokenEnv || !sessionPeerId) {
+        fail(3, { ok: false, reason: "serve session-snapshot requires --session-data-dir --session-config-dir --session-key-env --session-peer-url-env --session-peer-token-env --session-peer-id" });
+      }
+      let everyMs = null;
+      if (sessionSnapshotEveryMsRaw !== undefined) {
+        everyMs = Number(sessionSnapshotEveryMsRaw);
+        if (!Number.isInteger(everyMs) || everyMs < 5000) {
+          fail(3, { ok: false, reason: "serve requires --session-snapshot-every-ms integer >= 5000" });
+        }
+      }
+      let peerPort = null;
+      if (sessionPeerPortRaw !== undefined) {
+        peerPort = Number(sessionPeerPortRaw);
+        if (!Number.isInteger(peerPort) || peerPort < 1 || peerPort > 65_535) {
+          fail(3, { ok: false, reason: "serve requires --session-peer-port integer 1..65535" });
+        }
+      }
+      const sessionKey = secretKey(sessionKeyEnv);
+      session = {
+        store: sessionPeerStore(), key: sessionKey,
+        roots: defaultRoots({ dataDir: sessionDataDir, configDir: sessionConfigDir }),
+        everyMs, allowBootstrap: sessionAllowBootstrap, peerPort,
+      };
+    } else if (sessionSnapshotEveryMsRaw !== undefined || sessionPeerPortRaw !== undefined) {
+      fail(3, { ok: false, reason: "serve requires the session flag group with --session-snapshot-every-ms" });
+    }
     const plan = buildLaunchPlan({ binaryPath: binary, port, expectedSha256: argValue(args, "--sha256") ?? null });
     if (!plan.ok) fail(2, { ok: false, reason: "invalid-plan", errors: plan.errors });
     const pre = preflight(plan);
     if (!pre.ok) fail(2, { ok: false, reason: "preflight-failed", detail: pre.reason, expectedVersion: PINNED_OPENCODE_VERSION });
+    // Boot restore before daemon start (fail-closed): ensure the local OpenCode
+    // data+config roots are valid. If missing/corrupt and a peer snapshot
+    // exists, restore it; never serve an empty server that looks fresh.
+    if (session) {
+      try {
+        const boot = await restoreSessionFromPeer({
+          roots: session.roots, store: session.store, key: session.key,
+          allowBootstrap: session.allowBootstrap,
+        });
+        if (!boot.ok) {
+          fail(2, { ok: false, reason: "session-boot-failed", detail: boot.reason ?? "unknown" });
+        }
+        out({
+          ok: true, command: "session-boot", action: boot.action,
+          restoredRoots: boot.restoredRoots ?? [], snapshotId: boot.snapshotId ?? null,
+          quarantined: boot.quarantined ?? [],
+        });
+      } catch (e) {
+        fail(2, { ok: false, reason: "session-boot-failed", detail: String(e?.message ?? e) });
+      }
+    }
     // Daemon child gets an explicit minimal env (allow-list + operator-named
     // non-secret passthrough) — never the coordinator's inherited env, so
     // ingress tokens/basic-auth passwords above cannot leak into the daemon.
@@ -484,6 +626,7 @@ async function main() {
         monitorToken: monitorTokenEnv ? process.env[monitorTokenEnv] : undefined,
         monitor,
         originAuthOptional: process.env.ORIGIN_AUTH_OPTIONAL === "true",
+        ...(session?.peerPort !== null ? { peerUpstreamPort: session.peerPort, peerUpstreamHost: "127.0.0.1" } : {}),
       });
       boundPort = await ingress.listen(ingressPort);
       // Start the periodic monitor loop after ingress is bound.
@@ -529,12 +672,36 @@ async function main() {
       } finally { cpInFlight = false; }
     };
     const cpTimer = checkpoint?.everyMs ? setInterval(() => { void runCp("interval"); }, checkpoint.everyMs) : null;
+    // Periodic session snapshot: best-effort, never blocks periodic operation.
+    let sessionTimer = null;
+    const runSessionSnapshot = async (trigger) => {
+      if (!session) return;
+      try {
+        const m = await snapshotSessionToPeer({
+          roots: session.roots, store: session.store, key: session.key,
+          writerWorkerId: "serve", fencingEpoch: 0,
+        });
+        out({ ok: true, command: "session-snapshot-auto", trigger, snapshotId: m.snapshotId, entryCount: m.entryCount, readBackVerified: m.readBackVerified });
+      } catch (e) {
+        // A snapshot failure must never bring down the daemon or block the
+        // next interval; it is logged and retried on the next tick.
+        out({ ok: false, command: "session-snapshot-auto", trigger, reason: String(e?.message ?? e) });
+      }
+    };
+    if (session?.everyMs) {
+      sessionTimer = setInterval(() => { void runSessionSnapshot("interval"); }, session.everyMs);
+    }
     let shuttingDown = false;
     const shutdown = async () => {
       if (shuttingDown) return;
       shuttingDown = true;
       if (cpTimer) clearInterval(cpTimer);
+      if (sessionTimer) clearInterval(sessionTimer);
       if (monitor) monitor.stop();
+      // Final session snapshot on shutdown (best-effort; never blocks daemon stop).
+      if (session) {
+        try { await runSessionSnapshot("shutdown"); } catch { /* ignore */ }
+      }
       try { await ingress.close(); } catch { /* ignore */ }
       await runCp("shutdown");
       // Never exit while the daemon child may still be alive: await the
