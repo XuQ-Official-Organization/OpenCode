@@ -12,12 +12,18 @@
 //     inherited secrets never reach the sandboxed command.
 //   - Hard timeout; stdout/stderr are secret-scanned and truncated before
 //     leaving the sandbox; any unexpected condition fails closed.
+//   - P14 (Batch 1): optional prlimit resource limits (fail-closed when
+//     requested but unavailable), `unshare -n` network isolation when the
+//     host permits (mode "required" refuses fail-closed otherwise; every
+//     result carries the isolation honesty matrix), detached process-group
+//     execution with group kill (no orphaned grandchildren), and a post-run
+//     escape scan (escaping symlinks / setuid files / non-regular entries).
 //   - The verifier runner gets its OWN fresh sandbox + execution (independent
 //     re-run, never a rubber stamp of the tests gate).
 //
 // Runner contract matches runInjectableGate: ({taskId, patch, ...}) =>
 // { passed: true, output } | { passed: false, code, message }.
-import { mkdtempSync, mkdirSync, cpSync, rmSync, existsSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, cpSync, rmSync, existsSync, symlinkSync, writeFileSync, readFileSync, readdirSync, lstatSync, readlinkSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { join, dirname, resolve, isAbsolute } from "node:path";
@@ -33,7 +39,7 @@ const BASELINE_ENTRIES = ["src", "test", "scripts", "migrations", "package.json"
 export const MANIFEST_VERSION = 1;
 const ENV_KEYS = ["HOME", "LANG", "NODE_ENV", "PATH"];
 
-export function buildRunManifest({ cmd = null, timeoutMs, baselineDir, nodeVersion = process.version, platform = process.platform, arch = process.arch } = {}) {
+export function buildRunManifest({ cmd = null, timeoutMs, baselineDir, nodeVersion = process.version, platform = process.platform, arch = process.arch, limits = null, network = null } = {}) {
   let lockfileHash = null;
   if (baselineDir) {
     const lockPath = join(baselineDir, "package-lock.json");
@@ -53,6 +59,9 @@ export function buildRunManifest({ cmd = null, timeoutMs, baselineDir, nodeVersi
     timeoutMs: timeoutMs ?? null,
     baselineEntries: baselineDir ? BASELINE_ENTRIES.filter((e) => existsSync(join(baselineDir, e))) : [],
     lockfileHash,
+    // P14 controls in effect for this run (honesty matrix, see isolationInfo)
+    limits: limits ?? { cpuSeconds: null, fileSizeBytes: null },
+    network: network ?? { mode: "best-effort", enforced: false },
   };
 }
 
@@ -70,6 +79,69 @@ export function checkManifestDrift(manifest, expected) {
   const keys = new Set([...Object.keys(manifest ?? {}), ...Object.keys(expected ?? {})]);
   const changedKeys = [...keys].filter((k) => sha256Json(manifest?.[k] ?? null) !== sha256Json(expected?.[k] ?? null)).sort();
   return { drift: changedKeys.length > 0, expected: manifestFingerprint(expected), actual, changedKeys };
+}
+
+// --- P14 sandbox depth (Batch 1, owner-approved 2026-12-21) ---------------
+// Honesty matrix, probed at runtime — never silently downgraded:
+//   resource limits   enforced via prlimit wrapper when requested;
+//                     requested-but-unavailable = fail-closed refusal.
+//   network isolation enforced via `unshare -n` when the host permits;
+//                     mode "required" refuses fail-closed when unavailable,
+//                     mode "best-effort" runs with isolation.network =
+//                     "unavailable-fallback" loudly flagged in every result.
+//   process isolation child runs detached (own process group); after the
+//                     run the whole group is SIGKILLed — no orphaned
+//                     grandchildren survive a timeout or completion.
+//   escape detection  post-run workdir scan: symlinks escaping the workdir,
+//                     setuid/setgid files, and non-regular entries fail the run.
+let _prlimitOk = null;
+let _unshareNetOk = null;
+
+export function probePrlimit() {
+  if (_prlimitOk === null) {
+    try { _prlimitOk = spawnSync("prlimit", ["--version"], { encoding: "utf8" }).status === 0; }
+    catch { _prlimitOk = false; }
+  }
+  return _prlimitOk;
+}
+
+export function probeNetworkIsolation() {
+  if (_unshareNetOk === null) {
+    try { _unshareNetOk = spawnSync("unshare", ["-n", "true"], { encoding: "utf8" }).status === 0; }
+    catch { _unshareNetOk = false; }
+  }
+  return _unshareNetOk;
+}
+
+export function scanWorkdirEscapes(work, { skipTop = ["node_modules"] } = {}) {
+  const hits = [];
+  if (!work || !existsSync(work)) return hits;
+  const root = resolve(work);
+  const walk = (dir, depth) => {
+    let entries = [];
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const ent of entries) {
+      const rel = ent.name;
+      const full = join(dir, rel);
+      if (depth === 0 && skipTop.includes(rel)) continue; // intentional node_modules symlink
+      let st;
+      try { st = lstatSync(full); } catch { continue; }
+      if (st.isSymbolicLink()) {
+        let target = null;
+        try { target = resolve(dir, readlinkSync(full)); } catch { target = null; }
+        if (target === null || !(target === root || target.startsWith(root + "/"))) {
+          hits.push({ path: full.slice(root.length + 1), kind: "symlink_escape" });
+        }
+        continue; // never descend through symlinks
+      }
+      if (st.isDirectory()) { walk(full, depth + 1); continue; }
+      if (!st.isFile()) { hits.push({ path: full.slice(root.length + 1), kind: "non_regular_entry" }); continue; }
+      if ((st.mode & 0o6000) !== 0) hits.push({ path: full.slice(root.length + 1), kind: "setuid_or_setgid" });
+      if (hits.length >= 20) return;
+    }
+  };
+  walk(root, 0);
+  return hits;
 }
 
 function safeWorkPath(workdir, p) {
@@ -122,9 +194,18 @@ function runInSandbox({ work, cmd, timeoutMs, maxOutputBytes }) {
   };
   let r;
   try {
-    r = spawnSync(cmd.command, cmd.args ?? [], { cwd: work, timeout: timeoutMs, encoding: "utf8", shell: false, env, maxBuffer: maxOutputBytes * 8 });
+    // P14: detached=true puts the child in its own process group so the
+    // whole tree (including grandchildren) can be killed after exit/timeout.
+    r = spawnSync(cmd.command, cmd.args ?? [], { cwd: work, timeout: timeoutMs, encoding: "utf8", shell: false, env, maxBuffer: maxOutputBytes * 8, detached: true });
   } catch (e) {
     return { passed: false, code: "RUNNER_SPAWN_ERROR", message: redactSafe(String(e.message ?? ""), { maxLen: 200 }) };
+  }
+  // P14 process isolation: SIGKILL any survivors in the child's group.
+  if (r.pid) { try { process.kill(-r.pid, "SIGKILL"); } catch { /* group already gone */ } }
+  // P14 escape detection takes precedence over outcome reporting.
+  const escapes = scanWorkdirEscapes(work);
+  if (escapes.length) {
+    return { passed: false, code: "RUNNER_ESCAPE_DETECTED", message: `${escapes.length} escape hit(s) in workdir after run (first: ${escapes[0].kind} ${escapes[0].path}); output withheld` };
   }
   if (r.error || r.signal) {
     const timedOut = r.signal === "SIGTERM" || r.signal === "SIGKILL" || r.error?.code === "ETIMEDOUT";
@@ -172,18 +253,48 @@ export function createLiveRunners(config = {}) {
     nodeModules = true,
     expectedEnvFingerprint = null,
     retainOnFailure = false,
+    limits = {},
+    networkIsolation = "best-effort",
   } = config;
   if (!baselineDir) throw v1Error("VALIDATION_ERROR", "baselineDir required");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100) throw v1Error("VALIDATION_ERROR", "timeoutMs must be an integer >= 100");
   if (!Number.isInteger(maxOutputBytes) || maxOutputBytes < 100) throw v1Error("VALIDATION_ERROR", "maxOutputBytes must be an integer >= 100");
+  if (!["required", "best-effort"].includes(networkIsolation)) throw v1Error("VALIDATION_ERROR", `networkIsolation must be "required" or "best-effort", got ${String(networkIsolation).slice(0, 40)}`);
   mkdirSync(baseDir, { recursive: true });
+
+  // P14 honesty matrix (probed once per runner set, reported on every result)
+  const netAvailable = probeNetworkIsolation();
+  const networkEnforced = netAvailable;
+  const limitsRequested = limits?.cpuSeconds != null || limits?.fileSizeBytes != null;
+  const prlimitOk = limitsRequested ? probePrlimit() : false;
+  const isolationInfo = {
+    network: networkEnforced ? "enforced" : "unavailable-fallback",
+    enforced: networkEnforced,
+    mode: networkIsolation,
+    limitsApplied: {
+      cpuSeconds: limits?.cpuSeconds ?? null,
+      fileSizeBytes: limits?.fileSizeBytes ?? null,
+      wrapper: limitsRequested ? "prlimit" : null,
+    },
+  };
+  const wrapCommand = (cmd) => {
+    let eff = { command: cmd.command, args: [...(cmd.args ?? [])] };
+    if (limitsRequested) {
+      const flags = [];
+      if (limits.cpuSeconds != null) flags.push(`--cpu=${limits.cpuSeconds}`);
+      if (limits.fileSizeBytes != null) flags.push(`--fsize=${limits.fileSizeBytes}`);
+      eff = { command: "prlimit", args: [...flags, eff.command, ...eff.args] };
+    }
+    if (networkEnforced) eff = { command: "unshare", args: ["-n", eff.command, ...eff.args] };
+    return eff;
+  };
 
   const make = (gate) => ({ patch }) => {
     const cmd = commands[gate];
-    const manifest = buildRunManifest({ cmd: cmd?.command ? cmd : null, timeoutMs, baselineDir });
+    const manifest = buildRunManifest({ cmd: cmd?.command ? cmd : null, timeoutMs, baselineDir, limits: isolationInfo.limitsApplied, network: { mode: networkIsolation, enforced: networkEnforced } });
     const envFingerprint = manifestFingerprint(manifest);
     const attach = (r) => {
-      const out = { ...r, manifest, envFingerprint };
+      const out = { ...r, manifest, envFingerprint, isolation: isolationInfo };
       if (expectedEnvFingerprint !== null && expectedEnvFingerprint !== undefined) {
         out.envDrift = checkManifestDrift(manifest, expectedEnvFingerprint);
       }
@@ -192,11 +303,19 @@ export function createLiveRunners(config = {}) {
     if (!cmd || !cmd.command || !Array.isArray(cmd.args)) {
       return attach({ passed: false, code: "RUNNER_NOT_CONFIGURED", message: `gate ${gate}: no whitelisted command configured; fail-closed` });
     }
+    // P14 fail-closed refusals: a REQUIRED control that the host cannot
+    // provide refuses the run instead of silently degrading.
+    if (networkIsolation === "required" && !netAvailable) {
+      return attach({ passed: false, code: "SANDBOX_CONTROL_UNAVAILABLE", message: "network isolation required but `unshare -n` is unavailable on this host; fail-closed (P14)" });
+    }
+    if (limitsRequested && !prlimitOk) {
+      return attach({ passed: false, code: "SANDBOX_CONTROL_UNAVAILABLE", message: "resource limits requested but prlimit is unavailable; fail-closed (P14)" });
+    }
     let work = null;
     let retained = false;
     try {
       work = materialize({ patch, baselineDir, baseDir, nodeModules });
-      const r = runInSandbox({ work, cmd, timeoutMs, maxOutputBytes });
+      const r = runInSandbox({ work, cmd: wrapCommand(cmd), timeoutMs, maxOutputBytes });
       // P3 worktree-per-task slice: on failure the run's workdir can be
       // RETAINED for forensics/release inspection (workdirRetained) instead
       // of being deleted; FINALIZING cleanup is removeRetainedWorkdir().

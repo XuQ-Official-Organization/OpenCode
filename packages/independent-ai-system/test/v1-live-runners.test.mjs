@@ -2,10 +2,10 @@
 // six-gate pipeline — real local command execution, fail-closed, $0.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync, symlinkSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createLiveRunners, buildRunManifest, manifestFingerprint, checkManifestDrift, removeRetainedWorkdir } from "../src/v1-live-runners.mjs";
+import { createLiveRunners, buildRunManifest, manifestFingerprint, checkManifestDrift, removeRetainedWorkdir, scanWorkdirEscapes, probeNetworkIsolation, probePrlimit } from "../src/v1-live-runners.mjs";
 import { openV1MemoryStore, seedOwnerPrincipal } from "../src/v1-store.mjs";
 import { enqueueTask, claimNextTask } from "../src/v1-runtime.mjs";
 import { runPatchPipeline } from "../src/v1-patch-pipeline.mjs";
@@ -277,5 +277,107 @@ test("P3 worktree retention: failed run retains workdir for forensics (retainOnF
     const ok = retaining.tests({ taskId: "p3-clean", patch: goodPatch });
     assert.equal(ok.passed, true);
     assert.equal(ok.workdirRetained, undefined, "passing runs never retain");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+// --- P14 (Batch 1): sandbox depth -------------------------------------------
+
+test("P14 escape scan: escaping symlink + setuid flagged; internal symlink and top-level node_modules skipped", () => {
+  const root = mkdtempSync(join(tmpdir(), "ioais-p14scan-"));
+  try {
+    const work = join(root, "work");
+    mkdirSync(join(work, "src"), { recursive: true });
+    writeFileSync(join(work, "src", "ok.mjs"), "export const x = 1;\n");
+    writeFileSync(join(root, "outside.txt"), "secret\n");
+    symlinkSync(join(root, "outside.txt"), join(work, "src", "escape.mjs"));
+    symlinkSync(join(work, "src", "ok.mjs"), join(work, "src", "inner.mjs"));
+    symlinkSync(join(root, "outside.txt"), join(work, "node_modules"), "dir");
+    writeFileSync(join(work, "src", "suid.sh"), "#!/bin/sh\n");
+    chmodSync(join(work, "src", "suid.sh"), 0o4755);
+    const hits = scanWorkdirEscapes(work);
+    const kinds = hits.map((h) => `${h.kind}:${h.path}`).sort();
+    assert.ok(kinds.some((k) => k.startsWith("symlink_escape:src/escape.mjs")), JSON.stringify(hits));
+    assert.ok(kinds.some((k) => k.startsWith("setuid_or_setgid:src/suid.sh")));
+    assert.ok(!hits.some((h) => h.path.includes("inner.mjs")), "internal symlink is fine");
+    assert.ok(!hits.some((h) => h.path === "node_modules"), "top-level node_modules symlink is the intentional one");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("P14 limits: prlimit wrapper applied and reported; CPU hog is killed by quota (not by host timeout)", () => {
+  const { root, baseline } = makeFixture();
+  try {
+    if (!probePrlimit()) {
+      const r = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s0"), limits: { cpuSeconds: 1 } });
+      const out = r.tests({ taskId: "p14-nolimit", patch: goodPatch });
+      assert.equal(out.code, "SANDBOX_CONTROL_UNAVAILABLE", "requested-but-unavailable limits fail closed");
+      return;
+    }
+    const limited = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s1"), limits: { cpuSeconds: 10 } });
+    const ok = limited.tests({ taskId: "p14-ok", patch: goodPatch });
+    assert.equal(ok.passed, true, JSON.stringify(ok.message));
+    assert.equal(ok.isolation.limitsApplied.cpuSeconds, 10);
+    assert.equal(ok.isolation.limitsApplied.wrapper, "prlimit");
+    assert.equal(ok.manifest.limits.cpuSeconds, 10, "limits recorded in P5 manifest");
+
+    const hogCmds = { tests: { command: "node", args: ["src/hog.mjs"] } };
+    const hogRunners = createLiveRunners({ baselineDir: baseline, commands: hogCmds, baseDir: join(root, "s2"), timeoutMs: 15_000, limits: { cpuSeconds: 1 } });
+    const t0 = Date.now();
+    const hog = hogRunners.tests({ taskId: "p14-hog", patch: { files: [{ path: "src/hog.mjs", content: "while (true) {}\n" }] } });
+    const elapsed = Date.now() - t0;
+    assert.equal(hog.passed, false);
+    assert.ok(elapsed < 10_000, `CPU quota killed the hog well before the 15s timeout (elapsed ${elapsed}ms)`);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("P14 process isolation: grandchild process dies with the timed-out run (process-group kill)", () => {
+  const { root, baseline } = makeFixture();
+  const pidPath = join(root, "gc.pid");
+  try {
+    const gcCmds = { tests: { command: "node", args: ["src/gc.mjs"] } };
+    const runners = createLiveRunners({ baselineDir: baseline, commands: gcCmds, baseDir: join(root, "sandbox"), timeoutMs: 900 });
+    const script = [
+      'import { spawn } from "node:child_process";',
+      'import { writeFileSync } from "node:fs";',
+      'const gc = spawn("sleep", ["30"], { stdio: "ignore" });',
+      `writeFileSync(${JSON.stringify(pidPath)}, String(gc.pid));`,
+      "await new Promise((r) => setTimeout(r, 60000));",
+      "",
+    ].join("\n");
+    const out = runners.tests({ taskId: "p14-gc", patch: { files: [{ path: "src/gc.mjs", content: script }] } });
+    assert.equal(out.passed, false);
+    assert.equal(out.code, "RUNNER_TIMEOUT");
+    const pid = Number(readFileSync(pidPath, "utf8"));
+    assert.ok(Number.isInteger(pid) && pid > 0);
+    // Poll briefly: a killed-but-unreaped zombie still answers kill(pid, 0).
+    let alive = true;
+    for (let i = 0; i < 20 && alive; i++) {
+      try { process.kill(pid, 0); } catch { alive = false; break; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+    if (alive) { try { process.kill(pid, "SIGKILL"); } catch {} }
+    assert.equal(alive, false, `grandchild ${pid} must not survive the run`);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("P14 network honesty: required mode enforces or refuses fail-closed; best-effort flags fallback (host-probed, conditional)", () => {
+  const { root, baseline } = makeFixture();
+  try {
+    const available = probeNetworkIsolation();
+    const required = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s1"), networkIsolation: "required" });
+    const out = required.tests({ taskId: "p14-net", patch: goodPatch });
+    if (available) {
+      assert.equal(out.passed, true, JSON.stringify(out.message));
+      assert.equal(out.isolation.network, "enforced");
+      assert.equal(out.manifest.network.enforced, true);
+    } else {
+      assert.equal(out.passed, false);
+      assert.equal(out.code, "SANDBOX_CONTROL_UNAVAILABLE");
+      assert.equal(out.isolation.network, "unavailable-fallback");
+    }
+    const bestEffort = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s2") });
+    const out2 = bestEffort.tests({ taskId: "p14-net2", patch: goodPatch });
+    assert.equal(out2.passed, true);
+    assert.equal(out2.isolation.network, available ? "enforced" : "unavailable-fallback", "fallback is flagged, never silent");
+    assert.equal(out2.isolation.mode, "best-effort");
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
