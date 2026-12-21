@@ -61,7 +61,7 @@ export function buildRunManifest({ cmd = null, timeoutMs, baselineDir, nodeVersi
     lockfileHash,
     // P14 controls in effect for this run (honesty matrix, see isolationInfo)
     limits: limits ?? { cpuSeconds: null, fileSizeBytes: null },
-    network: network ?? { mode: "best-effort", enforced: false },
+    network: network ?? { mode: "required", enforced: false },
   };
 }
 
@@ -266,7 +266,10 @@ export function createLiveRunners(config = {}) {
     retainOnFailure = false,
     enforceEnvPin = false,
     limits = {},
-    networkIsolation = "best-effort",
+    // Owner gate (2026-12-21): fail-closed. "required" refuses runs when the
+    // host cannot enforce network isolation; "best-effort" opts into the
+    // loud unavailable-fallback flag instead (tests/dev hosts).
+    networkIsolation = "required",
   } = config;
   if (!baselineDir) throw v1Error("VALIDATION_ERROR", "baselineDir required");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100) throw v1Error("VALIDATION_ERROR", "timeoutMs must be an integer >= 100");

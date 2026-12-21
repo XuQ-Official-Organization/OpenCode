@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { openV1MemoryStore, seedOwnerPrincipal, verifyAuditChainV1 } from "../src/v1-store.mjs";
 import { createSession, admitMessage, saveCheckpoint, restoreCheckpoint, submitTaskEvidence, verifyTask, transitionTask, getTask, getSnapshot, reconcileClientState } from "../src/v1-sessions.mjs";
 import { enqueueTask, claimNextTask } from "../src/v1-runtime.mjs";
-import { registerProvider, createQuotaBucket, createMockGatewayAdapter } from "../src/v1-gateway.mjs";
+import { registerProvider, createQuotaBucket, createMockGatewayAdapter, runRequalification } from "../src/v1-gateway.mjs";
 import { dispatchWithUsageTracking } from "../src/v1-usage-tracking.mjs";
 import { getTaskCost, auditCostLedger } from "../src/v1-cost-ledger.mjs";
 import { createMockBridgeBoundary, syntheticPinManifest } from "../src/v1-compat.mjs";
@@ -125,4 +125,25 @@ test("golden path: full integrated journey with end-to-end integrity", async () 
   assert.ok(summary.series >= 3);
   assert.equal(summary.task_transitions, 2);
   assert.equal(summary.egress_denials, 0, "golden path egress was allowed");
+});
+
+// TC-FR-PRV-008-POS provider part (the device-capture part remains the
+// documented owner-gated half of that target case; NEG/BND cover the
+// suspend/defer paths in the target suite).
+test("provider requalification POS part: fresh evidence + unchanged terms renews eligibility and supersedes the old qualification", () => {
+  const { db } = openV1MemoryStore();
+  seedOwnerPrincipal(db, { principalId: OWNER, now: NOW });
+  const reg = registerProvider(db, { providerId: "prov-requal", freeStatus: "verified_free_no_card", regions: ["global"], dataClasses: ["D0_PUBLIC"], capabilities: ["text"], modalities: ["text"], termsDigest: "t-requal", evidenceRef: "EV-REQUAL-0", checkedAt: NOW, expiresAt: NOW + 86_400_000, now: NOW });
+  const oldQ = reg.qualification.id;
+  assert.throws(() => runRequalification(db, { providerId: "prov-requal", networkOk: true, now: NOW + 1000 }), { code: "VALIDATION_ERROR" }, "evidence is mandatory (fail-closed)");
+  const r = runRequalification(db, { providerId: "prov-requal", networkOk: true, evidenceRef: "EV-REQUAL-1", termsDigest: "t-requal", ttlMs: 86_400_000, now: NOW + 2000 });
+  assert.equal(r.eligible, true);
+  assert.equal(r.status, "eligible");
+  assert.notEqual(r.qualification_id, oldQ);
+  assert.equal(r.expires_at, NOW + 2000 + 86_400_000);
+  const prov = db.prepare("SELECT status, qualification_id FROM ioais_v1_providers WHERE provider_id='prov-requal'").get();
+  assert.equal(prov.status, "eligible");
+  assert.equal(prov.qualification_id, r.qualification_id);
+  assert.equal(db.prepare("SELECT status FROM ioais_v1_qualifications WHERE id=?").get(oldQ).status, "superseded");
+  assert.equal(verifyAuditChainV1(db).ok, true);
 });

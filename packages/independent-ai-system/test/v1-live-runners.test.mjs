@@ -376,7 +376,7 @@ test("P14 network honesty: required mode enforces or refuses fail-closed; best-e
       assert.equal(out.code, "SANDBOX_CONTROL_UNAVAILABLE");
       assert.equal(out.isolation.network, "unavailable-fallback");
     }
-    const bestEffort = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s2") });
+    const bestEffort = createLiveRunners({ baselineDir: baseline, commands: baseCommands, baseDir: join(root, "s2"), networkIsolation: "best-effort" });
     const out2 = bestEffort.tests({ taskId: "p14-net2", patch: goodPatch });
     assert.equal(out2.passed, true);
     assert.equal(out2.isolation.network, available ? "enforced" : "unavailable-fallback", "fallback is flagged, never silent");
