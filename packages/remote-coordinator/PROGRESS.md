@@ -56,7 +56,10 @@ Components:
   `PEER_AUTH_HEADER` as the Authorization header; provider failover unchanged.
 - `render.yaml` — serve command gains session snapshot flags + env vars
   (`COORD_SESSION_KEY_B64`, `COORD_SESSION_PEER_URL`, `COORD_SESSION_PEER_TOKEN`,
-  `COORD_SESSION_PEER_ID`).
+  `COORD_SESSION_PEER_ID`). D1 checkpointing (`checkpoint-boot`,
+  `--checkpoint-ledger`, `--d1-*`) is temporarily excluded from the Render
+  start command pending owner G3/G6 approval; session snapshot/peer config
+  is independent of D1 and remains active.
 - `packages/remote-coordinator/railway-start.sh` — Railway start command:
   loopback peer node (port 4199) + session-enabled serve. Both session data
   (`/data/opencode`) and config (`/data/config/opencode`) live under the

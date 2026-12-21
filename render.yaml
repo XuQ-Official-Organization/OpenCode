@@ -48,20 +48,13 @@ services:
     # authenticated peer before the daemon starts, then periodic + final
     # encrypted snapshots to the peer so a provider failure never resets
     # the user's sessions to zero.
+    # D1 checkpointing is temporarily excluded from Render start (D1 epoch
+    # authority awaits owner G3/G6 approval). Session snapshot/peer config
+    # is independent of D1 and remains active.
     startCommand: >-
-      node bin/remote-coordinator.mjs checkpoint-boot .state/ledger.db
-      --key-env COORD_CHECKPOINT_KEY_B64 --peer-url-env COORD_PEER_URL
-      --peer-token-env COORD_PEER_TOKEN --peer-id ${COORD_PEER_ID:-peer-node-1}
-      --d1-account-id-env COORD_D1_ACCOUNT_ID --d1-database-id-env COORD_D1_DATABASE_ID
-      --d1-token-env COORD_D1_API_TOKEN &&
       node bin/remote-coordinator.mjs serve --binary ./.runtime/opencode-bin
       --origin-auth-token-env COORD_INGRESS_TOKEN --ingress-port ${PORT:-8080}
       --daemon-password-env OPENCODE_SERVER_PASSWORD
-      --checkpoint-ledger .state/ledger.db --checkpoint-key-env COORD_CHECKPOINT_KEY_B64
-      --peer-url-env COORD_PEER_URL --peer-token-env COORD_PEER_TOKEN
-      --peer-id ${COORD_PEER_ID:-peer-node-1}
-      --d1-account-id-env COORD_D1_ACCOUNT_ID --d1-database-id-env COORD_D1_DATABASE_ID
-      --d1-token-env COORD_D1_API_TOKEN --checkpoint-every-ms 300000
       --session-data-dir /var/data/opencode --session-config-dir /var/config/opencode
       --session-key-env COORD_SESSION_KEY_B64
       --session-peer-url-env COORD_SESSION_PEER_URL
