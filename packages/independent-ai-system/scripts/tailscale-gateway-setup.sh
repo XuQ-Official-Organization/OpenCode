@@ -24,7 +24,9 @@ if [[ "$state" != *"Running"* ]]; then
 fi
 
 # Serve the gateway HTTPS name → loopback facade. Path /v1/... is preserved.
-sudo tailscale serve --bg --https=443 http://127.0.0.1:8790
+# </dev/null: non-interactive shells otherwise hang at the serve prompt
+# (observed live 2026-12-21 when run from the agent shell).
+sudo tailscale serve --bg --https=443 http://127.0.0.1:8790 </dev/null
 
 host="$(tailscale status --json | grep -o '"DNSName": *"[^"]*"' | head -1 | cut -d'"' -f4)"
 echo "Gateway is now reachable on your tailnet at: https://${host}v1"

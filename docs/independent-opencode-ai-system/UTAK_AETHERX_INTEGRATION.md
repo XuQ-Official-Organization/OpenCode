@@ -262,3 +262,24 @@ data-terms registry) terms.
    retest as free tiers change).
 5. **Blocked target case** TC-FR-PRV-008-POS needs owner/external live
    device+provider actions.
+
+---
+
+## TAILSCALE LIVE Addendum (2026-12-21 — owner completed login + Serve enable)
+
+- Node: `aetherx-gateway` (`100.72.145.108`, DNS
+  `aetherx-gateway.tail8a1507.ts.net`), Tailscale 1.106.6, daemon active.
+- Serve enabled at tailnet level by the owner, then configured:
+  `tailscale serve --bg --https=443 http://127.0.0.1:8790` → tailnet-only
+  HTTPS proxy to the loopback facade. **Funnel was never used** (public
+  exposure remains off by design).
+- Verified end-to-end through the tailnet URL: `GET /health` → 200
+  `full_mesh`; streaming chat (`aetherx-fast`, SSE + usage + `[DONE]`) →
+  "connected"; no-key chat request → 401 (gateway auth intact behind the
+  tunnel layer).
+- On tailnet devices (phone etc.), use baseURL
+  `https://aetherx-gateway.tail8a1507.ts.net/v1` with the same gateway API
+  key. On this VM the app keeps using loopback `127.0.0.1:8790` (unchanged).
+- Teardown: `sudo tailscale serve --https=443 off` (gateway itself keeps
+  running on loopback). Setup is reproducible via
+  `scripts/tailscale-gateway-setup.sh`.
