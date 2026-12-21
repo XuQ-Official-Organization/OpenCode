@@ -134,3 +134,15 @@ documented limitation. No production/merge/deployment approval implied.
 The reviewer also noted `93395be` provenance as latest GitHub commit
 was not yet verified from their side at reassessment time; remote is
 re-verified below by the agent (ls-remote) for the record.
+
+---
+
+## Continuity reassessment (ChatGPT via owner, 2026-12-21)
+
+Status remains **PASS WITH CONDITIONS**: agent-run receipt at `93395be`
+accepted as execution evidence; remote provenance of `93395be`
+reported verified via `ls-remote` (agent-verified, pushed docs commit
+`20f2281` on top); 16/16 pass, exit 0. The reviewer explicitly notes
+`ls-remote` provenance does not make the execution independent — the
+remaining condition still requires a reviewer-controlled run, then the
+final reviewer decision. No new merge/deploy/production authorization.
