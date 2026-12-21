@@ -78,7 +78,7 @@
   },
   "protocol_level_pins": {
     "api_schema_digest": "NOT CAPTURED - /openapi.json exists but is auth-gated (401 to config-password forms tried 2026-12-21: HTTP Basic, Bearer, x-opencode-password); served-bundle sha256 digests recorded instead for drift detection",
-    "route_inventory": "NOT CAPTURED as a server OpenAPI listing (auth-gated); PARTIAL client-observed capture 2026-12-21 (server-side, unauthenticated): 45 /api/* + 22 literal route strings from served bundle in OPENCODE_SERVER_ROUTE_INVENTORY.json with boot.js/app.js/app_bg.wasm sha256 digests",
+    "route_inventory": "NOT CAPTURED as a server OpenAPI listing (auth-gated); PARTIAL client-observed capture 2026-12-21 (server-side, unauthenticated): 45 /api/* + 22 literal route strings from served bundle in OPENCODE_SERVER_ROUTE_INVENTORY.json with boot.js/app.js/app_bg.wasm sha256 digests; reconciled 2026-12-21 against server binary strings (34/45 exact matches; 11 client-only are wasm concatenation artifacts; binary surface broader incl. bundled libraries)",
     "status": "PARTIAL: route inventory + bundle digests captured 2026-12-21; handshake schema, error contract (PIN-008 deferred) and reconnect remain not captured. No wire-level compatibility claims beyond inventory/digest."
   },
   "server_context": {

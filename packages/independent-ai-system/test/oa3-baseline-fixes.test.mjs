@@ -96,6 +96,31 @@ test("SEC-001: anonymous health is a liveness subset; data GETs require auth; au
   assert.equal((await api("/api/providers", { token: T.owner })).status, 200);
 });
 
+test("SEC-001b: remaining data-bearing GETs require auth (anonymous 401) — endpoint sweep", async () => {
+  // Covers the GET surface not asserted in the SEC-001 test above:
+  // /me, task detail, memory detail/export, benchmarks summary, gaps,
+  // technologies, audit verify. Anonymous must be 401 on every one;
+  // authenticated viewer reads are allowed where the route is requireAuth-only.
+  for (const p of [
+    "/api/me",
+    "/api/tasks/nope-id",
+    "/api/memory/nope-id",
+    "/api/memory/nope-id/export",
+    "/api/benchmarks/summary",
+    "/api/gaps",
+    "/api/gaps/nope-id",
+    "/api/technologies",
+    "/api/technologies/nope-id",
+    "/api/audit/verify",
+  ]) {
+    const r = await api(p, { token: null });
+    assert.equal(r.status, 401, `${p} anonymous must be 401, got ${r.status}`);
+  }
+  assert.equal((await api("/api/benchmarks/summary", { token: T.view })).status, 200);
+  assert.equal((await api("/api/gaps", { token: T.view })).status, 200);
+  assert.equal((await api("/api/me", { token: T.view })).status, 200);
+});
+
 // ================================ SEC-002 ================================
 test("SEC-002: adapter boundary re-checks principals — viewer/anonymous denied; scheduler passes; in-process default documented", async () => {
   const { d, store, adapter } = freshAdapter();
