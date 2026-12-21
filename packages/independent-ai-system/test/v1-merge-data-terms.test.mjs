@@ -51,7 +51,7 @@ test("P4 merge queue: claim leases + fences; only legal edges; stale epoch refus
 test("P4 merge queue: expired mid-pipeline lease can be re-claimed (epoch bump fences the stale holder); abort path with reason", () => {
   const { db } = setup();
   enqueueMerge(db, { taskId: "task-mq-1", branch: "ioais/task-mq-1", now: NOW });
-  enqueueMerge(db, { taskId: "task-mq-2", branch: "ioais/task-mq-2", now: NOW });
+  enqueueMerge(db, { taskId: "task-mq-2", branch: "ioais/task-mq-2", now: NOW + 10 });
   const c1 = claimNextMerge(db, { mergerId: "merger-1", leaseTtlMs: 1000, now: NOW + 1 });
   transitionMerge(db, { id: c1.id, leaseId: c1.leaseId, fencingEpoch: c1.fencingEpoch, to: "VERIFYING", now: NOW + 2 });
   // Merger-1 "crashes"; after lease expiry merger-2 re-claims the VERIFYING row.

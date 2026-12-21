@@ -102,7 +102,9 @@ test("facade: maps to internal dispatch contract", () => {
   assert.equal(mapped.prompt, "do the thing");
   assert.equal(mapped.system_context, "ctx");
   assert.equal(mapped.maxTokens, 256);
-  assert.deepEqual(mapped.tools, ["t1"]);
+  // Tools now pass through as full definitions (adapter shape), not bare names.
+  assert.deepEqual(mapped.tools, [{ type: "function", function: { name: "t1", description: "", parameters: {} } }]);
+  assert.deepEqual(mapped.messages, [{ role: "system", content: "ctx" }, { role: "user", content: "do the thing" }]);
   assert.equal(mapped.dataClass, "D1_INTERNAL");
 });
 
