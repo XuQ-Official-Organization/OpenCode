@@ -512,9 +512,14 @@ export function createHttpPeerTransport({ baseUrl, fetchImpl = fetch } = {}) {
   if (base.protocol !== "https:" && base.protocol !== "http:") {
     throw new TypeError("peer transport baseUrl must be http(s)");
   }
+  if (base.search || base.hash) throw new TypeError("peer transport baseUrl must not include a query or fragment");
   if (typeof fetchImpl !== "function") throw new TypeError("peer transport requires a fetch implementation");
-  const objectUrl = (key) => new URL(`/objects/${encodeURIComponent(key)}`, base);
-  const controlUrl = (path) => new URL(path, base);
+  // Preserve an optional path prefix. This allows Render to use the Worker
+  // endpoint https://<worker-host>/peer/ while the Worker strips /peer/
+  // before proxying to Railway's loopback-only peer listener.
+  base.pathname = `${base.pathname.replace(/\\/+$/, "")}/`;
+  const objectUrl = (key) => new URL(`objects/${encodeURIComponent(key)}`, base);
+  const controlUrl = (path) => new URL(path.replace(/^\\/+/, ""), base);
   const failStatus = (op, status) => {
     const e = new Error(`peer ${op} failed`);
     e.status = status;
