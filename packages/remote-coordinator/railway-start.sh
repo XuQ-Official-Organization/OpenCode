@@ -22,6 +22,12 @@ set -euo pipefail
 PEER_PORT="${PEER_PORT:-4199}"
 PEER_DIR="${PEER_DIR:-/data/peer}"
 
+# Peer-node requires its object-store root to be owner-only (mode 0700).
+# Railway mounts volumes world-readable by default; enforce 0700 here so the
+# peer node refuses to start with loose perms instead of crashing mid-boot.
+mkdir -p "$PEER_DIR"
+chmod 700 "$PEER_DIR"
+
 # 1) Authenticated peer node (loopback only). Restart if it exits.
 node bin/remote-coordinator.mjs peer-node \
   --dir "$PEER_DIR" \
@@ -29,10 +35,28 @@ node bin/remote-coordinator.mjs peer-node \
   --port "$PEER_PORT" &
 PEER_PID=$!
 
+# Wait for the peer node to be ready before starting serve. Without this,
+# serve may try to connect before the peer is up and fail boot-restore.
+PEER_READY=0
+for _ in $(seq 1 60); do
+  if curl -fsS -o /dev/null "http://127.0.0.1:$PEER_PORT/livez" 2>/dev/null; then
+    PEER_READY=1
+    break
+  fi
+  sleep 1
+done
+if [ "$PEER_READY" -ne 1 ]; then
+  echo "peer node did not become ready; aborting" >&2
+  kill $PEER_PID 2>/dev/null || true
+  wait $PEER_PID 2>/dev/null || true
+  exit 1
+fi
+
 # 2) Session-enabled serve: boot-restore from peer, then daemon + ingress,
 #    periodic + final encrypted session snapshots to the peer.
 node bin/remote-coordinator.mjs serve \
   --binary ./.runtime/opencode-bin \
+  --port 4097 \
   --origin-auth-token-env COORD_INGRESS_TOKEN \
   --ingress-port "${PORT:-8080}" \
   --daemon-password-env OPENCODE_SERVER_PASSWORD \

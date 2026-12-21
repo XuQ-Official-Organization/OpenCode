@@ -14,10 +14,23 @@
 //                          (matches Railway PEER_TOKEN / COORD_SESSION_PEER_TOKEN)
 
 // Provider priority order: Main → Backup → additional standbys
+// Each provider can carry its own daemon Basic credential so Railway and
+// Render may use different daemon passwords without breaking failover.
 const PROVIDERS = [
-  { name: "render",   url: "https://opencode-o3m5.onrender.com" },
-  { name: "railway",  url: "https://opencode-production-8f6cd725.up.railway.app" },
+  { name: "render",   url: "https://opencode-o3m5.onrender.com", daemonAuthEnv: "DAEMON_AUTH_HEADER" },
+  { name: "railway",  url: "https://opencode-production-8f6cd725.up.railway.app", daemonAuthEnv: "DAEMON_AUTH_HEADER_RAILWAY" },
 ];
+
+function providerHeaders(request, env, provider) {
+  const headers = new Headers(request.headers);
+  headers.delete("host");
+  headers.delete("content-length");
+  headers.delete("transfer-encoding");
+  if (env.COORD_INGRESS_TOKEN) headers.set("x-origin-auth", env.COORD_INGRESS_TOKEN);
+  const daemonAuth = (provider.daemonAuthEnv && env[provider.daemonAuthEnv]) || env.DAEMON_AUTH_HEADER;
+  if (daemonAuth) headers.set("Authorization", daemonAuth);
+  return headers;
+}
 
 // Railway runs the authenticated peer node (loopback) behind its ingress.
 // The Worker /peer/* route proxies to Railway's /peer/* which strips the
@@ -35,8 +48,8 @@ export default {
 
     // Peer-node route: authenticated proxy to the Railway peer node.
     // The peer never binds publicly; /peer/* is the ingress/tunnel route.
-    // Preserve the client's Authorization (Bearer <peer token>) and inject
-    // the origin token; override the daemon auth header with the peer secret.
+    // The caller must present the peer token; we inject the origin token and
+    // forward the caller's Bearer peer token to the loopback peer.
     if (url.pathname.startsWith("/peer/")) {
       const peerAuth = env.PEER_AUTH_HEADER;
       if (!peerAuth) {
@@ -45,12 +58,21 @@ export default {
           { status: 502, headers: { "Content-Type": "application/json" } },
         );
       }
+      // The peer route is server-to-server (Render pulls snapshots). Require
+      // the caller to present the peer token; never expose the peer store to
+      // anonymous callers (an anonymous PUT could destroy the user's snapshots).
+      if (request.headers.get("authorization") !== `Bearer ${peerAuth}`) {
+        return new Response(
+          JSON.stringify({ error: "peer_unauthorized" }),
+          { status: 401, headers: { "Content-Type": "application/json" } },
+        );
+      }
       const peerHeaders = new Headers(request.headers);
       peerHeaders.delete("host");
       peerHeaders.delete("content-length");
       peerHeaders.delete("transfer-encoding");
       if (env.COORD_INGRESS_TOKEN) peerHeaders.set("x-origin-auth", env.COORD_INGRESS_TOKEN);
-      peerHeaders.set("Authorization", peerAuth);
+      // Keep the caller's Bearer peer token; the peer node validates it.
       const init = { method: request.method, headers: peerHeaders };
       if (request.method !== "GET" && request.method !== "HEAD" && request.body) {
         init.body = request.body;
@@ -65,21 +87,13 @@ export default {
       }
     }
 
-    // Build forwarded headers: inject auth, strip Cloudflare/private headers
-    const headers = new Headers(request.headers);
-    headers.delete("host");
-    headers.delete("content-length");
-    headers.delete("transfer-encoding");
-    if (env.COORD_INGRESS_TOKEN) headers.set("x-origin-auth", env.COORD_INGRESS_TOKEN);
-    if (env.DAEMON_AUTH_HEADER) headers.set("Authorization", env.DAEMON_AUTH_HEADER);
-
     // WebSocket upgrade: passthrough to first available provider
     if (request.headers.get("upgrade") === "websocket") {
       for (const provider of PROVIDERS) {
         try {
           return fetch(provider.url + targetPath, {
             method: request.method,
-            headers,
+            headers: providerHeaders(request, env, provider),
           });
         } catch {
           continue; // try next provider
@@ -92,14 +106,13 @@ export default {
     }
 
     // HTTP request with failover + cold-start retry
-    const init = { method: request.method, headers };
-    if (request.method !== "GET" && request.method !== "HEAD" && request.body) {
-      init.body = request.body;
-    }
-
-    let lastError = null;
-
     for (const provider of PROVIDERS) {
+      const init = { method: request.method, headers: providerHeaders(request, env, provider) };
+      if (request.method !== "GET" && request.method !== "HEAD" && request.body) {
+        init.body = request.body;
+      }
+
+      let lastError = null;
       for (let attempt = 0; attempt < RETRIES_PER_PROVIDER; attempt++) {
         try {
           const response = await fetch(provider.url + targetPath, init);
