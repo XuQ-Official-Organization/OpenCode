@@ -7,7 +7,7 @@ import { v1Error, redactSafe } from "./contracts.mjs";
 
 export const ALLOWED_ROLES = ["system", "user", "assistant", "tool", "developer"];
 export const FORBIDDEN_FIELDS = ["owner", "isOwner", "ownerId", "owner_id", "principal_kind", "capabilities", "role_override", "actorRole", "actor_role", "sudo", "admin"];
-const REQUEST_FIELDS = new Set(["model", "messages", "temperature", "top_p", "max_tokens", "max_completion_tokens", "stream", "stop", "n", "user", "tools", "tool_choice", "response_format", "seed", "frequency_penalty", "presence_penalty"]);
+const REQUEST_FIELDS = new Set(["model", "messages", "temperature", "top_p", "max_tokens", "max_completion_tokens", "stream", "stream_options", "stop", "n", "user", "tools", "tool_choice", "response_format", "seed", "frequency_penalty", "presence_penalty"]);
 const MESSAGE_FIELDS = new Set(["role", "content", "name", "tool_call_id", "tool_calls"]);
 
 function rejectForbiddenFields(obj, path = "$") {
@@ -66,13 +66,29 @@ export function validateChatCompletionResponse(resp) {
   return { valid: true, choice_count: resp.choices.length, streamed: resp.object === "chat.completion.chunk" };
 }
 
+// Extract plain text from OpenAI message content (string or content-part array).
+function extractText(content) {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content.map((part) => {
+      if (typeof part === "string") return part;
+      if (part && typeof part === "object") {
+        if (typeof part.text === "string") return part.text;
+        if (typeof part.content === "string") return part.content;
+      }
+      return "";
+    }).join("");
+  }
+  return "";
+}
+
 // Map a validated facade request onto the internal dispatch contract.
 export function toIoaisDispatchRequest(facadeReq, { dataClass = "D1_INTERNAL", capability = "text" } = {}) {
   const validated = validateChatCompletionRequest(facadeReq);
   const lastUser = [...facadeReq.messages].reverse().find((m) => m.role === "user");
-  const systemParts = facadeReq.messages.filter((m) => m.role === "system" || m.role === "developer").map((m) => (typeof m.content === "string" ? m.content : "")).filter(Boolean);
+  const systemParts = facadeReq.messages.filter((m) => m.role === "system" || m.role === "developer").map((m) => extractText(m.content)).filter(Boolean);
   return {
-    prompt: typeof lastUser?.content === "string" ? lastUser.content : JSON.stringify(lastUser?.content ?? ""),
+    prompt: extractText(lastUser?.content),
     system_context: systemParts.join("\n").slice(0, 10_000),
     model: validated.model, stream: validated.stream,
     dataClass, capability,

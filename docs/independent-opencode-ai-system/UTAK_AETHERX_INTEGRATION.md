@@ -137,3 +137,29 @@ they emerge (registration, not rewrite); and the ONLY honest path to
   review before shipping (latency/quota implications).
 - Compute-allocator integration (difficulty → max_tokens/temperature tuning).
 - Model alias expansion (per-leg model choices; e.g., gemma-4-31b:free).
+
+---
+
+## APP-STREAMING FIX Addendum (2026-12-21 — owner report: "provider.no-route / Unsupported package")
+
+**Root causes (two, both fixed + live-verified):**
+1. **Wrong config format.** The provider entry used the legacy shape
+   (`npm` + `options`) under `providers`; the running server (2.6.4) reads the
+   new encoded format (`package` + `settings` + `capabilities`…). The package
+   resolved to empty → `UnsupportedPackageError`. Fixed by rewriting
+   `providers.aetherx` to the schema's format (package
+   `@opencode/ai/providers/openai-compatible` — the built-in used by the bundled
+   Portkey plugin; settings carry `baseURL` + `{file:...}` apiKey).
+2. **Streaming contract.** The OpenCode app streams (SSE + `stream_options`),
+   which the facade rejected (`unknown request field stream_options`, then a
+   501). Fixed: `stream_options` allowed; `stream:true` now returns **buffered
+   SSE** (valid `chat.completion.chunk` shapes, optional usage chunk,
+   `[DONE]`); content-part arrays (AI-SDK style) extract to plain text instead
+   of JSON-stringifying into the prompt.
+
+**Live proof:** `opencode run --model aetherx/aetherx-fast "…"` → `ok`;
+`aetherx/aetherx-smart` → `alive`. Gateway restarted with the fix (rollback:
+code revert + relaunch; config backup `opencode.json.bak-pre-aetherx-*`).
+Suite: 325/325 unit. **Owner action on wake: retry picking the aetherx models
+in the app picker (may need a list refresh); if the picker still errors,
+restart the app/server config reload — the CLI path is proven.**

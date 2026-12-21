@@ -14,7 +14,8 @@
 //     any nonzero cost in a response is rejected)
 //
 // Fail-closed everywhere: invalid/missing key → 401; bad body → 400;
-// stream:true → 501 (not faked — v1 is non-streaming); no eligible provider →
+// stream:true → buffered SSE (valid chunk shapes; batch upstreams, honestly
+// buffered — never faked token-by-token); no eligible provider →
 // 503 with no paid fallback; missing identity → 500 (identity_not_found).
 //
 // Upstream provider keys: read from ENV at dispatch time via liveConfig
@@ -57,6 +58,27 @@ function send(res, status, body) {
   res.end(data);
 }
 const errBody = (code, message, type = "invalid_request_error") => ({ error: { message, type, code } });
+
+// Buffered SSE: emit the completed response as standard OpenAI
+// chat.completion.chunk events (role → content → finish → [DONE]), with usage
+// when the client asked (stream_options.include_usage). The upstream adapters
+// are batch, so content arrives as one chunk — honestly buffered, never faked
+// token-by-token. The buffered response was already contract-validated.
+function sendSseChat(res, resp, streamOptions) {
+  const choice = resp.choices[0] ?? {};
+  const base = { id: resp.id, object: "chat.completion.chunk", created: resp.created, model: resp.model };
+  res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", connection: "keep-alive" });
+  const write = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+  write({ ...base, choices: [{ index: 0, delta: { role: "assistant" }, finish_reason: null }] });
+  const content = choice.message?.content ?? "";
+  if (content) write({ ...base, choices: [{ index: 0, delta: { content }, finish_reason: null }] });
+  write({ ...base, choices: [{ index: 0, delta: {}, finish_reason: choice.finish_reason ?? "stop" }] });
+  if (streamOptions?.include_usage) {
+    write({ ...base, choices: [], usage: resp.usage });
+  }
+  res.write("data: [DONE]\n\n");
+  res.end();
+}
 
 function readBody(req, maxBytes) {
   return new Promise((resolve, reject) => {
@@ -109,10 +131,9 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
     let body;
     try { body = await readBody(req, MAX_BODY); } catch (e) { return send(res, e.status ?? 400, errBody("invalid_body", String(e.message ?? "bad body"))); }
     try { validateChatCompletionRequest(body); } catch (e) { return send(res, 400, errBody(String(e.code ?? "VALIDATION_ERROR"), String(e.message ?? "invalid request"))); }
-    if (body.stream === true) {
-      appendAuditV1(db, { actor, role: "gateway", action: "facade.request", targetRef: key.keyId, decision: "unsupported_stream", detail: { model: body.model }, ts: now });
-      return send(res, 501, errBody("stream_unsupported", "streaming is not supported by the v1 gateway (non-streaming responses only); not faked", "server_error"));
-    }
+    // stream:true → buffered SSE after dispatch (valid OpenAI chunk shapes;
+    // the upstream adapters are batch — content arrives as one chunk, honestly
+    // buffered rather than token-faked). See handleChat tail + SSE emitter.
     // per-key rate limit
     let bucket = buckets.get(key.keyId);
     if (!bucket) {
@@ -181,7 +202,8 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
       appendAuditV1(db, { actor, role: "gateway", action: "facade.request", targetRef: key.keyId, decision: "response_rejected", detail: { model: body.model, code: e.code ?? "VALIDATION_ERROR" }, ts: now });
       return send(res, 502, errBody(String(e.code ?? "RESPONSE_INVALID"), "provider response rejected by $0/contract guards", "server_error"));
     }
-    appendAuditV1(db, { actor, role: "gateway", action: "facade.request", targetRef: key.keyId, decision: "completed", detail: { model: body.model, providerId: result.provider_id, identityVersion: result.identity?.version ?? null, budgetTier, tokens: resp.usage.total_tokens }, ts: now });
+    appendAuditV1(db, { actor, role: "gateway", action: "facade.request", targetRef: key.keyId, decision: "completed", detail: { model: body.model, providerId: result.provider_id, identityVersion: result.identity?.version ?? null, budgetTier, tokens: resp.usage.total_tokens, streamed: body.stream === true }, ts: now });
+    if (body.stream === true) return sendSseChat(res, resp, body.stream_options);
     return send(res, 200, resp);
   }
 
@@ -201,7 +223,7 @@ export function createFacadeServer({ db, adapters = {}, liveConfig = {}, identit
         }
         const openLegs = liveProviders.filter((p) => (circuits[p] ?? "closed") !== "open").length;
         const degradation = openLegs === 0 ? "full_outage_queued_degraded" : openLegs < liveProviders.length ? "degraded_single_or_few_legs" : "full_mesh";
-        return send(res, 200, { status: "ok", gateway: "aetherx", loopbackOnly: true, streaming: false, mesh: { providers: liveProviders.length, circuits, openLegs, degradation } });
+        return send(res, 200, { status: "ok", gateway: "aetherx", loopbackOnly: true, streaming: "buffered-sse", mesh: { providers: liveProviders.length, circuits, openLegs, degradation } });
       }
       if (req.method === "GET" && url.pathname === "/v1/models") {
         const token = bearerToken(req);

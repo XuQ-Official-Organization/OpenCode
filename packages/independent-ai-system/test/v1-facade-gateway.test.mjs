@@ -116,14 +116,35 @@ test("facade: missing/invalid bearer → 401; valid key → 200 OpenAI-shaped $0
   } finally { s.server.close(); }
 });
 
-test("facade: invalid body → 400; stream:true → 501 (not faked)", async () => {
+test("facade: invalid body → 400; stream:true → buffered SSE chunks + [DONE]", async () => {
   const s = await startServer();
   try {
     const bad = await chat(s.base, { messages: [{ role: "user", content: "hi" }] }, s.key.key); // missing model
     assert.equal(bad.status, 400);
-    const streaming = await chat(s.base, { model: "m", messages: [{ role: "user", content: "hi" }], stream: true }, s.key.key);
-    assert.equal(streaming.status, 501);
-    assert.equal(streaming.json.error.code, "stream_unsupported");
+    // streaming (OpenCode app path): SSE chunks, usage on request, [DONE] terminator
+    const res = await fetch(`${s.base}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${s.key.key}` },
+      body: JSON.stringify({ model: "m", messages: [{ role: "user", content: "hi" }], stream: true, stream_options: { include_usage: true } }),
+    });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-type") ?? "", /text\/event-stream/);
+    const text = await res.text();
+    assert.ok(text.includes('"object":"chat.completion.chunk"'), "chunk objects present");
+    assert.ok(text.includes('AétherX says hello'), "content chunk carries the reply");
+    assert.ok(text.includes('"usage"'), "include_usage honored");
+    assert.ok(text.trimEnd().endsWith("data: [DONE]"), "terminated with [DONE]");
+  } finally { s.server.close(); }
+});
+
+test("facade: content-part arrays (AI SDK style) extract to plain text", async () => {
+  const s = await startServer();
+  try {
+    const res = await chat(s.base, { model: "m", messages: [{ role: "user", content: [{ type: "text", text: "hello parts" }] }] }, s.key.key);
+    assert.equal(res.status, 200);
+    const msgs = s.spy.captured.at(-1).messages;
+    const last = msgs.at(-1);
+    assert.equal(last.content, "hello parts", "array content joined to text (not JSON-stringified)");
   } finally { s.server.close(); }
 });
 
