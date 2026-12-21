@@ -133,3 +133,21 @@ test("composition requires unique provider identities and explicit adapters", ()
   missingAdapter.adapter = null;
   assert.throws(() => fixture({ definitions: [missingAdapter] }), /explicit health adapter/);
 });
+
+test("composition refuses unverified provider records even when node measurements pass", () => {
+  const p = provider();
+  p.record.qualification = "UNVERIFIED";
+  assert.throws(() => fixture({ definitions: [p] }), /not verified and cost-policy eligible/);
+});
+
+test("composition refuses a primary whose measured node cannot serve the daemon role", () => {
+  const p = provider();
+  p.node.sleepPolicy = "scale-to-zero";
+  assert.throws(() => fixture({ definitions: [p] }), /does not meet measured compute and persistence requirements/);
+});
+
+test("composition refuses a primary without restore-tested persistence evidence", () => {
+  const p = provider();
+  p.node.persistenceVerified = false;
+  assert.throws(() => fixture({ definitions: [p] }), /does not meet measured compute and persistence requirements/);
+});
