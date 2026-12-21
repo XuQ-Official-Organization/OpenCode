@@ -58,7 +58,9 @@ Components:
   (`COORD_SESSION_KEY_B64`, `COORD_SESSION_PEER_URL`, `COORD_SESSION_PEER_TOKEN`,
   `COORD_SESSION_PEER_ID`).
 - `packages/remote-coordinator/railway-start.sh` — Railway start command:
-  loopback peer node (port 4199) + session-enabled serve.
+  loopback peer node (port 4199) + session-enabled serve. Both session data
+  (`/data/opencode`) and config (`/data/config/opencode`) live under the
+  single `/data` volume mount (Railway Free allows one volume, one mount path).
 
 ## Blockers
 - D1 ledger live wiring requires Cloudflare D1 account setup (G3/G6-gated)
@@ -72,8 +74,10 @@ Components:
   cooldown).
 
 ## Owner redeploy steps (session-data auto-sync live wiring)
-1. Railway dashboard: attach the 500 MB volume; mount at /data and /config.
-2. Railway dashboard: set service variables — COORD_INGRESS_TOKEN,
+1. Railway dashboard: attach the 500 MB volume; mount at `/data` only
+   (Railway Free allows one volume, one mount path). Both session data
+   (`/data/opencode`) and config (`/data/config/opencode`) live under it.
+   Set service variables — COORD_INGRESS_TOKEN,
    OPENCODE_SERVER_PASSWORD, COORD_SESSION_KEY_B64 (base64 32B),
    COORD_SESSION_PEER_URL, COORD_SESSION_PEER_TOKEN, PEER_TOKEN,
    COORD_SESSION_PEER_ID (default peer-node-1). Set Start Command to

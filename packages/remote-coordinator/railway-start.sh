@@ -12,8 +12,10 @@
 # forwards to the loopback peer node (peerUpstreamPort = 4199).
 #
 # Owner steps: attach the 500 MB Railway volume (dashboard), mount it at
-# /data and /config, set the env vars below, then set this as the service
-# Start Command. See PROGRESS.md "Owner redeploy steps".
+# /data only (single volume, single mount path on Free plan). Both session
+# data and config live under /data so they persist across restarts.
+# Set the env vars below, then set this as the service Start Command.
+# See PROGRESS.md "Owner redeploy steps".
 
 set -euo pipefail
 
@@ -35,7 +37,7 @@ node bin/remote-coordinator.mjs serve \
   --ingress-port "${PORT:-8080}" \
   --daemon-password-env OPENCODE_SERVER_PASSWORD \
   --session-data-dir /data/opencode \
-  --session-config-dir /config/opencode \
+  --session-config-dir /data/config/opencode \
   --session-key-env COORD_SESSION_KEY_B64 \
   --session-peer-url-env COORD_SESSION_PEER_URL \
   --session-peer-token-env COORD_SESSION_PEER_TOKEN \
