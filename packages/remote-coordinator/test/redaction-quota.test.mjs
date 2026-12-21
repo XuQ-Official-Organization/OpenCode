@@ -18,14 +18,14 @@ test("redact: empty string", () => {
 });
 
 test("redact: private key blocks", () => {
-  const pem = ["-----BEGIN RSA ", "PRIVATE KEY-----\\nMIIEogIBAAKCAQEA\\n-----END RSA PRIVATE KEY-----"].join("");
+  const pem = ["-----BEGIN RSA ", "PRIVATE KEY-----\nMIIEogIBAAKCAQEA\n-----END RSA PRIVATE KEY-----"].join("");
   const out = redactSecrets(pem);
   assert.ok(out.includes("[REDACTED-PRIVATE-KEY]"));
   assert.ok(!out.includes("MIIEogIBAAKCAQEA"));
 });
 
 test("redact: EC private key", () => {
-  const pem = ["-----BEGIN EC ", "PRIVATE KEY-----\\nMHQCAQEEI...\\n-----END EC PRIVATE KEY-----"].join("");
+  const pem = ["-----BEGIN EC ", "PRIVATE KEY-----\nMHQCAQEEI...\n-----END EC PRIVATE KEY-----"].join("");
   const out = redactSecrets(pem);
   assert.ok(out.includes("[REDACTED-PRIVATE-KEY]"));
 });
