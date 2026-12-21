@@ -517,9 +517,9 @@ export function createHttpPeerTransport({ baseUrl, fetchImpl = fetch } = {}) {
   // Preserve an optional path prefix. This allows Render to use the Worker
   // endpoint https://<worker-host>/peer/ while the Worker strips /peer/
   // before proxying to Railway's loopback-only peer listener.
-  base.pathname = `${base.pathname.replace(/\\/+$/, "")}/`;
+  base.pathname = `${base.pathname.replace(/\/+$/, "")}/`;
   const objectUrl = (key) => new URL(`objects/${encodeURIComponent(key)}`, base);
-  const controlUrl = (path) => new URL(path.replace(/^\\/+/, ""), base);
+  const controlUrl = (path) => new URL(path.replace(/^\/+/, ""), base);
   const failStatus = (op, status) => {
     const e = new Error(`peer ${op} failed`);
     e.status = status;
