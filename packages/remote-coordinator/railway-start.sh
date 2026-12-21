@@ -22,6 +22,10 @@ set -euo pipefail
 PEER_PORT="${PEER_PORT:-4199}"
 PEER_DIR="${PEER_DIR:-/data/peer}"
 
+# This service owns its peer node. Its own snapshots/restores must use the
+# private loopback listener directly, never the public Worker/ingress URL.
+export COORD_SESSION_PEER_URL="http://127.0.0.1:${PEER_PORT}"
+
 # 1) Authenticated peer node (loopback only). Restart if it exits.
 node bin/remote-coordinator.mjs peer-node \
   --dir "$PEER_DIR" \
