@@ -91,3 +91,27 @@ no merge/deployment authorized.
    replication.
 3. Execution output/exit status recorded — **done (agent-run)**.
 4. OpenAPI digest preserved as NOT CAPTURED — **unchanged, by design**.
+
+---
+
+## Final reassessment (ChatGPT via owner, 2026-12-21 — commit 161c120 inspected)
+
+Reviewer position after read-only GitHub inspection of `161c120`:
+**PASS WITH CONDITIONS — one verification condition remains.**
+
+| Item | Reviewer result |
+|---|---|
+| Health metadata correction | PASS |
+| server.mjs behavior unchanged (comment-only) | PASS |
+| Agent-run execution receipt (16/16, exit 0) | RECORDED (not independent reproduction) |
+| Decision record updated | PASS |
+| OpenAPI digest | NOT CAPTURED — documented limitation (must not be guessed or forced via auth bypass) |
+| Independent test execution | PENDING |
+
+Remaining condition: independently execute
+`node --test test/oa3-baseline-fixes.test.mjs` and verify actual output
++ exit status. When an independent execution receipt exists, forward it
+for the final Phase 11 decision. No merge/deployment authorized by this
+review. Agent note: the implementing agent cannot satisfy this condition
+by self-execution (already recorded as agent-run); it requires the
+reviewer or another independent executor.
