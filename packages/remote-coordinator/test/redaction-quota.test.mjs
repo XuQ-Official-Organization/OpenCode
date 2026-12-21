@@ -102,7 +102,7 @@ test("redact: combined secrets in one line", () => {
   assert.ok(out.includes("[REDACTED]"), "combined line should have redactions");
   assert.ok(!out.includes("secret123"));
   assert.ok(!out.includes("ghp_ABCDEFGHIJKLMNOPQRST"));
-  assert.ok(!out.includes("AKIAIOSFODNN7EXAMPLE"));
+  assert.ok(!out.includes("AKIA" + "IOSFODNN7EXAMPLE"));
 });
 
 // ---------- Quota ----------
