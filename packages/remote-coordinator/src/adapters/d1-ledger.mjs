@@ -12,7 +12,7 @@
 // changes===1 checks in code). The session SQLite DB is NEVER stored in
 // D1 — single-writer invariant from the architecture is preserved.
 
-import { SCHEMA_STATEMENTS, SENSITIVE_OPERATIONS } from "../ledger-schema.mjs";
+import { SCHEMA_STATEMENTS, SCHEMA_VERSION, SENSITIVE_OPERATIONS } from "../ledger-schema.mjs";
 
 export class D1Ledger {
   constructor(d1) {
@@ -22,10 +22,124 @@ export class D1Ledger {
     this.d1 = d1;
   }
 
-  /** Apply schema (idempotent DDL, one batch transaction). */
+  /** Apply schema (idempotent DDL, one batch transaction) and record schema version. */
   async init() {
     await this.d1.batch(SCHEMA_STATEMENTS.map((sql) => ({ sql })));
-    return { ok: true, statements: SCHEMA_STATEMENTS.length };
+    await this.#recordSchemaVersion();
+    return { ok: true, statements: SCHEMA_STATEMENTS.length, version: SCHEMA_VERSION };
+  }
+
+  /** Record the canonical schema version if not already present (idempotent). */
+  async #recordSchemaVersion() {
+    try {
+      const { results } = await this.d1.query("SELECT version FROM schema_versions WHERE version=?", [SCHEMA_VERSION]);
+      if (!results || results.length === 0) {
+        await this.d1.query(
+          "INSERT INTO schema_versions (version, applied_at, checksum, description) VALUES (?,?,?,?)",
+          [SCHEMA_VERSION, Date.now(), "", "canonical schema"],
+        );
+      }
+    } catch {
+      // schema_versions table may not exist on pre-versioned DBs; SCHEMA above
+      // creates it, so this is best-effort after init().
+    }
+  }
+
+  /** Return the highest recorded schema version, or null if none recorded. */
+  async getSchemaVersion() {
+    try {
+      const { results } = await this.d1.query("SELECT version FROM schema_versions ORDER BY applied_at DESC LIMIT 1");
+      return results && results.length > 0 ? results[0].version : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Build a map of table name -> CREATE statement from SCHEMA_STATEMENTS. */
+  #createStmtMap() {
+    const map = new Map();
+    for (const stmt of SCHEMA_STATEMENTS) {
+      const m = stmt.match(/CREATE TABLE IF NOT EXISTS (\w+)/);
+      if (m) map.set(m[1], stmt);
+    }
+    return map;
+  }
+
+  /**
+   * Detect schema drift: compare actual table/column structure against the
+   * canonical SCHEMA_STATEMENTS. Returns { ok, drift: [] }.
+   */
+  async detectDrift() {
+    const drift = [];
+    const createStmts = this.#createStmtMap();
+    try {
+      const { results: tables } = await this.d1.query(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+      );
+      const actualTables = (tables ?? []).map((r) => r.name);
+      const canonicalTables = new Set(createStmts.keys());
+      for (const t of canonicalTables) {
+        if (!actualTables.includes(t)) {
+          drift.push({ kind: "missing-table", table: t });
+          continue;
+        }
+        const { results: cols } = await this.d1.query(`PRAGMA table_info(${t})`);
+        const actualCols = (cols ?? []).map((c) => c.name);
+        const canonicalCols = this.#canonicalColumns(createStmts.get(t));
+        for (const c of canonicalCols) {
+          if (!actualCols.includes(c.name)) {
+            drift.push({ kind: "missing-column", table: t, column: c.name, expectedType: c.type });
+          }
+        }
+      }
+    } catch (e) {
+      drift.push({ kind: "detection-error", detail: String(e?.message ?? e) });
+    }
+    return { ok: drift.length === 0, drift };
+  }
+
+  /** Extract expected (name, type) column pairs from a CREATE TABLE statement. */
+  #canonicalColumns(createStmt) {
+    const cols = [];
+    const m = createStmt.match(/\(([\s\S]*)\)/);
+    if (!m) return cols;
+    const body = m[1];
+    for (const line of body.split(",")) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("CREATE") || trimmed.startsWith("PRIMARY KEY") || trimmed.startsWith("FOREIGN KEY") || trimmed.startsWith("UNIQUE") || trimmed.startsWith("CHECK")) continue;
+      const cm = trimmed.match(/^(\w+)\s+(\w+)/);
+      if (cm) cols.push({ name: cm[1], type: cm[2] });
+    }
+    return cols;
+  }
+
+  /**
+   * Apply an ordered migration (version, ddlText, checksum, description) in a
+   * single batch transaction. Idempotent: skips if version already recorded.
+   * Returns { ok, applied, skipped, version }.
+   */
+  async applyMigration({ version, ddlText, checksum, description, appliedAt = Date.now() }) {
+    if (!version || typeof version !== "string") throw new TypeError("migration version required");
+    if (!ddlText || typeof ddlText !== "string") throw new TypeError("migration DDL text required");
+    if (!checksum || typeof checksum !== "string") throw new TypeError("migration checksum required");
+    const existing = await this.d1.query("SELECT version FROM schema_versions WHERE version=?", [version]);
+    if (existing?.results?.length > 0) return { ok: true, applied: false, skipped: true, version };
+    try {
+      await this.d1.batch([{ sql: ddlText }, {
+        sql: "INSERT INTO schema_versions (version, applied_at, checksum, description) VALUES (?,?,?,?)",
+        params: [version, appliedAt, checksum, description],
+      }]);
+      return { ok: true, applied: true, skipped: false, version };
+    } catch (e) {
+      // Record the failure so recovery can detect it.
+      try {
+        await this.d1.query(
+          "INSERT INTO schema_versions (version, applied_at, checksum, description) VALUES (?,?,?,?)",
+          [version, appliedAt, checksum, `FAILED: ${description} (${String(e?.message ?? e)})`],
+        );
+      } catch { /* best-effort failure recording */ }
+      throw e;
+    }
   }
 
   async #q(sql, params = []) {

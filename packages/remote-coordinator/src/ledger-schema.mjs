@@ -5,6 +5,10 @@ export const SENSITIVE_OPERATIONS = new Set([
   "prod_data_change", "secret_change", "paid_ai_enable", "external_mcp_enable",
 ]);
 
+// Schema version tracked in the database. Every migration bumps this.
+// Current canonical schema version. Bump on every schema change.
+export const SCHEMA_VERSION = "1";
+
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS workers (
   worker_id TEXT PRIMARY KEY,
@@ -62,10 +66,38 @@ CREATE TABLE IF NOT EXISTS quota_records (
   used REAL NOT NULL, limit_value REAL NOT NULL, recorded_at INTEGER NOT NULL,
   PRIMARY KEY (provider_id, resource)
 );
+CREATE TABLE IF NOT EXISTS schema_versions (
+  version TEXT PRIMARY KEY,
+  applied_at INTEGER NOT NULL,
+  checksum TEXT NOT NULL,
+  description TEXT NOT NULL
+);
 INSERT OR IGNORE INTO writer_epoch (id, epoch, writer_worker_id, lease_expires_at, updated_at)
 VALUES (1, 0, NULL, NULL, 0);
+INSERT OR IGNORE INTO schema_versions (version, applied_at, checksum, description)
+VALUES ('1', 0, '', 'initial schema');
 `;
 
 /** Individual DDL statements (for D1 batch application at G3). */
 export const SCHEMA_STATEMENTS = SCHEMA.split(/;\s*\n/).map((s) => s.trim()).filter((s) => s.length > 0);
+
+/**
+ * Ordered migration registry. Each migration has a version, a description,
+ * and a SHA-256 checksum of its DDL content for integrity verification.
+ * Migrations are applied in order; a migration is skipped if its version
+ * is already recorded in schema_versions.
+ */
+export const MIGRATIONS = Object.freeze([
+  {
+    version: "1",
+    description: "initial schema: workers, tasks, approvals, writer_epoch, audit_log, snapshots, quota_records, schema_versions",
+    checksum: "pending", // filled in by migration tooling at apply time
+  },
+]);
+
+/**
+ * Migration entry shape. Checksum is computed externally by migration
+ * tooling (e.g. SHA-256 of the migration DDL text) and recorded when the
+ * migration is applied, so this module stays free of Node.js built-ins.
+ */
 

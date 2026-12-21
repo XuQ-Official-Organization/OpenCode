@@ -69,5 +69,15 @@ CREATE TABLE IF NOT EXISTS quota_records (
   PRIMARY KEY (provider_id, resource)
 );
 
+CREATE TABLE IF NOT EXISTS schema_versions (
+  version TEXT PRIMARY KEY,
+  applied_at INTEGER NOT NULL,
+  checksum TEXT NOT NULL,
+  description TEXT NOT NULL
+);
+
 INSERT OR IGNORE INTO writer_epoch (id, epoch, writer_worker_id, lease_expires_at, updated_at)
 VALUES (1, 0, NULL, NULL, 0);
+
+INSERT OR IGNORE INTO schema_versions (version, applied_at, checksum, description)
+VALUES ('1', 0, '', 'initial schema');

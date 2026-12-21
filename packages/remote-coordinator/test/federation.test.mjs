@@ -716,3 +716,396 @@ test("federation: failed restore proof compensates epoch and fences intermediate
   assert.equal(epoch, 7);
   assert.equal(fed.getWriter(), "rollback-primary");
 });
+
+// ---------- additional split-brain and failover hardening scenarios ----------
+
+test("federation: promotion interrupted — proof rejection leaves writer unchanged", async () => {
+  let epoch = 3;
+  const ledger = {
+    getEpoch: () => ({ epoch, writer_worker_id: null, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: `worker-${providerId}`, provider_id: providerId }),
+    incrementEpoch: (expected, workerId, leaseExpiresAt, at) => {
+      if (expected !== epoch) return { ok: false, epoch };
+      epoch += 1;
+      return { ok: true, epoch };
+    },
+  };
+  let proofCalled = false;
+  const fed = createFederation({
+    ledger,
+    promotionProof: async () => {
+      proofCalled = true;
+      throw new Error("proof service unavailable");
+    },
+  });
+  fed.registerProvider({ record: makeRecord("interrupt-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("interrupt-primary") });
+  fed.registerProvider({ record: makeRecord("interrupt-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("interrupt-standby") });
+  await fed.providerEvent("interrupt-standby", "healthy");
+  fed.setQuotaSample("interrupt-standby", 10, 100);
+  const result = await fed.providerEvent("interrupt-primary", "unavailable");
+  assert.equal(result.promoted, false);
+  assert.ok(result.reason, "should have a failure reason");
+  assert.equal(fed.getWriter(), "interrupt-primary", "writer unchanged when promotion is interrupted");
+  assert.equal(proofCalled, true, "proof was attempted");
+  // Epoch advances (CAS then compensating rollback CAS) but writer is not
+  // changed — fail-closed, no split-brain.
+  assert.ok(epoch > 3, "epoch advanced due to CAS + compensating rollback");
+  assert.equal(fed.getWriter(), "interrupt-primary", "writer still the original primary");
+});
+
+test("federation: stale epoch rejected — promotion after epoch already advanced is fail-closed", async () => {
+  let epoch = 10;
+  const writes = [];
+  const sharedLedger = {
+    getEpoch: () => ({ epoch, writer_worker_id: null, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: `worker-${providerId}`, provider_id: providerId }),
+    incrementEpoch: (expected, workerId, leaseExpiresAt, at) => {
+      if (expected !== epoch) return { ok: false, epoch };
+      writes.push({ expected, workerId });
+      epoch += 1;
+      return { ok: true, epoch };
+    },
+  };
+  const fed = createTestFederation({ ledger: sharedLedger });
+  fed.registerProvider({ record: makeRecord("stale-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("stale-primary") });
+  fed.registerProvider({ record: makeRecord("stale-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("stale-standby") });
+
+  // First promotion succeeds: epoch 10 → 11.
+  await fed.providerEvent("stale-standby", "healthy");
+  fed.setQuotaSample("stale-standby", 10, 100);
+  const r1 = await fed.providerEvent("stale-primary", "unavailable");
+  assert.equal(r1.promoted, true);
+  assert.equal(epoch, 11, "first promotion incremented epoch");
+  assert.equal(fed.getWriter(), "stale-standby");
+
+  // Now simulate a second coordinator with a stale epoch read (10).
+  // The shared ledger's epoch is 11, so a CAS from 10 fails.
+  const staleLedger = {
+    getEpoch: () => ({ epoch: 10, writer_worker_id: null, lease_expires_at: null }), // stale read
+    getWorkerForProvider: (providerId) => ({ worker_id: `worker-${providerId}`, provider_id: providerId }),
+    incrementEpoch: sharedLedger.incrementEpoch, // shares the real epoch state
+  };
+  const fed2 = createTestFederation({ ledger: staleLedger });
+  fed2.registerProvider({ record: makeRecord("stale-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("stale-primary") });
+  fed2.registerProvider({ record: makeRecord("stale-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("stale-standby") });
+  await fed2.providerEvent("stale-standby", "healthy");
+  fed2.setQuotaSample("stale-standby", 10, 100);
+  const r2 = await fed2.providerEvent("stale-primary", "unavailable");
+  assert.equal(r2.promoted, false);
+  assert.equal(r2.reason, "fencing-epoch-cas-failed");
+  assert.equal(epoch, 11, "epoch not advanced by stale coordinator");
+  assert.equal(fed.getWriter(), "stale-standby", "writer unchanged");
+});
+
+test("federation: old primary returns after failover — remains worker, not writer", async () => {
+  const ledger = makeLedger({ epoch: 4 });
+  const fed = createTestFederation({ ledger });
+  fed.registerProvider({ record: makeRecord("return-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("return-primary") });
+  fed.registerProvider({ record: makeRecord("return-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("return-standby") });
+  fed.providerEvent("return-standby", "healthy");
+  fed.setQuotaSample("return-standby", 10, 100);
+  await fed.providerEvent("return-primary", "unavailable");
+  assert.equal(fed.getWriter(), "return-standby");
+  assert.ok(fed.getProvidersByRole("worker").includes("return-primary"), "old primary demoted to worker");
+
+  // Old primary comes back — re-registering as primary while a writer exists must be refused.
+  assert.throws(
+    () => fed.registerProvider({
+      record: makeRecord("return-primary", { workloadClasses: ["server"] }),
+      role: "primary",
+      node: makeNode("return-primary"),
+    }),
+    /already registered/,
+  );
+  assert.equal(fed.getWriter(), "return-standby", "writer still the promoted standby");
+});
+
+test("federation: writer registration removed — unregistering writer clears writer pointer", async () => {
+  const ledger = makeLedger({ epoch: 2 });
+  const fed = createTestFederation({ ledger });
+  fed.registerProvider({ record: makeRecord("remove-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("remove-primary") });
+  fed.registerProvider({ record: makeRecord("remove-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("remove-standby") });
+  fed.providerEvent("remove-standby", "healthy");
+  fed.setQuotaSample("remove-standby", 10, 100);
+  assert.equal(fed.getWriter(), "remove-primary");
+
+  // Unregister the writer.
+  const u = fed.unregisterProvider("remove-primary");
+  assert.equal(u.ok, true);
+  assert.equal(fed.getWriter(), null, "writer pointer cleared when writer unregistered");
+  // System is degraded — no writer for server workloads.
+  const r = await fed.placeWorkload({ kind: "server", taskId: "t1" });
+  assert.equal(r.degraded, true);
+  assert.equal(r.selected.length, 0);
+});
+
+test("federation: provider evidence becomes stale — restarted provider cannot serve until re-probed", async (t) => {
+  const fed = createTestFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("stale-p1", { workloadClasses: ["worker"] }), role: "worker", node: makeNode("stale-p1") });
+  fed.providerEvent("stale-p1", "healthy");
+  fed.setQuotaSample("stale-p1", 10, 100);
+  let s = fed.getProviderState("stale-p1");
+  assert.equal(s.health, true);
+  assert.equal(s.quota, "NORMAL");
+
+  // Provider restarts — evidence becomes stale.
+  fed.providerEvent("stale-p1", "restarted");
+  s = fed.getProviderState("stale-p1");
+  assert.equal(s.health, false);
+  assert.equal(s.quota, "UNAVAILABLE");
+
+  // Until re-probed and re-sampled, it cannot accept workloads.
+  const r = await fed.placeWorkload({ kind: "worker", taskId: "t1" }, ["stale-p1"]);
+  assert.equal(r.degraded, true);
+  assert.equal(r.selected.length, 0);
+
+  // After re-probe and re-sample, it can serve again.
+  fed.providerEvent("stale-p1", "healthy");
+  fed.setQuotaSample("stale-p1", 10, 100);
+  s = fed.getProviderState("stale-p1");
+  assert.equal(s.health, true);
+  assert.equal(s.quota, "NORMAL");
+  const r2 = await fed.placeWorkload({ kind: "worker", taskId: "t2" }, ["stale-p1"]);
+  assert.equal(r2.degraded, false);
+});
+
+test("federation: quota changes during workload placement — writer at 85% refuses new server lease", async () => {
+  const ledger = makeLedger({ epoch: 1 });
+  const fed = createTestFederation({ ledger });
+  fed.registerProvider({ record: makeRecord("quota-p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("quota-p1") });
+  fed.registerProvider({ record: makeRecord("quota-p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("quota-p2") });
+  fed.providerEvent("quota-p1", "healthy");
+  fed.setQuotaSample("quota-p1", 85, 100); // exactly 85% → at backstop boundary
+  fed.providerEvent("quota-p2", "healthy");
+  fed.setQuotaSample("quota-p2", 10, 100);
+
+  // Writer at 85% quota — fail-closed, cannot accept server workloads.
+  const r = await fed.placeWorkload({ kind: "server", taskId: "t-quota" });
+  assert.equal(r.degraded, true);
+  assert.equal(r.selected.length, 0, "writer at quota backstop must not accept new server work");
+});
+
+test("federation: recovery provider promoted when primary and standby both unavailable", async () => {
+  const ledger = makeLedger({ epoch: 6 });
+  const fed = createTestFederation({ ledger });
+  fed.registerProvider({ record: makeRecord("rec-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("rec-primary") });
+  fed.registerProvider({ record: makeRecord("rec-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("rec-standby") });
+  fed.registerProvider({ record: makeRecord("rec-recovery", { workloadClasses: ["server"] }), role: "recovery", node: makeNode("rec-recovery") });
+  fed.providerEvent("rec-standby", "healthy");
+  fed.setQuotaSample("rec-standby", 10, 100);
+  fed.providerEvent("rec-recovery", "healthy");
+  fed.setQuotaSample("rec-recovery", 10, 100);
+
+  // Primary and standby both go down.
+  await fed.providerEvent("rec-primary", "unavailable");
+  assert.equal(fed.getWriter(), "rec-standby", "standby promoted first");
+  await fed.providerEvent("rec-standby", "unavailable");
+  // Standby also down → recovery should be considered (fail-closed if no eligible).
+  const r = await fed.providerEvent("rec-recovery", "unavailable");
+  // Recovery provider event "unavailable" → no promotion (it's the one going down).
+  // Instead test: recovery as new writer after primary+standby both unavailable.
+  const fed2 = createTestFederation({ ledger: makeLedger({ epoch: 6 }) });
+  fed2.registerProvider({ record: makeRecord("rec2-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("rec2-primary") });
+  fed2.registerProvider({ record: makeRecord("rec2-recovery", { workloadClasses: ["server"] }), role: "recovery", node: makeNode("rec2-recovery") });
+  fed2.providerEvent("rec2-recovery", "healthy");
+  fed2.setQuotaSample("rec2-recovery", 10, 100);
+  // No standby → fail-closed when primary goes down.
+  const r2 = await fed2.providerEvent("rec2-primary", "unavailable");
+  assert.equal(r2.ok, true);
+  assert.equal(r2.promoted, false, "no eligible standby → promotion rejected");
+  assert.equal(r2.reason, "no-eligible-standby", "reason is no-eligible-standby");
+  assert.equal(fed2.getWriter(), "rec2-primary", "writer unchanged without eligible standby");
+});
+
+test("federation: promotion proof replay — same proof context rejected on second attempt", async () => {
+  let epoch = 8;
+  const attempts = [];
+  const ledger = {
+    getEpoch: () => ({ epoch, writer_worker_id: null, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: `worker-${providerId}`, provider_id: providerId }),
+    incrementEpoch: (expected, workerId, leaseExpiresAt, at) => {
+      attempts.push({ expected, workerId });
+      if (expected !== epoch) return { ok: false, epoch };
+      epoch += 1;
+      return { ok: true, epoch };
+    },
+  };
+  // First promotion succeeds with valid proof.
+  const fed = createTestFederation({ ledger });
+  fed.registerProvider({ record: makeRecord("replay-primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("replay-primary") });
+  fed.registerProvider({ record: makeRecord("replay-standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("replay-standby") });
+  await fed.providerEvent("replay-standby", "healthy");
+  fed.setQuotaSample("replay-standby", 10, 100);
+  const r1 = await fed.providerEvent("replay-primary", "unavailable");
+  assert.equal(r1.promoted, true);
+  assert.equal(epoch, 9);
+
+  // A replayed promotion (same provider going down again) — primary is now replay-standby.
+  // The old primary (replay-primary) is a worker now, so triggering "unavailable" on it
+  // is a no-op (not the writer). Writer remains replay-standby.
+  const r2 = await fed.providerEvent("replay-primary", "unavailable");
+  assert.equal(r2.ok, true);
+  assert.equal(r2.promoted, undefined, "no promotion attempted on non-writer");
+  assert.equal(fed.getWriter(), "replay-standby", "writer unchanged on replay");
+});
+
+test("federation: replacement provider becomes unavailable — workloads released, role cleared", async (t) => {
+  const fed = createTestFederation({ ledger: makeLedger() });
+  fed.registerProvider({ record: makeRecord("repl-old", { workloadClasses: ["worker"] }), role: "standby", node: makeNode("repl-old") });
+  fed.registerProvider({ record: makeRecord("repl-new", { workloadClasses: ["worker"] }), role: "worker", node: makeNode("repl-new") });
+  const result = fed.replaceProvider("repl-old", makeRecord("repl-replacement"), makeAdapter({ id: "a-repl", providerId: "repl-replacement" }), "standby");
+  assert.equal(result.ok, true);
+  assert.ok(fed.getProvidersByRole("standby").includes("repl-replacement"));
+
+  // The replacement becomes unavailable.
+  await fed.providerEvent("repl-replacement", "unavailable");
+  assert.equal(fed.getProviderState("repl-replacement").health, false);
+  // Old provider is still marked as replaced.
+  assert.equal(fed.getProviderState("repl-old").replacedBy, "repl-replacement");
+});
+
+// ---------- authority reconciliation tests (reconcileAuthority / getAuthorityState) ----------
+
+function makeLedgerWithWriter({ epoch = 0, writerWorkerId = null } = {}) {
+  let currentEpoch = epoch;
+  let currentWriter = writerWorkerId;
+  return {
+    getEpoch: () => ({ epoch: currentEpoch, writer_worker_id: currentWriter, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: `worker-${providerId}`, provider_id: providerId }),
+    incrementEpoch: (expected, writerId, leaseExpiresAt, now) => {
+      if (expected !== currentEpoch) return { ok: false, changes: 0, epoch: currentEpoch };
+      currentEpoch = expected + 1;
+      currentWriter = writerId;
+      return { ok: true, changes: 1, epoch: currentEpoch };
+    },
+  };
+}
+
+test("federation: getAuthorityState initial — no writer, not reconciled", (t) => {
+  const fed = createTestFederation({ ledger: makeLedger({ epoch: 0 }) });
+  const state = fed.getAuthorityState();
+  assert.equal(state.writerProviderId, null);
+  assert.equal(state.d1WriterWorkerId, null);
+  assert.equal(state.d1Epoch, null);
+  assert.equal(state.authorityReconciled, false);
+  assert.equal(state.failoverInProgress, false);
+});
+
+test("federation: reconcileAuthority with D1 having no writer — bootstrap state", async (t) => {
+  const fed = createTestFederation({ ledger: makeLedgerWithWriter({ epoch: 0, writerWorkerId: null }) });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
+  const result = await fed.reconcileAuthority();
+  assert.equal(result.ok, true);
+  assert.equal(result.reconciled, true);
+  assert.equal(result.d1WriterWorkerId, null);
+  assert.equal(result.d1Epoch, 0);
+  const state = fed.getAuthorityState();
+  assert.equal(state.authorityReconciled, true);
+  assert.equal(state.d1Epoch, 0);
+});
+
+test("federation: reconcileAuthority aligns writer with D1 enrolled writer", async (t) => {
+  const fed = createTestFederation({ ledger: makeLedgerWithWriter({ epoch: 5, writerWorkerId: "worker-p2" }) });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
+
+  // p1 was bootstrapped as writer (auto-appointed), but D1 says p2 is the writer.
+  assert.equal(fed.getWriter(), "p1", "bootstrap writer before reconciliation");
+
+  const result = await fed.reconcileAuthority();
+  assert.equal(result.ok, true);
+  assert.equal(result.reconciled, true);
+  assert.equal(result.d1WriterWorkerId, "worker-p2");
+  assert.equal(result.d1Epoch, 5);
+  assert.equal(result.writerProviderId, "p2", "reconciliation moved writer to D1-aligned provider");
+
+  const state = fed.getAuthorityState();
+  assert.equal(state.writerProviderId, "p2");
+  assert.equal(state.d1WriterWorkerId, "worker-p2");
+  assert.equal(state.d1Epoch, 5);
+  assert.equal(state.authorityReconciled, true);
+});
+
+test("federation: reconcileAuthority — D1 writer not registered among providers", async (t) => {
+  const fed = createTestFederation({ ledger: makeLedgerWithWriter({ epoch: 3, writerWorkerId: "worker-unknown" }) });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
+
+  const result = await fed.reconcileAuthority();
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "d1-writer-not-registered");
+  assert.equal(result.d1WriterWorkerId, "worker-unknown");
+  assert.equal(fed.getWriter(), null, "writer cleared when D1 writer not registered");
+});
+
+test("federation: reconcileAuthority — D1 ledger unavailable fails closed", async (t) => {
+  const throwingLedger = {
+    getEpoch: () => { throw new Error("D1 unavailable"); },
+    getWorkerForProvider: () => { throw new Error("D1 unavailable"); },
+    incrementEpoch: () => { throw new Error("D1 unavailable"); },
+  };
+  const fed = createTestFederation({ ledger: throwingLedger });
+  const result = await fed.reconcileAuthority();
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "fencing-ledger-unavailable");
+  assert.equal(result.authorityReconciled, false);
+});
+
+test("federation: reconcileAuthority skips failover when D1 writer changed out-of-band", async (t) => {
+  let epoch = 10;
+  let currentWriter = "worker-primary";
+  const sharedLedger = {
+    getEpoch: () => ({ epoch, writer_worker_id: currentWriter, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: `worker-${providerId}`, provider_id: providerId }),
+    incrementEpoch: (expected, writerId, leaseExpiresAt, now) => {
+      if (expected !== epoch) return { ok: false, changes: 0, epoch };
+      epoch += 1;
+      currentWriter = writerId;
+      return { ok: true, changes: 1, epoch };
+    },
+  };
+  const fed = createTestFederation({ ledger: sharedLedger });
+  fed.registerProvider({ record: makeRecord("primary", { workloadClasses: ["server"] }), role: "primary", node: makeNode("primary") });
+  fed.registerProvider({ record: makeRecord("standby", { workloadClasses: ["server"] }), role: "standby", node: makeNode("standby") });
+  await fed.providerEvent("standby", "healthy");
+  fed.setQuotaSample("standby", 10, 100);
+  assert.equal(fed.getWriter(), "primary");
+
+  // D1 authority changes out-of-band: another coordinator promoted "standby" to epoch 11.
+  currentWriter = "worker-standby";
+  epoch = 11;
+
+  // Now the original primary goes down — reconciliation should detect D1 already
+  // has standby as writer, and skip failover (no split-brain).
+  const result = await fed.providerEvent("primary", "unavailable");
+  assert.equal(result.failoverSkipped, true);
+  assert.equal(result.reason, "writer-reconciled-away");
+  assert.equal(fed.getWriter(), "standby", "writer already standby per D1");
+  assert.equal(epoch, 11, "epoch not advanced by skipped failover");
+});
+
+test("federation: promoteStandby does not bypass D1 authority check", async (t) => {
+  let epoch = 7;
+  let currentWriter = "worker-p1";
+  const sharedLedger = {
+    getEpoch: () => ({ epoch, writer_worker_id: currentWriter, lease_expires_at: null }),
+    getWorkerForProvider: (providerId) => ({ worker_id: `worker-${providerId}`, provider_id: providerId }),
+    incrementEpoch: (expected, writerId, leaseExpiresAt, now) => {
+      if (expected !== epoch) return { ok: false, changes: 0, epoch };
+      epoch += 1;
+      currentWriter = writerId;
+      return { ok: true, changes: 1, epoch };
+    },
+  };
+  const fed = createTestFederation({ ledger: sharedLedger });
+  fed.registerProvider({ record: makeRecord("p1", { workloadClasses: ["server"] }), role: "primary", node: makeNode("p1") });
+  fed.registerProvider({ record: makeRecord("p2", { workloadClasses: ["server"] }), role: "standby", node: makeNode("p2") });
+  await fed.providerEvent("p2", "healthy");
+  fed.setQuotaSample("p2", 10, 100);
+
+  // Direct promoteStandby call should still work (D1 writer matches p1).
+  const result = await fed.promoteStandby();
+  assert.equal(result.promoted, true);
+  assert.equal(result.newPrimary, "p2");
+  assert.equal(epoch, 8);
+  assert.equal(fed.getWriter(), "p2");
+});

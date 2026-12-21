@@ -483,6 +483,7 @@ async function main() {
         upstreamPort: port, originAuthToken, daemonAuthHeader: daemonBasicAuthHeader(daemonPassword), tls,
         monitorToken: monitorTokenEnv ? process.env[monitorTokenEnv] : undefined,
         monitor,
+        originAuthOptional: process.env.ORIGIN_AUTH_OPTIONAL === "true",
       });
       boundPort = await ingress.listen(ingressPort);
       // Start the periodic monitor loop after ingress is bound.

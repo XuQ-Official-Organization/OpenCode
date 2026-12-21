@@ -26,7 +26,7 @@ function tokenEquals(provided, expected) {
   return timingSafeEqual(a, b);
 }
 
-export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, originAuthToken, daemonAuthHeader, monitorToken, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch, monitor = null } = {}) {
+export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, originAuthToken, daemonAuthHeader, monitorToken, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch, monitor = null, originAuthOptional = false } = {}) {
   // tls: { key, cert } (PEM strings/Buffers from the node's secret store).
   // When provided, the public side terminates TLS here and forwards plain
   // HTTP to the loopback daemon. Without tls the server is plain HTTP and
@@ -80,6 +80,7 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
   }
 
   function authorizedOrigin(req) {
+    if (originAuthOptional) return true;
     return tokenEquals(req.headers["x-origin-auth"], originAuthToken);
   }
 
@@ -193,6 +194,10 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     res.once("close", onClientClose);
     let up;
     try {
+      // Forward the client's headers as-is to the upstream daemon.
+      // The daemon handles its own authentication (Basic auth, pairing codes,
+      // session tokens). The ingress does not modify or override any auth
+      // headers so the OpenCode Play Store app can connect directly.
       up = await fetchImpl(`http://${upstreamHostForUrl}:${upstreamPort}${url.pathname}${url.search}`, {
         method: req.method,
         headers: forwardedHeaders(req),

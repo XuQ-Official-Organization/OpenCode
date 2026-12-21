@@ -75,6 +75,9 @@ export function createFederation({
   const roles = new Map();
   for (const r of FEDERATION_ROLES) roles.set(r, new Set());
   let writerProviderId = null; // current session-writer provider (single writer)
+  let d1WriterWorkerId = null; // writer_worker_id from D1 writer_epoch (authoritative)
+  let d1Epoch = null; // fencing epoch from D1 writer_epoch
+  let authorityReconciled = false; // true after reconcileAuthority() has synced with D1
   let failoverInProgress = false;
   const transitions = []; // bounded alert history
   const MAX_TRANSITIONS = 1000;
@@ -174,8 +177,11 @@ export function createFederation({
     if (role) {
       addRole(record.id, role);
       // A provider registered as "primary" with no current writer becomes
-      // the session writer (single-writer invariant). Fail-closed: if a
-      // writer already exists, the new primary is a standby candidate
+      // the session writer (single-writer invariant). This is bootstrap-only:
+      // it does NOT consult D1 authority. After coordinator restart or when
+      // D1 already has an enrolled writer, call reconcileAuthority() to align
+      // writerProviderId with D1's authoritative writer_worker_id. Fail-closed:
+      // if a writer already exists, the new primary is a standby candidate
       // until a failover promotes it via fencing.
       if (role === "primary" && writerProviderId === null) {
         writerProviderId = record.id;
@@ -258,6 +264,70 @@ export function createFederation({
     return { ok: true, oldProviderId: oldId, newProviderId: newRecord.id };
   }
 
+  /**
+   * Reconcile the in-memory writer pointer with D1's authoritative writer_epoch.
+   * Reads ledger.getEpoch() (writer_worker_id + epoch) and, if D1 has an enrolled
+   * writer, finds the registered provider whose worker matches and sets
+   * writerProviderId accordingly. If D1 has no writer, leaves writerProviderId
+   * unchanged (bootstrap state). Fail-closed: ledger errors return the current
+   * state without changing writerProviderId. Call after coordinator restart and
+   * whenever D1 authority may have changed out-of-band.
+   */
+  async function reconcileAuthority() {
+    let cur;
+    try {
+      cur = await ledger.getEpoch();
+    } catch {
+      return { ok: false, reason: "fencing-ledger-unavailable", writerProviderId, d1WriterWorkerId, d1Epoch, authorityReconciled };
+    }
+    if (!cur || !Number.isSafeInteger(cur.epoch) || cur.epoch < 0) {
+      return { ok: false, reason: "fencing-epoch-unavailable", writerProviderId, d1WriterWorkerId, d1Epoch, authorityReconciled };
+    }
+    d1Epoch = cur.epoch;
+    d1WriterWorkerId = (typeof cur.writer_worker_id === "string" && cur.writer_worker_id.length > 0) ? cur.writer_worker_id : null;
+    authorityReconciled = true;
+
+    if (!d1WriterWorkerId) {
+      // D1 has no enrolled writer — bootstrap state, no writer to align to.
+      emit({ type: "authority-reconciled", providerId: null, epoch: d1Epoch, at: now(), reason: "no-d1-writer" });
+      return { ok: true, writerProviderId: null, d1WriterWorkerId: null, d1Epoch, authorityReconciled, reconciled: true };
+    }
+
+    // Find the registered provider whose D1 worker identity matches D1's writer.
+    for (const [id, p] of providers) {
+      try {
+        if (!p || typeof p.record.id !== "string") continue;
+        const worker = await ledger.getWorkerForProvider(id);
+        if (worker && typeof worker.worker_id === "string" && worker.worker_id === d1WriterWorkerId) {
+          writerProviderId = id;
+          emit({ type: "authority-reconciled", providerId: id, epoch: d1Epoch, at: now(), reason: "d1-writer-aligned" });
+          return { ok: true, writerProviderId: id, d1WriterWorkerId, d1Epoch, authorityReconciled, reconciled: true };
+        }
+      } catch {
+        // Continue scanning other providers; one provider's lookup failure
+        // must not block reconciliation with another.
+      }
+    }
+
+    // D1 has a writer but no registered provider matches its worker identity.
+    writerProviderId = null;
+    emit({ type: "authority-reconciled", providerId: null, epoch: d1Epoch, at: now(), reason: "d1-writer-not-registered" });
+    return { ok: false, reason: "d1-writer-not-registered", writerProviderId: null, d1WriterWorkerId, d1Epoch, authorityReconciled };
+  }
+
+  /** Return the current authority state: in-memory writer, D1 writer, epoch,
+   *  and whether reconciliation with D1 has occurred. */
+  function getAuthorityState() {
+    return {
+      writerProviderId,
+      d1WriterWorkerId,
+      d1Epoch,
+      authorityReconciled,
+      failoverInProgress,
+      providerCount: providers.size,
+    };
+  }
+
   /** Record a provider event from the monitor or an adapter. Triggers
    *  failover when the primary becomes unavailable/quota-exhausted.
    *  Unknown events are rejected with { ok: false, reason } — never thrown.
@@ -311,7 +381,17 @@ export function createFederation({
     // quota, promote a standby via fencing. Fail-closed: no standby or
     // fencing failure => writer stays null (no new writes), system
     // degrades but does not split-brain.
+    // Reconcile with D1 authority first: the writer may have changed
+    // out-of-band (e.g. another coordinator promoted via D1), and we must
+    // not fail over based on a stale in-memory writer pointer.
     if ((event === "unavailable" || event === "quota-exhausted") && writerProviderId === providerId && !failoverInProgress) {
+      await reconcileAuthority();
+      // If reconciliation re-pointed the writer to a different provider,
+      // this event is no longer about the current writer; do not fail over.
+      if (writerProviderId !== providerId) {
+        emit({ type: "failover-skipped", reason: "writer-reconciled-away", oldEventProviderId: providerId, currentWriter: writerProviderId, at: now() });
+        return { ok: true, failoverSkipped: true, reason: "writer-reconciled-away" };
+      }
       return { ok: true, ...(await promoteStandby()) };
     }
     // If a standby becomes unhealthy, try to promote another candidate to standby.
@@ -789,6 +869,8 @@ export function createFederation({
     providerIds,
     areProvidersIndependent,
     replicateToRecovery,
+    reconcileAuthority,
+    getAuthorityState,
   };
 }
 

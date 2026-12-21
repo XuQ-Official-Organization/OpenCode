@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync, readdirSync, chmodSync, statSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync, readdirSync, chmodSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +31,20 @@ async function startServer(t, opts = {}) {
   const base = `http://127.0.0.1:${port}`;
   t.after(async () => { await server.close(); rmSync(dir, { recursive: true, force: true }); });
   return { dir, server, base, obj: (k) => `${base}/objects/${encodeURIComponent(k)}` };
+}
+
+/** List every `.tmp-*` file anywhere under `dir` (failed-upload leftovers). */
+function listTempFiles(dir) {
+  const found = [];
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.includes(".tmp-")) found.push(p);
+    }
+  };
+  walk(dir);
+  return found;
 }
 
 test("PUT/GET/HEAD roundtrip over loopback with namespaced keys", async (t) => {
@@ -157,6 +171,87 @@ test("oversize PUT refused (413) with no partial publish — declared and stream
   assert.equal(r2.status, 413);
   const get = await fetch(obj(key), { headers: AUTH });
   assert.equal(get.status, 404, "oversize uploads must never publish a partial object");
+});
+
+test("regression: streamed oversize PUT settles temp stream — 413 once, no partial publish, no orphan temp", async (t) => {
+  const { dir, obj } = await startServer(t, { maxBytes: 16 });
+  const putOversize = async () => {
+    const stream = new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array(10)); controller.enqueue(new Uint8Array(10)); controller.close(); },
+    });
+    return fetch(obj("peer/p1/big.bin"), { method: "PUT", headers: AUTH, body: stream, duplex: "half" });
+  };
+  const r1 = await putOversize();
+  const r2 = await putOversize();
+  assert.equal(r1.status, 413);
+  assert.equal(r2.status, 413);
+  // Let any async stream I/O settle, then assert no partial publish and no orphan temps.
+  await new Promise((r) => setTimeout(r, 250));
+  const tmpOrphans = [];
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.includes(".tmp-")) tmpOrphans.push(p); } };
+  walk(dir);
+  assert.deepEqual(tmpOrphans, [], "no orphan temp files after streamed oversize PUT");
+  const get = await fetch(obj("peer/p1/big.bin"), { headers: AUTH });
+  assert.equal(get.status, 404, "oversize uploads must never publish a partial object");
+});
+
+test("regression: client abort mid-stream is handled — server stays up, no orphan temp", async (t) => {
+  const { dir, obj } = await startServer(t, { maxBytes: 1024 });
+  const ac = new AbortController();
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(512));
+      setTimeout(() => { ac.abort(); controller.close(); }, 50);
+    },
+  });
+  try {
+    await fetch(obj("peer/p1/abort.bin"), { method: "PUT", headers: AUTH, body, duplex: "half", signal: ac.signal });
+  } catch { /* expected abort */ }
+  await new Promise((r) => setTimeout(r, 250));
+  // Server must remain functional after the abort.
+  const ok = await fetch(obj("peer/p1/after.bin"), { method: "PUT", headers: AUTH, body: Buffer.from("fine") });
+  assert.equal(ok.status, 201);
+  // No orphan temp from the aborted upload.
+  const tmpOrphans = [];
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.includes(".tmp-")) tmpOrphans.push(p); } };
+  walk(dir);
+  assert.deepEqual(tmpOrphans, [], "no orphan temp after client abort");
+});
+
+test("regression: PUT onto a directory destination -> 409 object-conflict, no orphan temp, server stays up", async (t) => {
+  const { dir, obj } = await startServer(t);
+  const key = "peer/p1/dir";
+  mkdirSync(join(dir, "peer/p1/dir"), { recursive: true, mode: 0o700 });
+  const r = await fetch(obj(key), { method: "PUT", headers: AUTH, body: Buffer.from("x") });
+  assert.equal(r.status, 409, "destination directory is a conflict, not a generic 500");
+  assert.equal((await r.json()).reason, "object-conflict");
+  // No temp leftovers, and the directory was not replaced by an object.
+  assert.deepEqual(listTempFiles(dir), [], "failed publish must not leave temp files");
+  const get = await fetch(obj(key), { headers: AUTH });
+  assert.equal(get.status, 404, "a directory destination remains a directory, not a published object");
+  // Server stays functional for a normal write and the directory is still usable.
+  const ok = await fetch(obj("peer/p1/after-dir-conflict.bin"), { method: "PUT", headers: AUTH, body: Buffer.from("fine") });
+  assert.equal(ok.status, 201);
+  const back = await fetch(obj("peer/p1/after-dir-conflict.bin"), { headers: AUTH });
+  assert.equal(back.status, 200);
+});
+
+test("regression: PUT whose parent path is a file -> 409 object-conflict, no orphan temp, server stays up", async (t) => {
+  const { dir, obj } = await startServer(t);
+  mkdirSync(join(dir, "peer/p1"), { recursive: true, mode: 0o700 });
+  writeFileSync(join(dir, "peer/p1/afile"), "not a directory");
+  const r = await fetch(obj("peer/p1/afile/sub/key"), { method: "PUT", headers: AUTH, body: Buffer.from("x") });
+  assert.equal(r.status, 409, "file ancestor is a conflict, not a generic 500");
+  assert.equal((await r.json()).reason, "object-conflict");
+  assert.deepEqual(listTempFiles(dir), [], "failed publish must not leave temp files");
+  // The existing file is untouched and the server remains functional.
+  const get = await fetch(obj("peer/p1/afile"), { headers: AUTH });
+  assert.equal(get.status, 200);
+  assert.equal(await get.text(), "not a directory");
+  const ok = await fetch(obj("peer/p1/ok.bin"), { method: "PUT", headers: AUTH, body: Buffer.from("ok") });
+  assert.equal(ok.status, 201);
+  const back = await fetch(obj("peer/p1/ok.bin"), { headers: AUTH });
+  assert.equal(await back.text(), "ok");
 });
 
 test("method and path discipline: POST/DELETE -> 405, unknown path -> 404", async (t) => {

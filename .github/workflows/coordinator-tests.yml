@@ -35,6 +35,20 @@ jobs:
           node-version: "24"
       - name: Pinned OpenCode v2.6.4 Linux runtime integration smoke (no secrets/deploy)
         run: bash .github/scripts/opencode-runtime-smoke.sh
+      - name: Download pinned OpenCode v2.6.4 binary for Phase 4 real-daemon tests
+        env:
+          OPENCODE_BINARY_URL: https://github.com/anomalyco/opencode/releases/download/v2.6.4/opencode-linux-x64.tar.gz
+          OPENCODE_BINARY_SHA256: df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170
+        run: |
+          tmp="$(mktemp -d)"
+          curl --fail --silent --show-error --location --retry 2 "${OPENCODE_BINARY_URL}" -o "${tmp}/opencode.tar.gz"
+          printf '%s  %s\n' "${OPENCODE_BINARY_SHA256}" "${tmp}/opencode.tar.gz" | sha256sum --check --status
+          tar -xzf "${tmp}/opencode.tar.gz" -C "${tmp}/extract"
+          BIN="$(find "${tmp}/extract" -type f -name opencode -perm -u+x -print -quit)"
+          test -n "${BIN}"
+          install -m 0755 "${BIN}" "${GITHUB_WORKSPACE}/.runtime/opencode-bin"
+          echo "OPENCODE_BINARY_PATH=${GITHUB_WORKSPACE}/.runtime/opencode-bin" >> "${GITHUB_ENV}"
+          rm -rf "${tmp}"
       - name: Syntax-check Worker, coordinator sources, and tests
         run: |
           node --check workers/ingress/src/index.js

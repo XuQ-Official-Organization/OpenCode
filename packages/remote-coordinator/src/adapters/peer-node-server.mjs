@@ -155,6 +155,9 @@ export function createPeerNodeServer({ directory, token, authHeader, maxBytes = 
   let tmpCounter = 0;
   let server = null;
   const objectLocks = new Map();
+  // Temp files must never outlive a failed/aborted PUT: every failure path
+  // removes them before responding (see handlePut).
+  const removeQuietly = (path) => { try { rmSync(path, { force: true }); } catch { /* ignore */ } };
 
   const etagForPath = (path) => `"${createHash("sha256").update(readFileSync(path)).digest("hex")}"`;
   async function withObjectLock(path, operation) {
@@ -184,9 +187,35 @@ export function createPeerNodeServer({ directory, token, authHeader, maxBytes = 
       res.once("finish", () => { try { req.destroy(); } catch { /* ignore */ } });
       return sendJson(res, 413, { ok: false, reason: "payload-too-large" }, { connection: "close" });
     }
-    mkdirSync(dirname(dest), { recursive: true, mode: 0o700 });
+    try {
+      mkdirSync(dirname(dest), { recursive: true, mode: 0o700 });
+    } catch (error) {
+      // An ancestor path component that is a regular file (or an unwritable
+      // parent) must not surface as a generic 500: classify path conflicts
+      // explicitly. No temp file exists yet on this path, so nothing leaks.
+      if (!res.headersSent && (error?.code === "EEXIST" || error?.code === "ENOTDIR")) {
+        return sendJson(res, 409, { ok: false, reason: "object-conflict" });
+      }
+      if (!res.headersSent) return sendJson(res, 500, { ok: false, reason: "storage-error" });
+      throw error;
+    }
     const tmp = `${dest}.tmp-${process.pid}-${tmpCounter++}-${randomBytes(6).toString("hex")}`;
     const ws = createWriteStream(tmp, { flags: "wx", mode: 0o600 });
+    // Contain temp-stream errors (never an uncaughtException) and track
+    // failure so publishing only proceeds on a clean stream completion.
+    let wsFailed = false;
+    let resolveWsSettled = null;
+    const wsSettled = new Promise((resolve) => { resolveWsSettled = resolve; });
+    ws.on("error", () => { wsFailed = true; resolveWsSettled(); });
+    ws.on("finish", () => resolveWsSettled());
+    ws.on("close", () => resolveWsSettled());
+    // Bounded settle used on abort/oversize paths where the stream is
+    // destroyed without end(); the backstop timer is unref'd so it cannot
+    // hold the process, and it is cleared by the primary settlement.
+    const settleTempStream = (timeoutMs = 5_000) => Promise.race([
+      wsSettled,
+      new Promise((resolve) => { const t = setTimeout(resolve, timeoutMs); if (typeof t.unref === "function") t.unref(); }),
+    ]);
     let total = 0;
     let tooLarge = false;
     let discardOver = 0;
@@ -202,57 +231,94 @@ export function createPeerNodeServer({ directory, token, authHeader, maxBytes = 
         }
         total += chunk.length;
         if (total > maxBytes) {
+          // Stop the temp stream now; it is settled and its temp path removed
+          // after the body loop completes (below), never racing async I/O.
           tooLarge = true;
           ws.destroy();
-          try { rmSync(tmp, { force: true }); } catch { /* ignore */ }
           continue;
         }
         if (!ws.write(chunk)) await once(ws, "drain");
       }
     } catch {
       try { ws.destroy(); } catch { /* ignore */ }
+      await settleTempStream();
       try { rmSync(tmp, { force: true }); } catch { /* ignore */ }
       if (!res.headersSent) return sendJson(res, 400, { ok: false, reason: "request-aborted" });
       return;
     }
     if (tooLarge) {
+      // Settle the temp stream (close/error) BEFORE removing the temp path,
+      // so cleanup cannot race the async open/close; then reject once with
+      // 413 and no partial publish.
+      await settleTempStream();
       try { rmSync(tmp, { force: true }); } catch { /* ignore */ }
       res.once("finish", () => { try { req.destroy(); } catch { /* ignore */ } });
       return sendJson(res, 413, { ok: false, reason: "payload-too-large" }, { connection: "close" });
     }
     ws.end();
-    await once(ws, "finish");
+    await wsSettled;
+    if (wsFailed) {
+      try { rmSync(tmp, { force: true }); } catch { /* ignore */ }
+      if (!res.headersSent) return sendJson(res, 500, { ok: false, reason: "storage-error" });
+      return;
+    }
     const ifMatch = req.headers["if-match"];
     const ifNoneMatch = req.headers["if-none-match"];
     if (ifMatch !== undefined && ifNoneMatch !== undefined) {
-      rmSync(tmp, { force: true });
+      removeQuietly(tmp);
       return sendJson(res, 400, { ok: false, reason: "invalid-precondition" });
     }
     if (ifMatch !== undefined && (typeof ifMatch !== "string" || !/^"[0-9a-f]{64}"$/.test(ifMatch))) {
-      rmSync(tmp, { force: true });
+      removeQuietly(tmp);
       return sendJson(res, 400, { ok: false, reason: "invalid-precondition" });
     }
     if (ifNoneMatch !== undefined && ifNoneMatch !== "*") {
-      rmSync(tmp, { force: true });
+      removeQuietly(tmp);
       return sendJson(res, 400, { ok: false, reason: "invalid-precondition" });
     }
-    const published = await withObjectLock(dest, async () => {
-      let currentEtag = null;
-      try { currentEtag = etagForPath(dest); }
-      catch (e) { if (e?.code !== "ENOENT") throw e; }
-      if ((ifMatch !== undefined && currentEtag !== ifMatch) ||
-          (ifNoneMatch === "*" && currentEtag !== null)) {
-        return { conflict: true, etag: currentEtag };
-      }
-      renameSync(tmp, dest);
-      return { conflict: false, etag: etagForPath(dest) };
-    });
-    if (published.conflict) {
-      rmSync(tmp, { force: true });
-      return sendJson(res, 412, { ok: false, reason: "precondition-failed" },
-        published.etag ? { etag: published.etag } : {});
+    // Compute the new ETag before publishing: it is content-based, so the
+    // temp file's ETag equals the destination's after the rename. This
+    // avoids a post-rename read that could fail after the object became
+    // visible (which would leave the object published but the client told 500).
+    let newEtag;
+    try { newEtag = etagForPath(tmp); }
+    catch {
+      removeQuietly(tmp);
+      if (!res.headersSent) return sendJson(res, 500, { ok: false, reason: "storage-error" });
+      throw new Error("etag computation failed after write");
     }
-    return sendJson(res, 201, { ok: true, size: total }, { etag: published.etag });
+    try {
+      const published = await withObjectLock(dest, async () => {
+        let currentEtag = null;
+        try { currentEtag = etagForPath(dest); }
+        catch (e) { if (e?.code !== "ENOENT") throw e; }
+        if ((ifMatch !== undefined && currentEtag !== ifMatch) ||
+            (ifNoneMatch === "*" && currentEtag !== null)) {
+          return { conflict: true, etag: currentEtag };
+        }
+        renameSync(tmp, dest);
+        return { conflict: false, etag: newEtag };
+      });
+      if (published.conflict) {
+        removeQuietly(tmp);
+        return sendJson(res, 412, { ok: false, reason: "precondition-failed" },
+          published.etag ? { etag: published.etag } : {});
+      }
+      return sendJson(res, 201, { ok: true, size: total }, { etag: published.etag });
+    } catch (error) {
+      // Any publish failure must not leave the temp file behind: clean it and
+      // return a stable status (path conflict vs storage error) instead of a
+      // generic 500 "internal" that hides the cause.
+      removeQuietly(tmp);
+      if (!res.headersSent) {
+        const code = error?.code;
+        if (code === "EEXIST" || code === "EISDIR" || code === "ENOTDIR") {
+          return sendJson(res, 409, { ok: false, reason: "object-conflict" });
+        }
+        return sendJson(res, 500, { ok: false, reason: "storage-error" });
+      }
+      throw error;
+    }
   }
 
   function handleGetOrHead(req, res, dest) {

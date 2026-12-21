@@ -5,15 +5,17 @@
 
 import { DatabaseSync } from "node:sqlite";
 
-import { SCHEMA, SCHEMA_STATEMENTS, SENSITIVE_OPERATIONS } from "./ledger-schema.mjs";
+import { SCHEMA, SCHEMA_STATEMENTS, SCHEMA_VERSION, SENSITIVE_OPERATIONS } from "./ledger-schema.mjs";
 
-export { SCHEMA_STATEMENTS, SENSITIVE_OPERATIONS } from "./ledger-schema.mjs";
+export { SCHEMA_STATEMENTS, SENSITIVE_OPERATIONS, SCHEMA_VERSION } from "./ledger-schema.mjs";
 
 export class Ledger {
   constructor(path = ":memory:") {
     this.db = new DatabaseSync(path);
     this.db.exec("PRAGMA foreign_keys = ON;");
     this.db.exec(SCHEMA);
+    // Record the current schema version if not already present.
+    this.#recordSchemaVersion();
     // Forward-migrate pre-existing DBs missing approval-binding columns.
     const cols = this.db.prepare("PRAGMA table_info(approvals)").all().map((c) => c.name);
     for (const [col, ddl] of [["scope_json", "TEXT"], ["expires_at", "INTEGER"], ["consumed_at", "INTEGER"]]) {
@@ -25,6 +27,128 @@ export class Ledger {
   }
 
   close() { this.db.close(); }
+
+  // ---- Schema versioning and drift detection ----
+
+  /** Record the canonical schema version if not already present (idempotent). */
+  #recordSchemaVersion() {
+    try {
+      const row = this.db.prepare("SELECT version FROM schema_versions WHERE version=?").get(SCHEMA_VERSION);
+      if (!row) {
+        this.db.prepare(
+          "INSERT INTO schema_versions (version, applied_at, checksum, description) VALUES (?,?,?,?)",
+        ).run(SCHEMA_VERSION, Date.now(), "", "canonical schema");
+      }
+    } catch {
+      // schema_versions table may not exist yet on very old DBs; SCHEMA above
+      // creates it, so this is a best-effort after SCHEMA execution.
+    }
+  }
+
+  /** Return the highest recorded schema version, or null if none recorded. */
+  getSchemaVersion() {
+    try {
+      const row = this.db.prepare("SELECT version FROM schema_versions ORDER BY applied_at DESC LIMIT 1").get();
+      return row ? row.version : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Build a map of table name -> CREATE statement from SCHEMA_STATEMENTS. */
+  #createStmtMap() {
+    const map = new Map();
+    for (const stmt of SCHEMA_STATEMENTS) {
+      const m = stmt.match(/CREATE TABLE IF NOT EXISTS (\w+)/);
+      if (m) map.set(m[1], stmt);
+    }
+    return map;
+  }
+
+  /** Extract expected (name, type) column pairs from a CREATE TABLE statement. */
+  #canonicalColumns(createStmt) {
+    const cols = [];
+    const m = createStmt.match(/\(([\s\S]*)\)/);
+    if (!m) return cols;
+    const body = m[1];
+    for (const line of body.split(",")) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("CREATE") || trimmed.startsWith("PRIMARY KEY") || trimmed.startsWith("FOREIGN KEY") || trimmed.startsWith("UNIQUE") || trimmed.startsWith("CHECK")) continue;
+      const cm = trimmed.match(/^(\w+)\s+(\w+)/);
+      if (cm) cols.push({ name: cm[1], type: cm[2] });
+    }
+    return cols;
+  }
+
+  /**
+   * Detect schema drift: compare actual table/column structure against the
+   * canonical SCHEMA_STATEMENTS. Returns { ok, drift: [] } where drift lists
+   * missing tables/columns. Fail-closed: any error yields drift, not silence.
+   */
+  detectDrift() {
+    const drift = [];
+    const createStmts = this.#createStmtMap();
+    try {
+      const actualTables = this.db.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+      ).all().map((r) => r.name);
+      const canonicalTables = new Set(createStmts.keys());
+      for (const t of canonicalTables) {
+        if (!actualTables.includes(t)) {
+          drift.push({ kind: "missing-table", table: t });
+          continue;
+        }
+        const actualCols = this.db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+        const canonicalCols = this.#canonicalColumns(createStmts.get(t));
+        for (const c of canonicalCols) {
+          if (!actualCols.includes(c.name)) {
+            drift.push({ kind: "missing-column", table: t, column: c.name, expectedType: c.type });
+          }
+        }
+      }
+      // Check for unexpected extra tables (not fail-closed, just reported).
+      for (const t of actualTables) {
+        if (!canonicalTables.has(t) && t !== "schema_versions") {
+          drift.push({ kind: "unexpected-table", table: t });
+        }
+      }
+    } catch (e) {
+      drift.push({ kind: "detection-error", detail: String(e?.message ?? e) });
+    }
+    return { ok: drift.length === 0, drift };
+  }
+
+  /**
+   * Apply an ordered migration (version, ddlText, checksum, description) in a
+   * single transaction. Idempotent: skips if version already recorded.
+   * On failure, records the failure in schema_versions outside the rolled-back
+   * transaction so recovery can detect interrupted migrations.
+   * Returns { ok, applied, skipped, version }.
+   */
+  applyMigration({ version, ddlText, checksum, description, appliedAt = Date.now() }) {
+    if (!version || typeof version !== "string") throw new TypeError("migration version required");
+    if (!ddlText || typeof ddlText !== "string") throw new TypeError("migration DDL text required");
+    if (!checksum || typeof checksum !== "string") throw new TypeError("migration checksum required");
+    const existing = this.db.prepare("SELECT version FROM schema_versions WHERE version=?").get(version);
+    if (existing) return { ok: true, applied: false, skipped: true, version };
+    try {
+      return this.#tx(() => {
+        this.db.exec(ddlText);
+        this.db.prepare(
+          "INSERT INTO schema_versions (version, applied_at, checksum, description) VALUES (?,?,?,?)",
+        ).run(version, appliedAt, checksum, description);
+        return { ok: true, applied: true, skipped: false, version };
+      });
+    } catch (e) {
+      // Record the failure outside the rolled-back transaction.
+      try {
+        this.db.prepare(
+          "INSERT INTO schema_versions (version, applied_at, checksum, description) VALUES (?,?,?,?)",
+        ).run(version, appliedAt, checksum, `FAILED: ${description} (${String(e?.message ?? e)})`);
+      } catch { /* best-effort failure recording */ }
+      throw e;
+    }
+  }
 
   #tx(fn) {
     this.db.exec("BEGIN IMMEDIATE");
