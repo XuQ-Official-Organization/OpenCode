@@ -76,3 +76,15 @@ approval never implies production approval.
 
 **Until all of the above with owner authorization: STRICT STATUS remains
 B. OWNER ACTIONS REMAIN — NOT PRODUCTION RELEASED.**
+---
+
+## Owner sign-off (recorded 2026-12-21)
+
+Recorded at the owner's explicit instruction in chat on 2026-12-21 (owner
+selected "Approve, i-record ang sign-off"). Scope: the owner accepts this
+Phase 12 production package as the deployment plan of record. This does
+NOT flip the status line above: until the exact deployment steps execute
+with their own authorizations (OA-5a staging, OA-5b production) and the
+post-deployment verification list passes with captured evidence, STATUS
+remains B — NOT PRODUCTION RELEASED. Recorded by the agent on the owner's
+instruction; the signature is the owner's.

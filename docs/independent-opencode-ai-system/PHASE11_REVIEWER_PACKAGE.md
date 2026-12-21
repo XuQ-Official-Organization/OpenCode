@@ -35,3 +35,17 @@ reviewer is appointed. All other safe authorized work continues meanwhile.
 - Do NOT accept this document's claims without re-execution.
 - Record decision in `PHASE11_REVIEW_DECISION.md` (to be created by reviewer):
   reviewer identity, scope, date, findings, evidence, decision label.
+---
+
+## Owner sign-off (recorded 2026-12-21)
+
+Recorded at the owner's explicit instruction in chat on 2026-12-21 (owner
+selected "Approve, i-record ang sign-off"). Scope of this sign-off: the
+owner accepts this Phase 11 reviewer package as the review record for the
+Session-2 baseline on branch `feat/ioais-baseline-v1`, at the verified
+state cited in the accompanying finish-batch commits (unit suite green;
+target suite 269 passed / 1 blocked-external; evidence valid). The
+independent reviewer decision record (`PHASE11_REVIEW_DECISION.md`) remains
+the reviewer's own artifact to create per the instructions above; this
+entry attests OWNER acceptance of the package, recorded by the agent on
+the owner's instruction — the signature is the owner's.

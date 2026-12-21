@@ -283,3 +283,28 @@ data-terms registry) terms.
 - Teardown: `sudo tailscale serve --https=443 off` (gateway itself keeps
   running on loopback). Setup is reproducible via
   `scripts/tailscale-gateway-setup.sh`.
+
+---
+
+## FINISH Batch Addendum (2026-12-21 — owner: "Pwede tapusin mo na?")
+
+Executed the remaining engineerable items; owner decisions recorded:
+
+- **Tool calls end-to-end**: definitions/history/response passthrough
+  fixed and **live-proven** (groq leg returned a real `get_weather`
+  tool_call through the facade). Structured-output (JSON mode) mapping
+  wired the same way.
+- **P5 enforce-pin**: `enforceEnvPin` refuses drifted runs pre-flight.
+- **P14 network on this VM**: probe falls back to `unshare -Urn`
+  (userns) — isolation is now ENFORCED here, reported as `via=-Urn`.
+- **Kilo leg restored**: deactivated Kilo Gateway credential remapped
+  (local gitignored config) to the active Kilo Gateway 2 (probe HTTP
+  200). Mesh: 3 legs, `full_mesh`.
+- **Phase 11/12 sign-off recorded** in both packages at owner's explicit
+  instruction (acceptance of the packages; production status remains B
+  until OA-5 steps execute — no release claimed).
+- **Tier-B budget**: owner deferred again ($0). Pilot evidence stands.
+- **Streaming**: owner accepted buffered SSE as the v1 final. True
+  token streaming is deferred future work, by decision.
+- Full verification: 348/348 unit · 269/270 target (1 blocked-external) ·
+  270/270 evidence · CHECK_OK. Phone (tailnet) + VM app both working.
