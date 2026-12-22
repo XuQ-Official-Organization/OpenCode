@@ -70,7 +70,7 @@ if [ -n "$CONTENT_KEY_B64" ]; then
     --b2-remote "$CONTENT_B2_REMOTE" --b2-path coord-content/store \
     --proton-remote "$CONTENT_PROTON_REMOTE" --proton-path coord-content/store \
     --root home=/data/home --root tmp=/data/tmp/opencode \
-    --no-git --skip-if-ready || echo "bootstrap: no previous content yet (first boot or all stores down)"
+    --no-git --skip-if-ready || { echo "bootstrap failed: $?" >&2; echo "bootstrap: no previous content yet (first boot or all stores down)" >&2; }
 else
   echo "bootstrap: CONTENT_KEY_B64 unset; skipping content bootstrap"
 fi
