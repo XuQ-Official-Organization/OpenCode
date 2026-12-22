@@ -51,69 +51,53 @@ services:
     # D1 checkpointing is temporarily excluded from Render start (D1 epoch
     # authority awaits owner G3/G6 approval). Session snapshot/peer config
     # is independent of D1 and remains active.
-    # Content bootstrap: restore OpenCode app content from B2 (primary) or
-    # Proton (fallback) into /var/data before serve starts. Fail-closed: if
-    # both stores are unavailable /readyz stays 503 until sync succeeds.
-    startCommand: >-
-      set -euo pipefail
-      node bin/content-sync.mjs bootstrap
-        --store /var/data/.content-sync/store
-        --root home=/var/data/opencode --root tmp=/var/data/tmp/opencode
-        --key-env CONTENT_KEY_B64
-        --b2-remote ${CONTENT_B2_REMOTE:-b2:} --b2-path coord-content/store
-        --proton-remote ${CONTENT_PROTON_REMOTE:-protondrive:} --proton-path coord-content/store
-        --no-git --skip-if-ready || echo "bootstrap: no previous content yet (first boot or all stores down)"
-      # Content-sync watcher loop (active writer on Render): debounced
-      # VACUUM-INTO snapshots of the DB + encrypted chunk upload to B2 +
-      # Proton, verify-read-back, manifest updates, latest+1 prune, git push.
-      node bin/content-sync.mjs watch
-        --store /var/data/.content-sync/store
-        --root home=/var/data/opencode --root tmp=/var/data/tmp/opencode
-        --key-env CONTENT_KEY_B64
-        --b2-remote ${CONTENT_B2_REMOTE:-b2:} --b2-path coord-content/store
-        --proton-remote ${CONTENT_PROTON_REMOTE:-protondrive:} --proton-path coord-content/store
-        --no-git --allow-local --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000
-        >> /var/log/content-sync.log 2>&1 &
-      WATCH_PID=$!
-      # Serve in foreground (binds Render's $PORT for health checks).
-      node bin/remote-coordinator.mjs serve --binary ./.runtime/opencode-bin
-        --origin-auth-token-env COORD_INGRESS_TOKEN --ingress-port ${PORT:-8080}
-        --daemon-password-env OPENCODE_SERVER_PASSWORD
-        --session-data-dir /var/data/opencode --session-config-dir /var/config/opencode
-        --session-key-env COORD_SESSION_KEY_B64
-        --session-peer-url-env COORD_SESSION_PEER_URL
-        --session-peer-token-env COORD_SESSION_PEER_TOKEN
-        --session-peer-id ${COORD_SESSION_PEER_ID:-peer-node-1}
-        --session-snapshot-every-ms 300000
+    # rclone is installed at build time so content sync can mirror the
+    # encrypted store to B2 (primary) / Proton (fallback). Free plan: no
+    # persistent disk, so content is restored from the remotes on every start.
+    buildCommand: >-
+      test "$(uname -m)" = "x86_64" &&
+      mkdir -p .runtime &&
+      (command -v rclone >/dev/null 2>&1 || (apt-get update && apt-get install -y rclone)) &&
+      curl -fsSL https://github.com/anomalyco/opencode/releases/download/v2.6.4/opencode-linux-x64.tar.gz -o .runtime/opencode.tar.gz &&
+      echo "df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170  .runtime/opencode.tar.gz" | sha256sum -c - &&
+      tar -xzf .runtime/opencode.tar.gz -C .runtime &&
+      BIN="$(find .runtime -name opencode -type f | head -n 1)" &&
+      test -n "$BIN" &&
+      install -m 0755 "$BIN" .runtime/opencode-bin &&
+      test -x .runtime/opencode-bin
+    # Content bootstrap + leased watcher (opt-in: only when CONTENT_KEY_B64
+    # and at least one content remote are set), then foreground serve.
+    # render-start.sh handles bootstrap retries, the writer lease, and cleanup.
+    startCommand: bash packages/remote-coordinator/render-start.sh
     envVars:
       - key: NODE_VERSION
         value: "24"
-      - key: COORD_PEER_ID
-        value: peer-node-1
-      - key: COORD_SESSION_PEER_ID
-        value: peer-node-1
       # Secrets: set in the Render dashboard only, never committed.
       - key: CONTENT_KEY_B64
         sync: false
-      - key: COORD_CHECKPOINT_KEY_B64
+      - key: CONTENT_B2_REMOTE
         sync: false
-      - key: COORD_PEER_URL
+      - key: CONTENT_B2_KEY_ID
         sync: false
-      - key: COORD_PEER_TOKEN
+      - key: CONTENT_B2_APP_KEY
+        sync: false
+      - key: CONTENT_PROTON_REMOTE
         sync: false
       - key: COORD_INGRESS_TOKEN
         sync: false
       - key: OPENCODE_SERVER_PASSWORD
-        sync: false
-      - key: COORD_D1_ACCOUNT_ID
-        sync: false
-      - key: COORD_D1_DATABASE_ID
-        sync: false
-      - key: COORD_D1_API_TOKEN
         sync: false
       - key: COORD_SESSION_KEY_B64
         sync: false
       - key: COORD_SESSION_PEER_URL
         sync: false
       - key: COORD_SESSION_PEER_TOKEN
+        sync: false
+      - key: COORD_SESSION_PEER_ID
+        sync: false
+      - key: COORD_D1_ACCOUNT_ID
+        sync: false
+      - key: COORD_D1_DATABASE_ID
+        sync: false
+      - key: COORD_D1_API_TOKEN
         sync: false

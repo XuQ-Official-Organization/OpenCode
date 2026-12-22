@@ -6,6 +6,9 @@
 // writer. Followers use `fetchStore`/`remoteCurrent` (non-destructive).
 
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 export class RcloneError extends Error {
   constructor(message, { stderr = null, code = null } = {}) {
@@ -16,7 +19,7 @@ export class RcloneError extends Error {
   }
 }
 
-function runRclone(args, { timeout = 30 * 60 * 1000 } = {}) {
+export function runRclone(args, { timeout = 30 * 60 * 1000 } = {}) {
   const result = spawnSync("rclone", args, {
     encoding: "utf8",
     timeout,
@@ -43,7 +46,6 @@ export function rcloneCopy(localDir, remote, { timeout } = {}) {
   // Non-destructive copy: never deletes remote objects. Follower/bootstrap helper.
   runRclone(["copy", localDir, remote, "--transfers", "4", "--checkers", "8", "--retries", "3", "--low-level-retries", "10", "--timeout", "60s"], { timeout });
 }
-
 export function rcloneFetch(remote, localDir, { timeout } = {}) {
   // Download a remote store into a fresh/local directory. Non-destructive to the remote.
   runRclone(["sync", remote, localDir, "--transfers", "4", "--checkers", "8", "--retries", "3", "--low-level-retries", "10", "--timeout", "60s"], { timeout });
@@ -77,4 +79,19 @@ export function remoteHas(remote, remotePath, { timeout } = {}) {
   } catch {
     return false;
   }
+}
+
+export function rclonePutJson(remote, remotePath, value) {
+  const dir = mkdtempSync(join(tmpdir(), "rclone-put-"));
+  try {
+    const file = join(dir, "payload.json");
+    writeFileSync(file, Buffer.from(JSON.stringify(value) + "\n", "utf8"), { mode: 0o600 });
+    runRclone(["copyto", file, `${remote}/${remotePath}`]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export function rcloneDeleteFile(remotePath, { timeout } = {}) {
+  runRclone(["deletefile", remotePath], { timeout });
 }

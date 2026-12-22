@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# Render free-tier start command for the OpenCode Remote Coordinator.
+#
+# Runs on Render's $PORT (repo root is the cwd). Installs rclone best-effort,
+# generates an rclone.conf from B2 app-key creds if provided, then bootstraps
+# content from B2/Proton and runs the leased content-sync watcher before
+# foreground `serve`. Content sync is opt-in and never blocks serve.
+#
+# Set in Render dashboard (never committed): CONTENT_KEY_B64,
+# CONTENT_B2_REMOTE=b2:<bucket>, CONTENT_B2_KEY_ID, CONTENT_B2_APP_KEY,
+# optionally CONTENT_PROTON_REMOTE=Proton:, plus COORD_INGRESS_TOKEN and
+# OPENCODE_SERVER_PASSWORD.
+
+set -uo pipefail
+
+PORT="${PORT:-8080}"
+BIN_PATH="./.runtime/opencode-bin"
+SYNC="packages/remote-coordinator/bin/content-sync.mjs"
+SERVE="packages/remote-coordinator/bin/remote-coordinator.mjs"
+STORE="/var/data/.content-sync-store"
+CONTENT_HOME_ROOT="${CONTENT_HOME_ROOT:-$HOME}"
+[ -n "$CONTENT_HOME_ROOT" ] || CONTENT_HOME_ROOT="/data/home"
+CONTENT_TMP_ROOT="${CONTENT_TMP_ROOT:-/var/data/tmp/opencode}"
+LOG_DIR="/var/log"
+mkdir -p "$LOG_DIR" "$(dirname "$STORE")" "$CONTENT_TMP_ROOT"
+
+echo "startup: HOME=$HOME PORT=$PORT store=$STORE homeRoot=$CONTENT_HOME_ROOT tmpRoot=$CONTENT_TMP_ROOT" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+
+# --- rclone: install best-effort (Render Free has no persistent disk) ------
+if ! command -v rclone >/dev/null 2>&1; then
+  (apt-get update && apt-get install -y rclone) >> "$LOG_DIR/rclone-install.log" 2>&1 \
+    || echo "rclone install failed; content sync will be disabled" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+fi
+
+# --- rclone config from B2 app key -----------------------------------------
+if [ -n "${CONTENT_B2_KEY_ID:-}" ] && [ -n "${CONTENT_B2_APP_KEY:-}" ]; then
+  cat > "$(dirname "$STORE")/rclone.conf" <<EOF
+[b2]
+type = b2
+account = $CONTENT_B2_KEY_ID
+key = $CONTENT_B2_APP_KEY
+EOF
+  chmod 600 "$(dirname "$STORE")/rclone.conf"
+  export RCLONE_CONFIG="$(dirname "$STORE")/rclone.conf"
+fi
+
+# --- content sync (opt-in; never blocks serve). The watcher holds a TTL
+# writer lease in the content remote, so exactly one node does destructive
+# sync at a time; if the holder stops renewing, another node takes over.
+CONTENT_ACTIVE=0
+if [ -n "${CONTENT_KEY_B64:-}" ] && { [ -n "${CONTENT_B2_REMOTE:-}" ] || [ -n "${CONTENT_PROTON_REMOTE:-}" ]; }; then
+  CONTENT_ACTIVE=1
+fi
+
+WATCH_PID=""
+if [ "$CONTENT_ACTIVE" = 1 ]; then
+  echo "startup: content sync active (key+remotes configured)" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+
+  bootstrap_sync() {
+    node "$SYNC" bootstrap \
+      --store "$STORE" \
+      --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
+      --key-env CONTENT_KEY_B64 \
+      --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
+      --proton-remote "${CONTENT_PROTON_REMOTE:-}" --proton-path coord-content/store \
+      --no-git --skip-if-ready >> "$LOG_DIR/content-sync.log" 2>&1
+  }
+
+  if bootstrap_sync; then
+    echo "bootstrap: content ready from remote" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+    node "$SYNC" watch \
+      --store "$STORE" \
+      --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
+      --key-env CONTENT_KEY_B64 \
+      --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
+      --proton-remote "${CONTENT_PROTON_REMOTE:-}" --proton-path coord-content/store \
+      --no-git --allow-local \
+      --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
+      >> "$LOG_DIR/content-sync.log" 2>&1 &
+    WATCH_PID=$!
+  else
+    echo "bootstrap: failed (remote empty or unreachable); checking for local content" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+    if [ -n "$(find "$CONTENT_HOME_ROOT" "$CONTENT_TMP_ROOT" -type f 2>/dev/null | head -n 1)" ]; then
+      echo "bootstrap: local content present; uploading once (sync)" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+      node "$SYNC" sync \
+        --store "$STORE" \
+        --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
+        --key-env CONTENT_KEY_B64 \
+        --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
+        --proton-remote "${CONTENT_PROTON_REMOTE:-}" --proton-path coord-content/store \
+        --no-git >> "$LOG_DIR/content-sync.log" 2>&1 || true
+      node "$SYNC" watch \
+        --store "$STORE" \
+        --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
+        --key-env CONTENT_KEY_B64 \
+        --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
+        --proton-remote "${CONTENT_PROTON_REMOTE:-}" --proton-path coord-content/store \
+        --no-git --allow-local \
+        --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
+        >> "$LOG_DIR/content-sync.log" 2>&1 &
+      WATCH_PID=$!
+    else
+      echo "bootstrap: no local content; retrying bootstrap in background" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+      (
+        until bootstrap_sync; do
+          echo "bootstrap: retrying in 60s" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+          sleep 60
+        done
+        node "$SYNC" watch \
+          --store "$STORE" \
+          --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
+          --key-env CONTENT_KEY_B64 \
+          --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
+          --proton-remote "${CONTENT_PROTON_REMOTE:-}" --proton-path coord-content/store \
+          --no-git --allow-local \
+          --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
+          >> "$LOG_DIR/content-sync.log" 2>&1 &
+      ) &
+      WATCH_PID=$!
+    fi
+  fi
+else
+  echo "startup: CONTENT_KEY_B64 or remotes unset; content sync disabled" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+fi
+
+echo "startup: starting serve on port $PORT" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+
+trap 'if [ -n "${WATCH_PID:-}" ]; then kill "$WATCH_PID" 2>/dev/null || true; wait "$WATCH_PID" 2>/dev/null || true; fi' EXIT
+
+exec node "$SERVE" serve \
+  --binary "$BIN_PATH" \
+  --origin-auth-token-env COORD_INGRESS_TOKEN \
+  --ingress-port "${PORT:-8080}" \
+  --daemon-password-env OPENCODE_SERVER_PASSWORD

@@ -37,14 +37,14 @@ function resolveTargets(opts) {
   const targets = [];
   const b2Remote = opts.b2Remote ?? process.env.CONTENT_B2_REMOTE;
   const protonRemote = opts.protonRemote ?? process.env.CONTENT_PROTON_REMOTE;
-  if (b2Remote) {
+  if (b2Remote && String(b2Remote).trim()) {
     targets.push({
       name: "b2",
       remote: b2Remote,
       path: opts.b2Path ?? process.env.CONTENT_B2_PATH ?? "coord-content/store",
     });
   }
-  if (protonRemote) {
+  if (protonRemote && String(protonRemote).trim()) {
     targets.push({
       name: "proton",
       remote: protonRemote,

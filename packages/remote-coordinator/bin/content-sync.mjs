@@ -6,7 +6,9 @@
 
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
+import { existsSync } from "node:fs";
+import { hostname, tmpdir } from "node:os";
 import {
   syncOnce,
   bootstrapOnce,
@@ -15,7 +17,11 @@ import {
   watchOnce,
   status,
 } from "../src/content-sync/orchestrator.mjs";
+import { createLease } from "../src/content-sync/lease.mjs";
 import { defaultRoots } from "../src/content-sync/config.mjs";
+import { readCurrent } from "../src/content-sync/crypto-store.mjs";
+import { readReady } from "../src/content-sync/restore.mjs";
+import { readRemoteJson } from "../src/content-sync/remote.mjs";
 
 const SELF = basename(process.argv[1]);
 
@@ -77,9 +83,10 @@ function statusOf(cmd) {
 }
 
 export async function main(argv) {
-  const { values, positionals } = parseArgs(argv, {
+  const { values, positionals } = parseArgs({
+    args: argv,
     allowPositionals: true,
-    tokens: {
+    options: {
       root: { type: "string", multiple: true },
       store: { type: "string" },
       "key-env": { type: "string", default: "CONTENT_KEY_B64" },
@@ -115,15 +122,21 @@ export async function main(argv) {
   const roots = resolveRoots(values.root ?? undefined);
   const key = resolveKey(values);
   const targets = resolveTargets(values);
+  // Only explicitly configured remotes participate. Empty/unset means "not
+  // configured" — never invent a default remote (e.g. "b2:" or "protondrive:")
+  // because that would make a B2-only/Proton-only setup talk to a missing
+  // remote and mask the real configuration.
+  const b2Remote = values.b2Remote ?? process.env.CONTENT_B2_REMOTE ?? "";
+  const protonRemote = values.protonRemote ?? process.env.CONTENT_PROTON_REMOTE ?? "";
   const opts = {
     roots,
     storeDir: values.store ?? process.env.CONTENT_STORE_DIR ?? "/data/.content-sync/store",
     key,
     keyId: values["key-id"] ?? process.env.CONTENT_KEY_ID ?? "default",
     nodeId: values["node-id"] ?? process.env.CONTENT_NODE_ID,
-    b2Remote: values.b2Remote ?? process.env.CONTENT_B2_REMOTE ?? "b2:",
+    b2Remote: b2Remote || undefined,
     b2Path: values.b2Path ?? process.env.CONTENT_B2_PATH ?? "coord-content/store",
-    protonRemote: values.protonRemote ?? process.env.CONTENT_PROTON_REMOTE ?? "protondrive:",
+    protonRemote: protonRemote || undefined,
     protonPath: values.protonPath ?? process.env.CONTENT_PROTON_PATH ?? "coord-content/store",
     chunkSize: values["chunk-size"] ? Number(values["chunk-size"]) : undefined,
     gitRepo: values["git-repo"] ?? process.env.CONTENT_GIT_REPO,
@@ -141,9 +154,122 @@ export async function main(argv) {
 
   const run = statusOf(command);
 
+  if (command === "watch") {
+    return runWatch(opts);
+  }
+
   const output = JSON.stringify(await run(opts), null, 2) + "\n";
   process.stdout.write(output);
   process.exit(0);
+}
+
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function remoteOf(target) {
+  return `${target.remote.replace(/\/+$/, "")}/${target.path.replace(/^\/+/, "")}`;
+}
+
+async function runWatch(opts) {
+  const store =
+    opts.storeDir ??
+    process.env.CONTENT_STORE_DIR ??
+    (existsSync("/data") ? "/data/.content-sync/store" : join(tmpdir(), "content-sync-store"));
+  const b2Remote = opts.b2Remote ?? process.env.CONTENT_B2_REMOTE ?? "";
+  const protonRemote = opts.protonRemote ?? process.env.CONTENT_PROTON_REMOTE ?? "";
+  const targets = [];
+  if (b2Remote) targets.push({ remote: b2Remote, path: opts.b2Path ?? "coord-content/store", name: "b2" });
+  if (protonRemote) targets.push({ remote: protonRemote, path: opts.protonPath ?? "coord-content/store", name: "proton" });
+  if (targets.length === 0) {
+    throw new Error("watch: no remotes configured (set CONTENT_B2_REMOTE / CONTENT_PROTON_REMOTE or pass --b2-remote/--proton-remote)");
+  }
+
+  // The writer lease lives on the primary remote that already holds content
+  // (B2 preferred, else Proton). If nothing is published yet, use the first
+  // target so the first node to bootstrap also claims the lease.
+  let leaseRemote = null;
+  let leasePath = "coord-content/store";
+  for (const t of targets) {
+    try {
+      const cur = readRemoteJson(remoteOf(t), "current.json");
+      if (cur && cur.hash) {
+        leaseRemote = t.remote;
+        leasePath = t.path;
+        break;
+      }
+    } catch {
+      // remote not reachable / empty yet: keep trying
+    }
+  }
+  if (!leaseRemote) leaseRemote = targets[0].remote;
+  if (!leasePath) leasePath = targets[0].path;
+
+  const nodeId = opts.nodeId ?? process.env.CONTENT_NODE_ID ?? hostname();
+  const ttlMs = Number(opts["lease-ttl-ms"] ?? process.env.CONTENT_LEASE_TTL_MS ?? 60_000);
+  const pollMs = Number(opts["lease-poll-ms"] ?? process.env.CONTENT_LEASE_POLL_MS ?? 10_000);
+  const lease = createLease({ remote: leaseRemote, remotePath: `${leasePath}/_coordinator/writer.json`, nodeId, ttlMs });
+
+  const retryEveryMs = Number(opts.retryEveryMs ?? 60_000);
+
+  while (true) {
+    // Make sure this node has restored content before it is allowed to write.
+    let ready = readReady(store);
+    let current = readCurrent(store);
+    if (!ready && !current) {
+      console.error(`content-sync-watch: no local content; attempting bootstrap from ${targets.map((t) => t.name).join(",")}`);
+      try {
+        const b = bootstrapOnce({ ...opts, prune: false });
+        if (b.ok) {
+          ready = readReady(store);
+          current = readCurrent(store);
+          console.error(`content-sync-watch: bootstrapped from ${b.source} manifest=${b.manifestHash}`);
+        } else {
+          console.error(`content-sync-watch: bootstrap not ready yet, retrying in ${retryEveryMs}ms`);
+          await sleepMs(retryEveryMs);
+          continue;
+        }
+      } catch (e) {
+        console.error(`content-sync-watch: bootstrap error: ${e.message}; retrying in ${retryEveryMs}ms`);
+        await sleepMs(retryEveryMs);
+        continue;
+      }
+    }
+
+    const got = await lease.acquire();
+    if (!got) {
+      console.error(`content-sync-watch: writer lease held by another node; polling every ${pollMs}ms`);
+      await sleepMs(pollMs);
+      continue;
+    }
+
+    let leaseLost = false;
+    const timer = setInterval(() => {
+      try {
+        if (!lease.renew()) leaseLost = true;
+      } catch {
+        leaseLost = true;
+      }
+    }, Math.max(1000, Math.floor(ttlMs / 3)));
+    timer.unref?.();
+
+    try {
+      const result = await watchOnce(opts, {
+        shouldStop: () => !lease.isHeld() || leaseLost,
+        log: (msg) => console.error(`content-sync-watch: ${msg}`),
+      });
+      if (result.stopped && !lease.isHeld()) {
+        console.error("content-sync-watch: yielded writer lease to another node");
+      }
+    } finally {
+      clearInterval(timer);
+      if (lease.isHeld()) {
+        try { await lease.release(); } catch { /* ignore */ }
+      }
+    }
+
+    await sleepMs(5_000);
+  }
 }
 
 if (pathToFileURL(process.argv[1]).href === import.meta.url) {
