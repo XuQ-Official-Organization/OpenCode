@@ -1,0 +1,93 @@
+# Render Blueprint - Session 1 coordinator on a Free web service.
+# IMPORTANT: Render is the origin-only endpoint, not the Android app's public URL.
+# Put the Cloudflare Worker in front; it injects x-origin-auth from ORIGIN_AUTH_TOKEN.
+# The Worker must use the same value as COORD_INGRESS_TOKEN and preserve client Basic auth.
+#
+# NOT APPLIED. Creating/applying this blueprint in Render is an external
+# write that requires the account owner's explicit authorization; nothing
+# here provisions anything by itself. See
+# docs/implementation/RENDER_FREE_DEPLOYMENT.md for the full design.
+#
+# Free-plan facts (official Render docs, fetched 2026-12-16): spins down
+# after 15 minutes without inbound HTTP/WebSocket traffic (~1 min wake),
+# ephemeral filesystem (local files incl. SQLite lost on restart/spin-down),
+# no persistent disk and no shell on Free, 750 instance-hours/month.
+# Consistency therefore comes from checkpoint-boot on every start plus
+# checkpoint-take to the peer node - never from local disk.
+services:
+  - type: web
+    name: opencode-remote-coordinator
+    runtime: node
+    plan: free
+    rootDir: packages/remote-coordinator
+    # Manual deploy gate: a human clicks Deploy in the dashboard.
+    autoDeploy: false
+    # Liveness only (never probes the daemon) so health checks cannot
+    # flap the service during spin-up; readiness stays on /healthz.
+    healthCheckPath: /livez
+    # Pinned OpenCode v2.6.4 linux-x64 (immutable GitHub release
+    # 2026-12-18, anomalyco/opencode). Asset sha256 from the release
+    # API digest; the supervisor re-validates version + optional binary
+    # sha256 at serve time (fail-closed preflight).
+    buildCommand: >-
+      test "$(uname -m)" = "x86_64" &&
+      mkdir -p .runtime &&
+      curl -fsSL https://github.com/anomalyco/opencode/releases/download/v2.6.4/opencode-linux-x64.tar.gz -o .runtime/opencode.tar.gz &&
+      echo "df2551f1e95cb7f2a2582643303693faf09d0cda16689d5f9f7b1ff380bdd170  .runtime/opencode.tar.gz" | sha256sum -c - &&
+      tar -xzf .runtime/opencode.tar.gz -C .runtime &&
+      BIN="$(find .runtime -name opencode -type f | head -n 1)" &&
+      test -n "$BIN" &&
+      install -m 0755 "$BIN" .runtime/opencode-bin &&
+      test -x .runtime/opencode-bin
+    # Boot recovery first (restore last verified checkpoint when the
+    # local ledger is missing/corrupt), then the preflight-gated serve:
+    # daemon on loopback :4096 behind the authenticated ingress bound
+    # to Render's $PORT. TLS terminates at Render's edge (free HTTPS);
+    # the ingress itself needs no --tls-* pair in this topology.
+    # Session-data auto-sync: boot-restore OpenCode data+config from the
+    # authenticated peer before the daemon starts, then periodic + final
+    # encrypted snapshots to the peer so a provider failure never resets
+    # the user's sessions to zero.
+    # D1 checkpointing is temporarily excluded from Render start (D1 epoch
+    # authority awaits owner G3/G6 approval). Session snapshot/peer config
+    # is independent of D1 and remains active.
+    startCommand: >-
+      node bin/remote-coordinator.mjs serve --binary ./.runtime/opencode-bin
+      --origin-auth-token-env COORD_INGRESS_TOKEN --ingress-port ${PORT:-8080}
+      --daemon-password-env OPENCODE_SERVER_PASSWORD
+      --session-data-dir /var/data/opencode --session-config-dir /var/config/opencode
+      --session-key-env COORD_SESSION_KEY_B64
+      --session-peer-url-env COORD_SESSION_PEER_URL
+      --session-peer-token-env COORD_SESSION_PEER_TOKEN
+      --session-peer-id ${COORD_SESSION_PEER_ID:-peer-node-1}
+      --session-snapshot-every-ms 300000
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: COORD_PEER_ID
+        value: peer-node-1
+      - key: COORD_SESSION_PEER_ID
+        value: peer-node-1
+      # Secrets: set in the Render dashboard only, never committed.
+      - key: COORD_CHECKPOINT_KEY_B64
+        sync: false
+      - key: COORD_PEER_URL
+        sync: false
+      - key: COORD_PEER_TOKEN
+        sync: false
+      - key: COORD_INGRESS_TOKEN
+        sync: false
+      - key: OPENCODE_SERVER_PASSWORD
+        sync: false
+      - key: COORD_D1_ACCOUNT_ID
+        sync: false
+      - key: COORD_D1_DATABASE_ID
+        sync: false
+      - key: COORD_D1_API_TOKEN
+        sync: false
+      - key: COORD_SESSION_KEY_B64
+        sync: false
+      - key: COORD_SESSION_PEER_URL
+        sync: false
+      - key: COORD_SESSION_PEER_TOKEN
+        sync: false
