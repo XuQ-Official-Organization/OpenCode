@@ -648,7 +648,7 @@ async function main() {
         monitor,
         contentReady,
         originAuthOptional: process.env.ORIGIN_AUTH_OPTIONAL === "true",
-        ...(session?.peerPort !== null ? { peerUpstreamPort: session.peerPort, peerUpstreamHost: "127.0.0.1" } : {}),
+        ...(session !== null ? { peerUpstreamPort: session.peerPort, peerUpstreamHost: "127.0.0.1" } : {}),
       });
       boundPort = await ingress.listen(ingressPort);
       // Start the periodic monitor loop after ingress is bound.
