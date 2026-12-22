@@ -75,6 +75,12 @@ else
   echo "bootstrap: CONTENT_KEY_B64 unset; skipping content bootstrap"
 fi
 
+# Ensure session directories exist (volume may be empty on first boot).
+mkdir -p /data/opencode /data/config/opencode
+
+# Write a startup marker so we can tell how far the script got.
+echo "startup: reached serve phase" > /data/startup.log 2>&1 || true
+
 # 2) Session-enabled serve: boot-restore from peer, then daemon + ingress,
 #    periodic + final encrypted session snapshots to the peer.
 # Serve runs in the foreground (it binds $PORT for Railway health checks);
