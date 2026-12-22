@@ -20,7 +20,7 @@
 
 ## Acceptance Criteria — PENDING (owner/action gated)
 - [ ] D1 ledger wired for epoch authority (G3/G6-gated — owner `production approved`)
-- [ ] Auto-sync: checkpoint replication Render → Railway (peer-node setup)
+- [x] Auto-sync: content sync Render → Railway → Proton/B2 (peer-node setup) — IMPLEMENTED, awaiting live credential wiring
 - [ ] No card, no production write without explicit `production approved`
 - [ ] Scale to 50+ providers (code ready — provider-registry + Worker PROVIDERS array extensible)
 
@@ -65,6 +65,85 @@ Components:
   (`/data/opencode`) and config (`/data/config/opencode`) live under the
   single `/data` volume mount (Railway Free allows one volume, one mount path).
 
+## Content sync/recovery — IMPLEMENTED (tests passing)
+
+All OpenCode app content (DB, config, project files, coordinator repo/scripts)
+now auto-syncs immediately to git + B2 + Proton, deletions propagate, no server
+is the sole source of truth, and replaced/down servers auto-recover without
+manual steps.
+
+Components:
+- `src/content-sync/config.mjs` — content scope roots (home=/data/home,
+  tmp=/data/tmp/opencode) and explicit exclude rules (OS/package caches
+  `.bun/.npm/.cache`, browser profile `.config/chromium`, binaries
+  `.opencode/bin`/`.runtime`, logs/tool-output/shell dumps, test artifacts,
+  Session 2/3/XûQ Central Command). Synced content ~250 MB (DB 121 MB,
+  snapshot 7.3 MB, configs, repo 5.1 MB, small dirs).
+- `src/content-sync/crypto-store.mjs` — content-addressed encrypted blob
+  store ("OCBLB01" | iv | tag | ciphertext, AES-256-GCM), manifest hashing,
+  atomic owner-only writes (0o600 blobs / 0o700 dirs), current/ready markers,
+  referenced-blob tracking.
+- `src/content-sync/builder.mjs` — consistent manifest builder: reuse
+  unchanged non-DB chunks (size+mtime+ctime+mode) and unchanged DB chunks
+  (dbSource WAL-stat signature); VACUUM INTO for consistent DB snapshots;
+  fail-closed on any file-processing error (never publish a partial manifest);
+  manifest finalized with SHA-256 hash.
+- `src/content-sync/restore.mjs` — verify-then-assemble: decrypt every chunk,
+  check chunk + whole-file hashes before writing; atomic temp+rename restore;
+  stale SQLite sidecar (WAL/SHM/journal) removal for restored DBs; never
+  writes the ready marker on failure; `pruneLocalRoots` removes
+  non-manifested (deleted) files so deletions propagate.
+- `src/content-sync/remote.mjs` — rclone wrapper: `rcloneSync` (destructive,
+  writer-only, prunes remote orphans), `rcloneCopy` (additive, follower /
+  bootstrap helper), `rcloneFetch` (download remote store), `readRemoteJson`,
+  `remoteHas`; typed `RcloneError`.
+- `src/content-sync/git-sync.mjs` — optional git commit/push of code/config;
+  denies secrets (`.env`, keys, credentials, rclone.conf, `.wrangler/state`);
+  rebasing pull then staged-only commit.
+- `src/content-sync/orchestrator.mjs` — orchestration: `syncOnce` (build +
+  upload to B2+Proton with verify-read-back, prune latest+1, ready marker),
+  `bootstrapOnce` (B2 primary → Proton fallback; fail-closed if both down;
+  ready marker only after verified restore), `verifyLocal`, `verifyRemotes`,
+  `status`, `computeSignature` (file size+mtime+ctime hash), `watchOnce`
+  (debounced change detection → sync; retry loop). Writer policy: destructive
+  `rcloneSync` only on the active writer (`--no-destructive` to opt out);
+  followers/bootstrap use additive copy/fetch. `syncOnce`/`bootstrapOnce` are
+  `async`.
+- `src/content-sync/git-sync.mjs` — optional git commit/push of code/config;
+  denies secrets (`.env`, keys, credentials, rclone.conf, `.wrangler/state`);
+  rebasing pull then staged-only commit.
+- `bin/content-sync.mjs` — CLI: `sync|bootstrap|verify-local|verify-remotes|status|watch`
+  with `--root NAME=PATH`, `--store`, `--key-env`/`--key`, `--key-id`, `--node-id`,
+  `--b2-remote`/`--b2-path`, `--proton-remote`/`--proton-path`, `--chunk-size`,
+  `--git-repo`/`--no-git`, `--debounce-ms`/`--interval-ms`/`--retry-every-ms`.
+  Secrets read from env only; never logged.
+- `test/content-sync.test.mjs` — 9 tests: initial sync to both stores +
+  bootstrap restore on a second node (DB row + auth.json + big file restored),
+  small-change chunk reuse + changed-byte restore, deletion propagation,
+  excluded-path filtering, B2-empty failover to Proton, corrupt-blob local
+  detection, corrupt-B2 failover to Proton, both-stores-down fail-closed,
+  git sync commit/push + secret denial.
+- `src/ingress-server.mjs` — public `/readyz` route: content-readiness gate
+  backed by `contentReady` (verified ready marker); 200 when ready, 503 when
+  not ready / store unreadable; gate open when content sync not configured.
+- `bin/remote-coordinator.mjs` — `serve` wires `contentReady` from
+  `CONTENT_STORE_DIR` (`/data/.content-sync/store`) into the ingress
+  `createIngressServer({ contentReady })`.
+- `worker-failover.js` — Worker `/readyz`: probes each provider's `/readyz`;
+  forwards only to the first content-ready provider (200); returns 503 when
+  no provider is content-ready (empty/booting providers fail closed).
+- `railway-start.sh` — content bootstrap (B2 → Proton, `--skip-if-ready`) before
+  serve; content-sync watcher loop in background (`--debounce-ms 20000`,
+  `--interval-ms 10000`, `--retry-every-ms 60000`) as the transient active
+  writer; both cleaned up on serve exit.
+- `render.yaml` — startCommand gains content bootstrap + watcher loop before
+  foreground serve; `CONTENT_KEY_B64` env var added (sync: false). Render's
+  `/var/data` is ephemeral; content is restored from B2/Proton on every start.
+
+Writer policy (technical necessity for one OpenCode DB): one transient active
+writer via Worker failover/lease; all nodes pull/verify/recover; no reliance on
+any one server for storage/recovery.
+
 ## Blockers
 - D1 ledger live wiring requires Cloudflare D1 account setup (G3/G6-gated)
 - Railway 500 MB volume must be attached via Railway dashboard (manual)
@@ -96,9 +175,9 @@ Components:
    for session snapshots (data replication, not fencing authority).
 
 ## Test totals
-- 818/818 pass (providers, federation, security, registry, compute, fencing,
+- 833/833 pass (providers, federation, security, registry, compute, fencing,
   checkpoint, monitor-live, monitor-integration, ingress, integration, worker,
-  session snapshot, and all remaining suites).
+  session snapshot, content sync (9), ingress /readyz (4), and all remaining suites).
 
 ## Provider Tier Assignments (Fixed Selection)
 | Provider | Tier | Federation Role | Capabilities |

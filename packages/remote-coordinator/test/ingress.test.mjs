@@ -461,3 +461,58 @@ test("ingress: /peer/* proxies to loopback peer, strips prefix, preserves client
     await new Promise((resolve) => peer.close(resolve));
   }
 });
+
+test("ingress: /readyz is 200 when contentReady reports ready", async () => {
+  const ing = createTestIngressServer({ upstreamPort: 4096, contentReady: async () => ({ ready: true, manifestHash: "abc123", fileCount: 40, bytes: 123456 }) });
+  const port = await ing.listen(0);
+  try {
+    const r = await fetchIngress(`http://127.0.0.1:${port}/readyz`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.ready, true);
+  } finally {
+    await ing.close();
+  }
+});
+
+test("ingress: /readyz is 503 when contentReady reports not ready", async () => {
+  const ing = createTestIngressServer({ upstreamPort: 4096, contentReady: async () => ({ ready: false, reason: "no content ready marker" }) });
+  const port = await ing.listen(0);
+  try {
+    const r = await fetchIngress(`http://127.0.0.1:${port}/readyz`);
+    assert.equal(r.status, 503);
+    const j = await r.json();
+    assert.equal(j.ready, false);
+    assert.equal(j.reason, "no content ready marker");
+  } finally {
+    await ing.close();
+  }
+});
+
+test("ingress: /readyz is 503 when contentReady throws", async () => {
+  const ing = createTestIngressServer({ upstreamPort: 4096, contentReady: async () => { throw new Error("store unreadable"); } });
+  const port = await ing.listen(0);
+  try {
+    const r = await fetchIngress(`http://127.0.0.1:${port}/readyz`);
+    assert.equal(r.status, 503);
+    const j = await r.json();
+    assert.equal(j.ready, false);
+    assert.ok(j.reason.includes("store unreadable"));
+  } finally {
+    await ing.close();
+  }
+});
+
+test("ingress: /readyz gate is open when contentReady is not configured", async () => {
+  const ing = createTestIngressServer({ upstreamPort: 4096 });
+  const port = await ing.listen(0);
+  try {
+    const r = await fetchIngress(`http://127.0.0.1:${port}/readyz`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.ready, true);
+    assert.equal(j.reason, "content sync not configured");
+  } finally {
+    await ing.close();
+  }
+});

@@ -25,6 +25,7 @@ import { spawn } from "node:child_process";
 import { createSecureContext } from "node:tls";
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
+import { readReady } from "../src/content-sync/restore.mjs";
 
 const USAGE = `Usage: remote-coordinator <command> [options]
 Commands:
@@ -572,6 +573,20 @@ async function main() {
     } catch (e) {
       fail(3, { ok: false, reason: redactSecrets(String(e?.message ?? e)) });
     }
+    // Content-readiness gate for the Worker /readyz probe: this node is
+    // content-ready when its content-sync store holds a verified ready
+    // marker (manifest + encrypted blobs replicated to B2/Proton). Without
+    // configured content remotes the gate is open.
+    const contentStoreDir = process.env.CONTENT_STORE_DIR ?? "/data/.content-sync/store";
+    const contentReady = async () => {
+      if (!process.env.CONTENT_B2_REMOTE && !process.env.CONTENT_PROTON_REMOTE) {
+        return { ready: true, reason: "content sync not configured" };
+      }
+      const ready = readReady(contentStoreDir);
+      if (!ready) return { ready: false, reason: "no content ready marker" };
+      return { ready: true, reason: "content ready", manifestHash: ready.manifestHash, fileCount: ready.fileCount, bytes: ready.bytes };
+    };
+
     const sup = createSupervisor({
       plan,
       spawnImpl: spawn,
@@ -625,6 +640,7 @@ async function main() {
         upstreamPort: port, originAuthToken, daemonAuthHeader: daemonBasicAuthHeader(daemonPassword), tls,
         monitorToken: monitorTokenEnv ? process.env[monitorTokenEnv] : undefined,
         monitor,
+        contentReady,
         originAuthOptional: process.env.ORIGIN_AUTH_OPTIONAL === "true",
         ...(session?.peerPort !== null ? { peerUpstreamPort: session.peerPort, peerUpstreamHost: "127.0.0.1" } : {}),
       });

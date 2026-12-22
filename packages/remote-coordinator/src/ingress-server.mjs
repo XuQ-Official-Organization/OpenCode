@@ -26,7 +26,7 @@ function tokenEquals(provided, expected) {
   return timingSafeEqual(a, b);
 }
 
-export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, originAuthToken, daemonAuthHeader, monitorToken, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch, monitor = null, originAuthOptional = false, peerUpstreamPort = null, peerUpstreamHost = "127.0.0.1", peerMaxBodyBytes = 128 * 1024 * 1024 } = {}) {
+export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", upstreamHealthPath = "/api/info", healthTimeoutMs = 5_000, upstreamTimeoutMs = 30_000, originAuthToken, daemonAuthHeader, monitorToken, tls = null, maxBodyBytes = 1_048_576, rateLimit = { max: 120, windowMs: 60_000 }, fetchImpl = fetch, monitor = null, originAuthOptional = false, contentReady = null, peerUpstreamPort = null, peerUpstreamHost = "127.0.0.1", peerMaxBodyBytes = 128 * 1024 * 1024 } = {}) {
   // tls: { key, cert } (PEM strings/Buffers from the node's secret store).
   // When provided, the public side terminates TLS here and forwards plain
   // HTTP to the loopback daemon. Without tls the server is plain HTTP and
@@ -57,6 +57,9 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
   }
   if (typeof originAuthToken !== "string" || originAuthToken.length < 32) {
     throw new TypeError("originAuthToken is required and must be at least 32 characters");
+  }
+  if (contentReady !== null && typeof contentReady !== "function") {
+    throw new TypeError("contentReady must be a function or null");
   }
   if (typeof daemonAuthHeader !== "string" || !/^Basic [A-Za-z0-9+/]+={0,2}$/.test(daemonAuthHeader)) {
     throw new TypeError("daemonAuthHeader is required and must be a precomputed Basic auth header");
@@ -202,6 +205,27 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
       // Liveness: this process is up. Deliberately does NOT probe upstream.
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ status: "ok", service: "ingress", liveness: true }));
+    }
+    if (req.method === "GET" && url.pathname === "/readyz") {
+      // Content readiness: this node's content-sync store holds a verified
+      // ready marker (manifest + encrypted blobs replicated to B2/Proton).
+      // Public: readiness is non-secret and is consumed by the Cloudflare
+      // Worker's /readyz gate. When content sync is not configured on this
+      // node the gate is open (no content requirement).
+      let ready = true;
+      let reason = "content sync not configured";
+      if (contentReady) {
+        try {
+          const result = await contentReady();
+          ready = result.ready === true;
+          reason = result.reason ?? (ready ? "content ready" : "content not ready");
+        } catch (e) {
+          ready = false;
+          reason = String(e?.message ?? e);
+        }
+      }
+      res.writeHead(ready ? 200 : 503, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ status: ready ? "ok" : "degraded", service: "ingress", ready, reason }));
     }
     if (req.method === "GET" && url.pathname === "/healthz") {
       if (!authorizedOrigin(req)) { res.writeHead(401, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: "origin_unauthorized" })); }

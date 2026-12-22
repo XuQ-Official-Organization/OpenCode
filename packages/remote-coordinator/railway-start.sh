@@ -21,6 +21,9 @@ set -euo pipefail
 
 PEER_PORT="${PEER_PORT:-4199}"
 PEER_DIR="${PEER_DIR:-/data/peer}"
+CONTENT_STORE="${CONTENT_STORE_DIR:-/data/.content-sync/store}"
+CONTENT_B2_REMOTE="${CONTENT_B2_REMOTE:-b2:}"
+CONTENT_PROTON_REMOTE="${CONTENT_PROTON_REMOTE:-protondrive:}"
 
 # Peer-node requires its object-store root to be owner-only (mode 0700).
 # Railway mounts volumes world-readable by default; enforce 0700 here so the
@@ -54,10 +57,50 @@ if [ "$PEER_READY" -ne 1 ]; then
   exit 1
 fi
 
+# Content bootstrap: restore OpenCode app content from B2 (primary) or
+# Proton (fallback) into /data before serve starts. Fail-closed: if both
+# stores are unavailable we still boot so the peer/session path works, but
+# /readyz stays 503 until a sync succeeds. Runs once per start; the watcher
+# below keeps content fresh afterward.
+if [ -n "$CONTENT_KEY_B64" ]; then
+  mkdir -p "$CONTENT_STORE"
+  echo "bootstrap: content store from B2 -> Proton"
+  node bin/content-sync.mjs bootstrap \
+    --store "$CONTENT_STORE" \
+    --b2-remote "$CONTENT_B2_REMOTE" --b2-path coord-content/store \
+    --proton-remote "$CONTENT_PROTON_REMOTE" --proton-path coord-content/store \
+    --root home=/data/home --root tmp=/data/tmp/opencode \
+    --no-git --skip-if-ready || echo "bootstrap: no previous content yet (first boot or all stores down)"
+else
+  echo "bootstrap: CONTENT_KEY_B64 unset; skipping content bootstrap"
+fi
+
 # 2) Session-enabled serve: boot-restore from peer, then daemon + ingress,
 #    periodic + final encrypted session snapshots to the peer.
 # Serve runs in the foreground (it binds $PORT for Railway health checks);
 # the peer node runs in the background. When serve exits, clean up the peer.
+
+# Content-sync watcher loop: on change (~10-30s debounce) it snapshots the DB
+# consistently (VACUUM INTO), uploads changed encrypted chunks to B2 + Proton,
+# verify-read-backs, updates manifests, prunes old blobs (latest + 1), and git
+# push code/config. Runs on Railway as the transient active writer (destructive
+# rclone sync). Standby nodes render/watch via non-destructive copy only.
+CONTENT_WATCH_PID=""
+if [ -n "$CONTENT_KEY_B64" ]; then
+  mkdir -p /data/logs
+  node bin/content-sync.mjs watch \
+    --store "$CONTENT_STORE" \
+    --b2-remote "$CONTENT_B2_REMOTE" --b2-path coord-content/store \
+    --proton-remote "$CONTENT_PROTON_REMOTE" --proton-path coord-content/store \
+    --root home=/data/home --root tmp=/data/tmp/opencode \
+    --no-git --allow-local \
+    --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
+    >> /data/logs/content-sync.log 2>&1 &
+  CONTENT_WATCH_PID=$!
+else
+  echo "watch: CONTENT_KEY_B64 unset; skipping content-sync watcher"
+fi
+
 node bin/remote-coordinator.mjs serve \
   --binary ./.runtime/opencode-bin \
   --origin-auth-token-env COORD_INGRESS_TOKEN \
@@ -73,6 +116,10 @@ node bin/remote-coordinator.mjs serve \
   --session-snapshot-every-ms 300000 \
   --allow-session-bootstrap
 
-# Serve has exited; shut down the background peer node.
+# Serve has exited; shut down the background peer node and content watcher.
 kill $PEER_PID 2>/dev/null || true
 wait $PEER_PID 2>/dev/null || true
+if [ -n "$CONTENT_WATCH_PID" ]; then
+  kill $CONTENT_WATCH_PID 2>/dev/null || true
+  wait $CONTENT_WATCH_PID 2>/dev/null || true
+fi

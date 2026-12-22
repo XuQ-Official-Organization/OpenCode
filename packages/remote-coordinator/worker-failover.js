@@ -86,6 +86,42 @@ export default {
     const url = new URL(request.url);
     const targetPath = url.pathname + url.search;
 
+    // Worker /readyz: content-readiness gate. Only forward to a provider
+    // that reports itself content-ready (verified manifest + encrypted
+    // blobs replicated to B2/Proton). Empty/booting providers return 503
+    // and the caller fails over. A provider that does not expose /readyz
+    // is treated as not content-ready (fail-closed).
+    if (url.pathname === "/readyz") {
+      for (const provider of PROVIDERS) {
+        try {
+          const r = await fetch(provider.url + "/readyz", {
+            method: "GET",
+            headers: { "x-origin-auth": env.COORD_INGRESS_TOKEN ?? "" },
+            signal: AbortSignal.timeout(5000),
+          });
+          if (r.ok) {
+            return new Response(
+              JSON.stringify({ status: "ok", provider: provider.name, ready: true }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            );
+          }
+          // Provider reports degraded/not ready: try the next provider.
+          continue;
+        } catch {
+          continue; // provider unreachable: try next
+        }
+      }
+      return new Response(
+        JSON.stringify({
+          status: "degraded",
+          ready: false,
+          reason: "no content-ready provider",
+          providers: PROVIDERS.map((p) => p.name),
+        }),
+        { status: 503, headers: { "Content-Type": "application/json" } },
+      );
+    }
+
     // Peer-node route: authenticated proxy to the Railway peer node.
     // The peer never binds publicly; /peer/* is the ingress/tunnel route.
     // The caller must present the peer token; we inject the origin token and
