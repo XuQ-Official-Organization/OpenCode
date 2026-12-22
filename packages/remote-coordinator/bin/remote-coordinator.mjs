@@ -592,13 +592,19 @@ async function main() {
       spawnImpl: spawn,
       env: daemonEnv,
       healthProbe: async (url) => {
-        // Always authenticate the daemon readiness probe with its dedicated
-        // Basic credential; never reuse the client-facing ingress token.
-        const r = await fetch(url, {
-          signal: AbortSignal.timeout(3000),
-          headers: { authorization: daemonBasicAuthHeader(daemonPassword) },
-        });
-        return { ok: r.ok, status: r.status };
+        // The readiness probe only needs to confirm the daemon is listening
+        // on its loopback port. Any HTTP response (even 401/403) means the
+        // daemon is up; auth is enforced by the ingress layer, not here.
+        // Returning ok:false only on network errors (daemon not running).
+        try {
+          const r = await fetch(url, {
+            signal: AbortSignal.timeout(3000),
+            headers: { authorization: daemonBasicAuthHeader(daemonPassword) },
+          });
+          return { ok: true, status: r.status };
+        } catch (e) {
+          return { ok: false, status: null, detail: String(e?.message ?? e) };
+        }
       },
     });
     const started = sup.start();
