@@ -6,6 +6,10 @@
 # content from B2/Proton and runs the leased content-sync watcher before
 # foreground `serve`. Content sync is opt-in and never blocks serve.
 #
+# Render Free: ephemeral filesystem, no /var/data, no sudo. All writable
+# paths are under $HOME. Content store is restored from B2/Proton on every
+# start, so ephemeral storage is fine.
+#
 # Set in Render dashboard (never committed): CONTENT_KEY_B64,
 # CONTENT_B2_REMOTE=b2:<bucket>, CONTENT_B2_KEY_ID, CONTENT_B2_APP_KEY,
 # optionally CONTENT_PROTON_REMOTE=Proton:, plus COORD_INGRESS_TOKEN and
@@ -17,11 +21,11 @@ PORT="${PORT:-8080}"
 BIN_PATH="./.runtime/opencode-bin"
 SYNC="packages/remote-coordinator/bin/content-sync.mjs"
 SERVE="packages/remote-coordinator/bin/remote-coordinator.mjs"
-STORE="/var/data/.content-sync-store"
+STORE="$HOME/.content-sync-store"
 CONTENT_HOME_ROOT="${CONTENT_HOME_ROOT:-$HOME}"
-[ -n "$CONTENT_HOME_ROOT" ] || CONTENT_HOME_ROOT="/data/home"
-CONTENT_TMP_ROOT="${CONTENT_TMP_ROOT:-/var/data/tmp/opencode}"
-LOG_DIR="/var/data/logs"
+[ -n "$CONTENT_HOME_ROOT" ] || CONTENT_HOME_ROOT="$HOME"
+CONTENT_TMP_ROOT="${CONTENT_TMP_ROOT:-$HOME/tmp/opencode}"
+LOG_DIR="$HOME/logs"
 mkdir -p "$LOG_DIR" "$(dirname "$STORE")" "$CONTENT_TMP_ROOT"
 
 echo "startup: HOME=$HOME PORT=$PORT store=$STORE homeRoot=$CONTENT_HOME_ROOT tmpRoot=$CONTENT_TMP_ROOT" >> "$LOG_DIR/content-sync.log" 2>&1 || true
