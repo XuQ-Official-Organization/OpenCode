@@ -37,6 +37,46 @@ function providerHeaders(request, env, provider) {
 // prefix and forwards to the loopback peer object store.
 const RAILWAY_URL = "https://opencode-production-8f6cd725.up.railway.app";
 
+// Proxy an authenticated peer request to Railway's /peer/* route (the ingress
+// strips the prefix before reaching the loopback peer). Root paths are
+// accepted as a compatibility alias and mapped to /peer/* here.
+async function proxyToRailwayPeer(request, env, targetPath) {
+  const peerAuth = env.PEER_AUTH_HEADER;
+  if (!peerAuth) {
+    return new Response(
+      JSON.stringify({ error: "peer_route_not_configured" }),
+      { status: 502, headers: { "Content-Type": "application/json" } },
+    );
+  }
+  // The peer route is server-to-server (Render pulls snapshots). Require
+  // the caller to present the peer token; never expose the peer store to
+  // anonymous callers (an anonymous PUT could destroy the user's snapshots).
+  if (request.headers.get("authorization") !== `Bearer ${peerAuth}`) {
+    return new Response(
+      JSON.stringify({ error: "peer_unauthorized" }),
+      { status: 401, headers: { "Content-Type": "application/json" } },
+    );
+  }
+  const peerHeaders = new Headers(request.headers);
+  peerHeaders.delete("host");
+  peerHeaders.delete("content-length");
+  peerHeaders.delete("transfer-encoding");
+  if (env.COORD_INGRESS_TOKEN) peerHeaders.set("x-origin-auth", env.COORD_INGRESS_TOKEN);
+  // Keep the caller's Bearer peer token; the peer node validates it.
+  const init = { method: request.method, headers: peerHeaders };
+  if (request.method !== "GET" && request.method !== "HEAD" && request.body) {
+    init.body = request.body;
+  }
+  try {
+    return await fetch(RAILWAY_URL + targetPath, init);
+  } catch {
+    return new Response(
+      JSON.stringify({ error: "peer_unavailable", provider: "railway" }),
+      { status: 502, headers: { "Content-Type": "application/json" } },
+    );
+  }
+}
+
 // Per-provider retry attempts for cold start (Render spins down after 15 min idle)
 const RETRIES_PER_PROVIDER = 2;
 const RETRY_DELAY_MS = 2000;
@@ -51,40 +91,19 @@ export default {
     // The caller must present the peer token; we inject the origin token and
     // forward the caller's Bearer peer token to the loopback peer.
     if (url.pathname.startsWith("/peer/")) {
-      const peerAuth = env.PEER_AUTH_HEADER;
-      if (!peerAuth) {
-        return new Response(
-          JSON.stringify({ error: "peer_route_not_configured" }),
-          { status: 502, headers: { "Content-Type": "application/json" } },
-        );
-      }
-      // The peer route is server-to-server (Render pulls snapshots). Require
-      // the caller to present the peer token; never expose the peer store to
-      // anonymous callers (an anonymous PUT could destroy the user's snapshots).
-      if (request.headers.get("authorization") !== `Bearer ${peerAuth}`) {
-        return new Response(
-          JSON.stringify({ error: "peer_unauthorized" }),
-          { status: 401, headers: { "Content-Type": "application/json" } },
-        );
-      }
-      const peerHeaders = new Headers(request.headers);
-      peerHeaders.delete("host");
-      peerHeaders.delete("content-length");
-      peerHeaders.delete("transfer-encoding");
-      if (env.COORD_INGRESS_TOKEN) peerHeaders.set("x-origin-auth", env.COORD_INGRESS_TOKEN);
-      // Keep the caller's Bearer peer token; the peer node validates it.
-      const init = { method: request.method, headers: peerHeaders };
-      if (request.method !== "GET" && request.method !== "HEAD" && request.body) {
-        init.body = request.body;
-      }
-      try {
-        return await fetch(RAILWAY_URL + targetPath, init);
-      } catch {
-        return new Response(
-          JSON.stringify({ error: "peer_unavailable", provider: "railway" }),
-          { status: 502, headers: { "Content-Type": "application/json" } },
-        );
-      }
+      return proxyToRailwayPeer(request, env, targetPath);
+    }
+
+    // Root-path compatibility: client builds that call the peer object and
+    // control endpoints at the Worker root are mapped to Railway's /peer/*
+    // route, which strips the prefix before the loopback peer sees it.
+    // Same token requirement and same fail-closed behavior as /peer/*.
+    if (
+      url.pathname === "/authority" ||
+      url.pathname === "/checkpoint-manifest" ||
+      url.pathname.startsWith("/objects/")
+    ) {
+      return proxyToRailwayPeer(request, env, "/peer" + targetPath);
     }
 
     // WebSocket upgrade: passthrough to first available provider

@@ -39,7 +39,9 @@ PEER_PID=$!
 # serve may try to connect before the peer is up and fail boot-restore.
 PEER_READY=0
 for _ in $(seq 1 60); do
-  if curl -fsS -o /dev/null "http://127.0.0.1:$PEER_PORT/livez" 2>/dev/null; then
+  # Node's fetch is used instead of curl: some Railway runtime images do not
+  # ship curl, and a missing binary would make every readiness probe fail.
+  if node -e "fetch('http://127.0.0.1:${PEER_PORT}/livez').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" 2>/dev/null; then
     PEER_READY=1
     break
   fi
@@ -54,9 +56,10 @@ fi
 
 # 2) Session-enabled serve: boot-restore from peer, then daemon + ingress,
 #    periodic + final encrypted session snapshots to the peer.
+# Serve runs in the foreground (it binds $PORT for Railway health checks);
+# the peer node runs in the background. When serve exits, clean up the peer.
 node bin/remote-coordinator.mjs serve \
   --binary ./.runtime/opencode-bin \
-  --port 4097 \
   --origin-auth-token-env COORD_INGRESS_TOKEN \
   --ingress-port "${PORT:-8080}" \
   --daemon-password-env OPENCODE_SERVER_PASSWORD \
@@ -68,13 +71,8 @@ node bin/remote-coordinator.mjs serve \
   --session-peer-id "${COORD_SESSION_PEER_ID:-peer-node-1}" \
   --session-peer-port 4199 \
   --session-snapshot-every-ms 300000 \
-  --allow-session-bootstrap &
+  --allow-session-bootstrap
 
-SERVE_PID=$!
-
-# Wait for either; if one exits, shut down the other.
-wait -n $PEER_PID $SERVE_PID
-STATUS=$?
-kill $PEER_PID $SERVE_PID 2>/dev/null || true
-wait $PEER_PID $SERVE_PID 2>/dev/null || true
-exit $STATUS
+# Serve has exited; shut down the background peer node.
+kill $PEER_PID 2>/dev/null || true
+wait $PEER_PID 2>/dev/null || true

@@ -513,8 +513,15 @@ export function createHttpPeerTransport({ baseUrl, fetchImpl = fetch } = {}) {
     throw new TypeError("peer transport baseUrl must be http(s)");
   }
   if (typeof fetchImpl !== "function") throw new TypeError("peer transport requires a fetch implementation");
-  const objectUrl = (key) => new URL(`/objects/${encodeURIComponent(key)}`, base);
-  const controlUrl = (path) => new URL(path, base);
+  // Join paths under the configured base instead of resetting it: a peer URL
+  // may carry a path prefix (e.g. the Worker /peer/ route). A leading "/" on
+  // the URL would discard that prefix and target the wrong origin path.
+  const joinBase = (path) => {
+    const baseWithSlash = base.pathname.endsWith("/") ? base : new URL(`${base.href}/`);
+    return new URL(`${path.replace(/^\/+/, "")}`, baseWithSlash);
+  };
+  const objectUrl = (key) => joinBase(`/objects/${encodeURIComponent(key)}`);
+  const controlUrl = (path) => joinBase(path);
   const failStatus = (op, status) => {
     const e = new Error(`peer ${op} failed`);
     e.status = status;

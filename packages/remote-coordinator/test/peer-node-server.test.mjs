@@ -7,6 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createServer } from "node:http";
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync, readdirSync, chmodSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -350,6 +351,56 @@ test("createHttpPeerTransport validates baseUrl and maps 404 -> null", async (t)
   const transport = createHttpPeerTransport({ baseUrl: base });
   assert.equal(await transport.get("peer/p1/missing.bin", { authorization: AUTH.authorization }), null);
   assert.equal(await transport.head("peer/p1/missing.bin", { authorization: AUTH.authorization }), null);
+});
+
+test("createHttpPeerTransport preserves a base path prefix", async (t) => {
+  // Mimics the Railway ingress: it receives /peer/* and forwards the
+  // remainder to the loopback peer. The transport must not reset the path.
+  const seen = [];
+  const objects = new Map();
+  const server = createServer((req, res) => {
+    seen.push(`${req.method} ${req.url}`);
+    if (req.method === "GET" && req.url === "/peer/authority") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ authority: "epoch-7" }));
+      return;
+    }
+    if (req.method === "PUT" && req.url.startsWith("/peer/objects/")) {
+      const chunks = [];
+      req.on("data", (chunk) => chunks.push(chunk));
+      req.on("end", () => {
+        objects.set(req.url, Buffer.concat(chunks));
+        res.writeHead(201, { "content-length": "0" });
+        res.end();
+      });
+      return;
+    }
+    if (req.method === "GET" && req.url.startsWith("/peer/objects/")) {
+      const body = objects.get(req.url);
+      if (!body) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      res.writeHead(200, { "content-length": String(body.length) });
+      res.end(body);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}/peer/`;
+  const transport = createHttpPeerTransport({ baseUrl: base });
+  assert.equal(await transport.getAuthority({ authorization: AUTH.authorization }), "epoch-7");
+  await transport.put("peer/p1/x.bin", Buffer.from("hello"), { authorization: AUTH.authorization });
+  assert.deepEqual(await transport.get("peer/p1/x.bin", { authorization: AUTH.authorization }), Buffer.from("hello"));
+  assert.deepEqual(seen, [
+    "GET /peer/authority",
+    "PUT /peer/objects/peer%2Fp1%2Fx.bin",
+    "GET /peer/objects/peer%2Fp1%2Fx.bin",
+  ]);
 });
 
 test("CLI peer-node: starts loopback, serves objects, exits 0 on SIGTERM", async (t) => {
