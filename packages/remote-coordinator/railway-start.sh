@@ -31,6 +31,8 @@ CONTENT_PROTON_REMOTE="${CONTENT_PROTON_REMOTE:-protondrive:}"
 mkdir -p "$PEER_DIR"
 chmod 700 "$PEER_DIR"
 
+echo "startup: step1 peer_node_start" >> /data/startup.log 2>&1 || true
+
 # 1) Authenticated peer node (loopback only). Restart if it exits.
 node bin/remote-coordinator.mjs peer-node \
   --dir "$PEER_DIR" \
@@ -57,6 +59,8 @@ if [ "$PEER_READY" -ne 1 ]; then
   exit 1
 fi
 
+echo "startup: step2 peer_ready" >> /data/startup.log 2>&1 || true
+
 # Content bootstrap: restore OpenCode app content from B2 (primary) or
 # Proton (fallback) into /data before serve starts. Fail-closed: if both
 # stores are unavailable we still boot so the peer/session path works, but
@@ -79,7 +83,7 @@ fi
 mkdir -p /data/opencode /data/config/opencode
 
 # Write a startup marker so we can tell how far the script got.
-echo "startup: reached serve phase" > /data/startup.log 2>&1 || true
+echo "startup: step3 before_serve" >> /data/startup.log 2>&1 || true
 
 # 2) Session-enabled serve: boot-restore from peer, then daemon + ingress,
 #    periodic + final encrypted session snapshots to the peer.
@@ -107,6 +111,8 @@ else
   echo "watch: CONTENT_KEY_B64 unset; skipping content-sync watcher"
 fi
 
+echo "startup: step4 starting_serve" >> /data/startup.log 2>&1 || true
+
 node bin/remote-coordinator.mjs serve \
   --binary ./.runtime/opencode-bin \
   --origin-auth-token-env COORD_INGRESS_TOKEN \
@@ -120,7 +126,11 @@ node bin/remote-coordinator.mjs serve \
   --session-peer-id "${COORD_SESSION_PEER_ID:-peer-node-1}" \
   --session-peer-port 4199 \
   --session-snapshot-every-ms 300000 \
-  --allow-session-bootstrap
+  --allow-session-bootstrap \
+  >> /data/logs/serve.log 2>&1
+
+SERVE_EXIT=$?
+echo "startup: serve_exited code=$SERVE_EXIT" >> /data/startup.log 2>&1 || true
 
 # Serve has exited; shut down the background peer node and content watcher.
 kill $PEER_PID 2>/dev/null || true
@@ -129,3 +139,5 @@ if [ -n "$CONTENT_WATCH_PID" ]; then
   kill $CONTENT_WATCH_PID 2>/dev/null || true
   wait $CONTENT_WATCH_PID 2>/dev/null || true
 fi
+
+exit $SERVE_EXIT
