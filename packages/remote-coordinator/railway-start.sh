@@ -12,7 +12,7 @@ echo "startup: minimal_serve PORT=${PORT:-8080}" >> /data/startup.log 2>&1 || tr
 exec node bin/remote-coordinator.mjs serve \
   --binary ./.runtime/opencode-bin \
   --origin-auth-token-env COORD_INGRESS_TOKEN \
-  --ingress-port "${PORT:-8080}" \
+  --ingress-port 8080 \
   --daemon-password-env OPENCODE_SERVER_PASSWORD \
   --session-data-dir /data/opencode \
   --session-config-dir /data/config/opencode \
