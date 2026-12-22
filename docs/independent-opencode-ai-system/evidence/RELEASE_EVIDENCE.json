@@ -1,0 +1,139 @@
+{
+  "kind": "IOAIS_EVIDENCE_PACK",
+  "version": 1,
+  "generatedAt": "2026-12-16T14:19:33.160Z",
+  "integrity": {
+    "ok": true,
+    "integrity": "ok",
+    "foreignKeyViolations": 0
+  },
+  "auditChain": {
+    "ok": true,
+    "count": 5,
+    "head": "a12a51333f921f97d1ca26c4b2537c8f03698138503ffdfa4384aef24531cbb7"
+  },
+  "auditHead": "a12a51333f921f97d1ca26c4b2537c8f03698138503ffdfa4384aef24531cbb7",
+  "ledger": {
+    "ok": true,
+    "count": 0
+  },
+  "migrations": [
+    {
+      "version": 1,
+      "file": "0001_core.sql",
+      "checksum": "cde539939bcdc44eb8e6a438b24839d4ae32d3a2b06112ca09f0cbd86ae50f7f"
+    },
+    {
+      "version": 2,
+      "file": "0002_idempotency.sql",
+      "checksum": "d51a331b961212814258da0ce6edc6b6766a4b66901bcba25e4278d6b8b4cd01"
+    },
+    {
+      "version": 3,
+      "file": "0003_cost_intelligence.sql",
+      "checksum": "09493addb1b0a166c992b29982b2c78a2cf1aa045f1bd727923b1ccfca90a1fe"
+    },
+    {
+      "version": 4,
+      "file": "0004_workforce.sql",
+      "checksum": "cd7c625d9633b25e9a6428374e09c2a5127dbb5f9d87911258be19e45b0ba371"
+    },
+    {
+      "version": 5,
+      "file": "0005_memory_knowledge.sql",
+      "checksum": "bc64d31034aea57654ec8efe1f3c9888330fd172101455c4652d369c905266ed"
+    },
+    {
+      "version": 6,
+      "file": "0006_security_veto.sql",
+      "checksum": "7a3002852544f06eaf216e47e54b48b65b8f74161fca9d74ff4a5ed854729b2c"
+    },
+    {
+      "version": 7,
+      "file": "0007_checkpoint_seqhead_text.sql",
+      "checksum": "b65e6fb53e750acf593527ed5c0cfe11f15cb892444739594d4823271e905632"
+    },
+    {
+      "version": 8,
+      "file": "0008_independence_evidence.sql",
+      "checksum": "e5111541a9b084b6919183f23730f80a7a8a840301bdca145574389408154c6e"
+    },
+    {
+      "version": 9,
+      "file": "0009_independence_detection_columns.sql",
+      "checksum": "7562d1b04a704e69af899ff6871f2ef6401a2b0810ec748e6a7d3eb954a6100c"
+    }
+  ],
+  "checkpointPayload": {
+    "seqHead": "a12a51333f921f97d1ca26c4b2537c8f03698138503ffdfa4384aef24531cbb7",
+    "stateHash": "7a0e79e9dee535ced3bcf8f0fe301b3712be21619ce7acc1a8ced200effbbec5",
+    "eventCount": 5
+  },
+  "counts": {
+    "ioais_tasks": 1,
+    "ioais_evidence": 1,
+    "ioais_verifications": 1,
+    "ioais_memory_items": 0,
+    "ioais_benchmark_runs": 5,
+    "ioais_gap_registry": 0,
+    "ioais_technology_registry": 0,
+    "ioais_audit_log": 5
+  },
+  "testSummary": {
+    "provided": true,
+    "tests": 100,
+    "pass": 100,
+    "fail": 0,
+    "exitCode": 0,
+    "note": "from `node --test test/` executed by this script"
+  },
+  "tierA": {
+    "suite": "tierA-core",
+    "runCount": 5,
+    "overall": {
+      "n": 5,
+      "mean": 1,
+      "sd": 0,
+      "ci95Low": 1,
+      "ci95High": 1,
+      "halfWidth": 0
+    },
+    "generalization": {
+      "n": 5,
+      "mean": 1,
+      "sd": 0,
+      "ci95Low": 1,
+      "ci95High": 1,
+      "halfWidth": 0
+    },
+    "persistentFailures": [],
+    "fixtureSetHash": "52516a01d65cf587543681c32f0da1fab49177cb9d84c19a3267ab8a347591d2"
+  },
+  "blocked": [
+    {
+      "item": "Phase 10 external profile (Session 1)",
+      "status": "BLOCKED",
+      "reason": "Session 1 G2/G3 + U4 + separate owner approval"
+    },
+    {
+      "item": "Tier-B benchmarks vs Astra 6.3 / Fable 5.2",
+      "status": "BLOCKED",
+      "reason": "U5: no authorized budget; $0 policy"
+    },
+    {
+      "item": "Phase 12 production deployment",
+      "status": "BLOCKED",
+      "reason": "separate production approval required; nothing deployed by this pack"
+    },
+    {
+      "item": "External MCP servers",
+      "status": "BLOCKED",
+      "reason": "disabled pending separate approval"
+    }
+  ],
+  "honesty": "This pack evidences local Tier-A/deterministic behavior only. It does not evidence model superiority, Tier-B results, production deployment, or external-profile readiness.",
+  "packHash": "bc41e33514d63943450ef5b4bab14b84fc8d39d3590f157f55cd465a5f4b6395",
+  "signingKeyId": "8c3406f44b5df694",
+  "signature": "qBjhtmidU1HZ2WaKbJ+C1Xgi/5DvdT+5Wt8j6kXmZJ3ExJw3z+AHXK587QxRzmPMXKwVDaIVKNqbYAiZTlY0CQ==",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAYzyUoDgYiCrhVxdwODFqqE9Xd9ove2ES/I6sOADHFb4=\n-----END PUBLIC KEY-----\n"
+}
