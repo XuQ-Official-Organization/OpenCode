@@ -21,7 +21,7 @@ STORE="/var/data/.content-sync-store"
 CONTENT_HOME_ROOT="${CONTENT_HOME_ROOT:-$HOME}"
 [ -n "$CONTENT_HOME_ROOT" ] || CONTENT_HOME_ROOT="/data/home"
 CONTENT_TMP_ROOT="${CONTENT_TMP_ROOT:-/var/data/tmp/opencode}"
-LOG_DIR="/var/log"
+LOG_DIR="/var/data/logs"
 mkdir -p "$LOG_DIR" "$(dirname "$STORE")" "$CONTENT_TMP_ROOT"
 
 echo "startup: HOME=$HOME PORT=$PORT store=$STORE homeRoot=$CONTENT_HOME_ROOT tmpRoot=$CONTENT_TMP_ROOT" >> "$LOG_DIR/content-sync.log" 2>&1 || true
