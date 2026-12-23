@@ -87,6 +87,18 @@ services:
         sync: false
       - key: CONTENT_SECONDARY_PATH
         sync: false
+      - key: CONTENT_SECONDARY_REMOTES
+        sync: false
+      - key: CONTENT_DROPBOX_TOKEN
+        sync: false
+      - key: CONTENT_PROTON_USER
+        sync: false
+      - key: CONTENT_PROTON_PASS
+        sync: false
+      - key: CONTENT_PCLOUD_USER
+        sync: false
+      - key: CONTENT_PCLOUD_PASS
+        sync: false
       - key: COORD_INGRESS_TOKEN
         sync: false
       - key: OPENCODE_SERVER_PASSWORD

@@ -33,6 +33,29 @@ function remoteRoot(remote, path) {
   return p ? `${r}/${p}` : r;
 }
 
+function parseSecondaryRemotes(opts) {
+  const parsed = [];
+  const secondaryList = String(opts.secondaryRemotes ?? process.env.CONTENT_SECONDARY_REMOTES ?? "").trim();
+  if (!secondaryList) return parsed;
+  // Parse comma-separated entries, each like "remoteName:subPath" or just "remoteName"
+  let index = 0;
+  for (const entry of secondaryList.split(",")) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const colonIdx = trimmed.indexOf(":");
+    const remote = colonIdx === -1 ? trimmed : trimmed.slice(0, colonIdx);
+    const path = colonIdx === -1 ? undefined : trimmed.slice(colonIdx + 1);
+    if (!remote || !remote.trim()) continue;
+    index += 1;
+    parsed.push({
+      name: `secondary-${index}`,
+      remote: remote.trim(),
+      path: path ? path.trim() : opts.secondaryPath ?? process.env.CONTENT_SECONDARY_PATH ?? "coord-content/store",
+    });
+  }
+  return parsed;
+}
+
 function resolveTargets(opts) {
   const targets = [];
   const b2Remote = opts.b2Remote ?? process.env.CONTENT_B2_REMOTE;
@@ -43,13 +66,22 @@ function resolveTargets(opts) {
       path: opts.b2Path ?? process.env.CONTENT_B2_PATH ?? "coord-content/store",
     });
   }
-  const secondaryRemote = opts.secondaryRemote ?? process.env.CONTENT_SECONDARY_REMOTE;
-  if (secondaryRemote && String(secondaryRemote).trim()) {
-    targets.push({
-      name: "secondary",
-      remote: secondaryRemote,
-      path: opts.secondaryPath ?? process.env.CONTENT_SECONDARY_PATH ?? "coord-content/store",
-    });
+  // Multi-secondary support via CONTENT_SECONDARY_REMOTES (comma-separated)
+  // e.g. CONTENT_SECONDARY_REMOTES="dropbox:OpenCode,protondrive:OpenCode,pcloud:OpenCode"
+  const multiSecondaries = parseSecondaryRemotes(opts);
+  targets.push(...multiSecondaries);
+
+  // Backward compatibility: single CONTENT_SECONDARY_REMOTE
+  // Only add if no multi-secondaries were configured
+  if (multiSecondaries.length === 0) {
+    const secondaryRemote = opts.secondaryRemote ?? process.env.CONTENT_SECONDARY_REMOTE;
+    if (secondaryRemote && String(secondaryRemote).trim()) {
+      targets.push({
+        name: "secondary",
+        remote: secondaryRemote,
+        path: opts.secondaryPath ?? process.env.CONTENT_SECONDARY_PATH ?? "coord-content/store",
+      });
+    }
   }
   return targets;
 }

@@ -45,6 +45,28 @@ function resolveKey(values) {
   return key;
 }
 
+function parseSecondaryRemotes(values) {
+  const parsed = [];
+  const secondaryList = String(values.secondaryRemotes ?? process.env.CONTENT_SECONDARY_REMOTES ?? "").trim();
+  if (!secondaryList) return parsed;
+  let index = 0;
+  for (const entry of secondaryList.split(",")) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const colonIdx = trimmed.indexOf(":");
+    const remote = colonIdx === -1 ? trimmed : trimmed.slice(0, colonIdx);
+    const path = colonIdx === -1 ? undefined : trimmed.slice(colonIdx + 1);
+    if (!remote || !remote.trim()) continue;
+    index += 1;
+    parsed.push({
+      name: `secondary-${index}`,
+      remote: remote.trim(),
+      path: path ? path.trim() : values.secondaryPath ?? process.env.CONTENT_SECONDARY_PATH ?? "coord-content/store",
+    });
+  }
+  return parsed;
+}
+
 function resolveTargets(values) {
   const targets = [];
   if (values.b2Remote ?? process.env.CONTENT_B2_REMOTE) {
@@ -54,13 +76,19 @@ function resolveTargets(values) {
       path: values.b2Path ?? process.env.CONTENT_B2_PATH ?? "coord-content/store",
     });
   }
-  const secondaryRemote = values.secondaryRemote ?? process.env.CONTENT_SECONDARY_REMOTE;
-  if (secondaryRemote && String(secondaryRemote).trim()) {
-    targets.push({
-      name: "secondary",
-      remote: secondaryRemote,
-      path: values.secondaryPath ?? process.env.CONTENT_SECONDARY_PATH ?? "coord-content/store",
-    });
+  // Multi-secondary support via CONTENT_SECONDARY_REMOTES (comma-separated)
+  targets.push(...parseSecondaryRemotes(values));
+
+  // Backward compatibility: single CONTENT_SECONDARY_REMOTE
+  if (parseSecondaryRemotes(values).length === 0) {
+    const secondaryRemote = values.secondaryRemote ?? process.env.CONTENT_SECONDARY_REMOTE;
+    if (secondaryRemote && String(secondaryRemote).trim()) {
+      targets.push({
+        name: "secondary",
+        remote: secondaryRemote,
+        path: values.secondaryPath ?? process.env.CONTENT_SECONDARY_PATH ?? "coord-content/store",
+      });
+    }
   }
   return targets;
 }
@@ -110,6 +138,7 @@ export async function main(argv) {
       "debounce-ms": { type: "string", default: "5000" },
       "retry-every-ms": { type: "string", default: "60000" },
       "secondary-remote": { type: "string" },
+      "secondary-remotes": { type: "string" },
       "secondary-path": { type: "string" },
       json: { type: "boolean", default: false },
     },

@@ -93,6 +93,53 @@ EOF
     chmod 600 "$(dirname "$STORE")/rclone.conf"
     export RCLONE_CONFIG="$(dirname "$STORE")/rclone.conf"
   fi
+  # Dropbox: OAuth token (from `rclone config create dropbox`)
+  if [ -n "${CONTENT_DROPBOX_TOKEN:-}" ]; then
+    cat >> "$(dirname "$STORE")/rclone.conf" <<EOF
+
+[dropbox]
+type = dropbox
+token = ${CONTENT_DROPBOX_TOKEN}
+EOF
+    chmod 600 "$(dirname "$STORE")/rclone.conf"
+    export RCLONE_CONFIG="$(dirname "$STORE")/rclone.conf"
+  fi
+  # Proton Drive: username + password
+  if [ -n "${CONTENT_PROTON_USER:-}" ] && [ -n "${CONTENT_PROTON_PASS:-}" ]; then
+    RCLONE_PROTON_OBSURED="$(rclone obscure "$CONTENT_PROTON_PASS" 2>/dev/null || echo '')"
+    if [ -z "$RCLONE_PROTON_OBSURED" ] || [ "$RCLONE_PROTON_OBSURED" = "$CONTENT_PROTON_PASS" ]; then
+      RCLONE_PROTON_PASS="$CONTENT_PROTON_PASS"
+    else
+      RCLONE_PROTON_PASS="$RCLONE_PROTON_OBSURED"
+    fi
+    cat >> "$(dirname "$STORE")/rclone.conf" <<EOF
+
+[protondrive]
+type = protondrive
+username = ${CONTENT_PROTON_USER}
+password = ${RCLONE_PROTON_PASS}
+EOF
+    chmod 600 "$(dirname "$STORE")/rclone.conf"
+    export RCLONE_CONFIG="$(dirname "$STORE")/rclone.conf"
+  fi
+  # pCloud: username + password
+  if [ -n "${CONTENT_PCLOUD_USER:-}" ] && [ -n "${CONTENT_PCLOUD_PASS:-}" ]; then
+    RCLONE_PCLOUD_OBSURED="$(rclone obscure "$CONTENT_PCLOUD_PASS" 2>/dev/null || echo '')"
+    if [ -z "$RCLONE_PCLOUD_OBSURED" ] || [ "$RCLONE_PCLOUD_OBSURED" = "$CONTENT_PCLOUD_PASS" ]; then
+      RCLONE_PCLOUD_PASS="$CONTENT_PCLOUD_PASS"
+    else
+      RCLONE_PCLOUD_PASS="$RCLONE_PCLOUD_OBSURED"
+    fi
+    cat >> "$(dirname "$STORE")/rclone.conf" <<EOF
+
+[pcloud]
+type = pcloud
+username = ${CONTENT_PCLOUD_USER}
+password = ${RCLONE_PCLOUD_PASS}
+EOF
+    chmod 600 "$(dirname "$STORE")/rclone.conf"
+    export RCLONE_CONFIG="$(dirname "$STORE")/rclone.conf"
+  fi
 fi
 
 echo "rclone: $(command -v rclone || echo MISSING) (version: $(rclone version 2>/dev/null | head -1 || echo 'not installed'))"
@@ -135,7 +182,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
       --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
       --key-env CONTENT_KEY_B64 \
       --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
-      --secondary-remote "${CONTENT_SECONDARY_REMOTE:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
+      --secondary-remotes "${CONTENT_SECONDARY_REMOTES:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
 
       --no-git --skip-if-ready 2>&1 | tee -a "$LOG_DIR/content-sync.log"
   }
@@ -147,7 +194,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
       --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
       --key-env CONTENT_KEY_B64 \
       --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
-      --secondary-remote "${CONTENT_SECONDARY_REMOTE:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
+      --secondary-remotes "${CONTENT_SECONDARY_REMOTES:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
 
       --no-git --allow-local \
       --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
@@ -162,7 +209,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
         --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
         --key-env CONTENT_KEY_B64 \
         --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
-        --secondary-remote "${CONTENT_SECONDARY_REMOTE:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
+        --secondary-remotes "${CONTENT_SECONDARY_REMOTES:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
   
         --no-git >> "$LOG_DIR/content-sync.log" 2>&1 || true
       node bin/content-sync.mjs watch \
@@ -170,7 +217,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
         --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
         --key-env CONTENT_KEY_B64 \
         --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
-        --secondary-remote "${CONTENT_SECONDARY_REMOTE:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
+        --secondary-remotes "${CONTENT_SECONDARY_REMOTES:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
   
         --no-git --allow-local \
         --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
@@ -188,7 +235,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
           --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
           --key-env CONTENT_KEY_B64 \
           --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
-    --secondary-remote "${CONTENT_SECONDARY_REMOTE:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
+    --secondary-remotes "${CONTENT_SECONDARY_REMOTES:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
 
           --no-git --allow-local \
           --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
