@@ -68,7 +68,8 @@ fi
 WATCH_PID=""
 if [ "$CONTENT_ACTIVE" = 1 ]; then
   echo "startup: content sync active (key+remotes configured)" >> "$LOG_DIR/content-sync.log" 2>&1 || true
-
+  echo "startup: initiating bootstrap_sync()"
+  
   bootstrap_sync() {
     node "$SYNC" bootstrap \
       --store "$STORE" \
@@ -76,11 +77,12 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
       --key-env CONTENT_KEY_B64 \
       --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
       --proton-remote "${CONTENT_PROTON_REMOTE:-}" --proton-path coord-content/store \
-      --no-git --skip-if-ready >> "$LOG_DIR/content-sync.log" 2>&1
+      --no-git --skip-if-ready 2>&1 | tee -a "$LOG_DIR/content-sync.log"
   }
-
+  
   if bootstrap_sync; then
     echo "bootstrap: content ready from remote" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+    echo "startup: launching content sync watcher"
     node "$SYNC" watch \
       --store "$STORE" \
       --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
