@@ -35,9 +35,19 @@ mkdir -p "$LOG_DIR" "$(dirname "$STORE")"
 
 echo "startup: HOME=$HOME PORT=$PORT store=$STORE homeRoot=$CONTENT_HOME_ROOT tmpRoot=$CONTENT_TMP_ROOT" >> /data/startup.log 2>&1 || true
 
+# --- rclone: install best-effort (no root/sudo needed) ----------------------
+if ! command -v rclone >/dev/null 2>&1; then
+  RCLONE_ZIP="$HOME/rclone-download.zip"
+  curl -fsSL https://downloads.rclone.org/rclone-current-linux-amd64.zip -o "$RCLONE_ZIP" >> /data/logs/rclone-install.log 2>&1 \
+    && (cd "$HOME" && unzip -o "$RCLONE_ZIP" >> /data/logs/rclone-install.log 2>&1) \
+    && cp "$HOME/rclone-*-linux-amd64/rclone" "$HOME/rclone" && chmod +x "$HOME/rclone" \
+    && rm -f "$RCLONE_ZIP" \
+    && echo "rclone: installed at $HOME/rclone" >> /data/startup.log 2>&1 || true
+fi
+# Ensure locally-installed rclone is on PATH for bootstrap_sync subprocesses.
+export PATH="$HOME:$PATH"
+
 # --- rclone config from B2 app key (so content sync can reach B2) -----------
-# Write a per-service rclone.conf (mode 0600) when app-key creds are provided.
-# CONTENT_B2_REMOTE should be b2:<bucket> (the bucket is part of the B2 remote).
 if [ -n "${CONTENT_B2_KEY_ID:-}" ] && [ -n "${CONTENT_B2_APP_KEY:-}" ]; then
   cat > "$(dirname "$STORE")/rclone.conf" <<EOF
 [b2]
@@ -48,6 +58,9 @@ EOF
   chmod 600 "$(dirname "$STORE")/rclone.conf"
   export RCLONE_CONFIG="$(dirname "$STORE")/rclone.conf"
 fi
+
+echo "rclone: $(command -v rclone || echo MISSING) (version: $(rclone version 2>/dev/null | head -1 || echo 'not installed'))"
+echo "RCLONE_CONFIG: ${RCLONE_CONFIG:-UNSET}"
 
 # --- download pinned OpenCode binary (existing behavior) --------------------
 if [ ! -x "$BIN_PATH" ]; then

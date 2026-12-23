@@ -47,6 +47,9 @@ export const EXCLUDE_RULES = [
       "**/logs/**",
       "**/.DS_Store",
       "**/Thumbs.db",
+      "**/site-packages/torch/**",
+      "**/site-packages/torch*",
+      "**/site-packages/**",
     ],
   },
   {

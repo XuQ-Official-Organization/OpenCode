@@ -30,11 +30,17 @@ mkdir -p "$LOG_DIR" "$(dirname "$STORE")" "$CONTENT_TMP_ROOT"
 
 echo "startup: HOME=$HOME PORT=$PORT store=$STORE homeRoot=$CONTENT_HOME_ROOT tmpRoot=$CONTENT_TMP_ROOT" >> "$LOG_DIR/content-sync.log" 2>&1 || true
 
-# --- rclone: install best-effort (Render Free has no persistent disk) ------
-if ! command -v rclone >/dev/null 2>&1; then
-  (apt-get update && apt-get install -y rclone) >> "$LOG_DIR/rclone-install.log" 2>&1 \
-    || echo "rclone install failed; content sync will be disabled" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+# --- rclone: install best-effort (no root/sudo needed) ----------------------
+if ! command -v rclone >/dev/null 2>&1 && [ ! -x "$HOME/rclone" ]; then
+  RCLONE_ZIP="$HOME/rclone-download.zip"
+  curl -fsSL https://downloads.rclone.org/rclone-current-linux-amd64.zip -o "$RCLONE_ZIP" \
+    && (cd "$HOME" && unzip -o "$RCLONE_ZIP") \
+    && cp "$HOME"/rclone-*-linux-amd64/rclone "$HOME/rclone" && chmod +x "$HOME/rclone" \
+    && rm -f "$RCLONE_ZIP" \
+    && echo "rclone: installed at $HOME/rclone" || echo "rclone: install failed" || true
 fi
+# Ensure locally-installed rclone is on PATH for bootstrap_sync subprocesses.
+export PATH="$HOME:$PATH"
 
 # --- rclone config from B2 app key -----------------------------------------
 if [ -n "${CONTENT_B2_KEY_ID:-}" ] && [ -n "${CONTENT_B2_APP_KEY:-}" ]; then
@@ -47,6 +53,9 @@ EOF
   chmod 600 "$(dirname "$STORE")/rclone.conf"
   export RCLONE_CONFIG="$(dirname "$STORE")/rclone.conf"
 fi
+
+echo "rclone: $(command -v rclone || echo MISSING) $("$HOME/rclone" version 2>/dev/null | head -1 || true)"
+echo "RCLONE_CONFIG: ${RCLONE_CONFIG:-UNSET}"
 
 # --- content sync (opt-in; never blocks serve). The watcher holds a TTL
 # writer lease in the content remote, so exactly one node does destructive
