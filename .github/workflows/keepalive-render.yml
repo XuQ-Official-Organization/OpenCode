@@ -2,6 +2,7 @@ name: Keepalive Render
 on:
   schedule:
     - cron: '*/10 * * * *'  # every 10 minutes
+  workflow_dispatch:
 jobs:
   keepalive:
     runs-on: ubuntu-latest
