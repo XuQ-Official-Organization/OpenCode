@@ -54,6 +54,14 @@ function resolveTargets(values) {
       path: values.b2Path ?? process.env.CONTENT_B2_PATH ?? "coord-content/store",
     });
   }
+  const secondaryRemote = values.secondaryRemote ?? process.env.CONTENT_SECONDARY_REMOTE;
+  if (secondaryRemote && String(secondaryRemote).trim()) {
+    targets.push({
+      name: "secondary",
+      remote: secondaryRemote,
+      path: values.secondaryPath ?? process.env.CONTENT_SECONDARY_PATH ?? "coord-content/store",
+    });
+  }
   return targets;
 }
 
@@ -101,6 +109,8 @@ export async function main(argv) {
       "interval-ms": { type: "string", default: "5000" },
       "debounce-ms": { type: "string", default: "5000" },
       "retry-every-ms": { type: "string", default: "60000" },
+      "secondary-remote": { type: "string" },
+      "secondary-path": { type: "string" },
       json: { type: "boolean", default: false },
     },
   });
@@ -166,8 +176,10 @@ async function runWatch(opts) {
     process.env.CONTENT_STORE_DIR ??
     (existsSync("/data") ? "/data/.content-sync/store" : join(tmpdir(), "content-sync-store"));
   const b2Remote = opts.b2Remote ?? process.env.CONTENT_B2_REMOTE ?? "";
+  const secondaryRemote = opts.secondaryRemote ?? process.env.CONTENT_SECONDARY_REMOTE ?? "";
   const targets = [];
   if (b2Remote) targets.push({ remote: b2Remote, path: opts.b2Path ?? "coord-content/store", name: "b2" });
+  if (secondaryRemote) targets.push({ remote: secondaryRemote, path: opts.secondaryPath ?? process.env.CONTENT_SECONDARY_PATH ?? "coord-content/store", name: "secondary" });
   if (targets.length === 0) {
     throw new Error("watch: no remotes configured (set CONTENT_B2_REMOTE or pass --b2-remote)");
   }

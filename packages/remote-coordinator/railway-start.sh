@@ -58,6 +58,43 @@ EOF
   export RCLONE_CONFIG="$(dirname "$STORE")/rclone.conf"
 fi
 
+# --- rclone config from secondary remote (e.g. mega.io) (so bootstrap can
+# reach a fallback store). Uses CONTENT_SECONDARY_REMOTE, CONTENT_SECONDARY_USER,
+# and CONTENT_SECONDARY_PASS if a secondary remote is configured.
+if [ -n "${CONTENT_SECONDARY_REMOTE:-}" ]; then
+  # Determine user/pass: fall back to env vars, or use the stored Mega credentials
+  SEC_USER="${CONTENT_SECONDARY_USER:-}"
+  SEC_PASS="${CONTENT_SECONDARY_PASS:-}"
+  # If not set via env, read from OpenCode config directory (Mega credentials)
+  if [ -z "$SEC_USER" ] || [ -z "$SEC_PASS" ]; then
+    M_EMAIL="$(cat /data/home/.config/opencode/.mega_email 2>/dev/null || echo '')"
+    M_PASS="$(cat /data/home/.config/opencode/.mega_password 2>/dev/null || echo '')"
+    if [ -n "$M_EMAIL" ] && [ -n "$M_PASS" ]; then
+      SEC_USER="$M_EMAIL"
+      # rclone obscures the password, but we can use raw if obscure not available
+      SEC_PASS="$M_PASS"
+    fi
+  fi
+  if [ -n "$SEC_USER" ] && [ -n "$SEC_PASS" ]; then
+    RCLONE_OBSURED="$(rclone obscure "$SEC_PASS" 2>/dev/null || echo '')"
+    # If obscure failed or is same as input, use raw pass
+    if [ -z "$RCLONE_OBSURED" ] || [ "$RCLONE_OBSURED" = "$SEC_PASS" ]; then
+      RCLONE_PASS="$SEC_PASS"
+    else
+      RCLONE_PASS="$RCLONE_OBSURED"
+    fi
+    cat >> "$(dirname "$STORE")/rclone.conf" <<EOF
+
+[mega]
+type = mega
+user = $SEC_USER
+pass = $RCLONE_PASS
+EOF
+    chmod 600 "$(dirname "$STORE")/rclone.conf"
+    export RCLONE_CONFIG="$(dirname "$STORE")/rclone.conf"
+  fi
+fi
+
 echo "rclone: $(command -v rclone || echo MISSING) (version: $(rclone version 2>/dev/null | head -1 || echo 'not installed'))"
 echo "RCLONE_CONFIG: ${RCLONE_CONFIG:-UNSET}"
 
@@ -98,6 +135,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
       --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
       --key-env CONTENT_KEY_B64 \
       --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
+      --secondary-remote "${CONTENT_SECONDARY_REMOTE:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
 
       --no-git --skip-if-ready 2>&1 | tee -a "$LOG_DIR/content-sync.log"
   }
@@ -109,6 +147,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
       --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
       --key-env CONTENT_KEY_B64 \
       --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
+      --secondary-remote "${CONTENT_SECONDARY_REMOTE:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
 
       --no-git --allow-local \
       --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
@@ -123,6 +162,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
         --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
         --key-env CONTENT_KEY_B64 \
         --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
+        --secondary-remote "${CONTENT_SECONDARY_REMOTE:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
   
         --no-git >> "$LOG_DIR/content-sync.log" 2>&1 || true
       node bin/content-sync.mjs watch \
@@ -130,6 +170,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
         --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
         --key-env CONTENT_KEY_B64 \
         --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
+        --secondary-remote "${CONTENT_SECONDARY_REMOTE:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
   
         --no-git --allow-local \
         --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
@@ -147,7 +188,8 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
           --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
           --key-env CONTENT_KEY_B64 \
           --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
-    
+    --secondary-remote "${CONTENT_SECONDARY_REMOTE:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
+
           --no-git --allow-local \
           --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
           >> "$LOG_DIR/content-sync.log" 2>&1 &

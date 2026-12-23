@@ -43,6 +43,14 @@ function resolveTargets(opts) {
       path: opts.b2Path ?? process.env.CONTENT_B2_PATH ?? "coord-content/store",
     });
   }
+  const secondaryRemote = opts.secondaryRemote ?? process.env.CONTENT_SECONDARY_REMOTE;
+  if (secondaryRemote && String(secondaryRemote).trim()) {
+    targets.push({
+      name: "secondary",
+      remote: secondaryRemote,
+      path: opts.secondaryPath ?? process.env.CONTENT_SECONDARY_PATH ?? "coord-content/store",
+    });
+  }
   return targets;
 }
 
