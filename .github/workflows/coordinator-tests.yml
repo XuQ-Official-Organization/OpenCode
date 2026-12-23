@@ -43,9 +43,11 @@ jobs:
           tmp="$(mktemp -d)"
           curl --fail --silent --show-error --location --retry 2 "${OPENCODE_BINARY_URL}" -o "${tmp}/opencode.tar.gz"
           printf '%s  %s\n' "${OPENCODE_BINARY_SHA256}" "${tmp}/opencode.tar.gz" | sha256sum --check --status
+          mkdir -p "${tmp}/extract"
           tar -xzf "${tmp}/opencode.tar.gz" -C "${tmp}/extract"
           BIN="$(find "${tmp}/extract" -type f -name opencode -perm -u+x -print -quit)"
           test -n "${BIN}"
+          mkdir -p "${GITHUB_WORKSPACE}/.runtime"
           install -m 0755 "${BIN}" "${GITHUB_WORKSPACE}/.runtime/opencode-bin"
           echo "OPENCODE_BINARY_PATH=${GITHUB_WORKSPACE}/.runtime/opencode-bin" >> "${GITHUB_ENV}"
           rm -rf "${tmp}"

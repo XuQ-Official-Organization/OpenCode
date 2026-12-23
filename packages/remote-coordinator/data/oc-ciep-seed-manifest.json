@@ -1,0 +1,1688 @@
+{
+  "generatedAt": "2026-12-23T07:55:58.361Z",
+  "source": "repo-artifacts",
+  "total": 112,
+  "byType": {
+    "skill": 31,
+    "tool": 81,
+    "subagent": 0
+  },
+  "components": [
+    {
+      "id": "skill.adapters",
+      "type": "skill",
+      "name": "adapters",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "redact"
+      ],
+      "source": "repo:packages/remote-coordinator/src/adapters.mjs"
+    },
+    {
+      "id": "skill.backup",
+      "type": "skill",
+      "name": "backup",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/backup.mjs"
+    },
+    {
+      "id": "skill.broker",
+      "type": "skill",
+      "name": "broker",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "ledger",
+        "redact"
+      ],
+      "source": "repo:packages/remote-coordinator/src/broker.mjs"
+    },
+    {
+      "id": "skill.checkpoint",
+      "type": "skill",
+      "name": "checkpoint",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "ledger",
+        "backup"
+      ],
+      "source": "repo:packages/remote-coordinator/src/checkpoint.mjs"
+    },
+    {
+      "id": "skill.component.identity",
+      "type": "skill",
+      "name": "component identity",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/component-identity.mjs"
+    },
+    {
+      "id": "skill.component.ingest",
+      "type": "skill",
+      "name": "component ingest",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/component-ingest.mjs"
+    },
+    {
+      "id": "skill.component.registry",
+      "type": "skill",
+      "name": "component registry",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "component-schema"
+      ],
+      "source": "repo:packages/remote-coordinator/src/component-registry.mjs"
+    },
+    {
+      "id": "skill.component.schema",
+      "type": "skill",
+      "name": "component schema",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/component-schema.mjs"
+    },
+    {
+      "id": "skill.component.search",
+      "type": "skill",
+      "name": "component search",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/component-search.mjs"
+    },
+    {
+      "id": "skill.compute",
+      "type": "skill",
+      "name": "compute",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "registry"
+      ],
+      "source": "repo:packages/remote-coordinator/src/compute.mjs"
+    },
+    {
+      "id": "skill.daemon.stub",
+      "type": "skill",
+      "name": "daemon stub",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "supervisor"
+      ],
+      "source": "repo:packages/remote-coordinator/src/daemon-stub.mjs"
+    },
+    {
+      "id": "skill.deploy.plan",
+      "type": "skill",
+      "name": "deploy plan",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "tunnel-config"
+      ],
+      "source": "repo:packages/remote-coordinator/src/deploy-plan.mjs"
+    },
+    {
+      "id": "skill.federation",
+      "type": "skill",
+      "name": "federation",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "registry",
+        "compute",
+        "scheduler",
+        "quota",
+        "monitor-live",
+        "fencing"
+      ],
+      "source": "repo:packages/remote-coordinator/src/federation.mjs"
+    },
+    {
+      "id": "skill.fencing",
+      "type": "skill",
+      "name": "fencing",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/fencing.mjs"
+    },
+    {
+      "id": "skill.index",
+      "type": "skill",
+      "name": "index",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "ledger",
+        "scheduler",
+        "registry",
+        "providers",
+        "fencing",
+        "federation",
+        "quota",
+        "adapters",
+        "free-compute",
+        "free-storage",
+        "backup",
+        "monitor",
+        "monitor-live",
+        "supervisor",
+        "broker",
+        "ingress",
+        "component-registry",
+        "component-identity",
+        "component-ingest",
+        "component-search",
+        "ingress-server",
+        "cloudflare-d1",
+        "cloudflare-d1-binding",
+        "cloudflare-r2",
+        "d1-ledger",
+        "compute",
+        "daemon-stub",
+        "backup-remote",
+        "backup-peer",
+        "peer-node-server",
+        "github-app-broker",
+        "github-webhook",
+        "github-webhook-router",
+        "tunnel-config",
+        "deploy-plan",
+        "checkpoint"
+      ],
+      "source": "repo:packages/remote-coordinator/src/index.mjs"
+    },
+    {
+      "id": "skill.ingress",
+      "type": "skill",
+      "name": "ingress",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/ingress.mjs"
+    },
+    {
+      "id": "skill.ingress.server",
+      "type": "skill",
+      "name": "ingress server",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/ingress-server.mjs"
+    },
+    {
+      "id": "skill.ledger",
+      "type": "skill",
+      "name": "ledger",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "ledger-schema"
+      ],
+      "source": "repo:packages/remote-coordinator/src/ledger.mjs"
+    },
+    {
+      "id": "skill.ledger.schema",
+      "type": "skill",
+      "name": "ledger schema",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/ledger-schema.mjs"
+    },
+    {
+      "id": "skill.monitor",
+      "type": "skill",
+      "name": "monitor",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "quota"
+      ],
+      "source": "repo:packages/remote-coordinator/src/monitor.mjs"
+    },
+    {
+      "id": "skill.monitor.live",
+      "type": "skill",
+      "name": "monitor live",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "monitor",
+        "quota"
+      ],
+      "source": "repo:packages/remote-coordinator/src/monitor-live.mjs"
+    },
+    {
+      "id": "skill.monitor.wire",
+      "type": "skill",
+      "name": "monitor wire",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "monitor-live",
+        "monitor",
+        "quota",
+        "provider-registry"
+      ],
+      "source": "repo:packages/remote-coordinator/src/monitor-wire.mjs"
+    },
+    {
+      "id": "skill.provider.registry",
+      "type": "skill",
+      "name": "provider registry",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "registry"
+      ],
+      "source": "repo:packages/remote-coordinator/src/provider-registry.mjs"
+    },
+    {
+      "id": "skill.providers",
+      "type": "skill",
+      "name": "providers",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/providers.mjs"
+    },
+    {
+      "id": "skill.quota",
+      "type": "skill",
+      "name": "quota",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/quota.mjs"
+    },
+    {
+      "id": "skill.redact",
+      "type": "skill",
+      "name": "redact",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/redact.mjs"
+    },
+    {
+      "id": "skill.registry",
+      "type": "skill",
+      "name": "registry",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/registry.mjs"
+    },
+    {
+      "id": "skill.scheduler",
+      "type": "skill",
+      "name": "scheduler",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "quota",
+        "registry"
+      ],
+      "source": "repo:packages/remote-coordinator/src/scheduler.mjs"
+    },
+    {
+      "id": "skill.session.snapshot",
+      "type": "skill",
+      "name": "session snapshot",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "backup"
+      ],
+      "source": "repo:packages/remote-coordinator/src/session-snapshot.mjs"
+    },
+    {
+      "id": "skill.supervisor",
+      "type": "skill",
+      "name": "supervisor",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [
+        "backup",
+        "redact"
+      ],
+      "source": "repo:packages/remote-coordinator/src/supervisor.mjs"
+    },
+    {
+      "id": "skill.tunnel.config",
+      "type": "skill",
+      "name": "tunnel config",
+      "category": "coordinator",
+      "tags": [
+        "coordinator",
+        "core"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/tunnel-config.mjs"
+    },
+    {
+      "id": "tool.adapters",
+      "type": "tool",
+      "name": "adapters.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "cloudflare-d1",
+        "cloudflare-r2"
+      ],
+      "source": "repo:packages/remote-coordinator/test/adapters.test.mjs"
+    },
+    {
+      "id": "tool.audit.fixes",
+      "type": "tool",
+      "name": "audit fixes.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ingress-server",
+        "index.js",
+        "tunnel-config",
+        "ledger",
+        "supervisor"
+      ],
+      "source": "repo:packages/remote-coordinator/test/audit-fixes.test.mjs"
+    },
+    {
+      "id": "tool.backup.peer",
+      "type": "tool",
+      "name": "backup peer",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/adapters/backup-peer.mjs"
+    },
+    {
+      "id": "tool.backup.remote",
+      "type": "tool",
+      "name": "backup remote",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [
+        "backup",
+        "registry"
+      ],
+      "source": "repo:packages/remote-coordinator/src/adapters/backup-remote.mjs"
+    },
+    {
+      "id": "tool.broker.exchange",
+      "type": "tool",
+      "name": "broker exchange.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "github-app-broker",
+        "tunnel-config",
+        "deploy-plan",
+        "ledger"
+      ],
+      "source": "repo:packages/remote-coordinator/test/broker-exchange.test.mjs"
+    },
+    {
+      "id": "tool.builder",
+      "type": "tool",
+      "name": "builder",
+      "category": "content-sync",
+      "tags": [
+        "content-sync",
+        "storage"
+      ],
+      "dependencies": [
+        "backup",
+        "config",
+        "crypto-store"
+      ],
+      "source": "repo:packages/remote-coordinator/src/content-sync/builder.mjs"
+    },
+    {
+      "id": "tool.cert",
+      "type": "tool",
+      "name": "cert",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/test/helpers/cert.mjs"
+    },
+    {
+      "id": "tool.checkpoint",
+      "type": "tool",
+      "name": "checkpoint.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ledger",
+        "checkpoint",
+        "backup-peer",
+        "backup"
+      ],
+      "source": "repo:packages/remote-coordinator/test/checkpoint.test.mjs"
+    },
+    {
+      "id": "tool.checkpoint.peer.authority",
+      "type": "tool",
+      "name": "checkpoint peer authority.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ledger",
+        "checkpoint",
+        "peer-node-server",
+        "backup-peer"
+      ],
+      "source": "repo:packages/remote-coordinator/test/checkpoint-peer-authority.test.mjs"
+    },
+    {
+      "id": "tool.cloudflare.d1",
+      "type": "tool",
+      "name": "cloudflare d1",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [
+        "monitor",
+        "redact"
+      ],
+      "source": "repo:packages/remote-coordinator/src/adapters/cloudflare-d1.mjs"
+    },
+    {
+      "id": "tool.cloudflare.d1.binding",
+      "type": "tool",
+      "name": "cloudflare d1 binding",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/adapters/cloudflare-d1-binding.mjs"
+    },
+    {
+      "id": "tool.cloudflare.r2",
+      "type": "tool",
+      "name": "cloudflare r2",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [
+        "redact"
+      ],
+      "source": "repo:packages/remote-coordinator/src/adapters/cloudflare-r2.mjs"
+    },
+    {
+      "id": "tool.component.identity",
+      "type": "tool",
+      "name": "component identity.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "component-identity"
+      ],
+      "source": "repo:packages/remote-coordinator/test/component-identity.test.mjs"
+    },
+    {
+      "id": "tool.component.ingest",
+      "type": "tool",
+      "name": "component ingest.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "component-registry",
+        "component-identity",
+        "component-ingest"
+      ],
+      "source": "repo:packages/remote-coordinator/test/component-ingest.test.mjs"
+    },
+    {
+      "id": "tool.component.registry",
+      "type": "tool",
+      "name": "component registry.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "component-registry",
+        "component-identity"
+      ],
+      "source": "repo:packages/remote-coordinator/test/component-registry.test.mjs"
+    },
+    {
+      "id": "tool.component.search",
+      "type": "tool",
+      "name": "component search.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "component-registry",
+        "component-ingest",
+        "component-identity",
+        "component-search"
+      ],
+      "source": "repo:packages/remote-coordinator/test/component-search.test.mjs"
+    },
+    {
+      "id": "tool.component.seeder",
+      "type": "tool",
+      "name": "component seeder",
+      "category": "cli",
+      "tags": [
+        "cli",
+        "entrypoint"
+      ],
+      "dependencies": [
+        "component-registry",
+        "component-identity",
+        "component-ingest"
+      ],
+      "source": "repo:packages/remote-coordinator/bin/component-seeder.mjs"
+    },
+    {
+      "id": "tool.compute.qualification",
+      "type": "tool",
+      "name": "compute qualification.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "compute"
+      ],
+      "source": "repo:packages/remote-coordinator/test/compute-qualification.test.mjs"
+    },
+    {
+      "id": "tool.config",
+      "type": "tool",
+      "name": "config",
+      "category": "content-sync",
+      "tags": [
+        "content-sync",
+        "storage"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/content-sync/config.mjs"
+    },
+    {
+      "id": "tool.content.sync",
+      "type": "tool",
+      "name": "content sync",
+      "category": "cli",
+      "tags": [
+        "cli",
+        "entrypoint"
+      ],
+      "dependencies": [
+        "orchestrator",
+        "lease",
+        "config",
+        "crypto-store",
+        "restore",
+        "remote"
+      ],
+      "source": "repo:packages/remote-coordinator/bin/content-sync.mjs"
+    },
+    {
+      "id": "tool.coordinator",
+      "type": "tool",
+      "name": "coordinator.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/test/coordinator.test.mjs"
+    },
+    {
+      "id": "tool.crypto.store",
+      "type": "tool",
+      "name": "crypto store",
+      "category": "content-sync",
+      "tags": [
+        "content-sync",
+        "storage"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/content-sync/crypto-store.mjs"
+    },
+    {
+      "id": "tool.d1.ledger",
+      "type": "tool",
+      "name": "d1 ledger",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [
+        "ledger-schema"
+      ],
+      "source": "repo:packages/remote-coordinator/src/adapters/d1-ledger.mjs"
+    },
+    {
+      "id": "tool.d1.parity",
+      "type": "tool",
+      "name": "d1 parity.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ledger",
+        "d1-ledger"
+      ],
+      "source": "repo:packages/remote-coordinator/test/d1-parity.test.mjs"
+    },
+    {
+      "id": "tool.deploy.plan",
+      "type": "tool",
+      "name": "deploy plan.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "deploy-plan"
+      ],
+      "source": "repo:packages/remote-coordinator/test/deploy-plan.test.mjs"
+    },
+    {
+      "id": "tool.federation",
+      "type": "tool",
+      "name": "federation.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "federation",
+        "scheduler"
+      ],
+      "source": "repo:packages/remote-coordinator/test/federation.test.mjs"
+    },
+    {
+      "id": "tool.federation.integration",
+      "type": "tool",
+      "name": "federation integration.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "federation",
+        "scheduler"
+      ],
+      "source": "repo:packages/remote-coordinator/test/federation-integration.test.mjs"
+    },
+    {
+      "id": "tool.fencing",
+      "type": "tool",
+      "name": "fencing.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "fencing"
+      ],
+      "source": "repo:packages/remote-coordinator/test/fencing.test.mjs"
+    },
+    {
+      "id": "tool.free.compute",
+      "type": "tool",
+      "name": "free compute",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [
+        "adapters",
+        "monitor",
+        "quota"
+      ],
+      "source": "repo:packages/remote-coordinator/src/adapters/free-compute.mjs"
+    },
+    {
+      "id": "tool.free.storage",
+      "type": "tool",
+      "name": "free storage",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [
+        "adapters"
+      ],
+      "source": "repo:packages/remote-coordinator/src/adapters/free-storage.mjs"
+    },
+    {
+      "id": "tool.git.sync",
+      "type": "tool",
+      "name": "git sync",
+      "category": "content-sync",
+      "tags": [
+        "content-sync",
+        "storage"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/content-sync/git-sync.mjs"
+    },
+    {
+      "id": "tool.github.app.broker",
+      "type": "tool",
+      "name": "github app broker",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [
+        "broker",
+        "redact",
+        "monitor"
+      ],
+      "source": "repo:packages/remote-coordinator/src/adapters/github-app-broker.mjs"
+    },
+    {
+      "id": "tool.github.discovery",
+      "type": "tool",
+      "name": "github discovery.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "github-app-broker",
+        "ledger"
+      ],
+      "source": "repo:packages/remote-coordinator/test/github-discovery.test.mjs"
+    },
+    {
+      "id": "tool.github.pr.reads",
+      "type": "tool",
+      "name": "github pr reads.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "github-app-broker",
+        "ledger"
+      ],
+      "source": "repo:packages/remote-coordinator/test/github-pr-reads.test.mjs"
+    },
+    {
+      "id": "tool.github.webhook",
+      "type": "tool",
+      "name": "github webhook",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/adapters/github-webhook.mjs"
+    },
+    {
+      "id": "tool.github.webhook.router",
+      "type": "tool",
+      "name": "github webhook router",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [
+        "ledger",
+        "broker"
+      ],
+      "source": "repo:packages/remote-coordinator/src/adapters/github-webhook-router.mjs"
+    },
+    {
+      "id": "tool.hardening",
+      "type": "tool",
+      "name": "hardening.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "d1-ledger",
+        "ingress-server",
+        "monitor"
+      ],
+      "source": "repo:packages/remote-coordinator/test/hardening.test.mjs"
+    },
+    {
+      "id": "tool.ingress",
+      "type": "tool",
+      "name": "ingress.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ingress-server"
+      ],
+      "source": "repo:packages/remote-coordinator/test/ingress.test.mjs"
+    },
+    {
+      "id": "tool.ingress.validation",
+      "type": "tool",
+      "name": "ingress validation.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ingress"
+      ],
+      "source": "repo:packages/remote-coordinator/test/ingress-validation.test.mjs"
+    },
+    {
+      "id": "tool.integration",
+      "type": "tool",
+      "name": "integration.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ledger",
+        "backup",
+        "supervisor",
+        "ingress"
+      ],
+      "source": "repo:packages/remote-coordinator/test/integration.test.mjs"
+    },
+    {
+      "id": "tool.lease",
+      "type": "tool",
+      "name": "lease",
+      "category": "content-sync",
+      "tags": [
+        "content-sync",
+        "storage"
+      ],
+      "dependencies": [
+        "remote"
+      ],
+      "source": "repo:packages/remote-coordinator/src/content-sync/lease.mjs"
+    },
+    {
+      "id": "tool.live.two.provider",
+      "type": "tool",
+      "name": "live two provider.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "federation",
+        "scheduler"
+      ],
+      "source": "repo:packages/remote-coordinator/test/live-two-provider.test.mjs"
+    },
+    {
+      "id": "tool.migration",
+      "type": "tool",
+      "name": "migration.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "d1-ledger",
+        "ledger",
+        "broker"
+      ],
+      "source": "repo:packages/remote-coordinator/test/migration.test.mjs"
+    },
+    {
+      "id": "tool.migration.verification",
+      "type": "tool",
+      "name": "migration verification.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ledger",
+        "d1-ledger",
+        "ledger-schema"
+      ],
+      "source": "repo:packages/remote-coordinator/test/migration-verification.test.mjs"
+    },
+    {
+      "id": "tool.monitor.integration",
+      "type": "tool",
+      "name": "monitor integration.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "scheduler",
+        "monitor-live",
+        "ingress-server"
+      ],
+      "source": "repo:packages/remote-coordinator/test/monitor-integration.test.mjs"
+    },
+    {
+      "id": "tool.monitor.live",
+      "type": "tool",
+      "name": "monitor live.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "monitor-live"
+      ],
+      "source": "repo:packages/remote-coordinator/test/monitor-live.test.mjs"
+    },
+    {
+      "id": "tool.orchestrator",
+      "type": "tool",
+      "name": "orchestrator",
+      "category": "content-sync",
+      "tags": [
+        "content-sync",
+        "storage"
+      ],
+      "dependencies": [
+        "config",
+        "builder",
+        "crypto-store",
+        "remote",
+        "restore",
+        "git-sync"
+      ],
+      "source": "repo:packages/remote-coordinator/src/content-sync/orchestrator.mjs"
+    },
+    {
+      "id": "tool.peer.authority",
+      "type": "tool",
+      "name": "peer authority",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/adapters/peer-authority.mjs"
+    },
+    {
+      "id": "tool.peer.authority.http",
+      "type": "tool",
+      "name": "peer authority http.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "peer-node-server",
+        "backup-peer"
+      ],
+      "source": "repo:packages/remote-coordinator/test/peer-authority-http.test.mjs"
+    },
+    {
+      "id": "tool.peer.backup",
+      "type": "tool",
+      "name": "peer backup.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "backup-remote"
+      ],
+      "source": "repo:packages/remote-coordinator/test/peer-backup.test.mjs"
+    },
+    {
+      "id": "tool.peer.node.server",
+      "type": "tool",
+      "name": "peer node server",
+      "category": "adapter",
+      "tags": [
+        "adapter",
+        "integration"
+      ],
+      "dependencies": [
+        "peer-authority"
+      ],
+      "source": "repo:packages/remote-coordinator/src/adapters/peer-node-server.mjs"
+    },
+    {
+      "id": "tool.phase2",
+      "type": "tool",
+      "name": "phase2.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ledger",
+        "backup",
+        "monitor",
+        "supervisor",
+        "broker"
+      ],
+      "source": "repo:packages/remote-coordinator/test/phase2.test.mjs"
+    },
+    {
+      "id": "tool.phase3",
+      "type": "tool",
+      "name": "phase3.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "index.js",
+        "backup-remote",
+        "ledger"
+      ],
+      "source": "repo:packages/remote-coordinator/test/phase3.test.mjs"
+    },
+    {
+      "id": "tool.phase4.real.daemon",
+      "type": "tool",
+      "name": "phase4 real daemon.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "supervisor"
+      ],
+      "source": "repo:packages/remote-coordinator/test/phase4-real-daemon.test.mjs"
+    },
+    {
+      "id": "tool.phase42.real.api",
+      "type": "tool",
+      "name": "phase42 real api.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "supervisor",
+        "ingress-server"
+      ],
+      "source": "repo:packages/remote-coordinator/test/phase42-real-api.test.mjs"
+    },
+    {
+      "id": "tool.phase43.real.daemon.recovery",
+      "type": "tool",
+      "name": "phase43 real daemon recovery.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "supervisor",
+        "ingress-server"
+      ],
+      "source": "repo:packages/remote-coordinator/test/phase43-real-daemon-recovery.test.mjs"
+    },
+    {
+      "id": "tool.providers",
+      "type": "tool",
+      "name": "providers.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "providers"
+      ],
+      "source": "repo:packages/remote-coordinator/test/providers.test.mjs"
+    },
+    {
+      "id": "tool.redaction.quota",
+      "type": "tool",
+      "name": "redaction quota.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "redact",
+        "quota"
+      ],
+      "source": "repo:packages/remote-coordinator/test/redaction-quota.test.mjs"
+    },
+    {
+      "id": "tool.registry",
+      "type": "tool",
+      "name": "registry.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "registry"
+      ],
+      "source": "repo:packages/remote-coordinator/test/registry.test.mjs"
+    },
+    {
+      "id": "tool.rehearsal",
+      "type": "tool",
+      "name": "rehearsal.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/test/rehearsal.test.mjs"
+    },
+    {
+      "id": "tool.reliability",
+      "type": "tool",
+      "name": "reliability.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ingress-server",
+        "peer-node-server",
+        "ledger",
+        "federation",
+        "supervisor",
+        "backup"
+      ],
+      "source": "repo:packages/remote-coordinator/test/reliability.test.mjs"
+    },
+    {
+      "id": "tool.remote",
+      "type": "tool",
+      "name": "remote",
+      "category": "content-sync",
+      "tags": [
+        "content-sync",
+        "storage"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/src/content-sync/remote.mjs"
+    },
+    {
+      "id": "tool.remote.coordinator",
+      "type": "tool",
+      "name": "remote coordinator",
+      "category": "cli",
+      "tags": [
+        "cli",
+        "entrypoint"
+      ],
+      "dependencies": [
+        "ledger",
+        "backup",
+        "checkpoint",
+        "session-snapshot",
+        "cloudflare-d1",
+        "d1-ledger",
+        "backup-peer",
+        "peer-node-server",
+        "supervisor",
+        "quota",
+        "monitor-live",
+        "redact",
+        "restore"
+      ],
+      "source": "repo:packages/remote-coordinator/bin/remote-coordinator.mjs"
+    },
+    {
+      "id": "tool.restore",
+      "type": "tool",
+      "name": "restore",
+      "category": "content-sync",
+      "tags": [
+        "content-sync",
+        "storage"
+      ],
+      "dependencies": [
+        "config",
+        "crypto-store"
+      ],
+      "source": "repo:packages/remote-coordinator/src/content-sync/restore.mjs"
+    },
+    {
+      "id": "tool.schema.version",
+      "type": "tool",
+      "name": "schema version.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ledger",
+        "d1-ledger",
+        "ledger-schema"
+      ],
+      "source": "repo:packages/remote-coordinator/test/schema-version.test.mjs"
+    },
+    {
+      "id": "tool.security.review",
+      "type": "tool",
+      "name": "security review.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ingress-server",
+        "peer-node-server",
+        "ledger",
+        "d1-ledger",
+        "federation",
+        "redact"
+      ],
+      "source": "repo:packages/remote-coordinator/test/security-review.test.mjs"
+    },
+    {
+      "id": "tool.session.snapshot",
+      "type": "tool",
+      "name": "session snapshot.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "peer-node-server",
+        "backup-peer",
+        "session-snapshot"
+      ],
+      "source": "repo:packages/remote-coordinator/test/session-snapshot.test.mjs"
+    },
+    {
+      "id": "tool.session.snapshot.real.daemon",
+      "type": "tool",
+      "name": "session snapshot real daemon.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "peer-node-server",
+        "backup-peer",
+        "session-snapshot"
+      ],
+      "source": "repo:packages/remote-coordinator/test/session-snapshot-real-daemon.test.mjs"
+    },
+    {
+      "id": "tool.stack",
+      "type": "tool",
+      "name": "stack.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ledger",
+        "backup",
+        "supervisor",
+        "ingress-server",
+        "daemon-stub",
+        "cert"
+      ],
+      "source": "repo:packages/remote-coordinator/test/stack.test.mjs"
+    },
+    {
+      "id": "tool.staging.rehearsal",
+      "type": "tool",
+      "name": "staging rehearsal",
+      "category": "cli",
+      "tags": [
+        "cli",
+        "entrypoint"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/bin/staging-rehearsal.mjs"
+    },
+    {
+      "id": "tool.supervisor.lifecycle",
+      "type": "tool",
+      "name": "supervisor lifecycle.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "supervisor"
+      ],
+      "source": "repo:packages/remote-coordinator/test/supervisor-lifecycle.test.mjs"
+    },
+    {
+      "id": "tool.supervisor.shutdown",
+      "type": "tool",
+      "name": "supervisor shutdown.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "supervisor",
+        "backup"
+      ],
+      "source": "repo:packages/remote-coordinator/test/supervisor-shutdown.test.mjs"
+    },
+    {
+      "id": "tool.tls.restore",
+      "type": "tool",
+      "name": "tls restore.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "cert",
+        "ingress-server",
+        "supervisor",
+        "backup"
+      ],
+      "source": "repo:packages/remote-coordinator/test/tls-restore.test.mjs"
+    },
+    {
+      "id": "tool.tunnel.config",
+      "type": "tool",
+      "name": "tunnel config.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "tunnel-config"
+      ],
+      "source": "repo:packages/remote-coordinator/test/tunnel-config.test.mjs"
+    },
+    {
+      "id": "tool.verify.workerd.d1",
+      "type": "tool",
+      "name": "verify workerd d1",
+      "category": "cli",
+      "tags": [
+        "cli",
+        "entrypoint"
+      ],
+      "dependencies": [
+        "d1-ledger",
+        "cloudflare-d1-binding"
+      ],
+      "source": "repo:packages/remote-coordinator/bin/verify-workerd-d1.mjs"
+    },
+    {
+      "id": "tool.webhook.router",
+      "type": "tool",
+      "name": "webhook router.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ledger",
+        "github-webhook-router",
+        "github-webhook"
+      ],
+      "source": "repo:packages/remote-coordinator/test/webhook-router.test.mjs"
+    },
+    {
+      "id": "tool.wiring.integration",
+      "type": "tool",
+      "name": "wiring integration.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "ledger",
+        "federation",
+        "monitor-live",
+        "scheduler",
+        "supervisor",
+        "registry"
+      ],
+      "source": "repo:packages/remote-coordinator/test/wiring-integration.test.mjs"
+    },
+    {
+      "id": "tool.worker.config",
+      "type": "tool",
+      "name": "worker config.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "deploy-plan"
+      ],
+      "source": "repo:packages/remote-coordinator/test/worker-config.test.mjs"
+    },
+    {
+      "id": "tool.worker.hardening",
+      "type": "tool",
+      "name": "worker hardening.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "index.js"
+      ],
+      "source": "repo:packages/remote-coordinator/test/worker-hardening.test.mjs"
+    },
+    {
+      "id": "tool.worker.ingress",
+      "type": "tool",
+      "name": "worker ingress.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [
+        "index.js"
+      ],
+      "source": "repo:packages/remote-coordinator/test/worker-ingress.test.mjs"
+    },
+    {
+      "id": "tool.workerd.import.graph",
+      "type": "tool",
+      "name": "workerd import graph.test",
+      "category": "test",
+      "tags": [
+        "test",
+        "verification"
+      ],
+      "dependencies": [],
+      "source": "repo:packages/remote-coordinator/test/workerd-import-graph.test.mjs"
+    }
+  ]
+}
