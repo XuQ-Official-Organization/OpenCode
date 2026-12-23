@@ -208,7 +208,7 @@ export function createIngressServer({ upstreamPort, upstreamHost = "127.0.0.1", 
     }
     if (req.method === "GET" && url.pathname === "/readyz") {
       // Content readiness: this node's content-sync store holds a verified
-      // ready marker (manifest + encrypted blobs replicated to B2/Proton).
+      // ready marker (manifest + encrypted blobs replicated to B2).
       // Public: readiness is non-secret and is consumed by the Cloudflare
       // Worker's /readyz gate. When content sync is not configured on this
       // node the gate is open (no content requirement).

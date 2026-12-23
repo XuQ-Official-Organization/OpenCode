@@ -3,17 +3,16 @@
 #
 # Runs on Render's $PORT (repo root is the cwd). Installs rclone best-effort,
 # generates an rclone.conf from B2 app-key creds if provided, then bootstraps
-# content from B2/Proton and runs the leased content-sync watcher before
+# content from B2 and runs the leased content-sync watcher before
 # foreground `serve`. Content sync is opt-in and never blocks serve.
 #
 # Render Free: ephemeral filesystem, no /var/data, no sudo. All writable
-# paths are under $HOME. Content store is restored from B2/Proton on every
+# paths are under $HOME. Content store is restored from B2 on every
 # start, so ephemeral storage is fine.
 #
 # Set in Render dashboard (never committed): CONTENT_KEY_B64,
 # CONTENT_B2_REMOTE=b2:<bucket>, CONTENT_B2_KEY_ID, CONTENT_B2_APP_KEY,
-# optionally CONTENT_PROTON_REMOTE=Proton:, plus COORD_INGRESS_TOKEN and
-# OPENCODE_SERVER_PASSWORD.
+# plus COORD_INGRESS_TOKEN and OPENCODE_SERVER_PASSWORD.
 
 set -uo pipefail
 
@@ -61,7 +60,7 @@ echo "RCLONE_CONFIG: ${RCLONE_CONFIG:-UNSET}"
 # writer lease in the content remote, so exactly one node does destructive
 # sync at a time; if the holder stops renewing, another node takes over.
 CONTENT_ACTIVE=0
-if [ -n "${CONTENT_KEY_B64:-}" ] && { [ -n "${CONTENT_B2_REMOTE:-}" ] || [ -n "${CONTENT_PROTON_REMOTE:-}" ]; }; then
+if [ -n "${CONTENT_KEY_B64:-}" ] && [ -n "${CONTENT_B2_REMOTE:-}" ]; then
   CONTENT_ACTIVE=1
 fi
 
@@ -76,7 +75,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
       --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
       --key-env CONTENT_KEY_B64 \
       --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
-      --proton-remote "${CONTENT_PROTON_REMOTE:-}" --proton-path coord-content/store \
+
       --no-git --skip-if-ready 2>&1 | tee -a "$LOG_DIR/content-sync.log"
   }
   
@@ -88,7 +87,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
       --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
       --key-env CONTENT_KEY_B64 \
       --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
-      --proton-remote "${CONTENT_PROTON_REMOTE:-}" --proton-path coord-content/store \
+
       --no-git --allow-local \
       --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
       >> "$LOG_DIR/content-sync.log" 2>&1 &
@@ -102,14 +101,14 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
         --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
         --key-env CONTENT_KEY_B64 \
         --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
-        --proton-remote "${CONTENT_PROTON_REMOTE:-}" --proton-path coord-content/store \
+  
         --no-git >> "$LOG_DIR/content-sync.log" 2>&1 || true
       node "$SYNC" watch \
         --store "$STORE" \
         --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
         --key-env CONTENT_KEY_B64 \
         --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
-        --proton-remote "${CONTENT_PROTON_REMOTE:-}" --proton-path coord-content/store \
+  
         --no-git --allow-local \
         --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
         >> "$LOG_DIR/content-sync.log" 2>&1 &
@@ -126,7 +125,7 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
           --root home="$CONTENT_HOME_ROOT" --root tmp="$CONTENT_TMP_ROOT" \
           --key-env CONTENT_KEY_B64 \
           --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
-          --proton-remote "${CONTENT_PROTON_REMOTE:-}" --proton-path coord-content/store \
+    
           --no-git --allow-local \
           --debounce-ms 20000 --interval-ms 10000 --retry-every-ms 60000 \
           >> "$LOG_DIR/content-sync.log" 2>&1 &

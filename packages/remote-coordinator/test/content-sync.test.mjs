@@ -1,6 +1,6 @@
-// Content-sync: bootstrap/sync/restore across two external stores (B2 + Proton
-// emulated with local directories via rclone). Verifies chunked upload reuse,
-// deletion propagation, exclusions, failover, corruption detection, and git sync.
+// Content-sync: bootstrap/sync/restore across the B2 external store (emulated
+// with a local directory via rclone). Verifies chunked upload reuse, deletion
+// propagation, exclusions, corruption detection, and git sync.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -29,7 +29,6 @@ function rootsDirs() {
     tmp: join(base, "tmp"),
     store: join(base, "store"),
     b2: join(base, "b2"),
-    proton: join(base, "proton"),
   };
 }
 
@@ -45,8 +44,6 @@ function optsFor(d, overrides = {}) {
     nodeId: "test-node",
     b2Remote: d.b2,
     b2Path: "store",
-    protonRemote: d.proton,
-    protonPath: "store",
     chunkSize: CHUNK,
     allowLocal: true,
     ...overrides,
@@ -82,9 +79,8 @@ test("content-sync: initial sync uploads to both stores and bootstrap restores o
 
   const first = await syncOnce(optsFor(d));
   assert.ok(first.ok, JSON.stringify(first));
-  assert.ok(first.complete, "both stores should verify");
+  assert.ok(first.complete, "store should verify");
   assert.strictEqual(first.uploads.b2, "synced");
-  assert.strictEqual(first.uploads.proton, "synced");
 
   const current = readCurrent(d.store);
   assert.ok(current && current.hash);
@@ -96,7 +92,7 @@ test("content-sync: initial sync uploads to both stores and bootstrap restores o
   // Bootstrap a fresh second node from B2 (primary).
   const d2 = rootsDirs();
   t.after(() => rmSync(d2.base, { recursive: true, force: true }));
-  const boot = await bootstrapOnce({ ...optsFor(d2), b2Remote: d.b2, protonRemote: d.proton });
+  const boot = await bootstrapOnce({ ...optsFor(d2), b2Remote: d.b2, b2Remote: d.b2 });
   assert.ok(boot.ok, JSON.stringify(boot));
   assert.ok(existsSync(join(d2.home, ".local/share/opencode/opencode.db")));
   assert.ok(existsSync(join(d2.home, ".config/opencode/auth.json")));
@@ -152,7 +148,7 @@ test("content-sync: small change reuses unchanged chunks and restores the change
 
   const d2 = rootsDirs();
   t.after(() => rmSync(d2.base, { recursive: true, force: true }));
-  const fresh = await bootstrapOnce({ ...optsFor(d2), b2Remote: d.b2, protonRemote: d.proton });
+  const fresh = await bootstrapOnce({ ...optsFor(d2), b2Remote: d.b2 });
   assert.ok(fresh.ok);
   const restored = readFileSync(join(d2.tmp, "big.bin"));
   assert.strictEqual(restored[restored.length - 1], buf[buf.length - 1], "restored large file should carry the changed byte");
@@ -170,7 +166,7 @@ test("content-sync: deletion propagates to restored nodes", async (t) => {
   await syncOnce(optsFor(d));
   const d2 = rootsDirs();
   t.after(() => rmSync(d2.base, { recursive: true, force: true }));
-  assert.ok((await bootstrapOnce({ ...optsFor(d2), b2Remote: d.b2, protonRemote: d.proton })).ok);
+  assert.ok((await bootstrapOnce({ ...optsFor(d2), b2Remote: d.b2, b2Remote: d.b2 })).ok);
   assert.ok(existsSync(join(d2.home, "delete-me.txt")));
 
   rmSync(join(d.home, "delete-me.txt"), { force: true });
@@ -180,7 +176,7 @@ test("content-sync: deletion propagates to restored nodes", async (t) => {
 
   const d3 = rootsDirs();
   t.after(() => rmSync(d3.base, { recursive: true, force: true }));
-  assert.ok((await bootstrapOnce({ ...optsFor(d3), b2Remote: d.b2, protonRemote: d.proton })).ok);
+  assert.ok((await bootstrapOnce({ ...optsFor(d3), b2Remote: d.b2, b2Remote: d.b2 })).ok);
   assert.ok(!existsSync(join(d3.home, "delete-me.txt")), "deleted file must not be restored");
 });
 
@@ -212,7 +208,7 @@ test("content-sync: excluded paths are not bundled", async (t) => {
   assert.ok(manifest.files.some((f) => f.path.endsWith("opencode.db")));
 });
 
-test("content-sync: bootstrap fails over B2 -> Proton when B2 is empty", async (t) => {
+test("content-sync: bootstrap from B2 reconstructs a fresh node", async (t) => {
   const d = rootsDirs();
   t.after(() => rmSync(d.base, { recursive: true, force: true }));
   mkdirSync(d.home, { recursive: true });
@@ -221,12 +217,11 @@ test("content-sync: bootstrap fails over B2 -> Proton when B2 is empty", async (
   const initial = await syncOnce(optsFor(d));
   assert.ok(initial.ok);
 
-  const emptyB2 = mkdtempSync(join(tmpdir(), "cs-empty-b2-"));
-  t.after(() => rmSync(emptyB2, { recursive: true, force: true }));
-  const boot = await bootstrapOnce({ ...optsFor(d), b2Remote: emptyB2, protonRemote: d.proton });
+  const d2 = rootsDirs();
+  t.after(() => rmSync(d2.base, { recursive: true, force: true }));
+  const boot = await bootstrapOnce({ ...optsFor(d2), b2Remote: d.b2 });
   assert.ok(boot.ok, JSON.stringify(boot));
-  assert.strictEqual(boot.source, "proton");
-  assert.ok(existsSync(join(d.home, ".local/share/opencode/opencode.db")));
+  assert.ok(existsSync(join(d2.home, ".local/share/opencode/opencode.db")));
 });
 
 test("content-sync: local verify detects blob corruption", async (t) => {
@@ -249,7 +244,7 @@ test("content-sync: local verify detects blob corruption", async (t) => {
   assert.ok(result.error);
 });
 
-test("content-sync: bootstrap fails over B2 -> Proton when B2 blob is corrupt", async (t) => {
+test("content-sync: bootstrap fails closed when B2 blob is corrupt", async (t) => {
   const d = rootsDirs();
   t.after(() => rmSync(d.base, { recursive: true, force: true }));
   mkdirSync(d.home, { recursive: true });
@@ -264,28 +259,27 @@ test("content-sync: bootstrap fails over B2 -> Proton when B2 blob is corrupt", 
   blob[blob.length - 1] ^= 0x01;
   writeFileSync(blobPath, blob);
 
-  const boot = await bootstrapOnce({ ...optsFor(d), b2Remote: d.b2, protonRemote: d.proton });
-  assert.ok(boot.ok, JSON.stringify(boot));
-  assert.strictEqual(boot.source, "proton", "corrupt B2 should fail over to Proton");
+  const d2 = rootsDirs();
+  t.after(() => rmSync(d2.base, { recursive: true, force: true }));
+  const boot = await bootstrapOnce({ ...optsFor(d2), b2Remote: d.b2 });
+  assert.ok(!boot.ok, "corrupt B2 blob must fail closed (no alternate store)");
 });
 
-test("content-sync: both stores down is fail-closed", async (t) => {
+test("content-sync: store down is fail-closed", async (t) => {
   const d = rootsDirs();
   t.after(() => rmSync(d.base, { recursive: true, force: true }));
   mkdirSync(d.home, { recursive: true });
   mkdirSync(d.tmp, { recursive: true });
   writeDb(join(d.home, ".local/share/opencode/opencode.db"));
 
-  // Remotes that are regular files make every rclone operation fail,
-  // simulating both stores being unreachable.
+  // A remote that is a regular file makes every rclone operation fail,
+  // simulating the store being unreachable.
   const downB2 = join(tmpdir(), "cs-down-b2");
-  const downProton = join(tmpdir(), "cs-down-proton");
   writeFileSync(downB2, "not a directory");
-  writeFileSync(downProton, "not a directory");
-  t.after(() => { rmSync(downB2, { force: true }); rmSync(downProton, { force: true }); });
+  t.after(() => { rmSync(downB2, { force: true }); });
 
-  const result = await syncOnce({ ...optsFor(d), b2Remote: downB2, protonRemote: downProton });
-  assert.ok(!result.complete, "both-down must not be complete");
+  const result = await syncOnce({ ...optsFor(d), b2Remote: downB2 });
+  assert.ok(!result.complete, "store-down must not be complete");
 });
 
 test("content-sync: git sync commits allowed changes and denies secrets", async (t) => {

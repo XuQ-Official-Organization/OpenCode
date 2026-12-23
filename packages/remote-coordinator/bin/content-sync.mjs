@@ -1,7 +1,8 @@
 // Content-sync CLI: bootstrap, sync, verify-local, verify-remotes, status, watch.
 //
 // Secrets are never logged: the encryption key is read from an environment
-// variable and the blobs on B2/Proton are AES-256-GCM ciphertext. Git commits
+// variable and the blobs in the content remote (B2) are AES-256-GCM ciphertext.
+// Git commits
 // exclude secrets (see src/content-sync/git-sync.mjs).
 
 import { pathToFileURL } from "node:url";
@@ -53,13 +54,6 @@ function resolveTargets(values) {
       path: values.b2Path ?? process.env.CONTENT_B2_PATH ?? "coord-content/store",
     });
   }
-  if (values.protonRemote ?? process.env.CONTENT_PROTON_REMOTE) {
-    targets.push({
-      name: "proton",
-      remote: values.protonRemote ?? process.env.CONTENT_PROTON_REMOTE,
-      path: values.protonPath ?? process.env.CONTENT_PROTON_PATH ?? "coord-content/store",
-    });
-  }
   return targets;
 }
 
@@ -95,8 +89,6 @@ export async function main(argv) {
       "node-id": { type: "string" },
       "b2-remote": { type: "string" },
       "b2-path": { type: "string" },
-      "proton-remote": { type: "string" },
-      "proton-path": { type: "string" },
       "chunk-size": { type: "string" },
       "git-repo": { type: "string" },
       "no-git": { type: "boolean", default: false },
@@ -123,11 +115,10 @@ export async function main(argv) {
   const key = resolveKey(values);
   const targets = resolveTargets(values);
   // Only explicitly configured remotes participate. Empty/unset means "not
-  // configured" — never invent a default remote (e.g. "b2:" or "protondrive:")
-  // because that would make a B2-only/Proton-only setup talk to a missing
-  // remote and mask the real configuration.
+  // configured" — never invent a default remote (e.g. "b2:") because that
+  // would make a B2-only setup talk to a missing remote and mask the real
+  // configuration.
   const b2Remote = values.b2Remote ?? process.env.CONTENT_B2_REMOTE ?? "";
-  const protonRemote = values.protonRemote ?? process.env.CONTENT_PROTON_REMOTE ?? "";
   const opts = {
     roots,
     storeDir: values.store ?? process.env.CONTENT_STORE_DIR ?? "/data/.content-sync/store",
@@ -136,8 +127,6 @@ export async function main(argv) {
     nodeId: values["node-id"] ?? process.env.CONTENT_NODE_ID,
     b2Remote: b2Remote || undefined,
     b2Path: values.b2Path ?? process.env.CONTENT_B2_PATH ?? "coord-content/store",
-    protonRemote: protonRemote || undefined,
-    protonPath: values.protonPath ?? process.env.CONTENT_PROTON_PATH ?? "coord-content/store",
     chunkSize: values["chunk-size"] ? Number(values["chunk-size"]) : undefined,
     gitRepo: values["git-repo"] ?? process.env.CONTENT_GIT_REPO,
     git: !values["no-git"],
@@ -177,17 +166,15 @@ async function runWatch(opts) {
     process.env.CONTENT_STORE_DIR ??
     (existsSync("/data") ? "/data/.content-sync/store" : join(tmpdir(), "content-sync-store"));
   const b2Remote = opts.b2Remote ?? process.env.CONTENT_B2_REMOTE ?? "";
-  const protonRemote = opts.protonRemote ?? process.env.CONTENT_PROTON_REMOTE ?? "";
   const targets = [];
   if (b2Remote) targets.push({ remote: b2Remote, path: opts.b2Path ?? "coord-content/store", name: "b2" });
-  if (protonRemote) targets.push({ remote: protonRemote, path: opts.protonPath ?? "coord-content/store", name: "proton" });
   if (targets.length === 0) {
-    throw new Error("watch: no remotes configured (set CONTENT_B2_REMOTE / CONTENT_PROTON_REMOTE or pass --b2-remote/--proton-remote)");
+    throw new Error("watch: no remotes configured (set CONTENT_B2_REMOTE or pass --b2-remote)");
   }
 
   // The writer lease lives on the primary remote that already holds content
-  // (B2 preferred, else Proton). If nothing is published yet, use the first
-  // target so the first node to bootstrap also claims the lease.
+  // (B2). If nothing is published yet, use the first target so the first
+  // node to bootstrap also claims the lease.
   let leaseRemote = null;
   let leasePath = "coord-content/store";
   for (const t of targets) {

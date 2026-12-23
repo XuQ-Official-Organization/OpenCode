@@ -575,11 +575,11 @@ async function main() {
     }
     // Content-readiness gate for the Worker /readyz probe: this node is
     // content-ready when its content-sync store holds a verified ready
-    // marker (manifest + encrypted blobs replicated to B2/Proton). Without
+    // marker (manifest + encrypted blobs replicated to B2). Without
     // configured content remotes the gate is open.
     const contentStoreDir = process.env.CONTENT_STORE_DIR ?? "/data/.content-sync/store";
     const contentReady = async () => {
-      if (!process.env.CONTENT_B2_REMOTE && !process.env.CONTENT_PROTON_REMOTE) {
+      if (!process.env.CONTENT_B2_REMOTE) {
         return { ready: true, reason: "content sync not configured" };
       }
       const ready = readReady(contentStoreDir);

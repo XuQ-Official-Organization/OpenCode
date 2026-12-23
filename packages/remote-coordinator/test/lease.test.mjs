@@ -1,4 +1,4 @@
-// Writer lease unit tests (local rclone remotes stand in for B2/Proton).
+// Writer lease unit tests (local rclone remotes stand in for B2).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";

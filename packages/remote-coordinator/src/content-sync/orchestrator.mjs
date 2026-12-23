@@ -1,5 +1,5 @@
-// Orchestration: build/upload a content manifest to B2 + Proton, prune old
-// blobs, bootstrap/restore from either remote, verify, and poll/watch for change.
+// Orchestration: build/upload a content manifest to B2, prune old blobs,
+// bootstrap/restore from B2, verify, and poll/watch for changes.
 //
 // Writer policy: sync() runs only on the active writer and uses rclone sync
 // (destructive) to prune remote orphans. Followers/bootstrap use copy/fetch only.
@@ -36,19 +36,11 @@ function remoteRoot(remote, path) {
 function resolveTargets(opts) {
   const targets = [];
   const b2Remote = opts.b2Remote ?? process.env.CONTENT_B2_REMOTE;
-  const protonRemote = opts.protonRemote ?? process.env.CONTENT_PROTON_REMOTE;
   if (b2Remote && String(b2Remote).trim()) {
     targets.push({
       name: "b2",
       remote: b2Remote,
       path: opts.b2Path ?? process.env.CONTENT_B2_PATH ?? "coord-content/store",
-    });
-  }
-  if (protonRemote && String(protonRemote).trim()) {
-    targets.push({
-      name: "proton",
-      remote: protonRemote,
-      path: opts.protonPath ?? process.env.CONTENT_PROTON_PATH ?? "coord-content/store",
     });
   }
   return targets;
@@ -113,7 +105,7 @@ export async function syncOnce(opts) {
   const key = resolveKey(opts);
   const targets = resolveTargets(opts);
   if (targets.length === 0 && !opts.allowLocal) {
-    throw new Error("no remotes configured (set CONTENT_B2_REMOTE / CONTENT_PROTON_REMOTE or pass --b2-remote/--proton-remote)");
+    throw new Error("no remotes configured (set CONTENT_B2_REMOTE or pass --b2-remote)");
   }
   // `destructive` (rclone sync) prunes remote orphans and must only run on the
   // active writer. Standby nodes use additive `rcloneCopy` (no prune) so two

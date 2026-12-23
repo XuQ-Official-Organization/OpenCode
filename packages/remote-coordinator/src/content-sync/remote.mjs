@@ -1,5 +1,5 @@
 // rclone-backed remote store. The same content-addressed store directory is
-// mirrored to B2 and Proton Drive. rclone handles provider credentials/transport;
+// mirrored to B2. rclone handles provider credentials/transport;
 // this module only wraps sync/copy/current reads/checks and keeps errors typed.
 //
 // Writer policy: `sync` is destructive by design and must only run on the active
