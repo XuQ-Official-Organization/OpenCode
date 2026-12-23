@@ -16,9 +16,14 @@
 // Provider priority order: Main → Backup → additional standbys
 // Each provider can carry its own daemon Basic credential so Railway and
 // Render may use different daemon passwords without breaking failover.
+// Provider priority order: Main → Backup → additional standbys
+// Each provider can carry its own daemon Basic credential so Railway and
+// Render may use different daemon passwords without breaking failover.
 const PROVIDERS = [
-  { name: "render",   url: "https://opencode-o3m5.onrender.com", daemonAuthEnv: "DAEMON_AUTH_HEADER" },
-  { name: "railway",  url: "https://opencode-production-8f6cd725.up.railway.app", daemonAuthEnv: "DAEMON_AUTH_HEADER_RAILWAY" },
+  { name: "render",   url: process.env.RENDER_URL || "https://opencode-o3m5.onrender.com", daemonAuthEnv: "DAEMON_AUTH_HEADER" },
+  { name: "railway",  url: process.env.RAILWAY_URL || "https://opencode-production-8f6cd725.up.railway.app", daemonAuthEnv: "DAEMON_AUTH_HEADER_RAILWAY" },
+  { name: "redu-cloud", url: process.env.REDU_CLOUD_URL || "https://redu.cloud", daemonAuthEnv: "DAEMON_AUTH_HEADER" },
+  { name: "wispbyte", url: process.env.WISPBYTE_URL || "https://wispbyte.com", daemonAuthEnv: "DAEMON_AUTH_HEADER" },
 ];
 
 function providerHeaders(request, env, provider) {

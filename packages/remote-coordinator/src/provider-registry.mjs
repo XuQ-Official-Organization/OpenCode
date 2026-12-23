@@ -187,6 +187,58 @@ export function createFixedProviderRecords(overrides = {}) {
   records.set("render.com", renderRecord);
   records.set("railway.app", railwayRecord);
   records.set("instabox", instaboxRecord);
+  // redu.cloud: agent-native cloud with always-on free tier + block storage
+  const reduCloudRecord = validateProviderRecord({
+    id: "redu.cloud",
+    type: "compute",
+    service: "Redu Cloud Free",
+    workloadClasses: ["server", "worker", "backup", "monitoring"],
+    qualification: "UNVERIFIED",
+    freeClass: "A",
+    account: "redu-cloud-account",
+    region: "eu-central",
+    hostId: "redu-cloud-host-001",
+    networkPath: "redu-cloud-net-001",
+    storageSystem: "redu-cloud-block-store",
+    controlPlane: "redu-cloud-control-plane",
+    upstreamDependencies: [],
+    catalogId: "redu.cloud",
+    capabilities: new Set(["longLivedDaemon", "persistentDisk", "webhookIngress"]),
+    documentedLimits:
+      "1 always-on server, 50 sandbox hours/mo, block storage from £0.0001/GB/hr",
+    sleepBehavior: "idle-sleep",
+    evidenceLevel: "L1",
+    signupUrl: "https://console.redu.cloud",
+    cardRequired: false,
+    trialCredits: false,
+  });
+  records.set("redu.cloud", reduCloudRecord);
+  // Wispbyte: free 24/7 hosting platform
+  const wispbyteRecord = validateProviderRecord({
+    id: "wispbyte.com",
+    type: "compute",
+    service: "Wispbyte Free",
+    workloadClasses: ["server", "worker"],
+    qualification: "UNVERIFIED",
+    freeClass: "B",
+    account: "wispbyte-account",
+    region: "us-east",
+    hostId: "wispbyte-host-001",
+    networkPath: "wispbyte-net-001",
+    storageSystem: "wispbyte-ephemeral",
+    controlPlane: "wispbyte-control-plane",
+    upstreamDependencies: [],
+    catalogId: "wispbyte.com",
+    capabilities: new Set(["longLivedDaemon"]),
+    documentedLimits:
+      "Free 24/7 hosting, no renewals, no credits needed",
+    sleepBehavior: "idle-spin-down",
+    evidenceLevel: "L1",
+    signupUrl: "https://wispbyte.com",
+    cardRequired: false,
+    trialCredits: false,
+  });
+  records.set("wispbyte.com", wispbyteRecord);
 
   return records;
 }
@@ -221,5 +273,5 @@ export function providersAreIndependent(a, b) {
  * Instabox is included but is NOT a failover peer (no HTTP endpoint).
  */
 export function fixedProviderIds() {
-  return ["render.com", "railway.app", "instabox"];
+  return ["render.com", "railway.app", "instabox", "redu.cloud", "wispbyte.com"];
 }
