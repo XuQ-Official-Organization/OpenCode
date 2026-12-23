@@ -1,0 +1,11 @@
+name: Keepalive Render
+on:
+  schedule:
+    - cron: '*/10 * * * *'  # every 10 minutes
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render health endpoint
+        run: |
+          curl -s -o /dev/null -w "Status: %{http_code}\n" https://opencode-o3m5.onrender.com/livez || echo "Failed to reach Render"
