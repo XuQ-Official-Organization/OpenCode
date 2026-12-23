@@ -152,6 +152,9 @@ echo "startup: starting serve on port $PORT" >> /data/startup.log 2>&1 || true
 # watcher runs in the background; it is cleaned up when serve exits.
 trap 'if [ -n "${WATCH_PID:-}" ]; then kill "$WATCH_PID" 2>/dev/null || true; wait "$WATCH_PID" 2>/dev/null || true; fi' EXIT
 
+# Ensure serve reads ready.json from the SAME store dir the bootstrap wrote to.
+export CONTENT_STORE_DIR="$STORE"
+
 exec node bin/remote-coordinator.mjs serve \
   --binary "$BIN_PATH" \
   --origin-auth-token-env COORD_INGRESS_TOKEN \

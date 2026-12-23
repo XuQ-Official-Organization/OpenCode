@@ -127,7 +127,10 @@ else
   echo "startup: CONTENT_KEY_B64 or remotes unset; content sync disabled" >> "$LOG_DIR/content-sync.log" 2>&1 || true
 fi
 
-echo "startup: starting serve on port $PORT" >> "$LOG_DIR/content-sync.log" 2>&1 || true
+# Ensure serve reads ready.json from the SAME store dir the bootstrap wrote to.
+export CONTENT_STORE_DIR="$STORE"
+
+echo "startup: starting serve on port $PORT (store=$CONTENT_STORE_DIR)" >> "$LOG_DIR/content-sync.log" 2>&1 || true
 
 trap 'if [ -n "${WATCH_PID:-}" ]; then kill "$WATCH_PID" 2>/dev/null || true; wait "$WATCH_PID" 2>/dev/null || true; fi' EXIT
 
