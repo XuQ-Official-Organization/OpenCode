@@ -16,6 +16,11 @@ export { validateTokenRequest, approvalFromRecord, issueBrokerTokenRef, redactSe
 export { createSupervisor } from "./supervisor.mjs";
 export { planRetention } from "./backup.mjs";
 export { validateEndpointConfig, routesIndependent } from "./ingress.mjs";
+export { COMPONENT_TYPES, COMPONENT_LIFECYCLE_STATES, COMPONENT_TRANSITIONS } from "./component-registry.mjs";
+export { ComponentRegistry } from "./component-registry.mjs";
+export { validateComponentId, generateComponentId, COMPONENT_ID_PATTERN } from "./component-identity.mjs";
+export { ingestBatch, validateComponent, INGESTION_STATES, defaultLicensePolicy, classifyComponent, componentContentHash } from "./component-ingest.mjs";
+export { searchComponents, scoreComponent, normalizeQuery, tokenizeQuery, searchByCapability, searchByDependency } from "./component-search.mjs";
 export { createIngressServer } from "./ingress-server.mjs";
 export { createD1Adapter, D1AdapterError } from "./adapters/cloudflare-d1.mjs";
 export { createCloudflareD1BindingAdapter } from "./adapters/cloudflare-d1-binding.mjs";
