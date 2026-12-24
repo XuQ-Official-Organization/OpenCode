@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>simple-liquid-glass · engine</title>
+<style>*{box-sizing:border-box}html,body{margin:0;height:100%;background:#111;font:14px system-ui,sans-serif;color:#fff}
+#backdrop{position:fixed;top:0;left:0;width:300px;height:200px}
+#host{position:absolute;top:40px;left:40px;width:120px;height:80px;background:transparent}
+#html-source{position:fixed;top:250px;left:0;width:200px;height:120px;background:#2e8f4f}
+#html-host{position:absolute;top:270px;left:20px;width:80px;height:60px;background:transparent}
+#layer-root{position:fixed;top:400px;left:0;width:300px;height:200px;background:#111}
+#layer-member-a{position:absolute;top:10px;left:10px;width:80px;height:80px;background:transparent}
+#interleaved{position:absolute;top:10px;left:10px;width:80px;height:80px;background:#f2b134}
+#layer-member-b{position:absolute;top:10px;left:210px;width:80px;height:80px;background:transparent}
+#under-source{position:fixed;top:650px;left:0;width:200px;height:120px;background:#1d3b8f}
+#under-root{position:fixed;top:650px;left:0;width:200px;height:120px}
+#under-member-a{position:absolute;top:10px;left:10px;width:100px;height:100px;background:transparent}
+#under-member-b{position:absolute;top:10px;left:60px;width:100px;height:100px;background:transparent}
+#custom-source-host{position:fixed;top:800px;left:0;width:60px;height:60px;background:transparent}
+#uniform-types-host{position:fixed;top:880px;left:0;width:60px;height:60px;background:transparent}
+#padded-root{position:fixed;top:40px;left:350px;width:100px;height:200px;background:#111}
+#padded-member{position:absolute;top:0;left:0;width:100px;height:200px;background:transparent}
+#sdf-root{position:fixed;top:260px;left:350px;width:100px;height:100px;background:#111}
+#sdf-host{position:absolute;top:0;left:0;width:100px;height:100px;background:transparent}
+#frag-safe-root{position:fixed;top:380px;left:350px;width:130px;height:60px;background:#111}
+#frag-safe-a{position:absolute;top:10px;left:5px;width:40px;height:40px;background:transparent}
+#frag-safe-b{position:absolute;top:10px;left:85px;width:40px;height:40px;background:transparent}
+#frag-overlap-root{position:fixed;top:460px;left:350px;width:120px;height:70px;background:#111}
+#frag-overlap-a{position:absolute;top:11px;left:5px;width:48px;height:48px;background:transparent}
+#frag-overlap-b{position:absolute;top:11px;left:61px;width:48px;height:48px;background:transparent}
+</style></head><body>
+<canvas id="backdrop" width="300" height="200"></canvas>
+<div id="host"></div>
+<div id="html-source"><p>HTML backdrop content</p></div>
+<div id="html-host"></div>
+<div id="layer-root">
+  <div id="layer-member-a"></div>
+  <div id="interleaved"></div>
+  <div id="layer-member-b"></div>
+</div>
+<div id="under-source"></div>
+<div id="under-root">
+  <div id="under-member-a"></div>
+  <div id="under-member-b"></div>
+</div>
+<div id="custom-source-host"></div>
+<div id="uniform-types-host"></div>
+<div id="padded-root">
+  <div id="padded-member"></div>
+</div>
+<div id="sdf-root">
+  <div id="sdf-host"></div>
+</div>
+<div id="frag-safe-root">
+  <div id="frag-safe-a"></div>
+  <div id="frag-safe-b"></div>
+</div>
+<div id="frag-overlap-root">
+  <div id="frag-overlap-a"></div>
+  <div id="frag-overlap-b"></div>
+</div>
+<script type="module" src="./main.ts"></script>
+</body></html>

@@ -1,0 +1,755 @@
+
+/* =========================================
+   CHECKMAÎTRÉX — ACCOUNT SETTINGS
+========================================= */
+
+.cmx-account-page {
+  --account-bg: #0b0b0d;
+  --account-surface: #141417;
+  --account-surface-hover: #1b1b1f;
+  --account-gold: #d9b45b;
+  --account-text: #f3f1eb;
+  --account-muted: #929198;
+  --account-border: rgba(255, 255, 255, 0.075);
+  --account-red: #d66b68;
+
+  width: 100%;
+  min-height: 100vh;
+  overflow-x: hidden;
+  padding-bottom: 80px;
+  color: var(--account-text);
+  background: var(--account-bg);
+  font-family: inherit;
+}
+
+.cmx-account-page *,
+.cmx-account-page *::before,
+.cmx-account-page *::after {
+  box-sizing: border-box;
+}
+
+/* =========================================
+   HEADER
+========================================= */
+
+.cmx-account-header {
+  padding: 25px 38px 29px;
+  border-bottom: 1px solid var(--account-border);
+  background:
+    radial-gradient(
+      ellipse at 85% 0%,
+      rgba(217, 180, 91, 0.11),
+      transparent 43%
+    ),
+    #0e0e11;
+}
+
+.cmx-account-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 0 10px;
+  border: 1px solid var(--account-border);
+  border-radius: 7px;
+  color: var(--account-muted);
+  background: rgba(255, 255, 255, 0.025);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.cmx-account-back:hover {
+  border-color: rgba(217, 180, 91, 0.35);
+  color: var(--account-gold);
+  background: rgba(217, 180, 91, 0.06);
+}
+
+.cmx-account-heading {
+  margin-top: 22px;
+}
+
+.cmx-account-eyebrow {
+  display: block;
+  color: var(--account-gold);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 1.7px;
+}
+
+.cmx-account-heading h1 {
+  margin: 8px 0 6px;
+  color: var(--account-text);
+  font-size: clamp(28px, 4vw, 37px);
+  font-weight: 800;
+  letter-spacing: -1.2px;
+}
+
+.cmx-account-heading p {
+  margin: 0;
+  color: var(--account-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   MAIN CONTENT
+========================================= */
+
+.cmx-account-content {
+  width: 100%;
+  max-width: 1000px;
+  padding: 29px 38px 60px;
+  margin: 0 auto;
+}
+
+/* =========================================
+   ACCOUNT OVERVIEW
+========================================= */
+
+.cmx-account-overview {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+  padding: 19px;
+  margin-bottom: 29px;
+  border: 1px solid var(--account-border);
+  border-radius: 12px;
+  background: var(--account-surface);
+}
+
+.cmx-account-avatar {
+  display: grid;
+  flex: 0 0 59px;
+  place-items: center;
+  width: 59px;
+  height: 59px;
+  overflow: hidden;
+  border: 2px solid rgba(217, 180, 91, 0.55);
+  border-radius: 50%;
+  color: var(--account-gold);
+  background: rgba(217, 180, 91, 0.1);
+}
+
+.cmx-account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cmx-account-identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.cmx-account-identity h2 {
+  overflow: hidden;
+  margin: 0;
+  color: var(--account-text);
+  font-size: 16px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmx-account-identity p {
+  overflow: hidden;
+  margin: 4px 0 7px;
+  color: var(--account-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmx-account-preview-label {
+  display: inline-block;
+  padding: 4px 7px;
+  border: 1px solid rgba(217, 180, 91, 0.2);
+  border-radius: 4px;
+  color: var(--account-gold);
+  background: rgba(217, 180, 91, 0.07);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+
+.cmx-account-edit-profile {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 35px;
+  padding: 0 10px;
+  border: 1px solid rgba(217, 180, 91, 0.25);
+  border-radius: 6px;
+  color: var(--account-gold);
+  background: rgba(217, 180, 91, 0.06);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.cmx-account-edit-profile:hover {
+  border-color: var(--account-gold);
+  background: rgba(217, 180, 91, 0.12);
+}
+
+/* =========================================
+   SECTIONS
+========================================= */
+
+.cmx-account-section {
+  margin-top: 30px;
+}
+
+.cmx-account-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 12px;
+}
+
+.cmx-account-section-icon {
+  display: grid;
+  flex: 0 0 38px;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(217, 180, 91, 0.2);
+  border-radius: 9px;
+  color: var(--account-gold);
+  background: rgba(217, 180, 91, 0.075);
+}
+
+.cmx-account-section-heading h2 {
+  margin: 0;
+  color: var(--account-text);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+
+.cmx-account-section-heading p {
+  margin: 4px 0 0;
+  color: var(--account-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   PANELS
+========================================= */
+
+.cmx-account-panel {
+  overflow: hidden;
+  border: 1px solid var(--account-border);
+  border-radius: 10px;
+  background: var(--account-surface);
+}
+
+.cmx-account-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  min-height: 48px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--account-border);
+}
+
+.cmx-account-info-row span {
+  color: var(--account-muted);
+  font-size: 11px;
+}
+
+.cmx-account-info-row strong {
+  color: var(--account-text);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.cmx-account-panel-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 47px;
+  padding: 0 16px;
+  border: 0;
+  color: var(--account-gold);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.cmx-account-panel-link:hover {
+  background: rgba(217, 180, 91, 0.055);
+}
+
+/* =========================================
+   ACTION ROWS
+========================================= */
+
+.cmx-account-action-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 77px;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--account-border);
+}
+
+.cmx-account-action-row:last-child {
+  border-bottom: 0;
+}
+
+.cmx-account-action-icon {
+  display: grid;
+  flex: 0 0 36px;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--account-border);
+  border-radius: 8px;
+  color: var(--account-gold);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.cmx-account-action-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+}
+
+.cmx-account-action-copy strong {
+  color: var(--account-text);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.cmx-account-action-copy > span {
+  color: var(--account-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.cmx-account-status {
+  color: var(--account-gold);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.cmx-account-action-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 31px;
+  padding: 0 8px;
+  border: 1px solid rgba(217, 180, 91, 0.2);
+  border-radius: 6px;
+  color: var(--account-gold);
+  background: rgba(217, 180, 91, 0.045);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.cmx-account-action-button:hover {
+  border-color: rgba(217, 180, 91, 0.55);
+  background: rgba(217, 180, 91, 0.1);
+}
+
+.cmx-account-action-button.is-warning {
+  border-color: rgba(214, 107, 104, 0.25);
+  color: var(--account-red);
+  background: rgba(214, 107, 104, 0.045);
+}
+
+.cmx-account-action-button.is-warning:hover {
+  border-color: rgba(214, 107, 104, 0.6);
+  background: rgba(214, 107, 104, 0.1);
+}
+
+/* =========================================
+   NOTES
+========================================= */
+
+.cmx-account-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 15px;
+  border-top: 1px solid var(--account-border);
+  color: var(--account-muted);
+  background: rgba(255, 255, 255, 0.015);
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.cmx-account-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--account-gold);
+}
+
+.cmx-account-footer-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  margin-top: 27px;
+  border: 1px solid rgba(217, 180, 91, 0.16);
+  border-radius: 8px;
+  color: var(--account-muted);
+  background: rgba(217, 180, 91, 0.035);
+}
+
+.cmx-account-footer-note svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--account-gold);
+}
+
+.cmx-account-footer-note p {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   ACCOUNT CONTROL
+========================================= */
+
+.cmx-account-control-section
+  .cmx-account-section-icon {
+  border-color: rgba(214, 107, 104, 0.2);
+  color: var(--account-red);
+  background: rgba(214, 107, 104, 0.06);
+}
+
+/* =========================================
+   DIALOG
+========================================= */
+
+.cmx-account-dialog-backdrop {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.76);
+  backdrop-filter: blur(5px);
+}
+
+.cmx-account-dialog {
+  position: relative;
+  width: 100%;
+  max-width: 390px;
+  padding: 27px 23px 22px;
+  border: 1px solid rgba(217, 180, 91, 0.2);
+  border-radius: 13px;
+  background: #151518;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.5);
+  animation: cmx-account-dialog-in 0.2s ease;
+}
+
+@keyframes cmx-account-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cmx-account-dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--account-border);
+  border-radius: 7px;
+  color: var(--account-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.cmx-account-dialog-icon {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  margin-bottom: 17px;
+  border: 1px solid rgba(217, 180, 91, 0.22);
+  border-radius: 10px;
+  color: var(--account-gold);
+  background: rgba(217, 180, 91, 0.08);
+}
+
+.cmx-account-dialog-icon.is-warning {
+  border-color: rgba(214, 107, 104, 0.25);
+  color: var(--account-red);
+  background: rgba(214, 107, 104, 0.08);
+}
+
+.cmx-account-dialog h2 {
+  margin: 0 35px 9px 0;
+  color: var(--account-text);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.cmx-account-dialog p {
+  margin: 0;
+  color: var(--account-muted);
+  font-size: 11px;
+  line-height: 1.75;
+}
+
+.cmx-account-dialog-button {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 22px;
+  border: 1px solid rgba(217, 180, 91, 0.35);
+  border-radius: 7px;
+  color: #17130a;
+  background: var(--account-gold);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.cmx-account-dialog-button:hover {
+  background: #e7c878;
+}
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
+
+.cmx-account-page button:focus-visible {
+  outline: 2px solid var(--account-gold);
+  outline-offset: 3px;
+}
+
+/* =========================================
+   TABLET
+========================================= */
+
+@media (max-width: 760px) {
+  .cmx-account-header {
+    padding: 22px 22px 26px;
+  }
+
+  .cmx-account-content {
+    padding: 27px 22px 55px;
+  }
+}
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 600px) {
+  .cmx-account-header {
+    padding: 19px 16px 23px;
+  }
+
+  .cmx-account-heading {
+    margin-top: 19px;
+  }
+
+  .cmx-account-heading h1 {
+    font-size: 28px;
+  }
+
+  .cmx-account-heading p {
+    max-width: 290px;
+    font-size: 10px;
+  }
+
+  .cmx-account-content {
+    padding: 22px 14px 45px;
+  }
+
+  .cmx-account-overview {
+    gap: 11px;
+    padding: 13px;
+    margin-bottom: 25px;
+  }
+
+  .cmx-account-avatar {
+    flex-basis: 48px;
+    width: 48px;
+    height: 48px;
+  }
+
+  .cmx-account-identity h2 {
+    font-size: 13px;
+  }
+
+  .cmx-account-identity p {
+    font-size: 10px;
+  }
+
+  .cmx-account-edit-profile {
+    min-height: 32px;
+    padding: 0 7px;
+    font-size: 9px;
+  }
+
+  .cmx-account-section {
+    margin-top: 25px;
+  }
+
+  .cmx-account-section-heading {
+    gap: 9px;
+    margin-bottom: 10px;
+  }
+
+  .cmx-account-section-icon {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .cmx-account-section-heading h2 {
+    font-size: 13px;
+  }
+
+  .cmx-account-section-heading p {
+    font-size: 9px;
+  }
+
+  .cmx-account-info-row {
+    min-height: 44px;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .cmx-account-info-row span,
+  .cmx-account-info-row strong {
+    font-size: 10px;
+  }
+
+  .cmx-account-action-row {
+    gap: 9px;
+    min-height: 72px;
+    padding: 10px;
+  }
+
+  .cmx-account-action-icon {
+    flex-basis: 32px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .cmx-account-action-copy strong {
+    font-size: 10px;
+  }
+
+  .cmx-account-action-copy > span {
+    font-size: 9px;
+  }
+
+  .cmx-account-status {
+    font-size: 8px;
+  }
+
+  .cmx-account-action-button {
+    min-height: 29px;
+    gap: 2px;
+    padding: 0 5px;
+    font-size: 8px;
+  }
+
+  .cmx-account-panel-link {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 10px;
+  }
+
+  .cmx-account-note {
+    padding: 10px 12px;
+    font-size: 8px;
+  }
+
+  .cmx-account-footer-note {
+    padding: 11px;
+    margin-top: 22px;
+  }
+
+  .cmx-account-footer-note p {
+    font-size: 9px;
+  }
+}
+
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
+@media (max-width: 360px) {
+  .cmx-account-overview {
+    flex-wrap: wrap;
+  }
+
+  .cmx-account-edit-profile {
+    margin-left: auto;
+  }
+
+  .cmx-account-action-row {
+    flex-wrap: wrap;
+  }
+
+  .cmx-account-action-copy {
+    flex-basis: calc(100% - 45px);
+  }
+
+  .cmx-account-action-button {
+    margin-left: 41px;
+  }
+}
+
+/* =========================================
+   REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .cmx-account-page *,
+  .cmx-account-page *::before,
+  .cmx-account-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

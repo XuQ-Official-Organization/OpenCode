@@ -1,0 +1,323 @@
+.settings-page {
+  --settings-bg: #0b0b0d;
+  --settings-surface: #141417;
+  --settings-surface-hover: #1b1b1f;
+  --settings-gold: #d9b45b;
+  --settings-text: #f3f1eb;
+  --settings-muted: #929198;
+  --settings-border: rgba(255, 255, 255, 0.075);
+
+  width: 100%;
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: var(--settings-text);
+  background: var(--settings-bg);
+}
+
+.settings-page *,
+.settings-page *::before,
+.settings-page *::after {
+  box-sizing: border-box;
+}
+
+/* Header */
+
+.settings-page-header {
+  min-height: 185px;
+  padding: 24px 38px 30px;
+  border-bottom: 1px solid var(--settings-border);
+  background:
+    radial-gradient(
+      ellipse at 85% 0%,
+      rgba(217, 180, 91, 0.12),
+      transparent 42%
+    ),
+    #0e0e11;
+}
+
+.settings-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--settings-border);
+  border-radius: 7px;
+  color: var(--settings-muted);
+  background: rgba(255, 255, 255, 0.025);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.settings-back-button:hover {
+  border-color: rgba(217, 180, 91, 0.35);
+  color: var(--settings-gold);
+  background: rgba(217, 180, 91, 0.06);
+}
+
+.settings-page-heading {
+  margin-top: 22px;
+}
+
+.settings-page-eyebrow {
+  display: block;
+  color: var(--settings-gold);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 1.7px;
+}
+
+.settings-page-heading h1 {
+  margin: 8px 0 6px;
+  color: var(--settings-text);
+  font-size: clamp(29px, 4vw, 39px);
+  font-weight: 800;
+  letter-spacing: -1.3px;
+}
+
+.settings-page-heading p {
+  margin: 0;
+  color: var(--settings-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* Main content */
+
+.settings-page-content {
+  width: 100%;
+  max-width: 1000px;
+  padding: 32px 38px 100px;
+  margin: 0 auto;
+}
+
+.settings-section-intro {
+  margin-bottom: 17px;
+}
+
+.settings-section-intro h2 {
+  margin: 0;
+  color: var(--settings-text);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+
+.settings-section-intro p {
+  margin: 6px 0 0;
+  color: var(--settings-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* Settings categories */
+
+.settings-categories {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.settings-category-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-width: 0;
+  min-height: 86px;
+  padding: 15px;
+  border: 1px solid var(--settings-border);
+  border-radius: 11px;
+  color: var(--settings-text);
+  background: var(--settings-surface);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.settings-category-card:hover {
+  border-color: rgba(217, 180, 91, 0.35);
+  background: var(--settings-surface-hover);
+  transform: translateY(-2px);
+}
+
+.settings-category-icon {
+  display: grid;
+  flex: 0 0 42px;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(217, 180, 91, 0.2);
+  border-radius: 10px;
+  color: var(--settings-gold);
+  background: rgba(217, 180, 91, 0.075);
+}
+
+.settings-category-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 5px;
+}
+
+.settings-category-copy strong {
+  overflow: hidden;
+  color: var(--settings-text);
+  font-size: 12px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-category-copy > span {
+  color: var(--settings-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.settings-category-arrow {
+  flex: 0 0 auto;
+  color: var(--settings-muted);
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.settings-category-card:hover .settings-category-arrow {
+  color: var(--settings-gold);
+  transform: translateX(3px);
+}
+
+/* Keyboard accessibility */
+
+.settings-back-button:focus-visible,
+.settings-category-card:focus-visible {
+  outline: 2px solid var(--settings-gold);
+  outline-offset: 3px;
+}
+
+/* Tablet */
+
+@media (max-width: 760px) {
+  .settings-page-header {
+    min-height: 175px;
+    padding: 22px 22px 27px;
+  }
+
+  .settings-page-content {
+    padding: 29px 22px 100px;
+  }
+
+  .settings-category-card {
+    min-height: 82px;
+    padding: 12px;
+    gap: 10px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 600px) {
+  .settings-page-header {
+    min-height: 160px;
+    padding: 19px 16px 24px;
+  }
+
+  .settings-page-heading {
+    margin-top: 19px;
+  }
+
+  .settings-page-heading h1 {
+    font-size: 29px;
+  }
+
+  .settings-page-heading p {
+    max-width: 290px;
+    font-size: 10px;
+  }
+
+  .settings-page-content {
+    padding: 25px 15px 100px;
+  }
+
+  .settings-section-intro h2 {
+    font-size: 17px;
+  }
+
+  .settings-section-intro p {
+    font-size: 10px;
+  }
+
+  .settings-categories {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .settings-category-card {
+    min-height: 76px;
+    padding: 12px;
+  }
+
+  .settings-category-icon {
+    flex-basis: 39px;
+    width: 39px;
+    height: 39px;
+  }
+
+  .settings-category-copy strong {
+    font-size: 11px;
+  }
+
+  .settings-category-copy > span {
+    font-size: 9px;
+  }
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-back-button,
+  .settings-category-card,
+  .settings-category-arrow {
+    transition: none;
+  }
+}
+
+/* =====================================================
+   LIQUID GLASS v2 — theme-aware settings palette.
+   The base palette above is hard-coded dark; in light
+   theme the glass panels rendered light while labels
+   stayed near-white. Map settings vars onto the shared
+   semantic tokens so both themes stay readable.
+   ===================================================== */
+
+:root[data-theme='light'] .settings-page {
+  --settings-bg: transparent;
+  --settings-surface: var(--glass-bg-strong);
+  --settings-surface-hover: var(--glass-bg-elevated);
+  --settings-text: var(--color-text-primary);
+  --settings-muted: var(--color-text-muted);
+  --settings-border: var(--glass-border);
+  background: transparent;
+}
+
+:root[data-theme='light'] .settings-page-header {
+  background:
+    radial-gradient(
+      ellipse at 85% 0%,
+      rgba(217, 180, 91, 0.14),
+      transparent 42%
+    ),
+    var(--glass-bg-strong);
+}

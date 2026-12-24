@@ -1,0 +1,51 @@
+name: CheckmaitreX CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - feat/next-generation-chess-frontend
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checkmaitrex-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: TypeScript, application, chess, and glass regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run complete Bun test suite
+        run: bun test tests/
+
+      - name: Test Rust chess core
+        run: cargo test --manifest-path crates/chess-core/Cargo.toml
+
+      - name: Test Rust/WASM binding crate on native target
+        run: cargo test --manifest-path crates/chess-wasm/Cargo.toml
+
+      - name: Run content validation, TypeScript, and production build
+        run: npm run build

@@ -1,0 +1,52 @@
+name: Production build artifact
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, integration/dynamic-project-delete-analytics]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Worker and static assets (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install dependencies and generate lockfile
+        run: npm ci
+      - name: Typecheck and test
+        run: npm run check
+      - name: Audit resolved dependencies
+        run: npm audit --audit-level=high
+      - name: Build Cloudflare Worker bundle without deployment
+        run: npx wrangler deploy --dry-run --outdir dist
+      - name: Upload production build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xuq-central-command-center-production-build
+          path: |
+            dist/
+            package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Commit reproducible lockfile, Worker bundle, and text modules
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p .generated
+          rm -f .generated/*
+          cp dist/index.js .generated/worker.js
+          cp dist/*.html .generated/
+          cp dist/*.txt .generated/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json .generated/
+          git commit -m "build: refresh locked dependencies and Worker modules [skip ci]" || exit 0
+          git push

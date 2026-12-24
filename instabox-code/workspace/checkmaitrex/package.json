@@ -1,0 +1,35 @@
+{
+  "name": "checkmaitrex-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run validate:chess-corner && npm run audit:daily-quotes && npm run test:chess-corner && tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "bun test tests/chess-engine.test.ts",
+    "validate:chess-corner": "node scripts/validate-chess-corner.mjs",
+    "test:chess-corner": "node scripts/test-chess-corner-selector.mjs",
+    "audit:daily-quotes": "node scripts/audit-daily-quotes.mjs"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.1.1",
+    "simple-liquid-glass": "6.0.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.180.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "axe-core": "^4.14.1",
+    "tailwindcss": "^4.1.0",
+    "typescript": "~5.7.2",
+    "vite": "^6.0.5"
+  }
+}

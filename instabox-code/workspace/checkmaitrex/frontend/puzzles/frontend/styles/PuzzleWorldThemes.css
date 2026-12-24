@@ -1,0 +1,450 @@
+
+/* =====================================================
+   CHECKMAÎTRÉX — PUZZLE WORLD DESIGN SYSTEM
+   25 Regions · 500 Areas · 5,000 Levels
+===================================================== */
+
+/* -----------------------------------------------------
+   01–25: REGIONAL VISUAL IDENTITIES
+----------------------------------------------------- */
+
+.region-theme-01 {
+  --region-accent: #8fc7a2;
+  --region-glow: rgba(83,150,109,.19);
+  --region-deep: #142019;
+  --region-pattern: repeating-linear-gradient(135deg, transparent 0 14px, rgba(143,199,162,.055) 15px 16px);
+}
+
+.region-theme-02 {
+  --region-accent: #dfb96d;
+  --region-glow: rgba(153,67,78,.22);
+  --region-deep: #211417;
+  --region-pattern: repeating-linear-gradient(45deg, transparent 0 17px, rgba(223,185,109,.06) 18px 19px);
+}
+
+.region-theme-03 {
+  --region-accent: #aab8c5;
+  --region-glow: rgba(115,135,155,.2);
+  --region-deep: #171d24;
+  --region-pattern: repeating-linear-gradient(135deg, transparent 0 11px, rgba(170,184,197,.07) 12px 14px);
+}
+
+.region-theme-04 {
+  --region-accent: #76c5cf;
+  --region-glow: rgba(54,139,160,.2);
+  --region-deep: #122025;
+  --region-pattern: repeating-linear-gradient(0deg, transparent 0 15px, rgba(118,197,207,.055) 16px 17px);
+}
+
+.region-theme-05 {
+  --region-accent: #d4a875;
+  --region-glow: rgba(166,111,65,.2);
+  --region-deep: #211a14;
+  --region-pattern: repeating-linear-gradient(45deg, transparent 0 19px, rgba(212,168,117,.06) 20px 21px);
+}
+
+.region-theme-06 {
+  --region-accent: #a9c77c;
+  --region-glow: rgba(89,139,91,.2);
+  --region-deep: #172018;
+  --region-pattern: repeating-linear-gradient(90deg, transparent 0 15px, rgba(169,199,124,.05) 16px 17px);
+}
+
+.region-theme-07 {
+  --region-accent: #a8a8c5;
+  --region-glow: rgba(104,102,146,.2);
+  --region-deep: #191923;
+  --region-pattern: repeating-linear-gradient(135deg, transparent 0 20px, rgba(168,168,197,.06) 21px 22px);
+}
+
+.region-theme-08 {
+  --region-accent: #82bd83;
+  --region-glow: rgba(59,133,76,.22);
+  --region-deep: #132018;
+  --region-pattern: repeating-linear-gradient(60deg, transparent 0 16px, rgba(130,189,131,.06) 17px 18px);
+}
+
+.region-theme-09 {
+  --region-accent: #a7cce6;
+  --region-glow: rgba(95,145,184,.2);
+  --region-deep: #141e29;
+  --region-pattern: repeating-linear-gradient(0deg, transparent 0 18px, rgba(167,204,230,.06) 19px 20px);
+}
+
+.region-theme-10 {
+  --region-accent: #e6a66d;
+  --region-glow: rgba(190,92,58,.2);
+  --region-deep: #241813;
+  --region-pattern: repeating-linear-gradient(135deg, transparent 0 16px, rgba(230,166,109,.06) 17px 18px);
+}
+
+.region-theme-11 {
+  --region-accent: #83bde0;
+  --region-glow: rgba(54,117,173,.22);
+  --region-deep: #121d2a;
+  --region-pattern: repeating-linear-gradient(45deg, transparent 0 18px, rgba(131,189,224,.06) 19px 20px);
+}
+
+.region-theme-12 {
+  --region-accent: #c1b1e8;
+  --region-glow: rgba(135,112,184,.2);
+  --region-deep: #1b1728;
+  --region-pattern: repeating-linear-gradient(135deg, transparent 0 12px, rgba(193,177,232,.065) 13px 14px);
+}
+
+.region-theme-13 {
+  --region-accent: #e4c477;
+  --region-glow: rgba(184,145,59,.2);
+  --region-deep: #211d13;
+  --region-pattern: repeating-linear-gradient(0deg, transparent 0 17px, rgba(228,196,119,.06) 18px 19px);
+}
+
+.region-theme-14 {
+  --region-accent: #aa91c4;
+  --region-glow: rgba(105,70,139,.23);
+  --region-deep: #1c1522;
+  --region-pattern: repeating-linear-gradient(135deg, transparent 0 15px, rgba(170,145,196,.06) 16px 17px);
+}
+
+.region-theme-15 {
+  --region-accent: #e28b69;
+  --region-glow: rgba(177,65,45,.23);
+  --region-deep: #241713;
+  --region-pattern: repeating-linear-gradient(45deg, transparent 0 13px, rgba(226,139,105,.07) 14px 15px);
+}
+
+.region-theme-16 {
+  --region-accent: #d8d1a5;
+  --region-glow: rgba(144,156,126,.18);
+  --region-deep: #1d201b;
+  --region-pattern: repeating-linear-gradient(90deg, transparent 0 20px, rgba(216,209,165,.06) 21px 22px);
+}
+
+.region-theme-17 {
+  --region-accent: #91a9d5;
+  --region-glow: rgba(75,104,158,.22);
+  --region-deep: #151c2a;
+  --region-pattern: repeating-linear-gradient(135deg, transparent 0 18px, rgba(145,169,213,.06) 19px 20px);
+}
+
+.region-theme-18 {
+  --region-accent: #ed9860;
+  --region-glow: rgba(202,75,37,.24);
+  --region-deep: #281711;
+  --region-pattern: repeating-linear-gradient(45deg, transparent 0 11px, rgba(237,152,96,.07) 12px 13px);
+}
+
+.region-theme-19 {
+  --region-accent: #80c5c4;
+  --region-glow: rgba(62,145,145,.2);
+  --region-deep: #132021;
+  --region-pattern: repeating-linear-gradient(0deg, transparent 0 12px, rgba(128,197,196,.06) 13px 14px);
+}
+
+.region-theme-20 {
+  --region-accent: #b7c1d0;
+  --region-glow: rgba(126,143,164,.2);
+  --region-deep: #1a1d26;
+  --region-pattern: repeating-linear-gradient(135deg, transparent 0 22px, rgba(183,193,208,.055) 23px 24px);
+}
+
+.region-theme-21 {
+  --region-accent: #d6b27e;
+  --region-glow: rgba(126,79,127,.23);
+  --region-deep: #211722;
+  --region-pattern: repeating-linear-gradient(45deg, transparent 0 16px, rgba(214,178,126,.06) 17px 18px);
+}
+
+.region-theme-22 {
+  --region-accent: #b5a5ed;
+  --region-glow: rgba(94,83,166,.23);
+  --region-deep: #18172b;
+  --region-pattern: repeating-linear-gradient(135deg, transparent 0 13px, rgba(181,165,237,.065) 14px 15px);
+}
+
+.region-theme-23 {
+  --region-accent: #c0a27c;
+  --region-glow: rgba(117,86,58,.22);
+  --region-deep: #211b16;
+  --region-pattern: repeating-linear-gradient(90deg, transparent 0 17px, rgba(192,162,124,.06) 18px 19px);
+}
+
+.region-theme-24 {
+  --region-accent: #e0b76f;
+  --region-glow: rgba(156,66,58,.23);
+  --region-deep: #241718;
+  --region-pattern: repeating-linear-gradient(45deg, transparent 0 14px, rgba(224,183,111,.065) 15px 16px);
+}
+
+.region-theme-25 {
+  --region-accent: #d7c18d;
+  --region-glow: rgba(125,109,170,.23);
+  --region-deep: #1d1928;
+  --region-pattern: repeating-linear-gradient(135deg, transparent 0 12px, rgba(215,193,141,.07) 13px 14px);
+}
+
+
+/* -----------------------------------------------------
+   REGION SELECTOR
+----------------------------------------------------- */
+
+.cx-puzzles-region-tab[class*="region-theme-"],
+.cx-play-puzzles-region-tab[class*="region-theme-"] {
+  border-color: rgba(255,255,255,.10);
+  background-image:
+    var(--region-pattern),
+    linear-gradient(145deg, var(--region-glow), #151519 82%);
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.cx-puzzles-region-tab[class*="region-theme-"].active,
+.cx-play-puzzles-region-tab[class*="region-theme-"].active {
+  border-color: var(--region-accent);
+  color: var(--region-accent);
+  background-image:
+    var(--region-pattern),
+    linear-gradient(145deg, var(--region-glow), var(--region-deep));
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.035),
+    0 4px 15px rgba(0,0,0,.2);
+}
+
+.cx-puzzles-region-tab[class*="region-theme-"].active > span,
+.cx-play-puzzles-region-tab[class*="region-theme-"].active > span {
+  color: var(--region-accent);
+}
+
+
+/* -----------------------------------------------------
+   AREA CARDS — REGIONAL DESIGN
+----------------------------------------------------- */
+
+.cx-puzzles-area-card[class*="region-theme-"],
+.cx-play-puzzles-area[class*="region-theme-"] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: var(--region-accent);
+  background-color: var(--region-deep);
+  background-image:
+    var(--region-pattern),
+    radial-gradient(circle at 100% 0%, var(--region-glow), transparent 68%),
+    linear-gradient(145deg, var(--region-deep), #141417 85%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.025),
+    0 5px 16px rgba(0,0,0,.16);
+}
+
+.cx-puzzles-area-card[class*="region-theme-"]::after,
+.cx-play-puzzles-area[class*="region-theme-"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--area-detail-opacity, .08);
+  background-image: var(--region-pattern);
+}
+
+.cx-puzzles-area-card[class*="region-theme-"] > *,
+.cx-play-puzzles-area[class*="region-theme-"] > * {
+  position: relative;
+  z-index: 1;
+}
+
+.cx-puzzles-area-card[class*="region-theme-"] .cx-puzzles-area-symbol,
+.cx-play-puzzles-area[class*="region-theme-"] .cx-play-puzzles-area-symbol {
+  border-color: var(--region-accent);
+  color: var(--region-accent);
+  background: var(--region-glow);
+}
+
+.cx-puzzles-area-card[class*="region-theme-"] .cx-puzzles-area-bottom {
+  color: var(--region-accent);
+}
+
+
+/* -----------------------------------------------------
+   AREA EVOLUTION — 20 PROGRESSIVE STAGES
+   Area 001 → Area 020
+----------------------------------------------------- */
+
+.area-stage-01 { --area-detail-opacity: .025; --area-shadow: rgba(0,0,0,.05); --area-edge: rgba(217,180,91,.025); }
+.area-stage-02 { --area-detail-opacity: .035; --area-shadow: rgba(0,0,0,.06); --area-edge: rgba(217,180,91,.035); }
+.area-stage-03 { --area-detail-opacity: .045; --area-shadow: rgba(0,0,0,.07); --area-edge: rgba(217,180,91,.045); }
+.area-stage-04 { --area-detail-opacity: .055; --area-shadow: rgba(0,0,0,.08); --area-edge: rgba(217,180,91,.055); }
+.area-stage-05 { --area-detail-opacity: .065; --area-shadow: rgba(0,0,0,.09); --area-edge: rgba(217,180,91,.065); }
+.area-stage-06 { --area-detail-opacity: .075; --area-shadow: rgba(0,0,0,.10); --area-edge: rgba(217,180,91,.075); }
+.area-stage-07 { --area-detail-opacity: .085; --area-shadow: rgba(0,0,0,.11); --area-edge: rgba(217,180,91,.085); }
+.area-stage-08 { --area-detail-opacity: .095; --area-shadow: rgba(0,0,0,.12); --area-edge: rgba(217,180,91,.095); }
+.area-stage-09 { --area-detail-opacity: .105; --area-shadow: rgba(0,0,0,.13); --area-edge: rgba(217,180,91,.105); }
+.area-stage-10 { --area-detail-opacity: .115; --area-shadow: rgba(0,0,0,.14); --area-edge: rgba(217,180,91,.115); }
+.area-stage-11 { --area-detail-opacity: .125; --area-shadow: rgba(0,0,0,.15); --area-edge: rgba(217,180,91,.125); }
+.area-stage-12 { --area-detail-opacity: .135; --area-shadow: rgba(0,0,0,.16); --area-edge: rgba(217,180,91,.135); }
+.area-stage-13 { --area-detail-opacity: .145; --area-shadow: rgba(0,0,0,.17); --area-edge: rgba(217,180,91,.145); }
+.area-stage-14 { --area-detail-opacity: .155; --area-shadow: rgba(0,0,0,.18); --area-edge: rgba(217,180,91,.155); }
+.area-stage-15 { --area-detail-opacity: .165; --area-shadow: rgba(0,0,0,.19); --area-edge: rgba(217,180,91,.165); }
+.area-stage-16 { --area-detail-opacity: .175; --area-shadow: rgba(0,0,0,.20); --area-edge: rgba(217,180,91,.175); }
+.area-stage-17 { --area-detail-opacity: .185; --area-shadow: rgba(0,0,0,.21); --area-edge: rgba(217,180,91,.185); }
+.area-stage-18 { --area-detail-opacity: .195; --area-shadow: rgba(0,0,0,.22); --area-edge: rgba(217,180,91,.195); }
+.area-stage-19 { --area-detail-opacity: .205; --area-shadow: rgba(0,0,0,.23); --area-edge: rgba(217,180,91,.205); }
+.area-stage-20 { --area-detail-opacity: .22; --area-shadow: rgba(0,0,0,.25); --area-edge: rgba(217,180,91,.24); }
+
+.cx-puzzles-area-card[class*="area-stage-"],
+.cx-play-puzzles-area[class*="area-stage-"] {
+  box-shadow:
+    inset 0 0 0 1px var(--area-edge, transparent),
+    0 7px 20px var(--area-shadow, rgba(0,0,0,.12));
+  transition: box-shadow .22s ease, border-color .22s ease, transform .22s ease;
+}
+
+.cx-puzzles-area-card[class*="area-stage-"]:hover,
+.cx-play-puzzles-area[class*="area-stage-"]:hover {
+  border-color: var(--region-accent);
+  transform: translateY(-2px);
+}
+
+
+/* -----------------------------------------------------
+   AREA JOURNEY — REGIONAL ENVIRONMENT
+----------------------------------------------------- */
+
+.cx-area-journey[class*="region-theme-"] {
+  position: relative;
+  isolation: isolate;
+  border-color: var(--region-accent);
+  background-color: var(--region-deep);
+  background-image:
+    var(--region-pattern),
+    radial-gradient(circle at 50% 0%, var(--region-glow), transparent 65%),
+    linear-gradient(145deg, var(--region-deep), #141417 90%);
+}
+
+.cx-area-journey[class*="region-theme-"] > * {
+  position: relative;
+  z-index: 1;
+}
+
+.cx-area-journey[class*="region-theme-"] .cx-area-emblem {
+  border-color: var(--region-accent);
+  color: var(--region-accent);
+  background: var(--region-glow);
+}
+
+.cx-area-journey[class*="region-theme-"] .cx-area-title > div > span,
+.cx-area-journey[class*="region-theme-"] .cx-area-topline > span {
+  color: var(--region-accent);
+}
+
+.cx-area-journey[class*="region-theme-"] .cx-level-node.available {
+  border-color: var(--region-accent);
+  background-color: var(--region-glow);
+}
+
+.cx-area-journey[class*="region-theme-"] .cx-level-node.available .cx-level-node-circle {
+  border-color: var(--region-accent);
+  color: #111;
+  background: var(--region-accent);
+}
+
+
+/* -----------------------------------------------------
+   LEVEL EVOLUTION — 10 PROGRESSIVE STAGES
+   Level 1 → Level 10
+----------------------------------------------------- */
+
+.level-stage-01 { --level-glow: .015; --level-edge: .02; }
+.level-stage-02 { --level-glow: .025; --level-edge: .03; }
+.level-stage-03 { --level-glow: .035; --level-edge: .04; }
+.level-stage-04 { --level-glow: .045; --level-edge: .05; }
+.level-stage-05 { --level-glow: .06; --level-edge: .065; }
+.level-stage-06 { --level-glow: .075; --level-edge: .08; }
+.level-stage-07 { --level-glow: .09; --level-edge: .10; }
+.level-stage-08 { --level-glow: .11; --level-edge: .12; }
+.level-stage-09 { --level-glow: .13; --level-edge: .15; }
+.level-stage-10 { --level-glow: .16; --level-edge: .19; }
+
+.cx-level-node[class*="level-stage-"] {
+  background-image:
+    radial-gradient(circle at 100% 0%, rgba(217,180,91,var(--level-glow,.03)), transparent 72%),
+    linear-gradient(135deg, var(--region-glow, transparent), transparent 75%);
+  box-shadow: inset 0 0 0 1px rgba(217,180,91,var(--level-edge,.03));
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+
+.cx-level-node[class*="level-stage-"].available {
+  border-color: var(--region-accent, var(--cx-gold));
+}
+
+.cx-level-node[class*="level-stage-"].available .cx-level-node-circle {
+  border-color: var(--region-accent, var(--cx-gold));
+  background: var(--region-accent, var(--cx-gold));
+}
+
+
+/* -----------------------------------------------------
+   ACTUAL LEVEL SCREEN
+----------------------------------------------------- */
+
+.cx-level-page[class*="region-theme-"] {
+  background-color: var(--cx-bg);
+  background-image:
+    radial-gradient(circle at 50% 0%, var(--region-glow), transparent 48%);
+}
+
+.cx-level-page[class*="region-theme-"] .cx-level-header span,
+.cx-level-page[class*="region-theme-"] .cx-level-intro > span {
+  color: var(--region-accent);
+}
+
+.cx-level-page[class*="region-theme-"] .cx-level-progress-card,
+.cx-level-page[class*="region-theme-"] .cx-level-challenge {
+  border-color: var(--region-accent);
+  background-image:
+    var(--region-pattern),
+    linear-gradient(145deg, var(--region-glow), var(--cx-surface) 75%);
+}
+
+.cx-level-page[class*="region-theme-"] .cx-level-progress-track span {
+  background: var(--region-accent);
+}
+
+.cx-level-page[class*="region-theme-"] .cx-level-counter {
+  color: var(--region-accent);
+}
+
+
+/* -----------------------------------------------------
+   ACCESSIBILITY AND RESPONSIVE REFINEMENT
+----------------------------------------------------- */
+
+.cx-puzzles-region-tab[class*="region-theme-"]:focus-visible,
+.cx-play-puzzles-region-tab[class*="region-theme-"]:focus-visible,
+.cx-puzzles-area-card[class*="region-theme-"]:focus-visible,
+.cx-play-puzzles-area[class*="region-theme-"]:focus-visible,
+.cx-level-node[class*="level-stage-"]:focus-visible {
+  outline: 2px solid var(--region-accent, var(--cx-gold));
+  outline-offset: 3px;
+}
+
+@media (max-width: 380px) {
+  .cx-puzzles-region-tab[class*="region-theme-"],
+  .cx-play-puzzles-region-tab[class*="region-theme-"] {
+    min-width: 120px;
+    padding: 9px 10px;
+  }
+
+  .cx-puzzles-area-card[class*="region-theme-"] {
+    flex-basis: 86%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-puzzles-region-tab[class*="region-theme-"],
+  .cx-play-puzzles-region-tab[class*="region-theme-"],
+  .cx-puzzles-area-card[class*="region-theme-"],
+  .cx-play-puzzles-area[class*="region-theme-"],
+  .cx-level-node[class*="level-stage-"] {
+    transition: none;
+  }
+}

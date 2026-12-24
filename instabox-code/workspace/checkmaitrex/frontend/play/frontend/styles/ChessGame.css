@@ -1,0 +1,221 @@
+/* Playable chess game screen (local / computer / analysis modes).
+   Glass panels frame the board; the board itself stays solid. */
+
+.cx-game-page {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 22px 20px 44px;
+  color: var(--cx-text);
+}
+
+.cx-game-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.cx-game-header h1 {
+  margin: 0;
+  font-size: clamp(20px, 3vw, 28px);
+  letter-spacing: -0.4px;
+  text-align: center;
+}
+
+.cx-game-notice {
+  padding: 10px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-sm);
+  background: var(--glass-bg-strong);
+  font-size: 13px;
+}
+
+.cx-game-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 348px;
+  gap: 18px;
+  align-items: start;
+}
+
+.cx-game-board-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Player bars are rendered by GlassPlayerCard (glass-player-* classes). */
+
+.cx-game-status {
+  margin: 0;
+  padding: 12px 16px;
+  text-align: center;
+  font-weight: 650;
+}
+
+.cx-game-message {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(225, 109, 109, 0.45);
+  border-radius: var(--glass-radius-sm);
+  background: rgba(225, 109, 109, 0.1);
+  font-size: 13px;
+}
+
+.cx-game-side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px;
+}
+
+.cx-game-side h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.cx-game-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cx-game-draw-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--glass-border-strong);
+  border-radius: var(--glass-radius-sm);
+  background: var(--glass-bg-soft);
+  font-size: 13px;
+}
+
+.cx-game-settings {
+  display: grid;
+  gap: 10px;
+}
+
+.cx-game-settings label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--cx-muted);
+}
+
+/* Coordinates toggle uses GlassToggle. */
+
+.cx-game-moves-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cx-game-nav-button {
+  min-height: 32px;
+  padding: 4px 10px;
+  margin-left: 6px;
+}
+
+.cx-game-empty {
+  color: var(--cx-muted);
+  font-size: 13px;
+}
+
+.cx-game-move-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.cx-game-move-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.cx-game-move-number {
+  width: 30px;
+  flex-shrink: 0;
+  color: var(--cx-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cx-game-move-button {
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--cx-text);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-game-move-button:hover {
+  background: var(--glass-bg-soft);
+}
+
+.cx-game-move-button.is-active {
+  border-color: var(--glass-border-strong);
+  background: rgba(217, 180, 91, 0.16);
+  color: var(--cx-gold-light);
+}
+
+.cx-game-io-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cx-game-hint {
+  color: var(--cx-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Promotion dialog uses GlassModal (glass-modal-backdrop / glass-modal-surface). */
+
+.cx-game-promotion-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.cx-game-promotion-button {
+  width: 64px;
+  height: 64px;
+  font-size: 34px;
+  padding: 0;
+}
+
+@media (max-width: 900px) {
+  .cx-game-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .cx-game-side {
+    order: 2;
+  }
+}
+
+@media (max-width: 600px) {
+  .cx-game-page {
+    padding: 14px 12px 36px;
+  }
+
+  .cx-game-header h1 {
+    font-size: 19px;
+  }
+}

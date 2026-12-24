@@ -1,0 +1,15 @@
+[Unit]
+Description=restic backup of user data (MEGA primary, B2 mirror)
+Documentation=file:/data/home/BACKUP-README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=user
+Group=user
+Environment=HOME=/data/home
+Environment=PATH=/data/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/data/home/bin/backup-restic.sh
+Nice=10
+IOSchedulingClass=idle

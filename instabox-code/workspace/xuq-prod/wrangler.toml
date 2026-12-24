@@ -1,0 +1,21 @@
+name = "xuq-central-command-center"
+main = "src/index.ts"
+account_id = "f21caef01c1871c0b0212b04a58a0cc0"
+keep_vars = true
+compatibility_date = "2026-12-02"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "xuq-central-command-center-db"
+database_id = "8d5cead5-8016-4aa5-94de-b2d0ec0a75cd"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["17 0 * * *"]
+
+[vars]
+APP_NAME = "XûQ Central Command Center"
+
+[observability]
+enabled = true

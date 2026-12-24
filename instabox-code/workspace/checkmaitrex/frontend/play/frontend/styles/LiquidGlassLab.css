@@ -1,0 +1,251 @@
+/* Liquid Glass Lab — interactive prototype (route: /liquid-glass-lab).
+   Demonstrates refraction, touch light, deformation, morphing,
+   scroll behavior, quality tiers, and fallbacks on purpose-built
+   surfaces. Nothing here affects chess gameplay. */
+
+.cx-lab-page {
+  width: 100%;
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 22px 20px 48px;
+  color: var(--color-text-primary);
+}
+
+.cx-lab-section {
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+.cx-lab-section h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.cx-lab-section > p {
+  margin: 0 0 14px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.cx-lab-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.cx-lab-tile {
+  display: grid;
+  place-items: center;
+  min-height: 132px;
+  padding: 18px;
+  border-radius: var(--glass-radius);
+  overflow: hidden;
+}
+
+.cx-lab-tile-puck {
+  position: relative;
+  isolation: isolate;
+  padding: 12px 16px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.35;
+  /* Keep labels readable over bright glass and busy backgrounds. */
+  color: #17171c;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(23, 23, 28, 0.28);
+  box-shadow:
+    0 5px 16px rgba(20, 24, 34, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* Darken the label glass on dark or saturated backgrounds so the
+   foreground/background contrast stays strong in every lab sample. */
+.cx-lab-bg-dark .cx-lab-tile-puck,
+.cx-lab-bg-color .cx-lab-tile-puck,
+.cx-lab-bg-texture .cx-lab-tile-puck {
+  color: #ffffff;
+  background: rgba(20, 21, 28, 0.9);
+  border-color: rgba(255, 255, 255, 0.32);
+  box-shadow:
+    0 5px 16px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.cx-lab-tile-puck::before {
+  opacity: 0.18;
+}
+
+.cx-lab-bg-light {
+  background: linear-gradient(145deg, #fdfdf8, #d9dee6);
+  color: #17171c;
+}
+
+.cx-lab-bg-dark {
+  background: linear-gradient(145deg, #101014, #27272f);
+  color: #f3f1eb;
+}
+
+.cx-lab-bg-color {
+  background:
+    radial-gradient(circle at 25% 30%, #f0d48a, transparent 55%),
+    radial-gradient(circle at 78% 65%, #7fb2e5, transparent 55%),
+    radial-gradient(circle at 55% 85%, #e58fb1, transparent 50%),
+    #4a4a63;
+  color: #ffffff;
+}
+
+.cx-lab-bg-texture {
+  background:
+    repeating-conic-gradient(#3a3a42 0% 25%, #55555f 0% 50%) 0 0 / 44px 44px;
+  color: #ffffff;
+}
+
+.cx-lab-bg-animated {
+  background: linear-gradient(120deg, #d9b45b, #7fb2e5, #e58fb1, #8fd0a5);
+  background-size: 240% 240%;
+  animation: cx-lab-gradient-slide 9s ease-in-out infinite alternate;
+  color: #171203;
+}
+
+@keyframes cx-lab-gradient-slide {
+  from {
+    background-position: 0% 40%;
+  }
+  to {
+    background-position: 100% 60%;
+  }
+}
+
+.cx-lab-touch-area {
+  display: grid;
+  place-items: center;
+  min-height: 168px;
+  padding: 24px;
+  text-align: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.cx-lab-readout {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.cx-lab-drag-stage {
+  position: relative;
+  height: 190px;
+  border-radius: var(--glass-radius);
+  border: 1px solid var(--glass-border);
+  background:
+    radial-gradient(420px 200px at 20% 20%, rgba(217, 180, 91, 0.18), transparent 60%),
+    var(--glass-bg-soft);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.cx-lab-puck {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 64px;
+  border-radius: var(--glass-radius-pill);
+  font-weight: 800;
+  font-size: 13px;
+  cursor: grab;
+  user-select: none;
+}
+
+.cx-lab-puck:active {
+  cursor: grabbing;
+}
+
+.cx-lab-morph-wrap {
+  position: relative;
+}
+
+.cx-lab-morph-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 30;
+  width: min(280px, 80vw);
+  padding: 14px;
+}
+
+.cx-lab-morph-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.cx-lab-scroll-stage {
+  position: relative;
+}
+
+.cx-lab-scroll-mini {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-radius: var(--glass-radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+  transition: background 200ms ease, box-shadow 200ms ease;
+}
+
+.cx-lab-scroll-mini.is-scrolled {
+  box-shadow: var(--glass-shadow);
+}
+
+.cx-lab-scroll-box {
+  height: 168px;
+  overflow-y: auto;
+  padding-right: 6px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.cx-lab-chromatic {
+  text-shadow:
+    -2px 0 rgba(255, 64, 64, 0.75),
+    2px 0 rgba(64, 160, 255, 0.75);
+  letter-spacing: 0.5px;
+}
+
+.cx-lab-quality-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.cx-lab-force-opaque .glass-surface,
+.cx-lab-force-opaque .glass-panel,
+.cx-lab-force-opaque .glass-card,
+.cx-lab-force-opaque .glass-refract {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--glass-bg-strong) !important;
+}
+
+.cx-lab-board-tile {
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+@media (max-width: 600px) {
+  .cx-lab-page {
+    padding: 14px 12px 40px;
+  }
+}

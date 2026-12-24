@@ -1,0 +1,11 @@
+[package]
+name = "chess-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "CheckmaîtréX chess rules core: board, legal move generation, FEN/PGN, draw detection"
+
+[lib]
+name = "chess_core"
+
+[dependencies]

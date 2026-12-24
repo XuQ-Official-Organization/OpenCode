@@ -1,0 +1,1141 @@
+
+/* =====================================================
+   CHECKMAITREX
+   REGION 01 — THE FIRST LANDS
+   HORIZONTAL ISOMETRIC 3D WORLD
+===================================================== */
+
+.cx-firstlands-map {
+  --fl-gold: #d9b45b;
+  --fl-text: #f1efe8;
+  --fl-muted: #a0a49b;
+  width: 100%;
+  min-width: 0;
+  padding: 16px 0 24px;
+  color: var(--fl-text);
+}
+
+/* INTRO */
+
+.cx-fl-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cx-fl-heading-copy {
+  min-width: 0;
+}
+
+.cx-fl-eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  color: #9bcf9e;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 1.1px;
+}
+
+.cx-fl-heading h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.cx-fl-heading p {
+  max-width: 390px;
+  margin: 0;
+  color: var(--fl-muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.cx-fl-total {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 73px;
+  padding: 9px;
+  border: 1px solid rgba(217,180,91,.25);
+  border-radius: 10px;
+  background: rgba(217,180,91,.055);
+}
+
+.cx-fl-total div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+
+.cx-fl-total strong {
+  color: var(--fl-gold);
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.cx-fl-total span {
+  color: var(--fl-muted);
+  font-size: 7px;
+  font-weight: 850;
+}
+
+.cx-fl-total > i {
+  height: 1px;
+  background: rgba(217,180,91,.2);
+}
+
+/* MAP GUIDE */
+
+.cx-fl-map-guide {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 11px;
+  margin-bottom: 10px;
+  color: var(--fl-muted);
+  font-size: 8px;
+  font-weight: 750;
+}
+
+.cx-fl-map-guide > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cx-fl-map-guide i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.guide-area {
+  background: #9bcf9e;
+}
+
+.guide-landmark {
+  background: var(--fl-gold);
+}
+
+.cx-fl-map-guide .cx-fl-swipe-label {
+  margin-left: auto;
+  color: var(--fl-gold);
+  letter-spacing: .5px;
+}
+
+.cx-fl-swipe-label b {
+  font-size: 13px;
+}
+
+/* HORIZONTAL MAP VIEWPORT */
+
+.cx-fl-viewport {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid rgba(145,197,155,.16);
+  border-radius: 15px;
+  background: #101b15;
+  scrollbar-width: thin;
+  scrollbar-color: #6c8c68 #152019;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+}
+
+.cx-fl-viewport:focus-visible {
+  outline: 2px solid var(--fl-gold);
+  outline-offset: 3px;
+}
+
+.cx-fl-viewport::-webkit-scrollbar {
+  height: 6px;
+}
+
+.cx-fl-viewport::-webkit-scrollbar-track {
+  background: #152019;
+}
+
+.cx-fl-viewport::-webkit-scrollbar-thumb {
+  border-radius: 10px;
+  background: #6c8c68;
+}
+
+.cx-fl-world {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  width: max-content;
+  min-width: 100%;
+  min-height: 610px;
+  padding: 15px 14px 25px;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 8% 15%, rgba(100,153,91,.16), transparent 35%),
+    radial-gradient(ellipse at 50% 70%, rgba(69,126,105,.12), transparent 38%),
+    linear-gradient(155deg, #1a3022, #101b15 70%);
+}
+
+.cx-fl-world-backdrop {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  opacity: .35;
+  background-image:
+    radial-gradient(circle, rgba(190,207,151,.23) 1px, transparent 1.5px),
+    linear-gradient(135deg, transparent 48%, rgba(255,255,255,.025) 49%, transparent 51%);
+  background-size: 28px 28px, 90px 90px;
+  pointer-events: none;
+}
+
+/* CONNECTING JOURNEY ROUTE */
+
+.cx-fl-world-route {
+  position: absolute;
+  z-index: -1;
+  top: 290px;
+  left: 80px;
+  width: 2650px;
+  height: 180px;
+  pointer-events: none;
+}
+
+.route-line {
+  position: absolute;
+  display: block;
+  height: 5px;
+  border-top: 2px dashed rgba(224,195,119,.65);
+  border-radius: 50%;
+}
+
+.route-one {
+  top: 55px;
+  left: 0;
+  width: 530px;
+  transform: rotate(-5deg);
+}
+
+.route-two {
+  top: 95px;
+  left: 510px;
+  width: 520px;
+  transform: rotate(8deg);
+}
+
+.route-three {
+  top: 52px;
+  left: 1030px;
+  width: 560px;
+  transform: rotate(-8deg);
+}
+
+.route-four {
+  top: 90px;
+  left: 1580px;
+  width: 1100px;
+  transform: rotate(5deg);
+}
+
+/* TERRITORY LANDSCAPE */
+
+.cx-fl-territory {
+  --fl-accent: #9bcf9e;
+  --fl-ground: #243e29;
+  --fl-light: #4f8051;
+  position: relative;
+  display: flex;
+  flex: 0 0 540px;
+  flex-direction: column;
+  min-height: 570px;
+  padding: 14px 13px 15px;
+  overflow: hidden;
+  border-right: 1px solid rgba(255,255,255,.09);
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(115,159,93,.13), transparent 65%),
+    linear-gradient(180deg, rgba(28,53,34,.9), rgba(17,29,21,.94));
+  isolation: isolate;
+}
+
+.cx-fl-territory:last-child {
+  border-right: 0;
+}
+
+.cx-fl-territory::before {
+  position: absolute;
+  z-index: -1;
+  inset: 105px 12px 65px;
+  border: 1px solid rgba(255,255,255,.045);
+  border-radius: 45%;
+  content: "";
+  transform: rotate(-9deg);
+  pointer-events: none;
+}
+
+.cx-fl-territory::after {
+  position: absolute;
+  z-index: -1;
+  right: 20px;
+  bottom: 30px;
+  left: 20px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--fl-accent), transparent);
+  opacity: .35;
+  content: "";
+}
+
+/* FIVE TERRITORY ENVIRONMENTS */
+
+.cx-fl-territory.frontier {
+  --fl-accent: #a2d39b;
+  --fl-ground: #355c36;
+  --fl-light: #65965a;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(112,173,91,.25), transparent 65%),
+    linear-gradient(155deg, #213b25, #122016);
+}
+
+.cx-fl-territory.riverlands {
+  --fl-accent: #83c9d6;
+  --fl-ground: #24545a;
+  --fl-light: #4c8d8c;
+  background:
+    radial-gradient(ellipse at 45% 55%, rgba(58,153,172,.24), transparent 65%),
+    linear-gradient(155deg, #17343a, #102024);
+}
+
+.cx-fl-territory.highlands {
+  --fl-accent: #c2d5df;
+  --fl-ground: #526775;
+  --fl-light: #8199a6;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(143,171,188,.2), transparent 65%),
+    linear-gradient(155deg, #2c3d47, #18232a);
+}
+
+.cx-fl-territory.old-kingdom {
+  --fl-accent: #d9bd88;
+  --fl-ground: #665039;
+  --fl-light: #a17b50;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(181,137,75,.19), transparent 65%),
+    linear-gradient(155deg, #392d20, #1f1914);
+}
+
+.cx-fl-territory.first-crown {
+  --fl-accent: #edca76;
+  --fl-ground: #806338;
+  --fl-light: #c19b52;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(225,180,83,.23), transparent 65%),
+    linear-gradient(155deg, #49391f, #211a12);
+}
+
+/* TERRITORY HEADER */
+
+.cx-fl-territory-heading {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 76px;
+  margin-bottom: 13px;
+}
+
+.cx-fl-territory-heading > div {
+  min-width: 0;
+}
+
+.cx-fl-territory-kicker {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--fl-accent);
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: .9px;
+}
+
+.cx-fl-territory-heading h3 {
+  margin: 0 0 4px;
+  color: #f2efe6;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.cx-fl-territory-heading p {
+  max-width: 330px;
+  margin: 0;
+  color: #b4b8ae;
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.cx-fl-territory-number {
+  display: grid;
+  flex: 0 0 36px;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(255,255,255,.15);
+  border-radius: 50%;
+  color: var(--fl-accent);
+  background: rgba(0,0,0,.2);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+/* AREA POSITIONS */
+
+.cx-fl-area-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 17px 13px;
+}
+
+.cx-fl-area {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  padding: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 11px;
+  color: var(--fl-text);
+  text-align: left;
+  background: rgba(7,14,10,.65);
+  cursor: pointer;
+  transition: border-color .2s ease, transform .2s ease, background .2s ease;
+}
+
+.cx-fl-area:hover {
+  border-color: var(--fl-accent);
+  background: rgba(20,35,23,.94);
+  transform: translateY(-3px);
+}
+
+.cx-fl-area:active {
+  transform: scale(.98);
+}
+
+.cx-fl-area:focus-visible {
+  outline: 2px solid var(--fl-accent);
+  outline-offset: 3px;
+}
+
+.cx-fl-area-raised,
+.cx-fl-area.area-raised {
+  transform: translateY(-3px);
+}
+
+.cx-fl-area.area-raised:hover {
+  transform: translateY(-6px);
+}
+
+.cx-fl-area.area-lower {
+  transform: translateY(5px);
+}
+
+.cx-fl-area.area-lower:hover {
+  transform: translateY(2px);
+}
+
+/* ISOMETRIC SCENE */
+
+.cx-fl-scene {
+  --scene-ground: #426d3e;
+  --scene-roof: #8b6541;
+  --scene-front: #b89a69;
+  --scene-side: #796047;
+  --scene-water: #397e8b;
+  position: relative;
+  display: block;
+  height: 142px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 8px;
+  background:
+    radial-gradient(ellipse at 50% 70%, rgba(255,255,255,.12), transparent 65%),
+    linear-gradient(145deg, #36583b, #192b20);
+  perspective: 500px;
+  isolation: isolate;
+}
+
+.cx-fl-scene-sky {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 65%;
+  background:
+    radial-gradient(circle at 78% 20%, rgba(255,224,151,.24), transparent 22%),
+    linear-gradient(180deg, rgba(164,201,169,.16), transparent);
+}
+
+.cx-fl-sun {
+  position: absolute;
+  top: 13px;
+  right: 22px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: rgba(242,211,139,.75);
+  box-shadow: 0 0 18px rgba(242,211,139,.35);
+}
+
+/* ELEVATED TERRAIN TILE */
+
+.cx-fl-terrain {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 106px;
+  height: 76px;
+  transform: translate(-50%, -43%) rotateX(57deg) rotateZ(45deg);
+  transform-style: preserve-3d;
+}
+
+.cx-fl-terrain .terrain-top {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(225,239,194,.35);
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.12), transparent 48%),
+    var(--scene-ground);
+  box-shadow: inset 0 0 0 5px rgba(255,255,255,.035);
+}
+
+.cx-fl-terrain .terrain-left {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 14px;
+  background: #18271c;
+  transform: rotateX(-90deg);
+  transform-origin: top;
+}
+
+.cx-fl-terrain .terrain-right {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 14px;
+  height: 100%;
+  background: #263c28;
+  transform: rotateY(90deg);
+  transform-origin: left;
+}
+
+/* ROADS AND WATER */
+
+.cx-fl-path {
+  position: absolute;
+  z-index: 1;
+  top: 76%;
+  left: 12%;
+  width: 78%;
+  height: 13px;
+  border-top: 2px solid rgba(220,194,139,.5);
+  border-bottom: 2px solid rgba(71,53,34,.35);
+  border-radius: 50%;
+  background: #a88b60;
+  transform: rotate(-20deg);
+  box-shadow: 0 3px 4px rgba(0,0,0,.22);
+}
+
+.cx-fl-water {
+  position: absolute;
+  z-index: 1;
+  top: 5%;
+  right: -12%;
+  width: 30%;
+  height: 110%;
+  opacity: 0;
+  background:
+    repeating-linear-gradient(165deg, transparent 0 8px, rgba(255,255,255,.16) 9px 10px),
+    linear-gradient(180deg, #65b3c0, var(--scene-water));
+  transform: rotate(22deg);
+}
+
+/* 3D BUILDINGS */
+
+.cx-fl-building {
+  position: absolute;
+  z-index: 4;
+  display: block;
+  width: 47px;
+  height: 43px;
+  transform: translateZ(0);
+  filter: drop-shadow(4px 7px 3px rgba(0,0,0,.35));
+}
+
+.building-main {
+  top: 29%;
+  left: 39%;
+}
+
+.building-small {
+  top: 52%;
+  left: 15%;
+  width: 29px;
+  height: 27px;
+  transform: scale(.78);
+  transform-origin: bottom left;
+}
+
+.cx-fl-building > i {
+  position: absolute;
+  display: block;
+}
+
+.building-front {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 29px;
+  border: 1px solid rgba(255,255,255,.2);
+  background: var(--scene-front);
+  transform: skewY(-8deg);
+}
+
+.building-side {
+  top: 16px;
+  right: -12px;
+  width: 12px;
+  height: 29px;
+  border: 1px solid rgba(0,0,0,.15);
+  background: var(--scene-side);
+  transform: skewY(35deg);
+}
+
+.building-roof {
+  top: -9px;
+  left: -2px;
+  width: 50px;
+  height: 24px;
+  border: 1px solid rgba(255,255,255,.18);
+  background: var(--scene-roof);
+  clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%);
+}
+
+.building-door {
+  bottom: 0;
+  left: 19px;
+  width: 9px;
+  height: 17px;
+  border: 1px solid rgba(0,0,0,.25);
+  border-radius: 5px 5px 0 0;
+  background: #493a2a;
+}
+
+.building-window {
+  bottom: 14px;
+  width: 6px;
+  height: 7px;
+  border: 1px solid rgba(0,0,0,.3);
+  background: #e7c875;
+}
+
+.window-one {
+  left: 7px;
+}
+
+.window-two {
+  right: 7px;
+}
+
+/* 3D TOWER */
+
+.cx-fl-tower {
+  position: absolute;
+  z-index: 5;
+  top: 18%;
+  left: 65%;
+  width: 17px;
+  height: 51px;
+  filter: drop-shadow(3px 5px 3px rgba(0,0,0,.4));
+}
+
+.tower-body {
+  position: absolute;
+  bottom: 0;
+  left: 2px;
+  width: 13px;
+  height: 39px;
+  border: 1px solid rgba(255,255,255,.15);
+  background: linear-gradient(90deg, #a18d6c, #d1b68b 55%, #78644a);
+}
+
+.tower-roof {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: -2px;
+  width: 21px;
+  height: 16px;
+  background: #8e4c37;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.tower-shadow {
+  position: absolute;
+  right: -6px;
+  bottom: -2px;
+  width: 18px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(0,0,0,.3);
+}
+
+/* TREES */
+
+.cx-fl-tree {
+  position: absolute;
+  z-index: 3;
+  width: 20px;
+  height: 36px;
+}
+
+.tree-one {
+  top: 28%;
+  left: 15%;
+}
+
+.tree-two {
+  top: 56%;
+  right: 13%;
+  transform: scale(.78);
+}
+
+.tree-three {
+  top: 18%;
+  left: 25%;
+  transform: scale(.62);
+}
+
+.cx-fl-tree i {
+  position: absolute;
+  top: 0;
+  left: 1px;
+  width: 19px;
+  height: 23px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 45% 45% 35% 35%;
+  background: linear-gradient(135deg, #8fbd70, #315b35 75%);
+  box-shadow: 2px 4px 5px rgba(0,0,0,.28);
+}
+
+.cx-fl-tree b {
+  position: absolute;
+  bottom: 0;
+  left: 8px;
+  width: 5px;
+  height: 15px;
+  background: #765538;
+}
+
+/* SCENE DETAILS */
+
+.cx-fl-scene-landmark {
+  position: absolute;
+  z-index: 6;
+  top: 8px;
+  left: 9px;
+  color: #f0d18a;
+  font-size: 12px;
+  text-shadow: 0 2px 5px #000;
+}
+
+.cx-fl-scene-number {
+  position: absolute;
+  z-index: 7;
+  right: 7px;
+  bottom: 6px;
+  color: rgba(255,255,255,.8);
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: .7px;
+  text-shadow: 0 2px 4px #000;
+}
+
+/* AREA ENVIRONMENT VARIATIONS */
+
+.scene-village {
+  --scene-ground: #497b43;
+  --scene-roof: #a36a42;
+}
+
+.scene-fort,
+.scene-bastion,
+.scene-wall {
+  --scene-ground: #566d50;
+  --scene-roof: #777b73;
+  --scene-front: #b0a68c;
+  --scene-side: #777568;
+}
+
+.scene-town,
+.scene-estate,
+.scene-royal,
+.scene-city,
+.scene-capital {
+  --scene-ground: #6d8050;
+  --scene-roof: #987044;
+  --scene-front: #d0b78b;
+  --scene-side: #927858;
+}
+
+.scene-castle,
+.scene-keep {
+  --scene-ground: #53674a;
+  --scene-roof: #87513d;
+  --scene-front: #b5a78d;
+  --scene-side: #756957;
+}
+
+.scene-river,
+.scene-bridge,
+.scene-mill {
+  --scene-ground: #477b68;
+  --scene-water: #3c91a5;
+}
+
+.scene-river .cx-fl-water,
+.scene-bridge .cx-fl-water,
+.scene-mill .cx-fl-water {
+  opacity: .9;
+}
+
+.scene-hill,
+.scene-cliff,
+.scene-mountain {
+  --scene-ground: #6b8068;
+  --scene-roof: #777d80;
+  --scene-front: #b0b6b3;
+  --scene-side: #727e7b;
+}
+
+.scene-cliff .cx-fl-terrain,
+.scene-mountain .cx-fl-terrain {
+  transform: translate(-50%, -48%) rotateX(57deg) rotateZ(45deg) scale(1.14);
+}
+
+.scene-ruins {
+  --scene-ground: #786b4e;
+  --scene-roof: #75634c;
+  --scene-front: #aa997b;
+  --scene-side: #71624c;
+}
+
+.scene-monument .building-main,
+.scene-capital .building-main {
+  transform: scale(1.25);
+  transform-origin: bottom center;
+}
+
+.scene-capital .cx-fl-terrain {
+  width: 130px;
+  height: 90px;
+}
+
+.scene-capital .cx-fl-tower {
+  transform: scale(1.25);
+  transform-origin: bottom center;
+}
+
+.scene-garden .cx-fl-tree {
+  transform: scale(1.15);
+}
+
+.scene-wall .building-main {
+  width: 65px;
+  left: 31%;
+}
+
+.scene-bridge .cx-fl-path {
+  top: 62%;
+  height: 18px;
+  border: 3px solid #a99a7c;
+  background: #746b59;
+}
+
+/* AREA TEXT */
+
+.cx-fl-area-info {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cx-fl-area-number {
+  color: var(--fl-accent);
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: .8px;
+}
+
+.cx-fl-area-info strong {
+  min-height: 28px;
+  color: #f4f0e5;
+  font-size: 10px;
+  font-weight: 850;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.cx-fl-area-landmark {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  min-height: 20px;
+  color: #b4b5a9;
+  font-size: 7px;
+  line-height: 1.4;
+}
+
+.cx-fl-area-landmark i {
+  flex: 0 0 5px;
+  width: 5px;
+  height: 5px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--fl-gold);
+}
+
+.cx-fl-area-levels {
+  display: block;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255,255,255,.08);
+  color: #9ca398;
+  font-size: 7px;
+  font-weight: 850;
+  letter-spacing: .6px;
+}
+
+/* AREA PROGRESSION */
+
+.area-001 .cx-fl-terrain {
+  width: 92px;
+  height: 66px;
+}
+
+.area-002 .cx-fl-tower,
+.area-004 .cx-fl-tower,
+.area-008 .cx-fl-tower,
+.area-012 .cx-fl-tower,
+.area-016 .cx-fl-tower,
+.area-020 .cx-fl-tower {
+  transform: scale(1.12);
+  transform-origin: bottom center;
+}
+
+.area-010 .cx-fl-terrain,
+.area-011 .cx-fl-terrain,
+.area-012 .cx-fl-terrain {
+  width: 118px;
+  height: 88px;
+}
+
+.area-017 .cx-fl-building,
+.area-018 .cx-fl-building,
+.area-019 .cx-fl-building,
+.area-020 .cx-fl-building {
+  transform: scale(1.18);
+  transform-origin: bottom center;
+}
+
+.area-020 .cx-fl-building {
+  transform: scale(1.38);
+}
+
+.area-020 .cx-fl-sun {
+  width: 23px;
+  height: 23px;
+  box-shadow: 0 0 28px rgba(255,218,126,.55);
+}
+
+/* TERRITORY LANDMARK */
+
+.cx-fl-territory-landmark {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--fl-accent) 35%, transparent);
+  border-radius: 9px;
+  background: rgba(0,0,0,.28);
+}
+
+.cx-fl-territory-landmark > span {
+  color: var(--fl-gold);
+  font-size: 19px;
+}
+
+.cx-fl-territory-landmark div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cx-fl-territory-landmark small {
+  color: #a6a99f;
+  font-size: 7px;
+  font-weight: 850;
+  letter-spacing: .8px;
+}
+
+.cx-fl-territory-landmark strong {
+  color: var(--fl-accent);
+  font-size: 10px;
+  font-weight: 900;
+}
+
+/* DECORATIVE TERRAIN */
+
+.cx-fl-territory-ground {
+  position: absolute;
+  z-index: -1;
+  right: 15px;
+  bottom: 82px;
+  left: 15px;
+  height: 25px;
+  opacity: .5;
+  pointer-events: none;
+}
+
+.cx-fl-territory-ground i {
+  position: absolute;
+  bottom: 0;
+  width: 55px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--fl-light);
+  filter: blur(9px);
+}
+
+.cx-fl-territory-ground i:nth-child(1) {
+  left: 8%;
+}
+
+.cx-fl-territory-ground i:nth-child(2) {
+  left: 48%;
+  transform: scale(1.3);
+}
+
+.cx-fl-territory-ground i:nth-child(3) {
+  right: 8%;
+}
+
+/* FOOTER */
+
+.cx-fl-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 2px 0;
+  border-top: 1px solid rgba(255,255,255,.08);
+  color: #858b81;
+  font-size: 7px;
+  font-weight: 850;
+  letter-spacing: .8px;
+}
+
+/* TABLET AND DESKTOP */
+
+@media (min-width: 700px) {
+  .cx-fl-world {
+    min-height: 680px;
+    padding: 20px;
+  }
+
+  .cx-fl-territory {
+    flex-basis: 590px;
+    min-height: 630px;
+    padding: 17px;
+  }
+
+  .cx-fl-area-grid {
+    gap: 20px 16px;
+  }
+
+  .cx-fl-scene {
+    height: 165px;
+  }
+
+  .cx-fl-area {
+    padding: 9px;
+  }
+
+  .cx-fl-area-info strong {
+    font-size: 11px;
+  }
+
+  .cx-fl-territory-heading h3 {
+    font-size: 18px;
+  }
+}
+
+/* SMALL PHONES */
+
+@media (max-width: 380px) {
+  .cx-fl-heading h2 {
+    font-size: 20px;
+  }
+
+  .cx-fl-total {
+    min-width: 67px;
+    padding: 7px;
+  }
+
+  .cx-fl-map-guide {
+    gap: 8px;
+    font-size: 7px;
+  }
+
+  .cx-fl-territory {
+    flex-basis: 490px;
+    padding: 11px;
+  }
+
+  .cx-fl-world {
+    min-height: 590px;
+    padding: 11px;
+  }
+
+  .cx-fl-scene {
+    height: 130px;
+  }
+
+  .cx-fl-area {
+    padding: 6px;
+  }
+
+  .cx-fl-area-info strong {
+    font-size: 9px;
+  }
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-fl-area {
+    transition: none;
+  }
+}

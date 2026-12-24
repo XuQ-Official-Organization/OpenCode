@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b12">
+  <title>Join XûQ Central Command Center</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <section class="integration-block admin-card" aria-labelledby="invite-title">
+      <h1 id="invite-title">Join XûQ Central Command Center</h1>
+      <p>Sign in through Cloudflare Access, then enter the one-time invitation token supplied by your organization administrator.</p>
+      <form id="invitation-accept-form">
+        <label for="invitation-token">One-time invitation token</label>
+        <input id="invitation-token" name="invitation_token" type="text" minlength="64" maxlength="64" pattern="[a-f0-9]{64}" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+        <p id="invitation-notice" class="integration-empty" role="status" aria-live="polite">Your token is checked against the signed-in Cloudflare Access email. It is consumed once and is never stored in plaintext.</p>
+        <button id="invitation-submit" class="primary-button" type="submit">Accept invitation and continue</button>
+      </form>
+      <p class="integration-empty">Workspace Owner? <a href="/auth/github/start">Sign in with your verified GitHub Organization Owner account</a>.</p>
+      <p><a href="/">Return to XûQ Central Command Center</a></p>
+    </section>
+  </main>
+  <script src="/invitation.js" defer></script>
+</body>
+</html>

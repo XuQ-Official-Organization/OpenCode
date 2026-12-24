@@ -1,0 +1,431 @@
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#09090b" />
+    <meta
+      name="description"
+      content="The official CheckmaîtréX App chess platform."
+    />
+
+    <title>CheckmaîtréX | Official Web App Platform</title>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100%;
+        background: #09090b;
+      }
+
+      body {
+        overflow-x: hidden;
+      }
+
+
+      #app-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
+        background:
+          radial-gradient(
+            ellipse at 50% 42%,
+            rgba(217, 180, 91, 0.13),
+            transparent 34%
+          ),
+          radial-gradient(
+            ellipse at 50% 100%,
+            rgba(107, 20, 25, 0.12),
+            transparent 45%
+          ),
+          #09090b;
+        opacity: 1;
+        visibility: visible;
+        transition:
+          opacity 650ms cubic-bezier(0.22, 1, 0.36, 1),
+          visibility 650ms ease;
+        isolation: isolate;
+      }
+
+
+      #app-loader::before {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-image:
+          linear-gradient(
+            rgba(217, 180, 91, 0.035) 1px,
+            transparent 1px
+          ),
+          linear-gradient(
+            90deg,
+            rgba(217, 180, 91, 0.035) 1px,
+            transparent 1px
+          );
+        background-size: 54px 54px;
+        mask-image: radial-gradient(
+          ellipse at center,
+          black,
+          transparent 78%
+        );
+        content: "";
+      }
+
+      #app-loader::after {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: radial-gradient(
+          ellipse at center,
+          transparent 35%,
+          rgba(0, 0, 0, 0.52) 100%
+        );
+        content: "";
+        pointer-events: none;
+      }
+
+      #app-loader.is-hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .loader-content {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 100%;
+        max-width: 560px;
+        padding: 28px 22px;
+        text-align: center;
+        animation: loader-content-enter 900ms
+          cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      #loader-scene {
+        position: relative;
+        width: min(340px, 82vw);
+        height: min(340px, 82vw);
+        margin-bottom: -8px;
+      }
+
+      #loader-scene canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .loader-logo-wrap {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 82px;
+        height: 82px;
+        margin-bottom: 19px;
+        flex-shrink: 0;
+        overflow: hidden;
+        border: 1px solid rgba(217, 180, 91, 0.65);
+        border-radius: 50%;
+        background:
+          radial-gradient(
+            circle at 35% 30%,
+            rgba(217, 180, 91, 0.16),
+            transparent 65%
+          ),
+          #101012;
+        box-shadow:
+          0 0 18px rgba(217, 180, 91, 0.16),
+          0 0 38px rgba(217, 180, 91, 0.08),
+          inset 0 0 15px rgba(217, 180, 91, 0.08);
+      }
+
+      .loader-logo-wrap::before {
+        position: absolute;
+        inset: 5px;
+        border: 1px solid rgba(217, 180, 91, 0.24);
+        border-radius: 50%;
+        content: "";
+        pointer-events: none;
+      }
+
+      #loader-logo {
+        position: relative;
+        z-index: 1;
+        width: 76%;
+        height: 76%;
+        object-fit: contain;
+        border-radius: 50%;
+        filter: drop-shadow(
+          0 0 10px rgba(217, 180, 91, 0.22)
+        );
+      }
+
+      .loader-kicker {
+        margin-bottom: 11px;
+        color: #a98b50;
+        font-family: Inter, Arial, sans-serif;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 4px;
+      }
+
+      .loader-title {
+        color: #f1d995;
+        font-family: Inter, Arial, sans-serif;
+        font-size: clamp(17px, 4vw, 22px);
+        font-weight: 800;
+        letter-spacing: 4px;
+        text-shadow: 0 0 24px rgba(217, 180, 91, 0.18);
+      }
+
+      .loader-tagline {
+        margin-top: 10px;
+        color: #aaa8ad;
+        font-family: Inter, Arial, sans-serif;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 1.1px;
+      }
+
+      .loader-divider {
+        width: 42px;
+        height: 1px;
+        margin-top: 23px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          #b68d3f,
+          transparent
+        );
+      }
+
+      .loader-progress {
+        width: min(210px, 65vw);
+        height: 3px;
+        margin-top: 23px;
+        overflow: hidden;
+        border-radius: 20px;
+        background: rgba(217, 180, 91, 0.14);
+        box-shadow: 0 0 14px rgba(217, 180, 91, 0.06);
+      }
+
+      .loader-progress::after {
+        display: block;
+        width: 35%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(
+          90deg,
+          #8d682b,
+          #f0d48a,
+          #b68d3f
+        );
+        box-shadow: 0 0 12px rgba(217, 180, 91, 0.5);
+        content: "";
+        animation: loader-progress 1.35s
+          cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+
+      .loader-status {
+        margin-top: 13px;
+        color: #77747b;
+        font-family: Inter, Arial, sans-serif;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 2.5px;
+      }
+
+      .loader-bottom {
+        position: absolute;
+        right: 18px;
+        bottom: 22px;
+        left: 18px;
+        color: rgba(180, 175, 165, 0.43);
+        font-family: Inter, Arial, sans-serif;
+        font-size: 8px;
+        letter-spacing: 1.5px;
+        text-align: center;
+      }
+
+      @keyframes loader-content-enter {
+        from {
+          opacity: 0;
+          transform: translateY(16px) scale(0.985);
+        }
+
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      @keyframes loader-logo-ring {
+        from {
+          transform: rotate(0deg);
+        }
+
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes loader-progress {
+        0% {
+          transform: translateX(-120%);
+        }
+
+        100% {
+          transform: translateX(390%);
+        }
+      }
+
+      @media (max-width: 480px) {
+        .loader-content {
+          padding: 20px 16px;
+        }
+
+        #loader-scene {
+          width: min(300px, 82vw);
+          height: min(300px, 82vw);
+        }
+
+        .loader-logo-wrap {
+          width: 72px;
+          height: 72px;
+        }
+
+        #loader-logo {
+          width: 76%;
+          height: 76%;
+        }
+
+        .loader-title {
+          letter-spacing: 3px;
+        }
+
+        .loader-tagline {
+          font-size: 10px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+
+        .loader-progress::after {
+          width: 100%;
+          transform: none;
+        }
+      }
+
+      html:has(#app-loader),
+      body:has(#app-loader) {
+        overflow: hidden !important;
+        overscroll-behavior: none !important;
+      }
+
+      #app-loader {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        overflow: hidden !important;
+        overscroll-behavior: none !important;
+        touch-action: none !important;
+      }
+
+      #app-loader .loader-bottom {
+        position: absolute;
+        right: 18px;
+        bottom: max(22px, env(safe-area-inset-bottom));
+        left: 18px;
+        pointer-events: none;
+      }
+
+    </style>
+  </head>
+
+  <body>
+    <div id="root"></div>
+
+    <div
+      id="app-loader"
+      role="status"
+      aria-label="Loading CheckmaîtréX App"
+    >
+      <div class="loader-content">
+        <div id="loader-scene" aria-hidden="true"></div>
+
+        <div class="loader-logo-wrap">
+          <img
+            id="loader-logo"
+            alt="CheckmaîtréX App Logo"
+          />
+        </div>
+
+        <div class="loader-kicker">
+          THE NEXT MOVE STARTS HERE
+        </div>
+
+        <div class="loader-title">
+          CHECKMAÎTRÉX APP
+        </div>
+
+        <div class="loader-tagline">
+          Calculate. Conquer. Checkmate.
+        </div>
+
+        <div class="loader-divider"></div>
+
+        <div class="loader-progress"></div>
+
+        <div class="loader-status">
+          INITIALIZING EXPERIENCE
+        </div>
+      </div>
+
+      <div class="loader-bottom">
+        COMPETITION • MASTERY • EXCELLENCE
+      </div>
+    </div>
+
+    <script>
+      // Safety net: if the module bundle fails before React mounts (network,
+      // unsupported browser, WebGL-less environment), never trap the user on
+      // the loading screen forever.
+      window.setTimeout(function () {
+        var loader = document.getElementById('app-loader')
+        var root = document.getElementById('root')
+        if (loader && root && !root.hasChildNodes()) {
+          loader.classList.add('is-hidden')
+          window.setTimeout(function () { loader.remove() }, 700)
+        }
+      }, 6000)
+    </script>
+    <script type="module" src="/frontend/app/main.tsx"></script>
+  </body>
+</html>

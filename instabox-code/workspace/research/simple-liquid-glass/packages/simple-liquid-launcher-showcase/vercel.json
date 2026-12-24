@@ -1,0 +1,62 @@
+{
+  "headers": [
+    {
+      "source": "/releases/simple-liquid-glass-launcher-0.9.0.apk",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"simple-liquid-glass-launcher-0.9.0.apk\""
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
+    {
+      "source": "/releases/simple-liquid-glass-launcher-0.10.1.apk",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"simple-liquid-glass-launcher-0.10.1.apk\""
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "simple-liquid-launcher.vercel.app"
+        }
+      ],
+      "destination": "https://launcher.lucaperullo.it/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "simple-liquid-launcher-lucaperullos-projects.vercel.app"
+        }
+      ],
+      "destination": "https://launcher.lucaperullo.it/:path*",
+      "permanent": true
+    }
+  ]
+}

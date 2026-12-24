@@ -1,0 +1,415 @@
+.cx-play-puzzles {
+  min-height: 100vh;
+  padding-bottom: 35px;
+  color: var(--cx-text);
+  background: var(--cx-bg);
+}
+
+.cx-play-puzzles * {
+  box-sizing: border-box;
+}
+
+.cx-play-puzzles-header {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  min-height: 65px;
+  padding: 9px 15px;
+  border-bottom: 1px solid var(--cx-border);
+  background: #0e0e11;
+}
+
+.cx-play-puzzles-header > button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--cx-border);
+  border-radius: 10px;
+  color: var(--cx-text);
+  background: var(--cx-surface);
+}
+
+.cx-play-puzzles-header h1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 850;
+}
+
+.cx-play-puzzles-header h1 svg {
+  color: var(--cx-gold);
+}
+
+.cx-play-puzzles-content {
+  width: 100%;
+  max-width: 760px;
+  padding: 20px 16px 35px;
+  margin: 0 auto;
+}
+
+.cx-play-puzzles-hero {
+  padding: 21px;
+  border: 1px solid rgba(217,180,91,.3);
+  border-radius: 16px;
+  background:
+    radial-gradient(
+      circle at 100% 0%,
+      rgba(217,180,91,.16),
+      transparent 60%
+    ),
+    var(--cx-surface);
+}
+
+.cx-play-puzzles-hero > span,
+.cx-play-puzzles-game-heading > div > span {
+  color: var(--cx-gold);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 1.1px;
+}
+
+.cx-play-puzzles-hero h2 {
+  margin: 10px 0 7px;
+  font-size: 23px;
+  font-weight: 850;
+}
+
+.cx-play-puzzles-hero p {
+  margin: 0;
+  color: var(--cx-muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.cx-play-puzzles-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 15px;
+}
+
+.cx-play-puzzles-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 13px 9px;
+  border: 1px solid var(--cx-border);
+  border-radius: 11px;
+  background: var(--cx-surface);
+}
+
+.cx-play-puzzles-stats strong {
+  color: var(--cx-gold);
+  font-size: 21px;
+  font-weight: 850;
+}
+
+.cx-play-puzzles-stats span {
+  color: var(--cx-muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.cx-play-puzzles-game {
+  padding: 15px;
+  margin-top: 20px;
+  border: 1px solid var(--cx-border);
+  border-radius: 15px;
+  background: var(--cx-surface);
+}
+
+.cx-play-puzzles-game-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.cx-play-puzzles-game-heading h2 {
+  margin: 5px 0 0;
+  font-size: 17px;
+}
+
+.cx-play-puzzles-random {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 9px;
+  border: 1px solid rgba(217,180,91,.25);
+  border-radius: 20px;
+  color: var(--cx-gold);
+  background: rgba(217,180,91,.07);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .6px;
+}
+
+.cx-play-puzzles-board {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 520px;
+  overflow: hidden;
+  border: 1px solid var(--cx-border);
+  border-radius: 9px;
+  background:
+    linear-gradient(
+      45deg,
+      #b9a783 25%,
+      transparent 25%,
+      transparent 75%,
+      #b9a783 75%
+    ),
+    linear-gradient(
+      45deg,
+      #b9a783 25%,
+      transparent 25%,
+      transparent 75%,
+      #b9a783 75%
+    ),
+    #eee3ca;
+  background-position: 0 0, 30px 30px;
+  background-size: 60px 60px;
+}
+
+.cx-play-puzzles-board-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 250px;
+  padding: 20px;
+  border: 1px solid rgba(217,180,91,.4);
+  border-radius: 13px;
+  color: var(--cx-gold);
+  text-align: center;
+  background: rgba(15,15,18,.94);
+}
+
+.cx-play-puzzles-board-inner strong {
+  color: #fff;
+  font-size: 13px;
+}
+
+.cx-play-puzzles-board-inner span {
+  color: #aaa;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.cx-play-puzzles-instruction {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 15px 2px;
+}
+
+.cx-play-puzzles-instruction > span {
+  color: var(--cx-gold);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 1px;
+}
+
+.cx-play-puzzles-instruction strong {
+  font-size: 14px;
+}
+
+.cx-play-puzzles-instruction p {
+  margin: 0;
+  color: var(--cx-muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.cx-play-puzzles-hint,
+.cx-play-puzzles-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px;
+  margin-bottom: 12px;
+  border: 1px solid rgba(217,180,91,.25);
+  border-radius: 9px;
+  color: var(--cx-muted);
+  background: rgba(217,180,91,.06);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.cx-play-puzzles-hint svg {
+  flex-shrink: 0;
+  color: var(--cx-gold);
+}
+
+.cx-play-puzzles-controls {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 9px;
+}
+
+.cx-play-puzzles-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.cx-play-puzzles-hint-button {
+  border: 1px solid var(--cx-border);
+  color: var(--cx-text);
+  background: var(--cx-surface-2);
+}
+
+.cx-play-puzzles-next-button {
+  border: 1px solid var(--cx-gold);
+  color: #17130d;
+  background: var(--cx-gold);
+}
+
+.cx-play-puzzles-features {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.cx-play-puzzles-features > div {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px;
+  border: 1px solid var(--cx-border);
+  border-radius: 10px;
+  background: var(--cx-surface);
+}
+
+.cx-play-puzzles-features > div > svg {
+  flex-shrink: 0;
+  color: var(--cx-gold);
+}
+
+.cx-play-puzzles-features span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cx-play-puzzles-features strong {
+  font-size: 11px;
+}
+
+.cx-play-puzzles-features small {
+  color: var(--cx-muted);
+  font-size: 9px;
+}
+
+@media (min-width: 600px) {
+  .cx-play-puzzles-content {
+    padding-top: 28px;
+  }
+
+  .cx-play-puzzles-game {
+    padding: 20px;
+  }
+
+  .cx-play-puzzles-board {
+    max-width: 500px;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 380px) {
+  .cx-play-puzzles-content {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .cx-play-puzzles-stats {
+    gap: 6px;
+  }
+
+  .cx-play-puzzles-stats > div {
+    padding: 11px 7px;
+  }
+
+  .cx-play-puzzles-stats span {
+    font-size: 8px;
+  }
+}
+
+/* Real interactive board replaces the former placeholder tile. */
+.cx-play-puzzles-board {
+  aspect-ratio: auto;
+  max-height: none;
+  padding: 12px;
+  background: var(--glass-bg-strong);
+}
+
+.cx-play-puzzles-board .cx-board-frame {
+  max-width: 520px;
+}
+
+.cx-play-puzzles-feedback {
+  padding: 10px 14px;
+  border: 1px solid var(--glass-border-strong);
+  border-radius: 10px;
+  background: rgba(217, 180, 91, 0.1);
+  font-size: 13px;
+}
+
+.cx-play-puzzles-feedback.is-error {
+  border-color: rgba(225, 109, 109, 0.5);
+  background: rgba(225, 109, 109, 0.08);
+}
+
+/* =====================================================
+   LIQUID GLASS v2 OVERRIDES — Playable puzzle screen
+   ===================================================== */
+
+.cx-play-puzzles-hero,
+.cx-play-puzzles-game,
+.cx-play-puzzles-stats > div {
+  border: 1px solid var(--glass-border);
+  background:
+    linear-gradient(155deg, var(--glass-highlight), transparent 46%),
+    var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow-soft), inset 0 1px 0 var(--glass-edge-light);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .cx-play-puzzles-hero,
+  .cx-play-puzzles-game {
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  }
+}
+
+/* Header was hard-coded near-black while the title uses --cx-text
+   (dark in light theme). Use theme-aware glass vars instead. */
+.cx-play-puzzles .cx-play-puzzles-header {
+  background: var(--glass-bg-strong);
+  color: var(--color-text-primary);
+  box-shadow: inset 0 1px 0 var(--glass-edge-light);
+}
+
+.cx-play-puzzles .cx-play-puzzles-header h1 {
+  color: inherit;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .cx-play-puzzles .cx-play-puzzles-header {
+    backdrop-filter: blur(20px) saturate(1.45);
+    -webkit-backdrop-filter: blur(20px) saturate(1.45);
+  }
+}

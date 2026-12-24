@@ -1,0 +1,403 @@
+.cx-profile-selector-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 20px;
+}
+
+.cx-profile-selector-label {
+  color: var(--cx-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cx-profile-selector-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 11px 14px;
+  border: 1px solid var(--cx-border);
+  border-radius: 12px;
+  color: var(--cx-text);
+  background: var(--cx-surface);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.cx-profile-selector-trigger:hover {
+  border-color: var(--cx-gold);
+  background: var(--cx-surface-2);
+}
+
+.cx-profile-selector-trigger > svg {
+  flex-shrink: 0;
+  color: var(--cx-gold);
+}
+
+.cx-profile-selector-trigger-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cx-profile-selector-trigger-text strong {
+  color: var(--cx-text);
+  font-size: 13px;
+}
+
+.cx-profile-selector-trigger-text small {
+  color: var(--cx-muted);
+  font-size: 10px;
+}
+
+.cx-profile-selector-hint {
+  color: var(--cx-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.cx-profile-selector-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.76);
+  backdrop-filter: blur(8px);
+}
+
+.cx-profile-selector-dialog {
+  width: min(100%, 430px);
+  max-height: min(80vh, 620px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(217, 180, 91, 0.35);
+  border-radius: 17px;
+  background: var(--cx-surface);
+  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.55);
+}
+
+.cx-profile-selector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px;
+  border-bottom: 1px solid var(--cx-border);
+}
+
+.cx-profile-selector-header > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cx-profile-selector-header strong {
+  color: var(--cx-gold);
+  font-size: 15px;
+}
+
+.cx-profile-selector-header span {
+  color: var(--cx-muted);
+  font-size: 11px;
+}
+
+.cx-profile-selector-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid var(--cx-border);
+  border-radius: 10px;
+  color: var(--cx-text);
+  background: var(--cx-surface-2);
+  cursor: pointer;
+}
+
+.cx-profile-selector-close:hover {
+  color: var(--cx-gold);
+  border-color: var(--cx-gold);
+}
+
+.cx-profile-selector-options {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.cx-profile-selector-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 11px 13px;
+  border: 1px solid var(--cx-border);
+  border-radius: 11px;
+  color: var(--cx-text);
+  background: var(--cx-bg);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.cx-profile-selector-option:hover {
+  border-color: rgba(217, 180, 91, 0.65);
+  background: var(--cx-surface-2);
+}
+
+.cx-profile-selector-option.selected {
+  border-color: var(--cx-gold);
+  background: rgba(217, 180, 91, 0.09);
+}
+
+.cx-profile-selector-option > span {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cx-profile-selector-option strong {
+  color: var(--cx-text);
+  font-size: 12px;
+}
+
+.cx-profile-selector-option small {
+  color: var(--cx-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.cx-profile-selector-option > svg {
+  flex-shrink: 0;
+  color: var(--cx-gold);
+}
+
+.cx-profile-selector-done {
+  min-height: 43px;
+  margin: 0 12px 12px;
+  border: 1px solid var(--cx-gold);
+  border-radius: 10px;
+  color: #0b0b0d;
+  background: var(--cx-gold);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cx-profile-selector-done:hover {
+  filter: brightness(1.08);
+}
+
+@media (max-width: 480px) {
+  .cx-profile-selector-backdrop {
+    align-items: flex-end;
+    padding: 10px;
+  }
+
+  .cx-profile-selector-dialog {
+    width: 100%;
+    max-height: 82vh;
+    border-radius: 17px 17px 12px 12px;
+  }
+}
+.cx-edit-selected-flair-icon {
+  flex-shrink: 0;
+  color: var(--cx-gold);
+}
+
+.cx-edit-select-row .cx-edit-row-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.cx-edit-select-row:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+
+/* Keep selector dialogs centered and bounded by the visible viewport. */
+.cx-profile-selector-backdrop {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding:
+    max(12px, env(safe-area-inset-top, 0px))
+    max(12px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px))
+    max(12px, env(safe-area-inset-left, 0px));
+  align-items: center;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.cx-profile-selector-dialog {
+  box-sizing: border-box;
+  width: min(430px, 100%);
+  max-height: calc(100vh - 24px);
+  max-height: calc(
+    100dvh - max(12px, env(safe-area-inset-top, 0px)) -
+    max(12px, env(safe-area-inset-bottom, 0px))
+  );
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
+.cx-profile-selector-header,
+.cx-profile-selector-done {
+  flex-shrink: 0;
+}
+
+.cx-profile-selector-options {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 480px) {
+  .cx-profile-selector-backdrop {
+    align-items: center;
+    padding:
+      max(12px, env(safe-area-inset-top, 0px))
+      max(12px, env(safe-area-inset-right, 0px))
+      max(12px, env(safe-area-inset-bottom, 0px))
+      max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .cx-profile-selector-dialog {
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+    border-radius: 17px;
+  }
+}
+
+@media (max-height: 500px) {
+  .cx-profile-selector-header {
+    padding: 10px 12px;
+  }
+
+  .cx-profile-selector-options {
+    gap: 5px;
+    padding: 8px;
+  }
+
+  .cx-profile-selector-option {
+    min-height: 46px;
+    padding: 8px 10px;
+  }
+
+  .cx-profile-selector-done {
+    min-height: 38px;
+    margin: 0 8px 8px;
+  }
+}
+
+
+/* Selector dialogs render at document level so parent stacking contexts
+   cannot cover them or clip their overlay. */
+.cx-profile-selector-backdrop {
+  z-index: 10000;
+  isolation: isolate;
+  flex: none;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cx-profile-selector-dialog {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.cx-profile-selector-option > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+
+/* Inline visual sample for each profile border option. */
+.cx-profile-selector-trigger {
+  justify-content: flex-start;
+}
+
+.cx-profile-selector-trigger > svg {
+  margin-left: auto;
+}
+
+.cx-profile-border-swatch {
+  display: block;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border: 4px solid #d9b45b;
+  border-radius: 50%;
+  background: var(--cx-surface-2);
+  box-shadow: 0 0 0 1px rgba(217, 180, 91, 0.12);
+}
+
+.cx-profile-border-swatch[data-border="Silver"] {
+  border-color: #c0c0c0;
+  box-shadow: 0 0 0 2px rgba(192, 192, 192, 0.2);
+}
+
+.cx-profile-border-swatch[data-border="Bronze"] {
+  border-color: #cd7f32;
+  box-shadow: 0 0 0 2px rgba(205, 127, 50, 0.2);
+}
+
+.cx-profile-border-swatch[data-border="Royal Gold"] {
+  border-color: #f0c75e;
+  box-shadow: 0 0 0 2px rgba(240, 199, 94, 0.32), 0 0 10px rgba(240, 199, 94, 0.2);
+}
+
+.cx-profile-border-swatch[data-border="Diamond"] {
+  border-color: #83d9e8;
+  box-shadow: 0 0 0 2px rgba(131, 217, 232, 0.28), 0 0 10px rgba(131, 217, 232, 0.18);
+}
+
+.cx-profile-border-swatch[data-border="No Border"] {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--cx-border);
+}
+
+.cx-profile-selector-option-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cx-profile-selector-option > .cx-profile-border-swatch {
+  flex-basis: 34px;
+}
+
+.cx-profile-selector-option > .cx-profile-border-swatch {
+  display: block;
+  flex-direction: initial;
+  gap: 0;
+}

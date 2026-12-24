@@ -1,0 +1,154 @@
+/* Interactive chessboard. Solid square colors are deliberate:
+   glass effects are used around the board, never on it. */
+
+.cx-board-frame {
+  --board-light: #eed9b7;
+  --board-dark: #a9805a;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 10px;
+  border: 1px solid var(--glass-border-strong);
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(240, 212, 138, 0.12), rgba(0, 0, 0, 0.18)), var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow);
+}
+
+.cx-board-frame[data-board-theme='midnight'] {
+  --board-light: #c6cfdd;
+  --board-dark: #54657f;
+}
+
+.cx-board-frame[data-board-theme='forest'] {
+  --board-light: #e6eccf;
+  --board-dark: #6f8f5a;
+}
+
+.cx-board-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  aspect-ratio: 1;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.cx-board-square {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cx-board-square.is-light { background: var(--board-light); }
+.cx-board-square.is-dark { background: var(--board-dark); }
+
+.cx-board-square:focus-visible {
+  outline: 3px solid var(--cx-gold);
+  outline-offset: -3px;
+  z-index: 2;
+}
+
+.cx-board-square.is-last-move::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(240, 212, 138, 0.42);
+  pointer-events: none;
+}
+
+.cx-board-square.is-selected {
+  box-shadow: inset 0 0 0 3px rgba(240, 212, 138, 0.95), inset 0 0 0 6px rgba(23, 18, 3, 0.28);
+}
+
+.cx-board-square.is-check {
+  background-image: radial-gradient(circle, rgba(225, 29, 46, 0.85) 18%, rgba(225, 29, 46, 0.25) 62%, transparent 78%);
+}
+
+.cx-board-piece {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(24px, 6.2vw, 46px);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cx-board-piece.is-white {
+  color: #faf7ee;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.75), 0 0 3px rgba(0, 0, 0, 0.65);
+}
+
+.cx-board-piece.is-black {
+  color: #17130d;
+  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+
+.cx-board-piece[draggable='true'] {
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.cx-board-move-dot,
+.cx-board-capture-ring {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.cx-board-move-dot {
+  width: 26%;
+  height: 26%;
+  border-radius: 50%;
+  background: rgba(23, 18, 3, 0.32);
+}
+
+.cx-board-capture-ring {
+  inset: 4%;
+  border: 4px solid rgba(23, 18, 3, 0.34);
+  border-radius: 50%;
+}
+
+.cx-board-coordinate {
+  position: absolute;
+  z-index: 2;
+  font-size: clamp(8px, 1.6vw, 11px);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.cx-board-coordinate.is-rank { top: 3px; left: 4px; }
+.cx-board-coordinate.is-file { right: 4px; bottom: 3px; }
+
+.cx-board-square.is-light .cx-board-coordinate { color: var(--board-dark); }
+.cx-board-square.is-dark .cx-board-coordinate { color: var(--board-light); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-board-square { transition: none; }
+}
+
+/* Screen-reader-only square description (keeps the button's
+   accessible name containing its visible coordinate/piece text). */
+.cx-board-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
