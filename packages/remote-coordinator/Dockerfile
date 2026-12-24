@@ -1,4 +1,4 @@
-FROM node:20-slim AS base
+FROM node:22-slim AS base
 
 # Install rclone via apt-get (reliable, no zip/unzip dependency)
 RUN apt-get update && apt-get install -y --no-install-recommends \
