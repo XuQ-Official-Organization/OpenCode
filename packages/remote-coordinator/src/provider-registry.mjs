@@ -211,6 +211,10 @@ export function createFixedProviderRecords(overrides = {}) {
     signupUrl: "https://console.redu.cloud",
     cardRequired: false,
     trialCredits: false,
+    // Tier assignment
+    tier: SERVER_TIERS.BACKUP,
+    federationRole: TIER_TO_FEDERATION_ROLE[SERVER_TIERS.BACKUP],
+    ...(overrides["redu.cloud"] || {}),
   });
   records.set("redu.cloud", reduCloudRecord);
   // Wispbyte: free 24/7 hosting platform
@@ -237,6 +241,10 @@ export function createFixedProviderRecords(overrides = {}) {
     signupUrl: "https://wispbyte.com",
     cardRequired: false,
     trialCredits: false,
+    // Tier assignment — TEMPORARY only (no persistent volume verified yet)
+    tier: SERVER_TIERS.TEMPORARY,
+    federationRole: TIER_TO_FEDERATION_ROLE[SERVER_TIERS.TEMPORARY],
+    ...(overrides["wispbyte.com"] || {}),
   });
   records.set("wispbyte.com", wispbyteRecord);
 

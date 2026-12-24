@@ -36,15 +36,37 @@ echo "startup: HOME=$HOME PORT=$PORT store=$STORE homeRoot=$CONTENT_HOME_ROOT tm
 
 # --- rclone: install best-effort (no root/sudo needed) ----------------------
 if ! command -v rclone >/dev/null 2>&1; then
+  RCLONE_DIR="$HOME/.rclone-bin"
   RCLONE_ZIP="$HOME/rclone-download.zip"
-  curl -fsSL https://downloads.rclone.org/rclone-current-linux-amd64.zip -o "$RCLONE_ZIP" >> /data/logs/rclone-install.log 2>&1 \
-    && (cd "$HOME" && unzip -o "$RCLONE_ZIP" >> /data/logs/rclone-install.log 2>&1) \
-    && cp "$HOME/rclone-*-linux-amd64/rclone" "$HOME/rclone" && chmod +x "$HOME/rclone" \
-    && rm -f "$RCLONE_ZIP" \
-    && echo "rclone: installed at $HOME/rclone" >> /data/startup.log 2>&1 || true
+  RCLONE_LOG="/data/logs/rclone-install.log"
+  mkdir -p "$RCLONE_DIR"
+  echo "rclone-install: starting" >> "$RCLONE_LOG" 2>&1 || true
+  if curl -fsSL https://downloads.rclone.org/rclone-current-linux-amd64.zip -o "$RCLONE_ZIP" >> "$RCLONE_LOG" 2>&1; then
+    extracted=0
+    if command -v unzip >/dev/null 2>&1; then
+      (cd "$RCLONE_DIR" && unzip -o "$RCLONE_ZIP" >> "$RCLONE_LOG" 2>&1) && extracted=1
+    fi
+    if [ "$extracted" = 0 ] && command -v python3 >/dev/null 2>&1; then
+      python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$RCLONE_ZIP" "$RCLONE_DIR" >> "$RCLONE_LOG" 2>&1 && extracted=1
+    fi
+    if [ "$extracted" = 0 ] && command -v bsdtar >/dev/null 2>&1; then
+      bsdtar -xf "$RCLONE_ZIP" -C "$RCLONE_DIR" >> "$RCLONE_LOG" 2>&1 && extracted=1
+    fi
+    
+    RCLONE_BIN=$(find "$RCLONE_DIR" -maxdepth 2 -type f -name rclone -perm -u+x 2>/dev/null | head -n 1)
+    if [ -n "$RCLONE_BIN" ]; then
+      cp "$RCLONE_BIN" "$HOME/rclone" && chmod +x "$HOME/rclone" \
+        && echo "rclone: installed at $HOME/rclone" >> /data/logs/startup.log 2>&1 || true
+    else
+      echo "rclone-install: extraction failed (unzip=$(command -v unzip || echo no) python3=$(command -v python3 || echo no))" >> "$RCLONE_LOG" 2>&1 || true
+    fi
+    rm -f "$RCLONE_ZIP"
+  else
+    echo "rclone-install: download failed" >> "$RCLONE_LOG" 2>&1 || true
+  fi
 fi
 # Ensure locally-installed rclone is on PATH for bootstrap_sync subprocesses.
-export PATH="$HOME:$PATH"
+export PATH="$HOME:$RCLONE_DIR:$PATH"
 
 # --- rclone config from B2 app key (so content sync can reach B2) -----------
 if [ -n "${CONTENT_B2_KEY_ID:-}" ] && [ -n "${CONTENT_B2_APP_KEY:-}" ]; then
@@ -183,7 +205,6 @@ if [ "$CONTENT_ACTIVE" = 1 ]; then
       --key-env CONTENT_KEY_B64 \
       --b2-remote "${CONTENT_B2_REMOTE:-}" --b2-path coord-content/store \
       --secondary-remotes "${CONTENT_SECONDARY_REMOTES:-}" --secondary-path "${CONTENT_SECONDARY_PATH:-}" \
-
       --no-git --skip-if-ready 2>&1 | tee -a "$LOG_DIR/content-sync.log"
   }
 
