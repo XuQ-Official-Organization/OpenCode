@@ -1,0 +1,41 @@
+MEGA.IO MCP SERVER - READY TO USE
+=====================================
+
+✅ Configuration is COMPLETE
+✅ MCP Server is READY
+✅ Tools are REGISTERED
+
+📁 FILES:
+- Server: /data/home/mega-mcp/index.js
+- Package: /data/home/mega-mcp/package.json
+- Credentials: ~/.config/opencode/.mega_email & .mega_password
+- Config: opencode.json (already updated with mega server)
+
+🔧 SETUP INSTRUCTIONS (Copy-Paste These):
+
+# Step 1: Add your Mega credentials
+echo "your-actual-mega-email@example.com" > ~/.config/opencode/.mega_email
+echo "your-actual-mega-password" > ~/.config/opencode/.mega_password
+
+# Step 2: Set secure permissions
+chmod 600 ~/.config/opencode/.mega_email
+chmod 600 ~/.config/opencode/.mega_password
+
+# Step 3: Install dependencies (if not done)
+cd /data/home/mega-mcp
+npm install --silent
+
+# Step 4: Restart OpenCode and test
+# In OpenCode, run: mega_list_files
+
+🎯 AVAILABLE TOOLS:
+- mega_list_files       - List files in Mega storage
+- mega_download_file    - Download files from Mega
+- mega_upload_file      - Upload files to Mega
+- mega_delete_file      - Delete files from Mega
+
+🔑 ALL AGENTS CAN USE:
+The MCP server is configured to be accessible by all agents.
+Credentials are stored in standard OpenCode config locations.
+
+✅ You're all set! Just add your credentials and restart OpenCode.
