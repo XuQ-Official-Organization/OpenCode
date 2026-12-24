@@ -66,7 +66,7 @@ if ! command -v rclone >/dev/null 2>&1; then
   fi
 fi
 # Ensure locally-installed rclone is on PATH for bootstrap_sync subprocesses.
-export PATH="$HOME:$RCLONE_DIR:$PATH"
+export PATH="$HOME:${RCLONE_DIR:-}:$PATH"
 
 # --- rclone config from B2 app key (so content sync can reach B2) -----------
 if [ -n "${CONTENT_B2_KEY_ID:-}" ] && [ -n "${CONTENT_B2_APP_KEY:-}" ]; then
